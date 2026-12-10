@@ -205,6 +205,13 @@ export interface AgentToolsParts {
   record?(group: string, channel: string, kind: string, payload: Record<string, unknown>): void;
   /** every write queued so far written (apps/' `flush`) */
   flushRecords?(): Promise<void>;
+  /** (2026-12-09) an answered program's end told its agent: the galaxia app's note in its channel, the message that
+   * starts its next turn where its turn is over (exec.ts's `programRecords`) -- `wake` false (galaxia.notify's): a
+   * note its next model call carries, never a turn of its own; none: told no one */
+  note?(group: string, channel: string, text: string, said: Record<string, unknown>, wake?: boolean): Promise<void>;
+  /** (2026-12-09) where this platform keeps the programs that answered and run on (a file), and its name -- the
+   * restart sweep ends a previous run's alone, never another platform's (answered.ts's `sweep`); none: none kept */
+  programsAt?: { registry: string; platform: string };
   /** [app, tool, instance, its own arguments]: the window that runs a machine tool's call (an executor's tool, as its
    * translation calls it) by the agent of `row` (serving.ts's executor rule; a refusal an AppError) */
   machine(

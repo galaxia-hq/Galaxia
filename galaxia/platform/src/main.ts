@@ -351,7 +351,9 @@ export async function build(o: {
     ask: (op, args, signal) => agents.call(op, args, signal ? { signal } : {}),
     jobs, // (a galaxia_exec program runs as one: agents/exec.ts)
     sessions: sessionRows, // (each call a program makes decided by its agent's row as it is then)
-    ...programRecords(apps, () => clock.now()), // a program's records, in its agent's channel (step 33.2)
+    // a program's records, in its agent's channel (step 33.2); and (2026-12-09) where those that answered and run on
+    // are kept for the restart sweep: this platform's, by its home
+    ...programRecords(apps, () => clock.now(), home.folder),
   });
   const grants = new Grants(store); // (37.3a) the galaxia app's grants to act once a call is over: galaxia.db's
   const touched = (channel: string) => places.marks.touchedMarks.items().has(channel);

@@ -83,7 +83,18 @@ import { APP_OWN, argumentsOf, inOrder, LONG, ownedBy, said, toolsOf } from "./a
 import { Drain } from "./drain.ts";
 import { Flights } from "./flights.ts";
 import { identified } from "./identity.ts";
-import { described, EXEC, KILL, Programs, RUNNING, type Caller, type ProgramTool, type Recorder } from "./exec.ts";
+import { HIDDEN_MACHINE_TOOLS, afterAnswer, outputOf, sweepAnswered, tellAnswered } from "./running.ts";
+import {
+  described,
+  EXEC,
+  KILL,
+  OUTPUT,
+  Programs,
+  RUNNING,
+  type Caller,
+  type ProgramTool,
+  type Recorder,
+} from "./exec.ts";
 import { EXECUTOR } from "./executors.ts";
 export { programRecords } from "./exec.ts"; // (main.ts's: a program's records, through the host's writer)
 
@@ -130,9 +141,19 @@ export class AgentTools implements AgentToolsOffered {
   /** the programs galaxia_exec runs (exec.ts) */
   readonly programs: Programs;
 
-  constructor(parts: AgentToolsParts, programs: Programs = new Programs({ jobs: parts.jobs })) {
+  constructor(
+    parts: AgentToolsParts,
+    programs: Programs = new Programs({
+      jobs: parts.jobs,
+      registry: parts.programsAt?.registry ?? null,
+      platform: parts.programsAt?.platform,
+    }),
+  ) {
     this.p = parts;
     this.programs = programs;
+    // (2026-12-09) the answered programs a previous run of this platform left running on, ended and told
+    if (parts.programsAt !== undefined)
+      void sweepAnswered(this.programs, this.p, (g, c, text, said) => tellAnswered(this.p, g, c, text, said));
   }
 
   /** The apps an agent may be told of (apps/' forAgents): every app installed (found), the same for every group,
@@ -243,7 +264,7 @@ export class AgentTools implements AgentToolsOffered {
     const executor = held ?? (textOf(row.cwd) && this.executors().some((m) => m.name === EXECUTOR) ? EXECUTOR : null);
     const own = this.executors().find((m) => m.name === executor);
     return (own === undefined ? [] : own.tools)
-      .filter((t) => t.name !== "stop_agent")
+      .filter((t) => !HIDDEN_MACHINE_TOOLS.includes(t.name))
       .map((t) => ({
         name: toolName(executor as string, t.name),
         description: t.description,
@@ -378,9 +399,11 @@ export class AgentTools implements AgentToolsOffered {
             ? { record: (kind, payload) => record(group, channel, kind, payload), flush: () => flushRecords() }
             : undefined;
         const tools = await this.programTools(row);
-        return await this.programs.run(actorOf(row), programArgs(args), tools, asActor, signal, recorder);
+        const after = afterAnswer(this.p, group, channel);
+        return await this.programs.run(actorOf(row), programArgs(args), tools, asActor, signal, recorder, after);
       }
       if (name === RUNNING) return await this.runningOf(rows, actor, row);
+      if (name === OUTPUT) return await this.outputFor(rows, actor, row, args);
       if (name === KILL) return await this.killFor(rows, actor, row, args);
       const quiet = this.noResponse(name);
       if (quiet !== null) return await this.answerItself(row, name, ...quiet, args);
@@ -447,6 +470,13 @@ export class AgentTools implements AgentToolsOffered {
     } catch {
       return { commands: [], unread: "its executor's answer was not JSON" };
     }
+  }
+
+  /** (2026-12-09) galaxia_output for the actor `actor` (of `row`): its program's, else its command's (running.ts's
+   * `outputOf`). */
+  private async outputFor(rows: readonly Row[], actor: string, row: Row, args: Record<string, unknown>) {
+    const reading = async () => (await this.machineTools(row)).find((t) => t.tool === "output");
+    return outputOf(this.programs, actorOf(row), args, reading, (name, given) => this.call(rows, actor, name, given));
   }
 
   /** galaxia_kill for the actor `actor` (of `row`): its program `id` stopped as Esc stops one (exec.ts's `kill`), else

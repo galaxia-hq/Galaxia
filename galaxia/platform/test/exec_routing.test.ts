@@ -41,7 +41,11 @@ const skip = "why" in made ? `not run: no sandbox here: ${made.why}` : false; //
 describe("tools.ts: galaxia_exec, part of routing", () => {
   it("gives a program its executor's tools where no executor window is held yet: the Local one, as a translation's", async () => {
     const its = (name: string) => ({ name, description: `${name}.`, input_schema: { type: "object", properties: {} } });
-    const executor = app("executor", { executor: true, tools: [its("run"), its("read"), its("stop_agent")] });
+    // (replace, which edit with one pair does, and port, not built: the executor's still, never a program's)
+    const executor = app("executor", {
+      executor: true,
+      tools: [its("run"), its("read"), its("replace"), its("port"), its("stop_agent")],
+    });
     const { p } = parts({ rows: ROWS, apps: [app("book"), executor] });
     const g = new AgentTools({ ...p, jobs });
     assert.equal(await p.executorApp(p.executors(), ROWS[0]), null); // (none held: its launch's own lookup)

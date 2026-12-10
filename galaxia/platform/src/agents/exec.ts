@@ -16,7 +16,7 @@
 //     what it prints {"print": text} from it (its fds 1 and 2)
 //     an image       {"show": {mime, data}} from it (galaxia.show; base64): an image part of the answer, after its
 //                    text -- LIMITS.images at most, each LIMITS.image bytes at most, of IMAGE_TYPES; one past them
-//                    said in what it printed instead (Shown)
+//                    said in what it printed instead (printed.ts's Shown)
 //
 // What it printed is the call's answer, cut past LIMITS.output -- with a line saying how it ended where it did not end
 // well: an exit code, its time or memory passed, its call cancelled (the harness's Esc: MCP's `signal`). The job is
@@ -68,42 +68,32 @@ import type { EventType, ToolResult } from "../interfaces/apps.ts";
 import { NO_SUPERVISOR, type Jobs } from "../interfaces/services.ts";
 import { rootFrom } from "../shared/build_paths.ts";
 import { FLAGS, Sandboxes, type Made } from "./sandbox.ts";
-import { endCommands, resultText, type RunningProgram } from "./running.ts";
+import { endCommands, lastCall, resultText, type RunningProgram } from "./running.ts";
 export type { RunningProgram } from "./running.ts";
 
-export const EXEC = "galaxia_exec";
-/** The agent's programs and commands still running (tools.ts answers it: `running` and its executor's). */
-export const RUNNING = "galaxia_running";
-/** One of them stopped, by its id (tools.ts answers it: `kill`, else its executor's `stop`). */
-export const KILL = "galaxia_kill";
-/** A program's records (module doc), and their types as the log is told them: in the agent's channel alone. */
-export const EXEC_CALL = "exec_call";
-export const EXEC_ENDED = "exec_ended";
-export const EXEC_TYPES: readonly EventType[] = [EXEC_CALL, EXEC_ENDED].map((name) => ({
-  name,
-  properties: [{ name: "channel", required: true, identifies: true }],
-}));
-/** A command a program left running, its agent's background task (module doc): the harnesses' own record of one
- * (galaxia/agents/model/event_types.py's TASK_STARTED), declared as they have it. */
-export const TASK_STARTED = "task_started";
-const RECORD_TYPES: readonly EventType[] = [
-  ...EXEC_TYPES,
-  { name: TASK_STARTED, properties: [{ name: "channel", required: false, identifies: false }] },
-];
-/** The most of a command a task's label keeps (characters): a harness's own label's (claude/transcript.py's). */
-const LABEL_CHARS = 160;
-/** The most of a call's output an exec_call keeps (characters), the rest said cut. */
-export const KEPT_OUTPUT = 20_000;
-/** A program's call's id (module doc: `exec_call`): its run's, and its place in it. */
-export const CALL_ID = (run: string, n: number): string => `${run}:${n}`;
+import {
+  ANSWER_NOW,
+  CALL_ID,
+  DESCRIBED,
+  EXEC,
+  EXEC_CALL,
+  EXEC_ENDED,
+  KILL,
+  LABEL_CHARS,
+  NOTIFY,
+  PROGRAMS_STREAM,
+  RECORD_TYPES,
+  TASK_STARTED,
+} from "./exec_names.ts";
+import { Answered, Stream, type AfterAnswer, type Answering, type Recorder, type Stopped } from "./answered.ts";
+import { IMAGE_TYPES, Printed, Shown, kept, sized } from "./printed.ts";
+export * from "./exec_names.ts";
+export { IMAGE_TYPES };
+export { Answered, OUTPUT_WAIT, Stream, programEnded, programSaid } from "./answered.ts";
+export type { AfterAnswer, Recorder, Stopped } from "./answered.ts";
 
-/** Where a run's records go (tools.ts's: its agent's channel and group), and the wait for them to be written. */
-export interface Recorder {
-  record(kind: string, payload: Record<string, unknown>): void;
-  flush(): Promise<void>;
-}
-
-/** The host's writer as a program's records use it (apps/' `write` and `flush`). */
+/** The host's writer as a program's records use it (apps/' `write` and `flush`), and its notes' follower (apps/'
+ * `notes`: note_follow.ts's NoteFollows), which an answered program's end is told through. */
 interface Writes {
   write(
     group: string,
@@ -112,12 +102,25 @@ interface Writes {
     types: EventType[],
   ): void;
   flush(): Promise<void>;
+  notes?: {
+    woken(
+      name: string,
+      gatherer: string,
+      channel: string,
+      events: Record<string, unknown>[],
+    ): Promise<Record<string, unknown>[]>;
+  };
 }
 
 /** AgentToolsParts' `record` and `flushRecords` (main.ts's): a record written in its group, in the agent's channel,
- * behind and in order with the host's own writes, `at` the platform's clock. */
-export function programRecords(apps: Writes, now: () => number) {
+ * behind and in order with the host's own writes, `at` the platform's clock -- and, given the platform's `home`
+ * (2026-12-09), its `programsAt`: the answered programs running on kept in <home>/run/programs.json, the platform
+ * named by its home (the restart sweep's, answered.ts's). */
+export function programRecords(apps: Writes, now: () => number, home?: string) {
   return {
+    ...(home !== undefined
+      ? { programsAt: { registry: path.join(home, "run", "programs.json"), platform: home } }
+      : {}),
     record: (group: string, channel: string, kind: string, payload: Record<string, unknown>) =>
       apps.write(
         group,
@@ -126,6 +129,17 @@ export function programRecords(apps: Writes, now: () => number) {
         RECORD_TYPES.filter((t) => t.name === kind),
       ),
     flushRecords: () => apps.flush(),
+    /** An answered program's end told its agent (module doc): a context_stream of the galaxia app's in its channel --
+     * the message that starts its next turn where its turn is over (NoteFollows' `woken`, as an executor's note is),
+     * else a note its next model call carries. Never a user_message. */
+    note: async (group: string, channel: string, text: string, said: Record<string, unknown>, wake = true) => {
+      const events: Record<string, unknown>[] = [
+        { type: "context_stream", payload: { stream: PROGRAMS_STREAM, author: EXEC, text, said, at: now() } },
+      ];
+      // (`wake` false: a note its next model call carries, never a turn of its own -- galaxia.notify's: NOTIFY)
+      const left = wake && apps.notes ? await apps.notes.woken("galaxia", group, channel, events) : events;
+      if (left.length) apps.write(group, { channel }, left, []);
+    },
   };
 }
 /** What the watcher says on stderr when it killed its program for its memory (exec/watch.py's MEMORY). */
@@ -148,10 +162,18 @@ export const LIMITS = {
   inFlight: 8,
   images: 5,
   image: 5 * 1024 * 1024,
+  /** an agent's programs that answered (galaxia.answer_now) and run on, at once */
+  answered: 4,
+  /** what galaxia_output keeps of a program's printout (characters: its last), and how long after its end (ms) */
+  stream: 1_000_000,
+  kept: 10 * 60 * 1000,
+  /** an answered program's notes (galaxia.notify): how many, and each one's characters; the least time between
+   * two that wake its agent (ms: NOTIFY) */
+  notes: 20,
+  note: 2000,
+  wakeEvery: 60 * 1000,
 };
 export type Limits = typeof LIMITS;
-/** The images a program may show (galaxia.show; the models' APIs take these), by their MIME types. */
-export const IMAGE_TYPES: readonly string[] = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
 /** A tool a program may call, as the start lists it: its kind, and for an app's or the executor's, whose it is. */
 export interface ProgramTool extends ListedTool {
@@ -163,11 +185,6 @@ export interface ProgramTool extends ListedTool {
   described?: boolean;
 }
 
-/** The argument a program gives a command for the user (DESCRIBED_ARG: Bash's `description`, the user's choice
- * 2026-12-07) -- what Chat shows as its line (knowledge/history/programs.py's `view`, calls.py's `label`); the
- * platform's, added to the executor's `run` as a program is given it (`described`), recorded in the exec_call's input
- * and never sent to the executor. */
-export const DESCRIBED = "description";
 const DESCRIBED_ARG = {
   type: "string",
   description:
@@ -236,14 +253,9 @@ export function commandTask(task: string, given: Record<string, unknown>, call: 
   };
 }
 
-/** How a program was stopped, its exec_ended's `stopped`: Esc (its call cancelled), galaxia_kill, past its time, past
- * its memory. */
-export type Stopped = "cancelled" | "killed" | "time" | "memory";
-
-/** A program running now (`Programs.live`): whose, what `running` says of it, and how to stop it. */
-interface Live {
-  agent: string;
-  description: string | null;
+/** A program running now (`Programs.live`): whose, what `running` says of it, and how to stop it -- and, answering
+ * early, what answered.ts keeps of it (`Answering`). */
+interface Live extends Answering {
   began: number;
   timeout: number;
   calls: number;
@@ -253,15 +265,8 @@ interface Live {
   /** galaxia_kill came before its job had started (`kill` not yet the job's): stopped as soon as it has */
   killed: boolean;
   done: Promise<void>;
-}
-
-/** The most of a call's label `running` shows (characters). */
-const LAST_CHARS = 120;
-/** A call as `running` shows it: its tool, and what it was for -- its description, else its command or path. */
-function lastCall(tool: string, given: Record<string, unknown>): string {
-  const said = [given[DESCRIBED], given.command, given.path, given.page].find((t) => typeof t === "string" && t.trim());
-  const line = typeof said === "string" ? said.split(/\s+/).filter(Boolean).join(" ") : "";
-  return (line ? `${tool}: ${line}` : tool).slice(0, LAST_CHARS);
+  /** its galaxia_exec call answered now, with this (`run` waits on it as on its end) */
+  answer: (result: ToolResult) => void;
 }
 
 /** How long galaxia_kill waits for a program it stopped to end (ms): its commands stopped with it (`run`'s end). */
@@ -271,81 +276,10 @@ export const KILL_WAIT = 15_000;
 export type Caller = (name: string, args: Record<string, unknown>, signal: AbortSignal) => Promise<ToolResult>;
 
 const answer = (text: string, isError = false): ToolResult => ({ content: [{ type: "text", text }], isError });
-/** A size in bytes, as an agent reads it. */
-const sized = (n: number): string =>
-  n >= 1024 ** 3 ? `${n / 1024 ** 3} GB` : n >= 1024 ** 2 ? `${Math.round(n / 1024 ** 2)} MB` : `${n} bytes`;
 
 /** The folder of what a program runs: exec/ beside the platform's source (galaxia.py, the library; watch.py). */
 export function execFolder(root: string = rootFrom(import.meta.dirname)): string {
   return path.join(root, "galaxia", "platform", "exec");
-}
-
-/** What a program printed, kept to `most` characters: its start and its end, what was between them counted. */
-class Printed {
-  private head = "";
-  private tail = "";
-  private cut = 0;
-  private readonly most: number;
-  constructor(most: number) {
-    this.most = most;
-  }
-
-  add(text: string): void {
-    const half = Math.floor(this.most / 2);
-    if (this.head.length < half) {
-      const room = half - this.head.length;
-      this.head += text.slice(0, room);
-      text = text.slice(room);
-    }
-    this.tail += text;
-    if (this.tail.length > half) {
-      this.cut += this.tail.length - half;
-      this.tail = this.tail.slice(this.tail.length - half);
-    }
-  }
-
-  text(): string {
-    return this.cut ? `${this.head}\n... [${this.cut} characters cut] ...\n${this.tail}` : this.head + this.tail;
-  }
-}
-
-/** An image part of an answer (MCP's). */
-interface ImagePart {
-  type: "image";
-  data: string;
-  mimeType: string;
-}
-
-/** The images a program showed (galaxia.show's {"show": {mime, data}}), each its answer's image part after its text:
- * `most` at most, of IMAGE_TYPES, each `bytes` at most -- one past them said in what it printed instead. */
-class Shown {
-  readonly parts: ImagePart[] = [];
-  private readonly most: number;
-  private readonly bytes: number;
-  private readonly printed: Printed;
-  constructor(most: number, bytes: number, printed: Printed) {
-    this.most = most;
-    this.bytes = bytes;
-    this.printed = printed;
-  }
-
-  take(given: unknown): void {
-    const g = (given && typeof given === "object" ? given : {}) as { mime?: unknown; data?: unknown };
-    const mime = typeof g.mime === "string" ? g.mime : "";
-    const data = typeof g.data === "string" ? g.data : "";
-    const size = Buffer.from(data, "base64").length;
-    const why = !IMAGE_TYPES.includes(mime)
-      ? `not one of ${IMAGE_TYPES.join(", ")}`
-      : size === 0
-        ? "no bytes"
-        : size > this.bytes
-          ? `${sized(size)}, past the ${sized(this.bytes)} an image may be`
-          : this.parts.length >= this.most
-            ? `a program shows ${this.most} images at most`
-            : "";
-    if (why) return this.printed.add(`(galaxia.show: an image not shown: ${why})\n`);
-    this.parts.push({ type: "image", data, mimeType: mime });
-  }
 }
 
 export class Programs {
@@ -356,16 +290,34 @@ export class Programs {
   private readonly tmp: string;
   /** the programs running now, by their runs' ids */
   private readonly live = new Map<string, Live>();
+  /** (2026-12-09) the programs that answered early (answered.ts): their notes, their ends, and the registry of those
+   * running on that a restart's sweep ends -- this platform's (`platform`), this run of it (`runId`) */
+  readonly answering: Answered;
 
-  /** `jobs`: the supervisor's (none: no program runs, every call refused saying so); `folder`: exec/'s. */
+  /** `jobs`: the supervisor's (none: no program runs, every call refused saying so); `folder`: exec/'s; `registry`
+   * and `platform`: the answered programs' file and this platform's name (none: answered programs are kept nowhere,
+   * and `sweep` ends none -- a test's). */
   constructor(
-    o: { jobs?: Jobs | null; sandboxes?: Sandboxes; folder?: string; limits?: Partial<Limits>; tmp?: string } = {},
+    o: {
+      jobs?: Jobs | null;
+      sandboxes?: Sandboxes;
+      folder?: string;
+      limits?: Partial<Limits>;
+      tmp?: string;
+      registry?: string | null;
+      platform?: string;
+    } = {},
   ) {
     this.jobs = o.jobs ?? null;
     this.sandboxes = o.sandboxes ?? new Sandboxes({ jobs: this.jobs });
     this.folder = o.folder ?? execFolder();
     this.limits = { ...LIMITS, ...o.limits };
     this.tmp = o.tmp ?? os.tmpdir();
+    this.answering = new Answered({ registry: o.registry ?? null, platform: o.platform ?? "", limits: this.limits });
+  }
+
+  get runId(): string {
+    return this.answering.runId;
   }
 
   /** The programs of `agent` running now (galaxia_running), the oldest first. */
@@ -381,7 +333,23 @@ export class Programs {
         calls: l.calls,
         last: l.last,
         waiting: l.inFlight > 0,
+        ...(l.answered ? { answered: true } : {}),
       }));
+  }
+
+  /** How many of `agent`'s programs answered and run on now (LIMITS.answered at most). */
+  private answeredOf(agent: string): number {
+    return [...this.live.values()].filter((l) => l.agent === agent && l.answered).length;
+  }
+
+  /** (galaxia_output) What program `id` of `agent` printed from `after` (answered.ts's `output`). */
+  output(agent: string, id: string, after = 0, wait = 0): Promise<Record<string, unknown> | null> {
+    return this.answering.output(agent, id, this.live.get(id), after, wait);
+  }
+
+  /** (the restart's sweep: answered.ts's `sweep`) */
+  sweep(...args: Parameters<Answered["sweep"]>): Promise<number> {
+    return this.answering.sweep(...args);
   }
 
   /** The program `id` of `agent` stopped, as Esc stops one (galaxia_kill) -> whether it ended within `wait` ms (its
@@ -409,6 +377,7 @@ export class Programs {
     call: Caller,
     signal?: AbortSignal,
     recorder?: Recorder,
+    after?: AfterAnswer,
   ): Promise<ToolResult> {
     const limits = this.limits;
     const code = typeof args.code === "string" ? args.code : "";
@@ -425,6 +394,8 @@ export class Programs {
     const folder = fs.realpathSync(fs.mkdtempSync(path.join(this.tmp, "galaxia-exec-")));
     const run = crypto.randomUUID();
     let ended = () => {};
+    let early: (result: ToolResult) => void = () => {};
+    const answered = new Promise<ToolResult>((r) => (early = r));
     const said = typeof args.description === "string" ? args.description.split(/\s+/).filter(Boolean).join(" ") : "";
     const live: Live = {
       agent,
@@ -437,17 +408,35 @@ export class Programs {
       kill: () => void (live.killed = true), // (its job not started yet: `start` stops it once it has)
       killed: false,
       done: new Promise<void>((r) => (ended = r)),
+      answered: false,
+      stream: new Stream(this.limits.stream),
+      answer: (result) => early(result),
+      end: null,
+      held: [],
+      lastWake: 0,
+      heldTimer: null,
     };
     this.live.set(run, live);
-    try {
-      return await this.start(run, live, made, folder, code, timeout, tools, call, signal, recorder);
-    } catch (err) {
-      return answer(`${EXEC}: the program could not start: ${(err as Error)?.message ?? String(err)}`, true);
-    } finally {
-      this.live.delete(run);
-      ended();
-      fs.rmSync(folder, { recursive: true, force: true });
-    }
+    const finished = (async (): Promise<ToolResult> => {
+      try {
+        return await this.start(run, live, made, folder, code, timeout, tools, call, signal, recorder, after);
+      } catch (err) {
+        return answer(`${EXEC}: the program could not start: ${(err as Error)?.message ?? String(err)}`, true);
+      } finally {
+        this.live.delete(run);
+        live.stream.close();
+        ended();
+        fs.rmSync(folder, { recursive: true, force: true });
+      }
+    })();
+    // its end, or its answer first where it answered (galaxia.answer_now): then it runs on, and its end is told
+    const first = await Promise.race([
+      finished.then((result) => ({ result, early: false })),
+      answered.then((result) => ({ result, early: true })),
+    ]);
+    if (first.early)
+      void finished.then((result) => this.answering.over(run, live, result, recorder, after)).catch(() => {});
+    return first.result;
   }
 
   private async start(
@@ -461,6 +450,7 @@ export class Programs {
     call: Caller,
     signal?: AbortSignal,
     recorder?: Recorder,
+    after?: AfterAnswer,
   ): Promise<ToolResult> {
     const limits = this.limits;
     const began = live.began;
@@ -491,8 +481,10 @@ export class Programs {
       env: sandboxed.env,
       cwd: folder,
     });
-    const printed = new Printed(limits.output);
-    const shown = new Shown(limits.images, limits.image, printed);
+    let printed = new Printed(limits.output); // (its call's answer: from its start; once answered, from then on)
+    const say = { add: (text: string) => (printed.add(text), live.stream.add(text)) };
+    const shown = new Shown(limits.images, limits.image, say);
+    const codeSha = crypto.createHash("sha256").update(code, "utf8").digest("hex");
     const calls = new AbortController(); // the calls in flight, cancelled as the program ends
     let stopped: "cancelled" | "killed" | null = null;
     let callsMade = 0;
@@ -511,6 +503,40 @@ export class Programs {
     if (live.killed) stop("killed"); // (galaxia_kill while its job was starting)
     signal?.addEventListener("abort", cancel, { once: true });
     if (signal?.aborted) cancel();
+    // (2026-12-09) galaxia.answer_now: its call answered now with what it printed so far -- written, as its end is,
+    // before the answer goes back (exec_ended: the history pairs the answer with this run) -- and it runs on, its
+    // agent's background task (task_started), kept in the registry (the restart sweep's), Esc on its call no longer
+    // its stop; LIMITS.answered of an agent's at once, one past them refused
+    const answerNow = async (id: unknown) => {
+      if (live.answered) return send({ id, result: answer(JSON.stringify({ id: run, answered: "already" })) });
+      const refused = this.answering.refused(this.answeredOf(live.agent));
+      if (refused !== null) return send({ id, error: refused });
+      live.answered = true;
+      signal?.removeEventListener("abort", cancel);
+      const text = this.answering.text(run, printed.text());
+      const parts = shown.parts.splice(0);
+      shown.answered = true;
+      printed = new Printed(limits.output);
+      const took = seconds(Date.now() - began);
+      await this.answering.began(run, live, { codeSha, calls: callsMade, took, began, recorder, after });
+      live.answer({ content: [{ type: "text", text }, ...parts], isError: false });
+      send({ id, result: answer(JSON.stringify({ id: run, answered: true })) });
+    };
+    // (2026-12-09) galaxia.notify: before it answered, its words in its answer (printed); after, a note to its agent
+    // (answered.ts's `notify`: NOTIFY) -- LIMITS.notes at most
+    let notes = 0;
+    const notify = async (id: unknown, given: Record<string, unknown>) => {
+      const raw = typeof given.text === "string" ? given.text : JSON.stringify(given.text ?? "");
+      const words = raw.slice(0, limits.note);
+      if (!live.answered) {
+        say.add(words.endsWith("\n") ? words : words + "\n");
+        return send({ id, result: answer(JSON.stringify({ told: "in its answer" })) });
+      }
+      const got = await this.answering.notify(run, live, words, notes, after);
+      if ("error" in got) return send({ id, error: got.error });
+      notes += 1;
+      send({ id, result: answer(JSON.stringify(got)) });
+    };
     job.io.on("error", () => {}); // (written to after its end: the program is gone)
     readline.createInterface({ input: job.io, crlfDelay: Infinity }).on("line", (line) => {
       if (stopped !== null) return; // (what it prints while it is torn down -- Linux's sandbox ends a moment after -- dropped)
@@ -518,9 +544,9 @@ export class Programs {
       try {
         said = JSON.parse(line) as typeof said;
       } catch {
-        return printed.add(line + "\n"); // (not the library's: what the program printed before it took the line)
+        return say.add(line + "\n"); // (not the library's: what the program printed before it took the line)
       }
-      if (typeof said.print === "string") return printed.add(said.print);
+      if (typeof said.print === "string") return say.add(said.print);
       if (said.show !== undefined) return shown.take(said.show);
       const id = said.id;
       const tool = typeof said.tool === "string" ? said.tool : "";
@@ -528,6 +554,8 @@ export class Programs {
         said.args && typeof said.args === "object" && !Array.isArray(said.args)
           ? (said.args as Record<string, unknown>)
           : {};
+      if (tool === ANSWER_NOW) return void answerNow(id);
+      if (tool === NOTIFY) return void notify(id, given);
       callsMade += 1;
       const n = callsMade;
       live.calls = callsMade;
@@ -573,22 +601,39 @@ export class Programs {
       .filter((l) => l !== MEMORY && l !== TIME)
       .join("\n")
       .trim();
-    if (stderr) printed.add(stderr + "\n");
+    if (stderr) say.add(stderr + "\n");
     const why: Stopped | null = late ? "time" : memory ? "memory" : stopped;
     let text = printed.text() || "(no output)";
-    if (why === "time") text += `\n(stopped: it ran past its ${timeout} s)`;
-    else if (why === "memory") text += `\n(stopped: it used more than ${sized(limits.memory)} of memory)`;
-    else if (why === "cancelled") text += "\n(stopped: its call was cancelled)";
-    else if (why === "killed") text += `\n(stopped: ${KILL})`;
-    else if (end.code === null) text += "\n(killed)";
-    else if (end.code !== 0) text += `\n(exit code ${end.code})`;
+    const line =
+      why === "time"
+        ? `stopped: it ran past its ${timeout} s`
+        : why === "memory"
+          ? `stopped: it used more than ${sized(limits.memory)} of memory`
+          : why === "cancelled"
+            ? "stopped: its call was cancelled"
+            : why === "killed"
+              ? `stopped: ${KILL}`
+              : end.code === null
+                ? "killed"
+                : end.code !== 0
+                  ? `exit code ${end.code}`
+                  : "";
+    if (line) text += `\n(${line})`;
     for (const said of await endCommands(run, commands, tools, call)) text += `\n(${said})`;
     const failed = why !== null || end.code !== 0;
+    live.end = {
+      line: line || "exit code 0",
+      why,
+      code: end.code,
+      seconds: seconds(Date.now() - began),
+      printed: printed.text(),
+    };
     if (recorder !== undefined) {
-      // the run, written before its answer goes back (module doc): its result is never read before it
+      // the run, written before its answer goes back (module doc): its result is never read before it -- an answered
+      // one's end with no code_sha256: its answer was paired with the exec_ended written as it answered
       recorder.record(EXEC_ENDED, {
         run,
-        code_sha256: crypto.createHash("sha256").update(code, "utf8").digest("hex"),
+        ...(live.answered ? { answered: "ended" } : { code_sha256: codeSha }),
         ok: !failed,
         exit: end.code,
         took: seconds(Date.now() - began),
@@ -599,13 +644,6 @@ export class Programs {
     }
     return { ...answer(text, failed), content: [{ type: "text", text }, ...shown.parts] };
   }
-}
-
-/** `text` kept to KEPT_OUTPUT characters, what was cut said. */
-function kept(text: string): string {
-  return text.length <= KEPT_OUTPUT
-    ? text
-    : `${text.slice(0, KEPT_OUTPUT)}\n... [${text.length - KEPT_OUTPUT} characters cut] ...`;
 }
 
 const seconds = (ms: number): number => Math.round(ms) / 1000;

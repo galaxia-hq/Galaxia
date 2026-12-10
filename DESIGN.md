@@ -12690,6 +12690,39 @@ network connection, the loopback's too; starting a process; the user's environme
   - `galaxia.actors.<call>(...)`: the agent calls (`actors_list` as `galaxia.actors.list()`);
   - `galaxia.say(text, type)`: the platform's `chat_say`;
   - `galaxia.call("<name>", {...})`: any of them by its MCP name.
+  - (2026-12-09) not `replace`, which `edit` with one pair does, nor `port`, not built: each still the executor's
+    (tools.ts's HIDDEN_MACHINE_TOOLS); the program's own `galaxia.answer_now()` and `galaxia.notify(text)` (section
+    "Answering early", below).
+- **Answering early (2026-12-09; Codex's code mode's `yield_control`, `notify` and `wait`):**
+  - `galaxia.answer_now()` answers the `galaxia_exec` call at once with what the program printed so far (and the
+    images it showed), as an ordinary tool result, and the program runs on -- to its time limit, as before -- as the
+    agent's background task: `task_started` {kind "program", task its run, label its description, platform,
+    platform_run}, listed in Chat. Its `exec_ended` is written then, with its code's sha256, so the history pairs the
+    answer with the run; its end writes another, `answered: "ended"`, with none, and `task_ended`. Esc on the call no
+    longer stops it; `galaxia_kill` does. LIMITS.answered (4) of an agent's run on at once: the fifth's `answer_now`
+    raises `galaxia.ToolError`: "galaxia.answer_now: 4 of your programs already run on after answering -- wait for
+    one to end, or stop one with galaxia_kill; galaxia_running lists them".
+  - `galaxia_output(id, after=, wait=)`, a platform tool beside `galaxia_running` and `galaxia_kill`: what a program
+    printed from `after`, waiting up to `wait` s (60) for more while it runs, 30,000 characters a read (on from
+    `next`), for 10 minutes after its end too; a command's id, its executor's `output`. Only the agent's own.
+  - Its end is told its agent as the executor's note of a command's end is: the galaxia app's message
+    `program_ended` (apps/galaxia/app.toml's [[messages]] and [asked]: "(From galaxia_exec: a program) ..."), through
+    `note` (exec.ts's `programRecords`: NoteFollows' `woken`) -- its turn running, a context_stream its next model
+    call carries; its turn over, the message that starts its next turn, the galaxia app's, never the user's. Its text:
+    how it ended, after how long, and what it printed since it answered. Not told: one its agent stopped itself
+    (`galaxia_kill`), and any to an agent closed (AgentAPI's `agent_now`: recorded, told no one).
+  - `galaxia.notify(text)`: before the program answered, a line of its answer; after, the galaxia app's
+    `program_said` note, which wakes its agent where its turn is over (the user's, 2026-12-09) -- at most once every
+    LIMITS.wakeEvery (60 s) a program: notes within it are held and told together as one when it has passed, and any
+    still held at the program's end go with its end's (the coordinator's batching: a program that notifies twenty times
+    starts a turn a minute at most). Its turn running, the next model call carries it. 20 a program, 2,000 characters
+    each.
+  - **A restart:** the program's pipe to the platform goes with it, so its calls fail and its watcher ends it at its
+    time. So the platform keeps the programs that answered and run on in a file (`<home>/run/programs.json`: each its
+    run, the platform that started it -- its home's folder now, the home split's instance later -- and that
+    platform's run), and as it starts (running.ts's `sweepAnswered`, tried again while the agent service comes up), ends
+    those a previous run of itself started: `exec_ended` {stopped: "restarted"}, `task_ended`, and a `program_ended`
+    note "cut off: the platform restarted". Another platform's, and its own run's, are never touched.
 - **Results** as agapps gives them: text; JSON parsed; an image a `galaxia.Image` (its bytes; `.save(path)` writes it
   to the agent's machine through `galaxia.machine.write`, since the program's folder goes at its end). A refused or
   failed call raises `galaxia.ToolError`.

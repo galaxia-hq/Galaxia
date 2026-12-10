@@ -27,6 +27,27 @@ command = ["python", "-m", "agent_tools.backend"]
 [capabilities]
 coordinate = true      # (each call for the agent whose tool call it answers: apps, access, the list, a tool as its own)
 
+# (2026-12-09) A galaxia_exec program that answered early (galaxia.answer_now) and ran on, now ended: the platform's note
+# to its agent (agents/answered.ts's `programEnded`), as the executor's of a command's end -- the message that starts its
+# next turn where its turn is over (note_follow.ts), else a note its next call carries. Chat draws it as a notice.
+[[messages]]
+kind = "program_ended"
+shape = "notice"
+line = "{how}: {description} · {result}"
+
+# A program that answered early, still running, telling its agent something (galaxia.notify): a note that wakes it,
+# at most once a minute a program -- those within it held and told together (agents/exec.ts's NOTIFY).
+[[messages]]
+kind = "program_said"
+shape = "notice"
+line = "{description}: {text}"
+
+# As the list shows that message: from galaxia_exec ("a program"), its words after who it is from -- not the user's.
+[asked]
+when = "(From galaxia_exec: "
+pattern = '^(?=\(From galaxia_exec: [^)]*\)\s*([\s\S]*)$)\(From galaxia_exec: ([^)]*)\)'
+otherwise = "A program's end"
+
 [[tools]]
 name = "apps_list"
 description = "Every app installed in this platform: what each is, who may use its instances (the agents in its task, or every agent of the group), whether it can start with an agent of its own, and its tools' names."

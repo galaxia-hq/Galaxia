@@ -7,6 +7,10 @@
                                           printed for you, with its exit code where it failed
     galaxia.actors.<call>(**args)         the other agents: list, send, new, wait, ...
     galaxia.say(text, type)               chat_say: a message to the user, shown in Chat when the program ends
+    galaxia.answer_now()                  your call answered now with what it printed so far; the program runs on as
+                                          your background task, its end told you (galaxia_output reads it meanwhile)
+    galaxia.notify(text)                  once it answered: `text` told you while it runs on, waking you (once a
+                                          minute at most; before it answered: a line of its answer)
     galaxia.show(image)                   an image (a path on your machine, its bytes, a galaxia.Image) shown to you:
                                           it comes back with what the program printed
     galaxia.call("<name>", {...})         any of them by its MCP name
@@ -52,7 +56,7 @@ import traceback
 import types
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-__all__ = ["ToolError", "NotHere", "Image", "app", "machine", "actors", "say", "show", "call", "tools"]
+__all__ = ["ToolError", "NotHere", "Image", "app", "machine", "actors", "say", "show", "call", "tools", "answer_now", "notify"]
 
 #: Where the platform's answers come (stdin), and where the run's messages go: its stdout as it started (the run's
 #: `_main` puts the program's own fds 1 and 2 on a pipe of its own).
@@ -292,6 +296,32 @@ _signed = inspect.signature(sh)                             # (help() says it as
 setattr(sh, "__signature__", _signed.replace(
     parameters=[q.replace(annotation=inspect.Parameter.empty) for q in _signed.parameters.values()],
     return_annotation=inspect.Signature.empty))
+
+
+#: (2026-12-09) The platform's own word for answer_now (exec.ts's ANSWER_NOW): taken there, never routed to a tool.
+ANSWER_NOW = "galaxia_answer_now"
+
+
+def answer_now() -> Any:
+    """Answer your galaxia_exec call now, with what the program printed so far (and the images it showed): the program
+    runs on -- to its time limit, as before -- as your background task, and you are told when it ends, with what it
+    printed after. Meanwhile galaxia_output(id) reads what it prints, galaxia_kill(id) stops it. -> {id, answered}.
+    Once: asked again, nothing more. Refused (galaxia.ToolError) where too many of your programs already run on so
+    (the platform's LIMITS.answered); anything shown after it is not shown."""
+    return call(ANSWER_NOW, {})
+
+
+#: (2026-12-09) The platform's own word for notify (exec.ts's NOTIFY).
+NOTIFY = "galaxia_notify"
+
+
+def notify(text: Any) -> Any:
+    """Tell yourself `text` while the program runs on: once it answered (answer_now), a note in your conversation --
+    the message that starts your next turn where yours is over, at most once a minute (notes within a minute are held
+    and come together: {told: "held", within: seconds}); your turn going on, its next model call carries it. Before it
+    answered, a line of its answer. -> {told}. The platform holds how many and how long (a galaxia.ToolError past
+    them)."""
+    return call(NOTIFY, {"text": text if isinstance(text, str) else str(text)})
 
 
 def say(text: str, type: str = "progress_update") -> Any:

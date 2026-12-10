@@ -4,7 +4,9 @@
 // found among its executor's `running` by its call's id (exec.ts's CALL_ID, `<run>:<n>`) and stopped with its `stop`,
 // both called as the program's agent -- else why not said in its answer.
 import type { ToolResult } from "../interfaces/apps.ts";
-import type { Caller, ProgramTool } from "./exec.ts";
+import type { Caller, ProgramTool, Programs } from "./exec.ts";
+import { DESCRIBED, OUTPUT, RUNNING } from "./exec_names.ts";
+import type { AfterAnswer } from "./answered.ts";
 
 /** A program running now, as galaxia_running lists it (`Programs.running`): its run's id (galaxia_kill's), its
  * description (galaxia_exec's, the user's), how long it has run and may (seconds), the calls it made, its latest
@@ -17,6 +19,8 @@ export interface RunningProgram {
   calls: number;
   last: string | null;
   waiting: boolean;
+  /** (2026-12-09) it answered (galaxia.answer_now) and runs on, its agent's background task */
+  answered?: boolean;
 }
 
 /** How long a program's end waits for a command of its, in flight, to show among its executor's `running` (each of
@@ -91,3 +95,97 @@ export async function endCommands(
   }
   return said;
 }
+
+/** (2026-12-09) The executor's tools a program is not given (tools.ts's `machineTools`): stop_agent, the platform's;
+ * replace, which edit with one pair does (one way to change a file's text); port, not built yet. Each still the
+ * executor's. */
+export const HIDDEN_MACHINE_TOOLS: readonly string[] = ["stop_agent", "replace", "port"];
+/** The restart's sweep (`sweepAnswered`): how many tries, and how far apart (ms). */
+const SWEEP_TRIES = 60;
+const SWEEP_WAIT = 2000;
+
+/** What `tellAnswered` and `sweepAnswered` use of tools.ts's parts (AgentToolsParts). */
+interface Telling {
+  ask(op: string, args: Record<string, unknown>): Promise<unknown>;
+  note?(group: string, channel: string, text: string, said: Record<string, unknown>, wake?: boolean): Promise<void>;
+  record?(group: string, channel: string, kind: string, payload: Record<string, unknown>): void;
+  flushRecords?(): Promise<void>;
+}
+
+/** An answered program's end, or its notes, told its agent (exec.ts's module doc): the galaxia app's note in its
+ * channel (`note`; `wake` false: one its next model call carries) -- never to an agent closed (AgentAPI's agent_now
+ * "closed"), whose end is recorded and told no one -> whether it was told. Throws where the agent service cannot say
+ * (the sweep tries again). */
+export async function tellAnswered(
+  p: Telling,
+  group: string,
+  channel: string,
+  text: string,
+  said: Record<string, unknown>,
+  wake = true,
+): Promise<boolean> {
+  const now = (await p.ask("agent_now", { agent: channel, group })) as Record<string, unknown> | null;
+  if (String(now?.code ?? "") === "closed") return false;
+  await p.note?.(group, channel, text, said, wake);
+  return true;
+}
+
+/** The answered programs a previous run of this platform left running on, ended and told (answered.ts's `sweep`) --
+ * tried again, SWEEP_WAIT ms apart, while the agent service is not up yet (a `tell` that throws). */
+export async function sweepAnswered(
+  programs: Programs,
+  p: Telling,
+  tell: (group: string, channel: string, text: string, said: Record<string, unknown>) => Promise<boolean>,
+  tries = SWEEP_TRIES,
+): Promise<void> {
+  const { record, flushRecords } = p;
+  if (record === undefined) return;
+  for (let i = 0; i < tries; i++) {
+    try {
+      await programs.sweep(record, tell);
+      await flushRecords?.();
+      return;
+    } catch {
+      await sleep(SWEEP_WAIT);
+    }
+  }
+}
+
+/** galaxia_output for an agent (`agent`, its actor's id): what its program `args.id` printed from `args.after`
+ * (answered.ts's `output`), waiting up to `args.wait` s -- else its command's output, its executor's `output`
+ * (`reading`'s tool, called as it: `call`) -> the answer's JSON; none of its: refused, saying what galaxia_running
+ * lists. */
+export async function outputOf(
+  programs: Programs,
+  agent: string,
+  args: Record<string, unknown>,
+  reading: () => Promise<ProgramTool | undefined>,
+  call: (name: string, args: Record<string, unknown>) => Promise<ToolResult>,
+): Promise<ToolResult> {
+  const id = typeof args.id === "string" ? args.id.trim() : "";
+  if (!id) return answer(`${OUTPUT}: \`id\`, a program's or a command's, as ${RUNNING} lists it`, true);
+  const after = typeof args.after === "number" ? args.after : 0;
+  const wait = typeof args.wait === "number" ? args.wait : 0;
+  const got = await programs.output(agent, id, after, wait);
+  if (got !== null) return answer(JSON.stringify(got));
+  const reader = await reading();
+  if (reader === undefined)
+    return answer(`${OUTPUT}: ${id}: no program of yours, and no executor reads commands`, true);
+  return await call(reader.name, { id, after, wait });
+}
+
+/** The most of a call's label `running` shows (characters). */
+const LAST_CHARS = 120;
+/** A call as `running` shows it: its tool, and what it was for -- its description, else its command or path. */
+export function lastCall(tool: string, given: Record<string, unknown>): string {
+  const said = [given[DESCRIBED], given.command, given.path, given.page].find((t) => typeof t === "string" && t.trim());
+  const line = typeof said === "string" ? said.split(/\s+/).filter(Boolean).join(" ") : "";
+  return (line ? `${tool}: ${line}` : tool).slice(0, LAST_CHARS);
+}
+
+/** Where an answered program's agent is, and its notes told it (exec.ts's `run`'s `after`): `tellAnswered`. */
+export const afterAnswer = (p: Telling, group: string, channel: string): AfterAnswer => ({
+  group,
+  channel,
+  told: (text, said, wake) => tellAnswered(p, group, channel, text, said, wake),
+});

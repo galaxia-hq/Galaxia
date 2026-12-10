@@ -1055,10 +1055,27 @@
        },
        "asked": {
         "when": "<time>",
-        "pattern": "",
-        "otherwise": ""
+        "pattern": "^(?=\\(From galaxia_exec: [^)]*\\)\\s*([\\s\\S]*)$)\\(From galaxia_exec: ([^)]*)\\)",
+        "otherwise": "A program's end"
        },
-       "messages": [],
+       "messages": [
+        {
+         "kind": "program_ended",
+         "shape": "notice",
+         "line": "{how}: {description} · {result}",
+         "open": "",
+         "by_user": false,
+         "wakes": false
+        },
+        {
+         "kind": "program_said",
+         "shape": "notice",
+         "line": "{description}: {text}",
+         "open": "",
+         "by_user": false,
+         "wakes": false
+        }
+       ],
        "mark": false,
        "backend": {
         "python": null,
@@ -3551,10 +3568,27 @@
        },
        "asked": {
         "when": "<time>",
-        "pattern": "",
-        "otherwise": ""
+        "pattern": "^(?=\\(From galaxia_exec: [^)]*\\)\\s*([\\s\\S]*)$)\\(From galaxia_exec: ([^)]*)\\)",
+        "otherwise": "A program's end"
        },
-       "messages": [],
+       "messages": [
+        {
+         "kind": "program_ended",
+         "shape": "notice",
+         "line": "{how}: {description} · {result}",
+         "open": "",
+         "by_user": false,
+         "wakes": false
+        },
+        {
+         "kind": "program_said",
+         "shape": "notice",
+         "line": "{description}: {text}",
+         "open": "",
+         "by_user": false,
+         "wakes": false
+        }
+       ],
        "mark": false,
        "backend": {
         "python": null,

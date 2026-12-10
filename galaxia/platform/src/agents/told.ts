@@ -1,7 +1,8 @@
 // What an agent is told of the apps (moved from the tool gateway's tools.ts, DESIGN.md "Step 15b", step 4): the
 // apps' MCP server's instructions (Claude Code adds them to its system prompt), `galaxia apps`'s words for a harness
 // given no MCP server, and the platform's own tools (AG_TOOLS: galaxia_exec, a program that calls the agent's tools:
-// exec.ts; galaxia_running and galaxia_kill, the agent's own programs and commands still running, and one stopped). The tools for the apps themselves -- apps_list, apps_help, apps_mine, apps_call, platform_ls -- are the
+// exec.ts; galaxia_running, galaxia_output and galaxia_kill, the agent's own programs and commands still running, what
+// one printed, and one stopped). The tools for the apps themselves -- apps_list, apps_help, apps_mine, apps_call, platform_ls -- are the
 // galaxia app's (apps/galaxia, step 37.2), which asks the platform what they show (for_apps.ts). How Chat shows an agent's replies, and chat_say for a message to the user before a
 // turn's last one, are Chat's own (apps/chat/app.toml: its instructions, and its tool with no response, 1.13). Each a function of the apps an agent may be told of (apps/'
 // forAgents); agents/tools.ts gives them to agents. And what an agent is told of a call of the agent layer's cut short
@@ -9,7 +10,7 @@
 // (agent_api.json's `for_agents`).
 import { ALL, told, type Manifest } from "@galaxia/protocol";
 import type { ListedTool } from "../interfaces/agents.ts";
-import { EXEC, KILL, RUNNING } from "./exec.ts";
+import { EXEC, KILL, OUTPUT, RUNNING } from "./exec.ts";
 
 export const TASK = "task";
 export const GROUP = "group";
@@ -17,9 +18,8 @@ export const GROUP = "group";
  * name): each tool's first arguments in the order its function takes them (required, then optional, each in
  * apps/executor/app.toml's order: exec.test.ts checks), an optional one after "=". */
 export const MACHINE_CALLS =
-  "run(command, cwd=, env=, timeout=, background=) -> {output, code}, read(path, offset=, length=) -> {content, " +
-  "sha256, ...}, write(path, content, encoding=, if_sha256=), replace(path, old, new, all=, if_sha256=), " +
-  "edit(path, edits) -> {replaced}, " +
+  "run(command, cwd=, env=, timeout=, background=) -> {output, code}, read(path, offset=, length=, line=, count=) -> " +
+  "{content, sha256, ...}, write(path, content, encoding=, if_sha256=), edit(path, edits) -> {replaced}, " +
   "list(path=) -> {entries}, grep(pattern, path=, glob=, ignore_case=, files=) -> {matches: [{path, line, text}]}, " +
   "glob(pattern, path=) -> {files}";
 
@@ -101,9 +101,13 @@ export const AG_TOOLS: readonly ListedTool[] = [
       'galaxia.actors.<call>(...) one of your actors_<call> tools, galaxia.call("<tool name>", {...}) any tool by ' +
       "its name, and " +
       `galaxia.machine.<tool>(...) acts on your machine through your executor: ${MACHINE_CALLS}. ` +
-      "edit makes several replacements in a file in one call: its edits [(old, new), ...] in order, each old where " +
-      "it is once (or {old, new, all}), all of them or none. galaxia.machine.sh(command, description=) runs a " +
-      "command and prints what it printed, with its exit code where it failed, for you to read. " +
+      "read with line= and count= gives those lines numbered (N<tab>text) and the file's total. edit makes several " +
+      "replacements in a file in one call: its edits [(old, new), ...] in order, each old where it is once (or {old, " +
+      "new, all}), all of them or none; where old is not there as written, a loose match leaving aside line endings, " +
+      "spaces at a line's end and typographic quotes or dashes (never indentation) takes it, and says so. grep takes " +
+      "type= (py, ts, md, ...), context= (or before=, after=), count=, multiline=, hidden= and skip=. run takes " +
+      "tty=True for a program that wants a terminal (input types its keys). galaxia.machine.sh(command, " +
+      "description=) runs a command and prints what it printed, with its exit code where it failed, for you to read. " +
       "galaxia.tools() lists every tool's name, help(galaxia.app(\"<app>\")) an app's, and help() of one what it " +
       "takes. Each call is checked as your own; a refused or failed one raises galaxia.ToolError. A result is the " +
       "tool's text, parsed where it is JSON. To keep something for a later run, write it to your machine with " +
@@ -115,7 +119,12 @@ export const AG_TOOLS: readonly ListedTool[] = [
       "for it; galaxia.machine.output(id) reads what it printed. Don't wait inside a program either (a loop that " +
       "sleeps and checks): start what you wait for with background=True, waited_on=True instead. A program runs " +
       "until it ends or its timeout passes, even where your harness stops waiting for it (Claude Code moves a call " +
-      `past 120 s to the background): ${RUNNING} lists your programs and commands still running, ${KILL} stops one. ` +
+      `past 120 s to the background): ${RUNNING} lists your programs and commands still running, ${OUTPUT} reads ` +
+      `what one printed, ${KILL} stops one. galaxia.answer_now() answers this call at once with what the program ` +
+      "printed so far, and the program runs on as your background task: you are told when it ends, with what it " +
+      "printed after -- for a long program whose first results you can use now; then galaxia.notify(text) tells you " +
+      "something while it runs on, waking you if your turn is over (once a minute at most: notes within a minute " +
+      "come together). " +
       "galaxia.show(path) shows you an image (PNG, JPEG, GIF, WebP) on your machine: it " +
       "comes back with what the program printed. galaxia.say(text, type) is chat_say: the user sees its message in " +
       "Chat when the program ends, beside the program's calls -- don't repeat it yourself.",
@@ -127,7 +136,24 @@ export const AG_TOOLS: readonly ListedTool[] = [
       `Your programs (${EXEC}) and the commands you started on your machine (through your executor) that are still ` +
       "running, as JSON: each program's id, description, seconds it has run, its timeout, the calls it made, its " +
       "latest and whether it is waiting on one now; each command's id, command line, folder, seconds it has run, " +
-      `whether it runs in the background, and the call that started it. Only yours. ${KILL} stops one by its id.`,
+      `whether it runs in the background, and the call that started it. Only yours. ${OUTPUT} reads what one ` +
+      `printed, ${KILL} stops one by its id.`,
+  },
+  {
+    name: OUTPUT,
+    inputSchema: {
+      type: "object",
+      required: ["id"],
+      properties: {
+        id: { type: "string", description: `A program's or a command's id, as ${RUNNING} lists it.` },
+        after: { type: "number", description: "Where to read from: 0, or the `next` it answered before." },
+        wait: { type: "number", description: "Seconds to wait for something new while it runs, 60 at most." },
+      },
+    },
+    description:
+      `What one of your programs or commands printed, from \`after\` on, 30,000 characters at most: {output, next, ` +
+      "running} -- read on from `next`. A program's " +
+      "for a while after it ended too. Only yours. You are told when one you left running ends, so don't poll.",
   },
   {
     name: KILL,
