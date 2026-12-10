@@ -162,6 +162,26 @@ class PlanTest(unittest.TestCase):
         self.assertFalse(p["can"])
         self.assertIn("data.json can't be read", p["why_not"])
 
+    def test_the_servers_machines_service_restarts_on_it_where_it_lists_an_instance(self):
+        """(step 45, R1) A change to the link (core.link, which the machines service runs): on an instance whose server
+        lists a Galaxia instance on another machine, its server's machines service restarts too -- on the server, before
+        the instance's own; a whole home, or a server listing none, its own alone."""
+        from galaxia.core.machines import store
+        self.r.write("galaxia/core/link/attach.py", "# 2\n")
+        self.r.commit("the link's far end")
+        self.assertEqual([r["name"] for r in self.plan()["restarts"]], ["machines", "web"])
+        folder = os.path.join(os.path.dirname(self.home), "home-server")
+        homes.mark_server(folder)
+        homes.point_data(self.home, folder)
+        self.assertEqual([r["name"] for r in self.plan()["restarts"]], ["machines", "web"])
+        store.add(folder, "vm", ["ssh", "vm", "python3"], "~/.galaxia-vm", instance=True)
+        p = self.plan()
+        self.assertTrue(p["can"], p["why_not"])
+        self.assertEqual([(r["name"], r.get("server")) for r in p["restarts"]],
+                         [("server-machines", folder), ("machines", None), ("web", None)])
+        self.assertIn(f"the server's machines service (the server's, at {folder}):", update.said(p))
+        self.assertEqual(update.instance_restarts(p), ["machines", "web"])       # (I6: another instance, less it)
+
     def test_the_platform_restarts_before_the_hook_servers(self):
         self.r.write("galaxia/agents/execution/model_calls/relay.py", "# 2\n")
         self.r.commit("the relay")

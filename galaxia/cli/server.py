@@ -14,7 +14,9 @@ default), and `join` makes it whole again -- while what runs there goes on (spli
                             folder is not marked as a server's
     start(folder)           its supervisor started unless it runs, then its services, each unless it runs
                             (core/services' `start_all`) -> their Ensured; ServerError: no server's folder, or its
-                            supervisor did not start
+                            supervisor did not start. (Step 45, R1) Its machines service among them while its
+                            machines.json lists a Galaxia instance on another machine; one running when it lists none
+                            any more is stopped
     ensure(folder)          `start`, said: whether every service of it answers -- what `galaxia start` and `galaxia
                             restart` on an instance call first (supervised.py's `log_service`)
     stop(folder)            its supervisor ended, and its services with it -> whether it ended within STOP_WAIT (True
@@ -49,7 +51,7 @@ from galaxia.core import home as homes
 
 STOP_WAIT = 60.0            # how long its supervisor's end is waited for (`stop`)
 #: the words `lines` says a service by, by its kind (as `galaxia status` says them: platform.py)
-WORDS = {"log_service": "log service"}
+WORDS = {"log_service": "log service", "machines": "machines"}
 
 
 class ServerError(Exception):
@@ -107,9 +109,17 @@ def start(folder: str) -> List[Any]:
     """The server running (module doc): its supervisor, unless it runs, then its services in the order of their needs,
     each unless it runs, from the folder -> each one's Ensured (core/services')."""
     from galaxia.core import services
+    from galaxia.core.machines import service as machines
     from . import supervised
     with connected(folder) as (client, env):
-        return services.start_all(supervised.declared(folder), folder, client, env, folder)
+        listed = supervised.declared(folder)
+        got = services.start_all(listed, folder, client, env, folder)
+        if machines.SERVER_NAME not in {s.name for s in listed} \
+                and any(p["name"] == machines.SERVER_NAME and p["state"] != "exited" for p in client.list()):
+            services.stop(machines.server_declared(), client)       # (step 45: no instance listed now)
+            say(f"the server at {folder}: stopped its machines service -- it lists no Galaxia instance on another "
+                "machine now")
+        return got
 
 
 def ensure(folder: str) -> bool:

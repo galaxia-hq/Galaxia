@@ -23,9 +23,14 @@ alone.
     set_folders(home, name, folders) those said (none: FOLDERS again) -> them; KeyError: not listed
     window(entry)               (1.8, step 34c) whether a client runs a window onto this home's page: `window` as
                                 listed (False: it joined with --no-window, and an agent can't run there); absent, yes
+    instance(entry)             (1.9, step 45) whether it is a Galaxia instance of this server's (`instance`, listed
+                                only in a server's folder): its link carries the server's database, log and router to
+                                it, and nothing else -- never a client, never lent, no run placed there
+    instances(home)             (1.9) the instances listed: [] where there is no machines.json (nothing made, no lock)
 
 Fields a reader before 1.7 doesn't know (`used`, `folders`, "local") it passes over: it reads each machine as before;
-so, 1.8's `window`.
+so, 1.8's `window`, and 1.9's `instance` -- a reader of before would take an instance for a machine of its own, but
+only a server's folder lists one, and before step 45 no machines service ran there.
 """
 
 import fcntl
@@ -48,7 +53,7 @@ Entry = Dict[str, Any]
 
 
 def check(name: Any, reach: Any, there: Any = DEFAULT_HOME, client: bool = False, used: Any = None,
-          folders: Any = None, window: Any = None) -> Entry:
+          folders: Any = None, window: Any = None, instance: bool = False) -> Entry:
     if not isinstance(name, str) or not NAME.match(name) or name == LOCAL:
         raise ValueError(f"a machine's name: letters, digits, '.', '_' and '-', not '{LOCAL}' (not {name!r})")
     if not isinstance(reach, (list, tuple)) or not reach or not all(isinstance(a, str) and a for a in reach) \
@@ -58,6 +63,10 @@ def check(name: Any, reach: Any, there: Any = DEFAULT_HOME, client: bool = False
     if not isinstance(there, str) or not there.strip():
         raise ValueError(f"a machine's home: its Galaxia folder there, not {there!r}")
     entry: Entry = {"name": name, "reach": [str(a) for a in reach], "home": there}
+    if instance:                                         # (1.9: the server's link to it alone; nothing else said)
+        if client:
+            raise ValueError(f"{name}: a Galaxia instance of this server is no client of it")
+        return {**entry, "instance": True}
     if client:
         entry["client"] = True
     if isinstance(used, bool):
@@ -118,7 +127,7 @@ def _read(home: str) -> List[Entry]:
             try:
                 out.append(check(entry.get("name"), entry.get("reach"), entry.get("home", DEFAULT_HOME),
                                  entry.get("client") is True, entry.get("used"), entry.get("folders"),
-                                 entry.get("window")))
+                                 entry.get("window"), entry.get("instance") is True))
             except ValueError:
                 continue                                 # (one not right is passed over, the rest kept)
     return out
@@ -144,10 +153,11 @@ def load(home: str) -> List[Entry]:
 
 
 def add(home: str, name: str, reach: Sequence[str], there: str = DEFAULT_HOME, client: bool = False,
-        used: Any = None, folders: Any = None, window: Any = None) -> Entry:
+        used: Any = None, folders: Any = None, window: Any = None, instance: bool = False) -> Entry:
     """Machine `name` listed (`used`: whether this home uses it as a client -- None: not said, as before 1.7, so yes;
-    (1.8) `window` False: a client that joined with no window onto this home's page)."""
-    entry = check(name, list(reach), there, client, used, folders, window)
+    (1.8) `window` False: a client that joined with no window onto this home's page; (1.9) `instance`: a Galaxia
+    instance of this server's, `there` its home)."""
+    entry = check(name, list(reach), there, client, used, folders, window, instance)
     with _locked(home):
         entries = _read(home)
         if any(e["name"] == name for e in entries):
@@ -170,6 +180,22 @@ def window(entry: Entry) -> bool:
     return entry.get("window") is not False
 
 
+def instance(entry: Entry) -> bool:
+    """(1.9, step 45) Whether it is a Galaxia instance of this server's (module doc)."""
+    return entry.get("instance") is True
+
+
+def instances(home: str) -> List[Entry]:
+    """(1.9) The Galaxia instances `home` lists -- a server's folder's, whose machines service then runs (galaxia/cli/
+    supervised.py's `declared`); [] where it lists none, or has no machines.json (nothing made then: no lock file)."""
+    if not os.path.exists(homes.machines_file(home)):
+        return []
+    try:
+        return [e for e in load(home) if instance(e)]
+    except ValueError:
+        return []
+
+
 def client(entry: Entry) -> bool:
     """(1.6, step 32.3d1) Whether it is a client of this home -- one that joined it (`galaxia client connect`), listed
     so as it joined -- where an agent's run can be placed: a machine lent (27.3) is dialed too, but no client."""
@@ -189,6 +215,8 @@ def remove(home: str, name: str) -> bool:
 def used(entry: Entry) -> bool:
     """(1.7) Whether this home uses it as a client of its own (module doc): `used` as listed; absent, or one that joined
     or was lent, yes."""
+    if instance(entry):                                  # (1.9: an instance is never used as a client)
+        return False
     if entry.get("client") is True or dialed(entry):
         return True
     return entry.get("used") is not False
@@ -201,7 +229,8 @@ def _change(home: str, name: str, **fields: Any) -> Entry:
             if e["name"] == name:
                 changed = {**e, **fields}
                 entries[i] = check(changed["name"], changed["reach"], changed["home"], changed.get("client") is True,
-                                   changed.get("used"), changed.get("folders"))
+                                   changed.get("used"), changed.get("folders"),
+                                   instance=changed.get("instance") is True)
                 _write(home, entries)
                 return entries[i]
     raise KeyError(name)

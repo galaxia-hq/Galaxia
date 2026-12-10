@@ -13,7 +13,8 @@ and (1.2, step 27) a Galaxia home started on a machine listed, as a job too (ser
 each kept in <home>/servers.json; and (1.3, step 27.3) this machine lent to such a home, and taken back: lend, unlend;
 and (1.4, "Step 25", 1, "Trouble") a machine's link tried again at once: retry; and (1.5, step 32.1) a home running on
 a machine joined, for this machine to be its client: join -- and each machine said to be a client that dialed in
-(`dialed`: reached the way back) or one this home reaches itself.
+(`dialed`: reached the way back) or one this home reaches itself; and (1.9, step 45) a Galaxia instance of a server's
+folder on another machine listed (`add`'s `instance`, A GALAXIA INSTANCE ON A MACHINE below).
 
 THE WAY BACK (27.3). A channel a machine's far end opens (its run/back.sock: galaxia/core/link/back.py) is a command
 the home on that machine runs here -- answered (Machine's `back`) only while this machine is lent to it (servers.py's
@@ -39,6 +40,19 @@ would hold the server's graceful stop -- each request read answered first -- for
 supervisor kill it (an update's restart waited 10 s on it each time); a link still starting has its reach ended first,
 so that the start's wait on its pipe ends with it (Machine's `close`).
 
+A GALAXIA INSTANCE ON A MACHINE (1.9; DESIGN.md, step 45, R1). A server's folder lists the instances of it that run on
+other machines in its own machines.json (`add` with `instance`, refused in any other folder: store.py's `instance`); it
+then runs this service too, by its own supervisor, as `server-machines` (`server_declared`: the same code, named
+apart from an instance's own `machines`, so restarts, updates and status never take one for the other). Such a
+machine's link is made the same way -- its reach, the loader, the bundle -- but its far end is told it is an instance
+(bundle.start's `instance`): no supervisor started there, no socket of it on this side, no way back; it listens in the
+instance's data folder there on the server's database, log and router sockets (galaxia/core/link/attach.py), and each
+connection to one is a channel it opens back, {"server": "db" | "log" | "router"}, which `back` connects here to this
+folder's own socket of that name (core/home.py's db_socket, log_socket, router_socket) -- for a machine listed as an
+instance alone, and for those three alone; anything else refused in plain words. Its link up and down is said in
+machines.log as any other's. An instance is never a client: not used, not lent, no home served there, not looked
+through for Galaxias.
+
 WHO MAY DO WHAT THERE. A connection to a machine's socket says hello as it would to the home's supervisor, with its
 token; the near end asks the home's supervisor whose that is (`whois`) and says hello to the machine's supervisor as its
 owner acting as that client (`hello {as, connect}`) -- with the owner's token there, which its far end read -- so a
@@ -61,6 +75,7 @@ from typing import Any, Dict, Iterator, List, Optional, Sequence
 from galaxia.core import home as homes
 from galaxia.core.clients import supervisor as sv
 from galaxia.core.link import back as way_back
+from galaxia.core.link import channels
 from galaxia.core.link import link as near
 from galaxia.core.services import Service as Declared
 from galaxia.core.services import process
@@ -74,6 +89,7 @@ from .runner import Runner
 from .servers import Servers
 
 NAME = "machines"                   # its name in the supervisor
+SERVER_NAME = "server-machines"     # (1.9, step 45) its name in a server's folder's supervisor (`server_declared`)
 SOCKET = homes.MACHINES_SOCKET      # in the home's run/
 LOG = "machines.log"                # in the home's logs/
 INTERFACE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "machines.json")
@@ -83,6 +99,10 @@ START_WAIT = 10.0                   # how long `ensure` waits for it to answer
 STOP_WAIT = 10.0
 HELLO_WAIT = 10.0                   # how long a connection to a machine's socket has to say hello
 END_WAIT = 3.0                      # a reach told to end (its stdin closed, then SIGTERM): how long before SIGKILL
+#: (1.9, step 45) what an instance's link carries back to this server (module doc): each of the server's sockets by its
+#: name over the link, where it is here, and what it is, in words
+SERVER_SOCKETS = {"db": (homes.db_socket, "database service"), "log": (homes.log_socket, "log service"),
+                  "router": (homes.router_socket, "router")}
 
 
 def say(text: str) -> None:
@@ -108,6 +128,7 @@ class Machine:
 
     def __init__(self, owner: "Machines", entry: store.Entry):
         self.owner, self.entry, self.name = owner, entry, entry["name"]
+        self.instance = store.instance(entry)        # (1.9) a Galaxia instance of this server's: no supervisor there
         self.stopped = threading.Event()
         self.lock = threading.Lock()
         self.link: Optional[near.Link] = None
@@ -121,11 +142,14 @@ class Machine:
                                       "python": None, "there": None, "machine": None,
                                       "said": None, "hint": None, "next": None}
         home = owner.home
-        folder = homes.machine_run(home, self.name)
-        os.makedirs(folder, mode=0o700, exist_ok=True)
-        os.chmod(folder, 0o700)
-        self.socket = homes.machine_socket(home, self.name)
-        self.listener = near.Listener(self.socket, self.admit, name=f"machine-{self.name}")
+        self.socket = ""
+        self.listener: Optional[near.Listener] = None
+        if not self.instance:                           # (an instance's: none -- no supervisor there is reached)
+            folder = homes.machine_run(home, self.name)
+            os.makedirs(folder, mode=0o700, exist_ok=True)
+            os.chmod(folder, 0o700)
+            self.socket = homes.machine_socket(home, self.name)
+            self.listener = near.Listener(self.socket, self.admit, name=f"machine-{self.name}")
         self.thread = threading.Thread(target=self.keep, name=f"machine-{self.name}", daemon=True)
         self.thread.start()
 
@@ -137,7 +161,7 @@ class Machine:
             self.state.update(changed)
             now = dict(self.state)
         self.owner.changed(now)
-        if came:                                        # (1.7) its folder there marked as this home's, as it is now
+        if came and not self.instance:                  # (1.7) its folder there marked as this home's, as it is now
             self.owner.mark_soon(self.name)
 
     def current(self) -> Dict[str, Any]:
@@ -168,7 +192,9 @@ class Machine:
                 self._set(state="unreachable", since=time.time(), **told)
             else:
                 self._set(**told)
-            say(f"{self.name}: unreachable ({why}); tried again in {delay:g} s")
+            say(f"{self.name}: the link to the Galaxia instance there is down ({why}): the server's sockets there "
+                f"gone with it; tried again in {delay:g} s" if self.instance else
+                f"{self.name}: unreachable ({why}); tried again in {delay:g} s")
             if self.wake.wait(delay):
                 if self.stopped.is_set():
                     break
@@ -218,7 +244,8 @@ class Machine:
         assert proc.stdin is not None and proc.stdout is not None
         try:
             hello, leftover, done = bundle.start(proc.stdin.fileno(), proc.stdout.fileno(), self.entry["home"],
-                                                 self.owner.owner_token())
+                                                 None if self.instance else self.owner.owner_token(),
+                                                 instance=self.instance)
         except bundle.Failed as exc:
             self._end(proc)
             code = proc.poll()
@@ -226,15 +253,21 @@ class Machine:
         link = near.Link(proc.stdout.fileno(), proc.stdin.fileno(), leftover, name=f"machine-{self.name}",
                          opener=self.back)
         with self.lock:
-            self.link, self.token = link, str(hello["token"])
+            self.link, self.token = link, (None if self.instance else str(hello["token"]))
         link.start()
         self._set(state="reachable", since=time.time(), why=None, pid=hello.get("pid"),
                   started=bool(hello.get("started")), version=done["version"], sent=done["sent"],
                   python=done["python"], there=done["home"], machine=hello.get("machine"), said=None, hint=None,
                   next=None)
-        say(f"{self.name}: reachable -- its supervisor pid {hello.get('pid')} "
-            f"({'started now' if hello.get('started') else 'running'}), bundle {done['version']}"
-            f" ({'sent' if done['sent'] else 'there already'})")
+        if self.instance:
+            said = hello.get("instance") or {}
+            say(f"{self.name}: the link to the Galaxia instance there is up -- {done['home']}, its data in "
+                f"{said.get('data')}: the server's database, log and router reached from there; bundle "
+                f"{done['version']} ({'sent' if done['sent'] else 'there already'})")
+        else:
+            say(f"{self.name}: reachable -- its supervisor pid {hello.get('pid')} "
+                f"({'started now' if hello.get('started') else 'running'}), bundle {done['version']}"
+                f" ({'sent' if done['sent'] else 'there already'})")
         while not link.wait(0.5):
             if self.stopped.is_set():
                 link.stop("its machine was removed")
@@ -274,8 +307,10 @@ class Machine:
 
     def back(self, to: Any) -> Any:
         """A channel its far end opened: the way back (galaxia/core/link/back.py) -- a command run here for the home
-        on that machine, only while this machine is lent to it (servers.py's LENDING) -> (its socket, connecting).
-        OSError: refused."""
+        on that machine, only while this machine is lent to it (servers.py's LENDING) -- or (1.9) one of this server's
+        sockets, for an instance (`to_server`) -> (its socket, connecting). OSError: refused."""
+        if isinstance(to, dict) and "server" in to:
+            return self.to_server(to.get("server"))
         if to != "back":
             raise OSError(errno.EINVAL, f"this end connects nothing to {to!r}")
         if self.stopped.is_set() or not self.owner.lends(self.name):
@@ -287,6 +322,26 @@ class Machine:
             self.backs.add(runner)
         runner.start()
         return here, False
+
+    def to_server(self, name: Any) -> Any:
+        """(1.9, module doc) A channel an instance's far end opened to this server's socket `name` -- its database
+        service's, its log service's or its router's -> (a socket connecting to it here, connecting). OSError, in
+        plain words: not a machine listed as an instance, not one of those three, or that socket not answering."""
+        if not self.instance:
+            say(f"{self.name}: refused a channel to the server's {name!r}: it is not listed as a Galaxia instance")
+            raise OSError(errno.EPERM, f"{self.name} is not listed as a Galaxia instance of this server: none of the "
+                                       "server's sockets is reached from it")
+        if not isinstance(name, str) or name not in SERVER_SOCKETS:
+            raise OSError(errno.EINVAL, f"an instance reaches the server's database, log and router, not {name!r}")
+        if self.stopped.is_set():
+            raise OSError(errno.ECONNREFUSED, f"{self.name} is no longer listed")
+        where, what = SERVER_SOCKETS[name]
+        path = where(self.owner.home)
+        try:
+            return channels.connect({"path": path})
+        except OSError as exc:
+            raise OSError(exc.errno or errno.ECONNREFUSED,
+                          f"the server's {what} does not answer at {path}: {exc.strerror or exc}") from None
 
     def _back_ended(self, runner: Any) -> None:
         with self.lock:
@@ -316,7 +371,8 @@ class Machine:
                 os.killpg(proc.pid, signal.SIGTERM)
             except OSError:
                 pass
-        self.listener.close()
+        if self.listener is not None:
+            self.listener.close()
         self.end_backs()
         self.thread.join(15.0)
         if proc is not None and proc.poll() is None:
@@ -440,9 +496,12 @@ class Machines:
 
     def add(self, name: str, reach: Sequence[str], home: str = store.DEFAULT_HOME, client: bool = False,
             used: Optional[bool] = None, folders: Optional[List[str]] = None,
-            window: Optional[bool] = None) -> store.Entry:
+            window: Optional[bool] = None, instance: bool = False) -> store.Entry:
+        if instance and not homes.is_server(self.home):
+            raise rpc.Refused(f"only a server's folder lists its Galaxia instances on other machines: {self.home} is "
+                              "not one (no role.json saying so)")
         try:
-            entry = store.add(self.home, name, list(reach), home, client, used, folders, window)
+            entry = store.add(self.home, name, list(reach), home, client, used, folders, window, instance)
         except ValueError as exc:
             raise rpc.Refused(str(exc)) from None
         try:
@@ -450,8 +509,15 @@ class Machines:
         except OSError as exc:
             store.remove(self.home, name)
             raise rpc.Refused(f"{name}'s socket on the home: {exc}") from None
-        say(f"{name} added: {' '.join(entry['reach'])}, its home there {entry['home']}")
+        say(f"{name} added: {' '.join(entry['reach'])}, its home there {entry['home']}"
+            + (" -- a Galaxia instance of this server's" if instance else ""))
         return entry
+
+    def _no_instance(self, name: str, doing: str) -> None:
+        """(1.9) rpc.Refused where machine `name` is a Galaxia instance of this server's: `doing` is a client's."""
+        if any(e["name"] == name and store.instance(e) for e in store.load(self.home)):
+            raise rpc.Refused(f"{name} is a Galaxia instance of this server: its link carries the server's database, "
+                              f"log and router to it, and nothing else -- not {doing}")
 
     def remove(self, name: str) -> bool:
         listed = store.remove(self.home, name)
@@ -496,6 +562,7 @@ class Machines:
 
     def serve(self, name: str, home: Optional[str] = None, port: Optional[int] = None,
               to: Optional[str] = None) -> Dict[str, Any]:
+        self._no_instance(name, "a home served there")
         return self.served.serve(name, home, port, to)
 
     def unserve(self, name: str) -> Dict[str, Any]:
@@ -520,7 +587,7 @@ class Machines:
         over its link, all at once -- one down, or not answering in time, said so. Then (the user's) the home folders
         the clients found name for their servers, where no server found is theirs, looked through on every machine
         too (found.followed): a found client's server is found wherever it is."""
-        entries = store.load(self.home)
+        entries = [e for e in store.load(self.home) if not store.instance(e)]     # (1.9: no supervisor there)
         first = self._look(entries, None)
         wanted = found.followed(first, found.home_id(self.home))
         if not wanted:
@@ -565,6 +632,8 @@ class Machines:
         return [o if o is not None else found._found(n, [], error="no answer in time") for o, n in zip(out, names)]
 
     def _used(self, name: str, used: bool) -> store.Entry:
+        if used:
+            self._no_instance(name, "a client used")
         try:
             entry = store.set_used(self.home, name, used)
         except KeyError:
@@ -598,6 +667,8 @@ class Machines:
         try:
             if machine != store.LOCAL and not any(e["name"] == machine for e in store.load(self.home)):
                 raise rpc.NotFound(f"no machine {machine} is listed")
+            if machine != store.LOCAL:
+                self._no_instance(machine, "what starts there")
             if what == "server" and machine == store.LOCAL:
                 return starts.server_here(folder or "", port)
             if what == "server":
@@ -660,7 +731,8 @@ class Machines:
             entry = next((e for e in store.load(self.home) if e["name"] == name), None)
             st = m.current() if m is not None else {}
             there = st.get("there")
-            if entry is None or st.get("state") != "reachable" or not isinstance(there, str) or not there:
+            if entry is None or store.instance(entry) or st.get("state") != "reachable" or not isinstance(there, str) \
+                    or not there:
                 return
             try:
                 sup = self._sup(name)
@@ -675,6 +747,7 @@ class Machines:
     # -- this machine lent to a home on a machine (servers.py's LENDING, 27.3)
 
     def lend(self, name: str, named: Optional[str] = None, window: Optional[bool] = None) -> Dict[str, Any]:
+        self._no_instance(name, "this machine lent to it")
         return self.served.lend(name, named, window)
 
     def unlend(self, name: str) -> Dict[str, Any]:
@@ -754,6 +827,14 @@ def declared() -> Declared:
     """The machines service as core/services runs it: needing none, restarted if it dies."""
     return Declared(NAME, "galaxia.core.machines.service", SOCKET, needs=(), restart="always", stop_wait=STOP_WAIT,
                     log=LOG, labels={"kind": "machines"}, start_wait=START_WAIT)
+
+
+def server_declared() -> Declared:
+    """(1.9, step 45) The machines service of a server's folder that lists a Galaxia instance on another machine
+    (store.py's `instances`), as its supervisor runs it beside the log service, db-watch and the router: the same code
+    and socket (the folder's run/machines.sock), named apart (SERVER_NAME) -- galaxia/cli/supervised.py's `declared`."""
+    return Declared(SERVER_NAME, "galaxia.core.machines.service", SOCKET, needs=(), restart="always",
+                    stop_wait=STOP_WAIT, log=LOG, labels={"kind": "machines", "server": True}, start_wait=START_WAIT)
 
 
 def main(argv: Optional[List[str]] = None) -> int:

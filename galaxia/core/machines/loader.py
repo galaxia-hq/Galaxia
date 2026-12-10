@@ -6,7 +6,10 @@ reads from its standard input, writes the bundle into the machine's home where i
 link's far end from it (attach.py's `serve`). Standard library alone; Python 3.9 or newer.
 
     it ->  {"loader": 1, "python": [3, 11, 2]}      (or {"error": ...}: a Python too old)
-       <-  {"home": "~/.galaxia-node", "version": V, "token": T}
+       <-  {"home": "~/.galaxia-node", "version": V, "token": T, "instance"?: true}
+                                                    (`instance`, step 45: the home a Galaxia instance of the server's,
+                                                    attach.py's `serve` told so -- passed on only where true, so every
+                                                    other link starts the far end as before)
     it ->  {"have": true | false, "home": <the home's real path>}
        <-  where it had not: {"files": [[path, size], ...]} and each file's bytes, in that order
     it ->  attach.py's hello, then the link's frames (galaxia/core/link/channels.py)
@@ -98,7 +101,8 @@ def _galaxia_loader():
         say({"error": "%s: %s" % (type(exc).__name__, exc)})
         os._exit(1)
     try:
-        attach.serve(home, token=asked.get("token"), leftover=bytes(buf), version=version)
+        attach.serve(home, token=asked.get("token"), leftover=bytes(buf), version=version,
+                     **({"instance": True} if asked.get("instance") is True else {}))
     except Exception as exc:  # noqa: BLE001
         say({"error": "%s: %s" % (type(exc).__name__, exc)})
     os._exit(0)

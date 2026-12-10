@@ -10,9 +10,11 @@ own path under an empty package of each folder -- and the loader that writes it 
                              trailing "-" (`python3 -` reads its program to the pipe's end: it could not stay the
                              link's), then -I -S -q -i
     boot_line()              the one line the loader is sent as
-    start(wfd, rfd, home, token, wait)
+    start(wfd, rfd, home, token, wait, instance)
                              over a pipe to that command: the loader sent and answered, the bundle sent where the
-                             machine has not this version -> (the far end's hello, what came after it: the link's)
+                             machine has not this version -> (the far end's hello, what came after it: the link's);
+                             `instance` (step 45): `home` a Galaxia instance of this server's there, its far end told
+                             so (attach.py's A GALAXIA INSTANCE): its hello says the instance, not a supervisor
     Failed                   why a machine did not start: what it said, or did not
 """
 
@@ -140,7 +142,7 @@ def _answer(lines: _Lines, want: str, noise: List[bytes]) -> Dict[str, Any]:
             raise Failed("it printed what no loader does: " + b"\n".join(noise)[-300:].decode("utf-8", "replace"))
 
 
-def start(wfd: int, rfd: int, home: str, token: Optional[str], wait: float = START_WAIT
+def start(wfd: int, rfd: int, home: str, token: Optional[str], wait: float = START_WAIT, instance: bool = False
           ) -> Tuple[Dict[str, Any], bytes, Dict[str, Any]]:
     """Over the pipe to a machine's reach (`wfd` its stdin, `rfd` its stdout), the loader sent and answered, the
     bundle sent where it has not this version, the far end started -> (its hello, what came after it -- the link's
@@ -151,13 +153,19 @@ def start(wfd: int, rfd: int, home: str, token: Optional[str], wait: float = STA
     noise: List[bytes] = []
     _write(wfd, boot_line())
     said = _answer(lines, "loader", noise)
-    _write(wfd, (json.dumps({"home": home, "version": ver, "token": token}) + "\n").encode())
+    asked: Dict[str, Any] = {"home": home, "version": ver, "token": token}
+    if instance:
+        asked["instance"] = True
+    _write(wfd, (json.dumps(asked) + "\n").encode())
     have = _answer(lines, "have", noise)
     if not have["have"]:
         head = json.dumps({"files": [[p, len(d)] for p, d in made]}).encode() + b"\n"
         _write(wfd, head + b"".join(d for _, d in made))
     hello = _answer(lines, "hello", noise)["hello"]
-    if not isinstance(hello, dict) or not hello.get("token"):
+    if instance:
+        if not isinstance(hello, dict) or not isinstance(hello.get("instance"), dict):
+            raise Failed(f"its far end's hello says no Galaxia instance: {hello!r}")
+    elif not isinstance(hello, dict) or not hello.get("token"):
         raise Failed(f"its far end's hello says no supervisor: {hello!r}")
     done = {"python": said.get("python"), "home": have.get("home"), "sent": not have["have"], "version": ver,
             "noise": [n.decode("utf-8", "replace") for n in noise]}

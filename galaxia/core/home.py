@@ -47,6 +47,11 @@ what the platform keeps in the home is its own (galaxia/platform/src/shared/home
                             of the data folder, or a temporary file where too long
     log_lock(home)          the log service's lock: run/log.lock of the data folder
     router_socket(home)     (step 43) the server's router's socket: run/router.sock of the data folder
+    upstream_db_socket(home), upstream_log_socket(home)
+                            (step 45, R1) on an instance on another machine than its server's: the server's database
+                            and log services, as its link's far end carries them there (galaxia/core/link/attach.py) --
+                            run/upstream/db.sock and run/upstream/log.sock of the data folder, or temporary files where
+                            too long; its router's is run/router.sock, router_socket's, as on the server's machine
     machines_file(home)     <home>/machines.json: the machines other than this one (galaxia/core/machines)
     machines_socket(home)   the machines service's socket: run/machines.sock, or a temporary file where too long
     machine_run(home, name) run/machines/<name>/ (0700): where another machine is reached from the home
@@ -109,6 +114,9 @@ CONTEXT_SOCKET = "context.sock"
 LOG_SOCKET, LOG_LOCK = "log.sock", "log.lock"
 DB_SOCKET = "db.sock"              # (step 38) the database service's, beside the log's: galaxia/core/db
 ROUTER_SOCKET = "router.sock"      # (step 43) the server's router's: galaxia/core/router
+#: (step 45, R1) the server's database and log services on an instance on another machine, as its link carries them
+#: (galaxia/core/link/attach.py's SERVER_SOCKETS, the same names): in the data folder's run/upstream/
+UPSTREAM_DB_SOCKET, UPSTREAM_LOG_SOCKET = "upstream/db.sock", "upstream/log.sock"
 COPY_MARK = "copy.json"            # a home marked as a copy (DESIGN.md: the copied-home switch); the supervisor's too
 SOCKET_MAX = 104                   # sun_path's size on macOS (Linux: 108), its NUL among them
 DATA_FILE = "data.json"            # (the split) an instance's: {"folder": its server's folder}
@@ -240,13 +248,15 @@ def socket_path(home: str, name: str) -> str:
     socket -- a file in the temporary folder named by a hash of the home's real path, galaxia-<hash>-<name less
     .sock>.sock, so that every process of the home finds the same one however it spells the home's path (the
     supervisor's own `socket_path` computes the same for its socket). Every socket of a home is placed by it: the
-    supervisor's clients', each declared service's (galaxia/core/services), a context source's. Under tests, a home that
-    is one of the user's own, or in one, refused (UsersHome: module doc, UNDER TESTS)."""
+    supervisor's clients', each declared service's (galaxia/core/services), a context source's. A name in a folder of
+    run/ ("upstream/db.sock") is one file there: its "/" a "-" (galaxia-<hash>-upstream-db.sock); galaxia/core/link/
+    attach.py places the far end's sockets by the same rule, its own copy of it. Under tests, a home that is one of the
+    user's own, or in one, refused (UsersHome: module doc, UNDER TESTS)."""
     refused_socket(os.path.join(home, RUN, name), f"{home}'s")
     sock, real = os.path.join(home, RUN, name), os.path.realpath(home)
     if len(os.fsencode(os.path.join(real, RUN, name))) >= SOCKET_MAX:
         key = hashlib.sha256(os.fsencode(real)).hexdigest()[:16]
-        stem = name[:-5] if name.endswith(".sock") else name
+        stem = (name[:-5] if name.endswith(".sock") else name).replace("/", "-")
         return os.path.join(tempfile.gettempdir(), f"galaxia-{key}-{stem}.sock")
     if len(os.fsencode(sock)) >= SOCKET_MAX:
         return os.path.join(real, RUN, name)
@@ -334,6 +344,17 @@ def db_socket(home: str) -> str:
 def router_socket(home: str) -> str:
     """(step 43) The server's router's socket: run/router.sock of the data folder, or a temporary file where too long."""
     return socket_path(data(home), ROUTER_SOCKET)
+
+
+def upstream_db_socket(home: str) -> str:
+    """(step 45, R1) The server's database service as an instance on another machine reaches it: its link's far end
+    listens there (galaxia/core/link/attach.py) -- run/upstream/db.sock of the data folder, or a temporary file."""
+    return socket_path(data(home), UPSTREAM_DB_SOCKET)
+
+
+def upstream_log_socket(home: str) -> str:
+    """(step 45, R1) The server's log service, the same way: run/upstream/log.sock of the data folder."""
+    return socket_path(data(home), UPSTREAM_LOG_SOCKET)
 
 
 def log_lock(home: str) -> str:

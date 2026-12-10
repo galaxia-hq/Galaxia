@@ -32,7 +32,10 @@ db-watch alone (`server_declared`), by a supervisor of its own (server.py: `gala
 for the server's at its socket (core/services' `start_all`, its `outside`). On an instance, `start` starts its server
 first, `stop` (--all too) leaves it running, `restart` of the log service or db-watch is the server's supervisor's
 (core/restarts.py's ON_SERVER), and `status` shows the server too. A home with no data.json is whole: all six, as
-before.
+before. (Step 43) The server runs its router too; (step 45, R1) and its own machines service, `server-machines`
+(galaxia/core/machines/service.py's `server_declared`), while its machines.json lists a Galaxia instance on another
+machine -- that link carries the server's sockets to it -- and not otherwise: restarted by `restart --server-machines`,
+on an instance by its server's supervisor (ON_SERVER), never confused with the instance's own `machines`.
 
 The web service is the TypeScript platform (DESIGN.md, "Step 15"; the Python server it replaced, kept a release
 after the switch behind `--platform python`, is gone since step 15.12a): its bundle, galaxia/platform/dist/platform.mjs,
@@ -231,7 +234,9 @@ def declared(home: str, live_updates: bool = True, host: str = "127.0.0.1", port
     from galaxia.core import home as homes
     from galaxia.core.machines import service as machines
     if homes.is_server(home):
-        return [*server_declared(), router_declared()]
+        from galaxia.core.machines import store
+        return [*server_declared(), router_declared(),     # (step 45: its machines service, for its remote instances)
+                *([machines.server_declared()] if store.instances(home) else [])]
     own = [machines.declared(), agents.declared(live_updates), context.declared(home=home),
            web(home, host, port, list(passed or []), cwd or os.getcwd(), env)]
     return own if homes.is_instance(home) else [*server_declared(), *own]
@@ -466,8 +471,8 @@ def restart(home: str, what: List[str], host: Optional[str], port: Optional[int]
     from galaxia.core.clients import supervisor as sv
     from galaxia.core.restarts import ON_SERVER
     if homes.is_server(home) and set(what) - set(ON_SERVER):
-        say(f"{home} is a server's folder (role.json): only its log service, db-watch and router run there (--log, "
-            "--db-watch, --router)")
+        say(f"{home} is a server's folder (role.json): only its log service, db-watch, router and machines service "
+            "run there (--log, --db-watch, --router, --server-machines)")
         return 1
     server = homes.data(home) if homes.is_instance(home) else None
     if server is not None and what and set(what) <= set(ON_SERVER):     # (the server's alone: the instance's
@@ -482,12 +487,24 @@ def restart(home: str, what: List[str], host: Optional[str], port: Optional[int]
     try:
         if "log" not in what and not log_service(client, home, env, cwd):
             code = 1                                # (where it did not run, or ran as before: an update from before)
+        here = homes.is_server(home)                # (a server's folder named as the home: its own supervisor's)
         for name in what:
-            if name == "router" and server is None:
+            if name == "router" and server is None and not here:
                 say("no router here: a whole home is its own server's only instance, and needs none")
+                continue
+            if name == SERVER_MACHINES and server is None and not here:
+                say("no server's machines service here: a whole home lists no Galaxia instance on another machine")
                 continue
             if server is not None and name in ON_SERVER:
                 if not _on_server(server, name):
+                    code = 1
+            elif here and name in (SERVER_MACHINES, "router"):
+                if _none_runs(home, name):
+                    continue
+                ran, failed = SERVER_SAID[name]
+                got = services.restart(_declared_named(home, name), home, client, env, cwd, wait=AGENTS_WAIT)
+                say(ran if got.answers else f"{failed}: {got.said}")
+                if not got.answers:
                     code = 1
             elif name == "log":
                 got = services.restart(_declared_named(home, "log"), home, client, env, cwd, wait=AGENTS_WAIT)
@@ -560,7 +577,22 @@ SERVER_SAID = {"log": ("the log service runs again: writes waited for it", "the 
                "db-watch": ("the database service's watch runs again",
                             "the database service's watch did not answer again"),
                "router": ("the server's router runs again: each instance joins it again by itself",
-                          "the server's router did not answer again")}
+                          "the server's router did not answer again"),
+               "server-machines": ("the server's machines service runs again: its links to the Galaxia instances on "
+                                   "other machines reconnect", "the server's machines service did not answer again")}
+#: (step 45, R1) the server's machines service, in `galaxia restart` and an update (core/restarts.py's SERVICES)
+SERVER_MACHINES = "server-machines"
+
+
+def _none_runs(folder: str, name: str) -> bool:
+    """(step 45, R1) Whether `name` is the server's machines service and the server's folder `folder` lists no Galaxia
+    instance on another machine -- so none runs there to restart: said."""
+    from galaxia.core.machines import store
+    if name != SERVER_MACHINES or store.instances(folder):
+        return False
+    say(f"the server at {folder} lists no Galaxia instance on another machine: no machines service of its own runs "
+        "there")
+    return True
 
 
 def _on_server(folder: str, name: str) -> bool:
@@ -569,6 +601,8 @@ def _on_server(folder: str, name: str) -> bool:
     whether it answers again, said."""
     from galaxia.core import services
     from . import server
+    if _none_runs(folder, name):
+        return True
     ran, failed = SERVER_SAID[name]
     try:
         with server.connected(folder) as (client, env):

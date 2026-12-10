@@ -1,4 +1,4 @@
-"""machines 1.8's clients and types: GENERATED from galaxia/core/machines/machines.json by `python -m
+"""machines 1.9's clients and types: GENERATED from galaxia/core/machines/machines.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -18,7 +18,7 @@ from galaxia.utils import rpc
 from galaxia.utils.rpc import aio
 
 INTERFACE = "machines"
-VERSION = "1.8"
+VERSION = "1.9"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -55,6 +55,10 @@ class Machine(TypedDict):
     window: Optional[bool]
     """(1.8) false: a client that joined with no window onto this home's page (`galaxia client connect --no-window`),
     where an agent's run can't be placed; absent: one with a window, or no client"""
+    instance: Optional[bool]
+    """(1.9) true: a Galaxia instance of this server's on that machine, `home` its home there -- its link's far end
+    serves the server's database, log and router in its data folder there; never a client (`used` false). Listed only in
+    a server's folder"""
 
 
 class State(TypedDict):
@@ -222,8 +226,8 @@ class Handlers(Protocol):
     """What a server of machines implements: each op, its arguments by name."""
 
     def add(self, name: str, reach: Sequence[str], home: str = "~/.galaxia-node", client: bool = False,
-            used: Optional[bool] = None, folders: Optional[Sequence[str]] = None, window: Optional[bool] = None
-            ) -> Machine:
+            used: Optional[bool] = None, folders: Optional[Sequence[str]] = None, window: Optional[bool] = None,
+            instance: bool = False) -> Machine:
         """A machine listed and a link kept up to it from now on. Refused: a name not one, or taken, or a reach not a
         command."""
         ...
@@ -371,11 +375,11 @@ class Client:
         self.rpc = link
 
     def add(self, name: str, reach: Sequence[str], home: str = "~/.galaxia-node", client: bool = False,
-            used: Optional[bool] = None, folders: Optional[Sequence[str]] = None, window: Optional[bool] = None, *,
-            timeout: Optional[float] = None) -> Machine:
+            used: Optional[bool] = None, folders: Optional[Sequence[str]] = None, window: Optional[bool] = None,
+            instance: bool = False, *, timeout: Optional[float] = None) -> Machine:
         """A machine listed and a link kept up to it from now on. Refused: a name not one, or taken, or a reach not a
         command."""
-        return cast(Machine, self.rpc.call("add", {"name": name, "reach": reach, "home": home, "client": client, "used": used, "folders": folders, "window": window},
+        return cast(Machine, self.rpc.call("add", {"name": name, "reach": reach, "home": home, "client": client, "used": used, "folders": folders, "window": window, "instance": instance},
                                                   timeout=timeout))
 
     def remove(self, name: str, *, timeout: Optional[float] = None) -> bool:
@@ -530,10 +534,10 @@ class AsyncClient:
 
     async def add(self, name: str, reach: Sequence[str], home: str = "~/.galaxia-node", client: bool = False,
                   used: Optional[bool] = None, folders: Optional[Sequence[str]] = None, window: Optional[bool] = None,
-                  *, timeout: Optional[float] = None) -> Machine:
+                  instance: bool = False, *, timeout: Optional[float] = None) -> Machine:
         """A machine listed and a link kept up to it from now on. Refused: a name not one, or taken, or a reach not a
         command."""
-        return cast(Machine, await self.rpc.call("add", {"name": name, "reach": reach, "home": home, "client": client, "used": used, "folders": folders, "window": window},
+        return cast(Machine, await self.rpc.call("add", {"name": name, "reach": reach, "home": home, "client": client, "used": used, "folders": folders, "window": window, "instance": instance},
                                                         timeout=timeout))
 
     async def remove(self, name: str, *, timeout: Optional[float] = None) -> bool:

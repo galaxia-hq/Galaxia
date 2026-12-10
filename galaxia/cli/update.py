@@ -38,7 +38,9 @@ starts every backend again.
 
 A HOME SPLIT (DESIGN.md, step 42): on an instance, the log service and db-watch (ON_SERVER) are its server's -- the
 plan's restart of each names the server's folder (`server`), and `galaxia restart` makes it on the server's supervisor
-(supervised.py) -- the rest the instance's. A full restart stops the server's supervisor too, after the instance's
+(supervised.py) -- the rest the instance's; so the router (step 43), and (step 45, R1) the server's machines service,
+`server-machines`, where the server lists a Galaxia instance on another machine (else it runs none, and the plan names
+none). A full restart stops the server's supervisor too, after the instance's
 (`galaxia server stop`): it runs the same supervisor code, and holds no agent; `galaxia start` starts it again first.
 
 THIS MACHINE'S CLIENTS (`clients_plan`; DESIGN.md, "Step 32", 32.2c): each client here running from this checkout whose
@@ -335,9 +337,12 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
                   for n in r["services"]}
         listed[WEB[0]] = {"name": WEB[0], "label": WEB[1], "closes": WEB[2], "why": ""}
         if not out["homeless"]:                          # (no home here: nothing of one restarts)
+            from galaxia.core.machines import store
             server = server_of(home)
             if not server:                               # (step 43: a whole home runs no router)
                 listed.pop("router", None)
+            if not server or not store.instances(server):     # (step 45: its machines service runs only for those)
+                listed.pop("server-machines", None)
             out["restarts"] = [listed[n] for n in in_order(listed)]  # (as `galaxia restart` takes them: ORDER)
             for item in out["restarts"]:                 # (an instance's: its server's, there)
                 if server and item["name"] in ON_SERVER:

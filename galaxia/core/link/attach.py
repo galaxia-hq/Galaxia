@@ -14,18 +14,37 @@ supervisor's pid and protocol, whether it was started now, and its owner's token
 the one the near end says hello with there, acting as a home's client: galaxia/core/machines). Then channels
 (channels.py) until the pipe is gone, when it ends: its connections close, and what runs in the supervisor runs on.
 
-    serve(home, token, rfd, wfd, leftover, version)   the far end, until the pipe is gone -> why it ended
+A GALAXIA INSTANCE OF THE NEAR END'S SERVER (DESIGN.md, step 45, R1). Where the near end says so (`instance`: the
+server's machines service, for a machine its machines.json lists as an instance -- through the loader), the folder is
+that instance's home there: no supervisor is started (the instance runs its own, by its own owner's token), and no way
+back is opened. It reads the home's data.json (`data_folder`: core/home.py's `data`, the same rule) and listens, in that
+data folder, on the server's three sockets (SERVER_SOCKETS: run/upstream/db.sock, run/upstream/log.sock and
+run/router.sock, each placed by core/home.py's `socket_path` rule -- `socket_path` here, its copy), 0600 in folders
+0700: each connection a channel this end opens back to the server ({"server": "db" | "log" | "router"}), which the near
+end connects to the server's own socket of that name -- refused, its connection closed, where it can't. Its hello says
+{..., "token": null, "instance": {"data": <the data folder>, "sockets": {name: path}}}. The sockets are removed as the
+link ends, and made again by the next link's far end: meanwhile a connection to one is refused (the instance's clients
+say the server is not answering, as when it is down). Code on the instance finds them where core/home.py says
+(`upstream_db_socket`, `upstream_log_socket`, `router_socket`); its own services (step 45's R3: the copies) serve
+run/db.sock and run/log.sock there.
+
+    serve(home, token, rfd, wfd, leftover, version, instance)
+                                  the far end, until the pipe is gone -> why it ended
     supervisor(home, token)       the machine's supervisor, started if none runs -> ({pid, socket, ...}, started now)
     running(home)                 the pid of the home's supervisor, if one runs (it holds run/supervisor.lock)
-    main(argv)                    `galaxia attach --link`, or the script
+    data_folder(home)             (R1) an instance's data folder, as its data.json names it; ValueError: none
+    socket_path(folder, name)     (R1) core/home.py's rule, a socket's path in `folder`'s run/ or the temporary folder
+    main(argv)                    `galaxia attach --link [--instance]`, or the script
 """
 
 import argparse
 import fcntl
+import hashlib
 import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 
 if not __package__:              # run as a script: <root>/galaxia/core/link/this file
@@ -41,6 +60,12 @@ DEFAULT_HOME = "~/.galaxia-node"
 START_WAIT = 20.0               # how long a supervisor started here has to listen
 RUN, LOGS = "run", "logs"
 BACK = "back.sock"              # (step 27.3) the way back's socket, in RUN
+#: (step 45, R1) on a link to a Galaxia instance: each of the server's sockets this end listens on in the instance's
+#: data folder -- its name over the link (the channel's `to`: {"server": name}), its file in the folder's run/ (as
+#: core/home.py names them: UPSTREAM_DB_SOCKET, UPSTREAM_LOG_SOCKET, ROUTER_SOCKET)
+SERVER_SOCKETS = (("db", "upstream/db.sock"), ("log", "upstream/log.sock"), ("router", "router.sock"))
+DATA_FILE, ROLE_FILE, SERVER_ROLE = "data.json", "role.json", "server"      # (core/home.py's)
+SOCKET_MAX = 104                # sun_path's size on macOS (Linux: 108), its NUL among them (core/home.py's)
 
 
 def say(text):
@@ -143,9 +168,13 @@ class FarEnd:
         return channels.connect(to, supervisor=self.supervisor_socket)
 
 
-def serve(home, token=None, rfd=0, wfd=1, leftover=b"", version=None, ping=channels.PING, dead=channels.DEAD):
-    """The far end (module doc), until the pipe is gone -> why it ended."""
+def serve(home, token=None, rfd=0, wfd=1, leftover=b"", version=None, ping=channels.PING, dead=channels.DEAD,
+          instance=False):
+    """The far end (module doc), until the pipe is gone -> why it ended. `instance` (R1): the home is a Galaxia
+    instance of the near end's server's (module doc, A GALAXIA INSTANCE)."""
     home = os.path.abspath(os.path.expanduser(home))
+    if instance:
+        return _instance(home, rfd, wfd, leftover, version, ping, dead)
     os.makedirs(home, mode=0o700, exist_ok=True)
     info, started = supervisor(home, token)
     owner = _owner_token(home)
@@ -187,6 +216,98 @@ def _back(home, mux):
         return None
 
 
+# -- (step 45, R1) a Galaxia instance of the near end's server
+
+
+def socket_path(folder, name):
+    """`name` (a socket's file name, "upstream/db.sock" one in a folder) in `folder`'s run/, or -- where that path is
+    too long for a socket -- a file in the temporary folder named by a hash of the folder's real path, its "/" a "-":
+    core/home.py's `socket_path`, the same rule (this file can't import it: it runs where Galaxia is not installed;
+    tests/test_remote_link.py holds the two the same)."""
+    sock, real = os.path.join(folder, RUN, name), os.path.realpath(folder)
+    if len(os.fsencode(os.path.join(real, RUN, name))) >= SOCKET_MAX:
+        key = hashlib.sha256(os.fsencode(real)).hexdigest()[:16]
+        stem = (name[:-5] if name.endswith(".sock") else name).replace("/", "-")
+        return os.path.join(tempfile.gettempdir(), "galaxia-%s-%s.sock" % (key, stem))
+    if len(os.fsencode(sock)) >= SOCKET_MAX:
+        return os.path.join(real, RUN, name)
+    return sock
+
+
+def data_folder(home):
+    """The folder the instance at `home` keeps its data in: its data.json's "folder" -- absolute, relative to the home,
+    or ~ its user's -- as core/home.py's `data` reads it. ValueError, said with its path: no data.json, or one that
+    names no folder."""
+    path = os.path.join(home, DATA_FILE)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            folder = json.load(fh).get("folder")
+    except FileNotFoundError:
+        raise ValueError(f"{path} is not there: a Galaxia instance's home names its data folder in it") from None
+    except (OSError, ValueError, AttributeError) as exc:
+        raise ValueError(f"{path} can't be read ({exc}): it should say where the instance's data is") from None
+    if not isinstance(folder, str) or not folder.strip():
+        raise ValueError(f"{path} names no folder: it should say where the instance's data is")
+    return os.path.abspath(os.path.join(home, os.path.expanduser(folder.strip())))
+
+
+def _is_server(folder):
+    try:
+        with open(os.path.join(folder, ROLE_FILE), encoding="utf-8") as fh:
+            return json.load(fh).get("role") == SERVER_ROLE
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def _server_sockets(data, mux):
+    """The server's sockets listened on in the data folder `data` (module doc), each connection a channel back over
+    `mux` -> their listeners. OSError: one could not listen (those made closed again)."""
+    made = []
+    try:
+        for name, file in SERVER_SOCKETS:
+            path = socket_path(data, file)
+            folder = os.path.dirname(path)
+            if os.path.realpath(folder) != os.path.realpath(tempfile.gettempdir()):
+                os.makedirs(folder, mode=0o700, exist_ok=True)
+                os.chmod(folder, 0o700)
+            made.append(near.Listener(path, lambda sock, kind=name: mux.channel(sock, {"server": kind}),
+                                      name=f"server-{name}"))
+    except OSError:
+        for listener in made:
+            listener.close()
+        raise
+    return made
+
+
+def _instance(home, rfd, wfd, leftover, version, ping, dead):
+    """The far end on a link to a Galaxia instance (module doc), until the pipe is gone -> why it ended."""
+    if not os.path.isdir(home):
+        raise ValueError(f"no Galaxia instance at {home}: its folder is not there")
+    data = data_folder(home)
+    if _is_server(data):
+        raise ValueError(f"{data} is a server's own folder (its role.json): an instance on another machine keeps its "
+                         "data in a folder of its own")
+    pid = running(home)
+    mux = channels.Mux(rfd, wfd, opener=None, leftover=leftover, ping=ping, dead=dead, first=2, name="attach")
+    listeners = _server_sockets(data, mux)
+    try:
+        hello = {"version": version, "home": home, "pid": pid if pid and pid > 0 else None, "protocol": None,
+                 "started": False, "token": None, "python": list(sys.version_info[:3]),
+                 "machine": os.uname().nodename,
+                 "instance": {"data": data, "sockets": {name: listener.path for (name, _), listener
+                                                        in zip(SERVER_SOCKETS, listeners)}}}
+        out = channels.frame({"hello": hello})
+        while out:
+            out = out[os.write(wfd, out):]
+        say(f"serving the server's database, log and router for the Galaxia instance at {home}, in {data}")
+        mux.run()
+    finally:
+        for listener in listeners:
+            listener.close()
+    say(f"the link ended: {mux.why}; the server's sockets in {data} removed")
+    return mux.why
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="galaxia attach --link",
                                  description="The far end of a link to this machine, on standard input and output: "
@@ -194,14 +315,17 @@ def main(argv=None):
     ap.add_argument("--link", action="store_true", help="(what `galaxia attach` is given for this)")
     ap.add_argument("--home", default=DEFAULT_HOME, help=f"this machine's Galaxia folder (default {DEFAULT_HOME})")
     ap.add_argument("--owner-token-file", help="the owner's token, for a supervisor started here")
+    ap.add_argument("--instance", action="store_true",
+                    help="(step 45) the folder is a Galaxia instance of the other end's server: its database, log and "
+                         "router sockets served in its data folder, no supervisor started")
     args = ap.parse_args(argv)
     token = None
     if args.owner_token_file:
         with open(args.owner_token_file, encoding="utf-8") as fh:
             token = fh.read().strip() or None
     try:
-        serve(args.home, token)
-    except (OSError, RuntimeError) as exc:
+        serve(args.home, token, instance=args.instance)
+    except (OSError, RuntimeError, ValueError) as exc:
         say(str(exc))
         return 1
     return 0

@@ -1,11 +1,11 @@
-// machines 1.8's client and types: GENERATED from galaxia/core/machines/machines.json by
+// machines 1.9's client and types: GENERATED from galaxia/core/machines/machines.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "machines";
-export const VERSION = "1.8";
+export const VERSION = "1.9";
 
 /** a machine, as machines.json lists it */
 export interface Machine {
@@ -39,6 +39,11 @@ export interface Machine {
 	 * an agent's run can't be placed; absent: one with a window, or no client
 	 */
 	window: boolean | null;
+	/** (1.9) true: a Galaxia instance of this server's on that machine, `home` its home there -- its link's far end serves
+	 * the server's database, log and router in its data folder there; never a client (`used` false). Listed only in a
+	 * server's folder
+	 */
+	instance: boolean | null;
 }
 
 /** how a machine is reached now */
@@ -220,6 +225,10 @@ export interface AddArgs {
 	folders?: string[] | null;
 	/** (1.8) false: a client with no window onto this home's page (Machine's `window`) */
 	window?: boolean | null;
+	/** (1.9) a Galaxia instance of this server's (Machine's `instance`): refused unless this home is a server's folder, or
+	 * with `client`
+	 */
+	instance?: boolean;
 }
 
 /** remove's arguments. */

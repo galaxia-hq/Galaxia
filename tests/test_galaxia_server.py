@@ -113,6 +113,32 @@ class DeclaredTest(Split):
         # a whole home's, where they were
         self.assertEqual(services.service_socket(whole, log), homes.socket_path(whole, "log.sock"))
 
+    def test_a_server_runs_its_machines_service_only_while_it_lists_an_instance_on_another_machine(self):
+        """(step 45, R1) `server-machines`: the machines service's code, run by the server's supervisor while its
+        machines.json lists a Galaxia instance on another machine -- not for a machine of another kind, and nothing
+        made by looking (no machines.json, no lock)."""
+        from galaxia.core.machines import store
+        from galaxia.core.restarts import ON_SERVER, ORDER
+        server_three = [*SIX[:2], "router"]
+        self.assertEqual([s.name for s in supervised.declared(self.folder)], server_three)
+        self.assertEqual(os.listdir(self.folder), [homes.ROLE_FILE])
+        store.add(self.folder, "box", ["ssh", "box", "python3"])
+        self.assertEqual([s.name for s in supervised.declared(self.folder)], server_three)
+        store.add(self.folder, "vm", ["ssh", "vm", "python3"], "~/.galaxia-vm", instance=True)
+        got = supervised.declared(self.folder)
+        self.assertEqual([s.name for s in got], [*server_three, "server-machines"])
+        made = services.spec(got[-1], self.folder, self.env, self.folder)
+        at = made["argv"].index("--home")
+        self.assertEqual(made["argv"][at - 1], "galaxia.core.machines.service")
+        self.assertEqual(made["argv"][at:at + 4], ["--home", self.folder, "--socket",
+                                                   homes.machines_socket(self.folder)])
+        self.assertEqual([s.name for s in supervised.declared(self.home)], SIX[2:])     # (the instance's: as before)
+        self.assertEqual(supervised.outside(self.home), supervised.server_declared())
+        self.assertIn("server-machines", ON_SERVER)
+        self.assertEqual(ORDER[:5], ("log", "db-watch", "router", "server-machines", "machines"))
+        store.remove(self.folder, "vm")
+        self.assertEqual([s.name for s in supervised.declared(self.folder)], server_three)
+
 
 class ServerCommandTest(Split):
     def test_start_status_and_stop(self):

@@ -77,8 +77,9 @@ def service(home: str, start: bool = True, again: str = "galaxia restart --machi
             return None
         from . import supervised
         owner = sv.connect(home)
+        made = machines.server_declared() if homes.is_server(home) else machines.declared()   # (step 45: by its name)
         try:
-            got = services.ensure(machines.declared(), home, owner, supervised._env(home))
+            got = services.ensure(made, home, owner, supervised._env(home))
         finally:
             owner.close()
         if not got.answers:

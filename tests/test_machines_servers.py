@@ -287,9 +287,9 @@ class UpdateTest(Case):
         s = self.servers(machine(running=True))
         job = finished(self.jobs, s.serve("vm", port=4300))
         self.assertEqual(job["state"], "done", job)
-        self.assertEqual(self.ran(servers.START)[0][-1],
-                         shlex.quote("--log --db-watch --router --machines --agents --context --web --hooks"))   # (ORDER's;
-        #                                  the router's restarted where the home is split, a whole home's told none runs)
+        self.assertEqual(self.ran(servers.START)[0][-1],      # (ORDER's: the router and the server's machines service
+                         shlex.quote("--log --db-watch --router --server-machines --machines --agents --context --web "
+                                     "--hooks"))   # restarted where the home is split, a whole home's told none runs)
 
     def test_a_change_to_the_supervisor_is_refused_before_anything_is_copied(self):
         self.planned({"services": ["log", "agents"], "why": {}, "full": "galaxia/core/supervisor/supervisor.py"})
@@ -805,7 +805,7 @@ class InterfaceTest(unittest.TestCase):
         ops = {op for op in dir(machines_client.Client) if not op.startswith("_")}
         self.assertTrue({"serve", "unserve", "servers", "lend", "unlend", "retry", "join", "instances", "use", "unuse",
                          "folders"} <= ops)
-        self.assertEqual(machines_client.VERSION, "1.8")
+        self.assertEqual(machines_client.VERSION, "1.9")
 
 
 if __name__ == "__main__":

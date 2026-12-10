@@ -16072,3 +16072,74 @@ and the page's layout (the "+" and the drags gone, an app with its agents drawn 
 - **Checked live** (a scratch home, Claude Code on Haiku, two agents in two tasks): B used A's task's Notepad by its
   tool's name; B's own write of a .scribe file was refused by the Scribe in A's task, in Scribe's words; with no
   Notepad open, B's call opened one at B's folder.
+
+#### Step 45: Galaxia instances on other machines, the plan
+
+**Why** (the user's, 2026-12-10: "build the deferred steps, i.e. instances on other machines, such as your VM"; the
+design: galaxia-plans/data-server-and-instances.md, section 11). An instance of the server runs on another machine --
+the user's GCP VM -- with its own agents, platform and context service, reading local copies of the data and writing
+through the server. The server is on the Mac, which can reach the VM and never the other way, so the server holds the
+link (step 23's: an ssh pipe, channels over it), and the instance reaches the server back over it, as step 27.3's way
+back reaches a client's commands.
+
+**Landings,** each its own commit: R1 the server's sockets over the link; R2 changes recorded on the server; R3 the copy
+service on an instance (local reads, writes forwarded); R4 a remote instance made, listed and updated (`galaxia server
+add <folder> --on <machine>`); R5 the remote-instance test and the VM.
+
+##### As built (R1): the server's sockets reached from another machine, over the link
+
+- **An instance machine** (machines 1.9). A server's folder lists its instances on other machines in its own
+  machines.json: {name, reach, home: the instance's home there, instance: true} (store.py's `instance`, `instances`;
+  the service's `add` takes `instance`, refused in any folder not a server's, or with `client`). Such a machine is never
+  a client: not used (`used` false), not lent, no home served or started there, not looked through for Galaxias, its
+  folder not marked -- each refused in plain words where asked.
+- **The server's machines service** (`server-machines`: core/machines/service.py's `server_declared`). The server's
+  supervisor runs the machines service's code too, under a name of its own, while its machines.json lists an instance
+  -- and not otherwise, so a server with no remote instance runs what it ran (log, db-watch, router), nothing made by
+  looking (store.py's `instances`: no machines.json, no lock file). supervised.py's `declared` lists it; `galaxia server
+  start` starts it, and stops one running once none is listed; `server stop` and `status` take it with the rest
+  ("machines: server-machines pid ..."). It restarts as `galaxia restart --server-machines` -- on an instance, by its
+  server's supervisor (core/restarts.py's ON_SERVER, ORDER: after the router, before the instance's own `machines`) --
+  and an update restarts it, once, by the updating instance, when core/machines or what it depends on (core/link)
+  changed, where the server lists an instance (update.py's plan; the other instances here restart less it, as I6 has
+  them). Named on the server's folder itself (`galaxia --home <it> restart --server-machines`, or `--router`, which
+  said "no router here" before), its own supervisor restarts it. `galaxia machines` on a server's folder starts it by
+  that name, not as a second `machines`.
+- **The far end** (core/link/attach.py's A GALAXIA INSTANCE, in the bundle, standard library). The near end says the
+  machine is an instance as it starts the far end (bundle.start's `instance`; the loader passes it on only where true,
+  so every other link starts as before). There it starts no supervisor (the instance runs its own, by its own owner's
+  token) and opens no way back. It reads the home's data.json (`data_folder`: core/home.py's `data` rule -- absolute,
+  relative to the home, or ~), refuses a data folder that is a server's own (role.json), and listens on the server's
+  three sockets in it: run/upstream/db.sock, run/upstream/log.sock and run/router.sock (SERVER_SOCKETS; 0600, folders
+  0700), each placed by core/home.py's `socket_path` rule -- copied as attach.py's `socket_path`, a name in a folder
+  of run/ becoming one temporary file, galaxia-<hash>-upstream-db.sock, where too long (core/home.py's too, now). Each
+  connection is a channel it opens back, {"server": "db" | "log" | "router"}. Its hello says the data folder and the
+  sockets, and no token. The sockets go as the link ends, and come back with the next link's far end; meanwhile a
+  connection is refused. Code on the instance finds them through core/home.py (`upstream_db_socket`,
+  `upstream_log_socket`, `router_socket`): db and log under upstream/ because R3's copy service will serve run/db.sock
+  and run/log.sock there, reading local copies, and reach the server through these; the router needs no copy.
+- **The near end** (service.py's Machine `back` -> `to_server`): a {"server": name} channel is answered only for a
+  machine listed as an instance and only for db, log and router, by connecting to this folder's own socket of that
+  name (core/home.py's db_socket, log_socket, router_socket); anything else refused, in plain words (a machine that is
+  no instance, a name not one of the three, the server's socket not answering). The way back ("back") unchanged.
+  machines.log says each instance link up ("the link to the Galaxia instance there is up -- <its home>, its data in
+  <folder>") and down ("... is down (why): the server's sockets there gone with it").
+- **Its idle cost** (measured 2026-12-10 on the Mac, a scratch server with one instance machine whose reach is a local
+  Python, the link up and nothing carried, over 2 minutes): `server-machines` 10-24 MB resident, 0.03 s of CPU; the far
+  end there 9-13 MB, 0.02 s (the link's pings, every 10 s). With no instance listed it does not run.
+- **Not yet** (R3): the database service opens a database by its path on the server, so a client on the instance
+  names the server's paths for now; the copy service maps the instance's own.
+- **Tests** (tests/test_remote_link.py): a scratch server running its log service, db-watch and router; its machines
+  service with machine `vm` listed as an instance, its reach this Python, its home a folder of the test's own whose
+  data.json names its data relative to it. Through the far end's sockets: the database client reads and writes
+  galaxia.db, the write seen in the server's own file; the log client stores an event; two router links, one through
+  the link, call each other both ways. Refused: a channel from a machine not an instance, one to anything but the three,
+  one to a server's socket not answering; `use`, `lend`, `serve`, a start there. The reach's process killed (its next
+  tries kept failing): the open transaction's next statement and a new connection told DbDown or TransactionLost,
+  the log client LogDown, the router link down -- within seconds, nothing committed; the reach back and retried: the
+  sockets answer again, the router link joins again by itself. The far end refusing a home with no data.json, and one
+  whose data is the server's own folder, its router untouched. The server's supervisor running `server-machines` only
+  while an instance is listed, `galaxia restart --server-machines` from an instance here restarting it there (the
+  instance's supervisor not asked) and from the server's folder itself (with the router), its stop once none is listed.
+  The far end's socket paths against core/home.py's, a short folder's and one too long. Plus test_galaxia_server's and test_galaxia_update's cases (declared by role, the
+  plan's restart on the server).
