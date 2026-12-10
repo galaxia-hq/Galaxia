@@ -16265,7 +16265,8 @@ and the page's layout (the "+" and the drags gone, an app with its agents drawn 
   the folded rail and its card's head show its first app's face alone, at an app's row's size (24px in the list, 30px
   in the rail) -- no agent's face, no small mark, no count. A task showing no app (its app has no panel) keeps its
   actors' faces. No bookmark on its row, its tile or its agents in its card: they go with their app. An agent saved
-  before keeps its filled bookmark, so it can be unsaved.
+  before keeps its filled bookmark, so it can be unsaved. Its card's hint and an app's card's no longer say to drag
+  anything onto them (nothing is dropped on a row, above): only how to rename it.
 - **Moving an item of a task** (tree.move with items, the platform's): its whole task goes with it (an app and its own
   agents together), never taken out of it.
 - **The browser tests** make a task as the Python harness's `in_task` does: task-home.ts's `withAgents` opens a Notepad
