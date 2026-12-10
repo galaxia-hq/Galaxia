@@ -16007,6 +16007,23 @@ through the router -- waits for no-tasks.md's step 3, which reshapes app instanc
   data.json names it, started on P (else the first free port from 4200); its settings come from the server at its first
   start (I4), its harness ports the first free ones, as hook servers already take them. The Settings button for it is
   later (the coordinator's).
+- **The two-instance test** (tests/test_two_instances.py, on tests/two_instances.py's Bed -- beside the tests, not in
+  galaxia/testing, which may neither read the agent layer nor open a database itself): a server's folder and instances
+  A and B in a folder of the test's own, each started as `galaxia start` starts a home, the stub in every harness's
+  place. In order on one bed: an agent of each held by its own instance and launched in the group it was started in, for
+  each harness the bed runs (Claude Code's and Codex's launches; the first agent of the fresh server among them -- it
+  fails with ('default' != 'g1') without part 1); A's page's message reaching B's agent; the model set on A in B's
+  config.toml; the router restarted, B's agent never listed down on A over 15 s; B stopped -- its agent listed not
+  running on A, A's message to it refused plainly -- then B back, up again. About 40 s.
+- **Rehearsed** on a copy of the user's split home (their databases, config.toml and group files) with a second scratch
+  instance of its server, both on I6, a Haiku agent on each mid-command, and `galaxia update` run on the first to two
+  throwaway local commits on top (never pushed; the first update that brings I6 runs the code of before, which knows
+  no other instance -- the user has none yet). An ordinary update (a runtime change): the plan listed the second
+  instance "restarted the same, after this one"; both instances' agent services restarted (new pids), the router and
+  both Claude Code processes went on, both agents answered after it -- 39 s. A full restart (the supervisor's code):
+  the plan's full restart named the second instance whose agents end; both instances and the server stopped and
+  started again (three new supervisors, a new router), every agent ended and came back when messaged -- 31 s. Copies,
+  scratch transcripts and trust entries removed by exact path.
 
 #### Step 44: no tasks -- every agent uses its group's apps, and apps make their own agents (the plan)
 
