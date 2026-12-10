@@ -86,9 +86,13 @@ class OwnAgBase(unittest.TestCase):
             return ""
 
     def usage(self) -> str:
-        """What this Python's own ag says for `ag --help`, as its installation has it (nothing of the decoys)."""
-        done = subprocess.run([sys.executable, "-E", "-P", "-m", "galaxia.cli", "--help"], capture_output=True, text=True,
-                              timeout=60, cwd=self.tmp.name)
+        """What the ag this process runs says for `ag --help` (launch.RUNNING's checkout: this Python's own, Galaxia
+        installed editable from it, or a worktree's on the main checkout's venv -- as an agent's is: kept on its
+        PYTHONPATH), nothing of the decoys. (Not this Python's installation's alone: a worktree's tests then compared
+        the main checkout's help, failing whenever the two differ -- 2026-12-09.)"""
+        env = {**os.environ, "PYTHONPATH": os.path.dirname(launch.RUNNING)}
+        done = subprocess.run([sys.executable, "-P", "-m", "galaxia.cli", "--help"], capture_output=True, text=True,
+                              timeout=60, cwd=self.tmp.name, env=env)
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout
 
