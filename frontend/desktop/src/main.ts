@@ -40,7 +40,7 @@
 // user holds the mouse's button in one of its pages (a drag) or a site's permission ask waits on them -- its windows
 // onto servers and its pages' own kept -- each with its tabs as they are (29.3) -- and opened again once this home's
 // page is up. Quit (Cmd+Q) and started again, only the main window comes back, as a browser's does.
-import { app, BrowserWindow, ipcMain, Menu, nativeTheme, screen, shell, type WebContents } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, nativeTheme, screen, shell, View, type WebContents } from "electron";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -61,6 +61,7 @@ import { notePage, show as showPlatform } from "./shown.ts";
 import {
   LEAST,
   MAX_LAYOUT,
+  nextTo,
   placeOf,
   sameSpec,
   windowAddress,
@@ -471,19 +472,62 @@ function shownDrawn(s: Shown, first?: () => void): Promise<void> {
     raise(s.w);
   });
 }
-/** Window `s`, a page's own made out of sight (a drag out, a window asked for: 29.5), shown with its content at `place`
- * once it is drawn (shownDrawn) -- its Browsers' pages its own from then on, what it holds counted -> once it is. */
+/** Window `s`, a page's own made out of sight (a drag out: 29.2, 29.5), shown with its content at `place` once it is
+ * drawn (shownDrawn) -- its Browsers' pages its own from then on, what it holds counted -> once it is. */
 function reveal(s: Shown, place: Bounds): Promise<void> {
   s.w.setContentBounds(place);
-  return shownDrawn(s, () => {
-    const join = s.join;
-    s.join = null;
-    if (!join) return;
-    join();
-    if (s.staged) s.pages?.place(s.staged, s.w);
-    s.staged = null;
-    tellElsewhere(s);
+  return shownDrawn(s, () => joined(s));
+}
+/** Window `s`, a page's own made out of sight, now seen: its Browsers' pages its own (the stages its page told meanwhile,
+ * placed), what it holds counted. */
+function joined(s: Shown): void {
+  const join = s.join;
+  s.join = null;
+  if (!join) return;
+  join();
+  if (s.staged) s.pages?.place(s.staged, s.w);
+  s.staged = null;
+  tellElsewhere(s);
+}
+/** (29.7) Window `s`, a page's own made out of sight for a window asked for (a menu's, a link's), shown in front at
+ * once at `place` -- the window's own bounds (`content`: its content's) -- as a browser's new window is, covered by a
+ * plain view of its background till its page says it is drawn (whenDrawn: 29.5's wait), so its page's start is never
+ * seen; then uncovered, its Browsers' pages its own (`joined`) -> once it is uncovered. */
+function shownCovered(s: Shown, place: Bounds, content: boolean): Promise<void> {
+  if (content) s.w.setContentBounds(place);
+  else s.w.setBounds(place);
+  const off = covered(s.w);
+  raise(s.w);
+  return whenDrawn(s.w, s, () => {
+    off();
+    joined(s);
   });
+}
+/** Window `w`'s page covered by a plain view of the window's background, as big as its content as it changes -> what
+ * takes the cover away. */
+function covered(w: BrowserWindow): () => void {
+  const cover = new View();
+  cover.setBackgroundColor(w.getBackgroundColor());
+  const fit = () => {
+    if (w.isDestroyed()) return;
+    const { width, height } = w.getContentBounds();
+    cover.setBounds({ x: 0, y: 0, width, height });
+  };
+  fit();
+  w.contentView.addChildView(cover);
+  w.on("resize", fit);
+  return () => {
+    if (w.isDestroyed()) return;
+    w.off("resize", fit);
+    w.contentView.removeChildView(cover);
+  };
+}
+
+/** (29.7) Where a window opened from window `w` -- by a menu, a link -- goes: as big as `w` (in full screen, as big as
+ * it is out of it: its normal bounds), a little down and right of it, kept whole on its display (windows.ts's nextTo). */
+function nextPlace(w: BrowserWindow): Bounds {
+  const from = w.isFullScreen() ? w.getNormalBounds() : w.getBounds();
+  return nextTo(from, screen.getDisplayMatching(w.getBounds()).workArea);
 }
 
 /** Where a window of a page's own goes, asked by window `from`'s page (`at`: its content's place in that page's pixels):
@@ -644,12 +688,14 @@ ipcMain.handle("ag:open-window", async (event, asked: unknown) => {
     d.up = reveal(d.prepared, d.out.place() ?? ownPlace(from, a.at));
     return true;
   }
-  // (29.5) made out of sight, shown once its page is drawn: answered then, so what it shows is closed where it was as
-  // the window comes (windows.ts's `opened`)
-  const place = ownPlace(from, a.at);
+  // (29.7) shown at once, as a browser's new window is -- its page covered till it is drawn (29.5) -- and answered then,
+  // so what it shows is closed where it was as the window comes (windows.ts's `opened`): where the page said (let go
+  // out of the window), else as big as the window it is opened from, a little down and right of it (`nextTo`)
+  const said = a.at !== undefined && a.at !== null;
+  const place = said ? ownPlace(from, a.at) : nextPlace(from.w);
   const s = openWindow({ kind: "window", of: from.of ?? from, spec, place, over: from.w, hidden: true });
   if (!s) return false;
-  await reveal(s, place);
+  void shownCovered(s, place, said);
   return true;
 });
 // (29.5) A page saying it is drawn (its preload's agApp.windowDrawn: what it starts with laid out, its panels in sight

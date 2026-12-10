@@ -269,11 +269,13 @@ test("an actor's pane in a window of its own: a whole Galaxia holding it, closed
   const { app, page } = await launch();
   try {
     await alone(page, agent);
+    const from = await mainAt(app, 0.8);
     await expect(chat(page).locator("#pane-here > .pane-top")).toBeVisible({ timeout: 30_000 });
     await chat(page).locator("#pane-here > .pane-top").click({ button: "right" });
     await page.locator(".row-menu[role=menu]").getByRole("menuitem", { name: "Open in new window" }).click();
     const other = await ownPage(app);
     await expect(chat(other).locator("#pane-here > .pane-top")).toBeVisible({ timeout: 30_000 }); // its actor's Chat
+    besides(await ownBounds(app), from); // (29.7) as a browser's new window: as big as the app's, down and right
     await expect(other.locator(".topbar")).toBeVisible(); // its top bar, list and tabs
     await expect(other.locator(".side")).toBeVisible();
     await expect(other.locator(".lay-tabs:visible .lay-tab")).toHaveCount(1);
@@ -616,49 +618,92 @@ const mainFull = (app: ElectronApplication, full: boolean) =>
     if (!f) w.emit("leave-full-screen");
   }, full);
 
-/** (29.5) From now on, each window of a page's own the app makes, as it is first shown: its page's app panels in sight
- * (the list's, the Browser's...), each ":drawing" if not drawn yet -- "" none laid out yet. */
-async function shownAsMade(app: ElectronApplication): Promise<() => Promise<string[]>> {
-  await app.evaluate(({ app: a }) => {
-    const g = globalThis as unknown as { agShownAs: string[] };
-    g.agShownAs = [];
+/** (29.7, 29.5) From now on, each window of a page's own the app makes: whether a plain view covered its page as it was
+ * first shown, and -- as that cover was taken away -- its page's app panels in sight (the list's, the Browser's...),
+ * each ":drawing" if not drawn yet ("" none laid out yet; "?" not read). */
+async function uncoveredAs(app: ElectronApplication): Promise<() => Promise<{ covered?: boolean; drawn?: string }[]>> {
+  await app.evaluate(({ app: a, WebContentsView }) => {
+    type Seen = { w: Electron.BrowserWindow; covered?: boolean; drawn?: string };
+    const g = globalThis as unknown as { agSeen: Seen[] };
+    g.agSeen = [];
+    const plain = (v: Electron.View) => !(v instanceof WebContentsView);
     a.on("browser-window-created", (_e, w) => {
-      w.once("show", () => {
-        if (!w.webContents.getURL().includes("?window=")) return;
-        void w.webContents
-          .executeJavaScript(
-            `[...document.querySelectorAll(".app-pane")].filter((p) => p.checkVisibility({ visibilityProperty: true }))
-              .map((p) => p.dataset.app + (p.classList.contains("drawing") ? ":drawing" : "")).join(" ")`,
-          )
-          .then(
-            (v: string) => g.agShownAs.push(v),
-            () => g.agShownAs.push("?"),
-          );
-      });
+      const seen: Seen = { w };
+      g.agSeen.push(seen);
+      w.once("show", () => (seen.covered = w.contentView.children.some(plain)));
+      const view = w.contentView;
+      const remove = view.removeChildView.bind(view);
+      view.removeChildView = (v: Electron.View) => {
+        if (plain(v) && seen.drawn === undefined) {
+          seen.drawn = "?";
+          void w.webContents
+            .executeJavaScript(
+              `[...document.querySelectorAll(".app-pane")].filter((p) => p.checkVisibility({ visibilityProperty: true }))
+                .map((p) => p.dataset.app + (p.classList.contains("drawing") ? ":drawing" : "")).join(" ")`,
+            )
+            .then(
+              (got: string) => (seen.drawn = got),
+              () => {},
+            );
+        }
+        remove(v);
+      };
     });
   });
-  return () => app.evaluate(() => (globalThis as unknown as { agShownAs: string[] }).agShownAs);
+  return () =>
+    app.evaluate(() =>
+      (globalThis as unknown as { agSeen: { w: Electron.BrowserWindow; covered?: boolean; drawn?: string }[] }).agSeen
+        .filter((s) => !s.w.isDestroyed() && s.w.webContents.getURL().includes("?window="))
+        .map((s) => ({ covered: s.covered, drawn: s.drawn })),
+    );
 }
+/** The app's window put at the top left of its display's work area, `share` of it wide and high -> its bounds. */
+const mainAt = (app: ElectronApplication, share: number) =>
+  app.evaluate(
+    ({ BrowserWindow, screen }, s) => {
+      const w = BrowserWindow.getAllWindows().find((x) => /^http.*\/$/.test(x.webContents.getURL()))!;
+      const area = screen.getDisplayMatching(w.getBounds()).workArea;
+      w.setBounds({ x: area.x, y: area.y, width: Math.round(area.width * s), height: Math.round(area.height * s) });
+      return w.getBounds();
+    },
+    share,
+  );
+/** The app's window of its own's bounds (the window's, not its content's). */
+const ownBounds = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find((x) => x.webContents.getURL().includes("?window="))!
+      .getBounds(),
+  );
+/** (29.7) A window opened from a menu or a link where a browser's new window goes: as big as the app's window `from`,
+ * 24 points down and right of it. */
+const besides = (got: Electron.Rectangle, from: Electron.Rectangle) => {
+  for (const [k, by] of [
+    ["x", 24],
+    ["y", 24],
+    ["width", 0],
+    ["height", 0],
+  ] as const)
+    expect(Math.abs(got[k] - (from[k] + by))).toBeLessThanOrEqual(2);
+};
 
 test("a web page's link, the Browser's links set to a new window: its panel in a window of its own, at that page", async () => {
   expect((await ask("/api/apps/settings", { app: "browser", links: "window" })).links).toBe("window");
   const { app, page } = await launch();
   try {
-    await app.evaluate(({ BrowserWindow, screen }) => {
-      // (as big as most of its display: the tests before may leave it small, a link's window no smaller than START)
-      const w = BrowserWindow.getAllWindows().find((x) => /^http.*\/$/.test(x.webContents.getURL()))!;
-      const area = screen.getDisplayMatching(w.getBounds()).workArea;
-      w.setBounds({ x: area.x, y: area.y, width: Math.round(area.width * 0.9), height: Math.round(area.height * 0.9) });
-    });
-    const shownAs = await shownAsMade(app);
+    // (most of its display, room below and right of it: the tests before may leave it small)
+    const from = await mainAt(app, 0.9);
+    const seen = await uncoveredAs(app);
     await linkClicked(page, `${site}linked`);
     const other = await ownPage(app);
     await expect(other.locator("#top-row .app-pane[data-app=browser]")).toHaveCount(1, { timeout: 30_000 });
-    // (29.5) shown only once drawn: the Browser's panel and the list's laid out and drawn as it first shows
-    await until(async () => (await shownAs()).length > 0, 10_000);
-    const [first] = await shownAs();
-    expect(first.split(" ")).toEqual(expect.arrayContaining(["browser", "sidebar"]));
-    expect(first).not.toContain(":drawing");
+    // (29.7) shown at once, its page covered till drawn (29.5): the Browser's panel and the list's laid out and drawn
+    // as the cover goes
+    await until(async () => (await seen()).some((s) => s.drawn !== undefined && s.drawn !== "?"), 10_000);
+    const [first] = await seen();
+    expect(first.covered).toBe(true);
+    expect(first.drawn!.split(" ")).toEqual(expect.arrayContaining(["browser", "sidebar"]));
+    expect(first.drawn).not.toContain(":drawing");
     // handed the link there: its page at it, drawn over its panel in that window
     await until(
       async () => !!own(await windowsOf(app))?.pages.some((p) => p.url === `${site}linked` && p.visible),
@@ -672,13 +717,10 @@ test("a web page's link, the Browser's links set to a new window: its panel in a
     // in its own window, the panel alone: its actor -- of its task, the page's first -- out of sight there (`shut`)
     await expect(other.locator("#pane-here")).toBeHidden();
     await expect(other.locator("#top-row .app-pane[data-app=browser]")).toBeVisible();
-    // smaller than the app's window, over it; able to be in full screen, as any window
-    const got = await ownWindow(app),
-      at = await mainContent(app);
-    expect(got.able).toBe(true);
-    expect(got.content.width * got.content.height).toBeLessThan(at.width * at.height);
-    expect(got.content.x).toBeGreaterThanOrEqual(at.x);
-    expect(got.content.x + got.content.width).toBeLessThanOrEqual(at.x + at.width);
+    // (29.7) as a browser's new window: as big as the app's window, a little down and right of it; able to be in
+    // full screen, as any window
+    expect((await ownWindow(app)).able).toBe(true);
+    besides(await ownBounds(app), from);
   } finally {
     await ask("/api/apps/settings", { app: "browser", links: "here" }).catch(() => {});
     await app.close();
@@ -689,11 +731,13 @@ test("a link clicked in a window in full screen: its window opened over that one
   expect((await ask("/api/apps/settings", { app: "browser", links: "window" })).links).toBe("window");
   const { app, page } = await launch();
   try {
+    const from = await mainAt(app, 0.7);
     await mainFull(app, true);
     await linkClicked(page, `${site}linked`);
     const other = await ownPage(app);
     await expect(other.locator("#top-row .app-pane[data-app=browser]")).toHaveCount(1, { timeout: 30_000 });
     expect((await ownWindow(app)).able).toBe(false); // (macOS: opened in that window's Space, over it)
+    besides(await ownBounds(app), from); // (as big as that window out of full screen: its normal bounds)
     await mainFull(app, false); // that window out of full screen: this one able to be, as any window
     await until(async () => (await ownWindow(app)).able, 5_000);
   } finally {

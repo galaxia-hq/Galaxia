@@ -10,7 +10,7 @@ import { chat, expect, oneProcess, panelMenu, paneChat, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { addNotepad } from "./task-home";
 import { side } from "./sidebar";
-import { desktopWindows, windowPage, type Place } from "./desktop-windows";
+import { desktopWindows, windowPage } from "./desktop-windows";
 
 oneProcess(); // (a drag out of a frame: e2e/test.ts)
 
@@ -26,13 +26,6 @@ async function aroundOf(page: Page) {
   const px = (n: number) => Math.max(0, Math.round(n));
   return { l: px(work.x), t: px(work.y), r: px(v.width - work.x - work.width), b: px(v.height - work.y - work.height) };
 }
-/** `at` with `a` around it: where a window goes with what it shows at `at`. */
-const grown = (at: Place, a: { l: number; t: number; r: number; b: number }): Place => ({
-  x: at.x - a.l,
-  y: at.y - a.t,
-  w: at.w + a.l + a.r,
-  h: at.h + a.t + a.b,
-});
 const near = (a: number, b: number, by = 8) => expect(Math.abs(a - b)).toBeLessThanOrEqual(by);
 /** A whole Galaxia's parts, shown: its top bar, its list, its tabs. */
 async function whole(page: Page) {
@@ -49,16 +42,14 @@ test("an actor's pane opened in a window of its own from its menu: asked of the 
   await open(page);
   await actorRow(page).click();
   await expect(chat(page).locator("#panes .fl-grid")).toBeVisible();
-  const box = (await page.locator("#pane-here").boundingBox())!;
-  const around = await aroundOf(page);
   await chat(page).locator("#pane-here > .pane-top").click({ button: "right" });
   await windowMenuItem(page).click();
   await expect.poll(async () => (await app.asked()).length).toBe(1);
   const [{ spec, at }] = await app.asked();
   expect(spec).toMatchObject({ kind: "item", group: GATHERER, name: CLAUDE });
   expect(spec.task).toContain(spec.item); // (an actor alone: its task is its own)
-  // over the pane, down and right -- the window's list and bars around it
-  expect(at).toEqual(grown({ x: box.x + 24, y: box.y + 24, w: box.width, h: box.height }, around));
+  // (29.7) nowhere said: the desktop app opens it as a browser's new window, as big as this one, down and right
+  expect(at).toBeNull();
   await expect(page.locator("#pane-here")).toBeHidden(); // closed here, as its × closes it
 });
 
@@ -159,7 +150,8 @@ test("a pane dragged out of the window by its head and let go there: in a window
   await page.mouse.move(vw + 200, from.y + 40, { steps: 8 }); // past the window's right edge
   await page.mouse.up();
   await expect.poll(async () => (await app.asked()).length).toBe(1);
-  const [{ spec, at }] = await app.asked();
+  const [{ spec, at: said }] = await app.asked();
+  const at = said!; // (let go out of the window: where, said)
   expect(spec).toMatchObject({ kind: "item", group: GATHERER, name: CLAUDE });
   // the point held kept under the pointer: the pane's top left as far from it as it was (from where the press became a
   // drag, a few pixels on from where it was pressed) -- the window's list and bars around it
@@ -223,7 +215,8 @@ test("an item's row dragged out of the window from the list and let go there: th
   await page.mouse.move(from.x + 10, vh + 150, { steps: 10 }); // past the window's bottom edge
   await page.mouse.up();
   await expect.poll(async () => (await app.asked()).length).toBe(1);
-  const [{ spec, at }] = await app.asked();
+  const [{ spec, at: said }] = await app.asked();
+  const at = said!; // (let go out of the window: where, said)
   expect(spec).toMatchObject({ kind: "item", group: GATHERER });
   expect(spec.item).not.toMatch(/^app:/);
   expect(at.y).toBeGreaterThan(vh); // where it was let go
@@ -251,9 +244,7 @@ test("a screen tab opened in a window of its own from its menu: its tasks there 
   await expect.poll(async () => (await app.asked()).length).toBe(1);
   const [{ spec, at }] = await app.asked();
   expect(spec).toMatchObject({ kind: "tab", tab: id });
-  const v = page.viewportSize()!; // (its screen the work area's size, the window's list and bars around it: this one's)
-  near(at.w, v.width, 1);
-  near(at.h, v.height, 1);
+  expect(at).toBeNull(); // (29.7) nowhere said: the desktop app opens it as a browser's new window
   await expect(tabs(page)).toHaveCount(1); // closed here, as its × closes it
   await expect(tabs(page).nth(0)).toHaveAttribute("aria-selected", "true");
   // its window's page: Claude's pane and its Notepad, side by side as they were, in its one tab of a whole Galaxia

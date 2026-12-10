@@ -8,7 +8,7 @@
 import type { Page } from "@playwright/test";
 
 export type Place = { x: number; y: number; w: number; h: number };
-export type Asked = { spec: Record<string, string>; at: Place };
+export type Asked = { spec: Record<string, string>; at: Place | null };
 export type Drag = {
   spec: Record<string, string>;
   shot: Place | null;
@@ -42,7 +42,7 @@ export async function desktopWindows(page: Page) {
     w.__on = {};
     const on = (name: string) => (cb: (...a: unknown[]) => void) => void (w.__on[name] = cb);
     w.agApp = {
-      openWindow: (spec: Record<string, string>, at: Place) => {
+      openWindow: (spec: Record<string, string>, at: Place | null) => {
         w.__windows.push({ spec, at });
         w.__said.push("open");
         return Promise.resolve(true);

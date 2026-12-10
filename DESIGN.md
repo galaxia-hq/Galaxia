@@ -11583,6 +11583,29 @@ to a tab of its own; the desktop app opened every popup or navigation away from 
   with the Browser app); in a plain browser tab, a live HTML block's link and a panel's popup are still that
   browser's.
 
+##### A new window opened as a browser's is (29.7)
+
+**The user's, 2026-12-10**: "The 'open in new window' feature is a little cluncky, are we restricing how where the
+new window shows? Can't it just open a new window?" -- then, to the proposal (shown at once, as big as the window it is
+opened from, a little down and right of it; full screen's rule and one window for each thing kept), "Go ahead".
+- **Where it goes** (desktop windows.ts's `nextTo`, main.ts's `nextPlace`): a window opened from a menu ("Open in new
+  window": a pane's, an app row's, a tab's) or for a link (29.4) is as big as the window it is opened from (one in
+  full screen: as big as it is out of it, its normal bounds), CASCADE (24 points) down and right of it, made smaller to stay
+  whole on that window's display, at least START. The page says no place for these (compositor windows.ts's `opened`
+  given none: ag:open-window's `at` null); 29.3's place over the panel and 29.4's `linkPlace` (65% by 80% of the work
+  area, centred) are gone. One let go out of the window (a pane, a row or a tab dragged out) still goes where it was
+  let go (29.2, 29.3).
+- **Shown at once** (main.ts's `shownCovered`, `covered`, `joined`): such a window is shown in front as ag:open-window
+  is asked, and that is answered then -- what it shows closed where it was as it comes. Its page is covered by a plain
+  view of the window's background (Electron's View) till it says it is drawn (29.5's wait: whenDrawn, 3 s at most), so
+  the stages of its start 29.5 put out of sight stay unseen; then the cover goes and its Browsers' pages join it. Before,
+  it was made out of sight and shown only once drawn: up to 3 s with nothing to see after the click.
+- **Kept**: a window opened from one in full screen can't be in full screen till that one leaves it, opened over it in
+  its Space (29.4); one window for each thing (29.3); a drag's window loaded out of sight and shown where it was let go
+  (29.2, 29.5).
+- **Not done**: a new window placed by where the others are (a browser's cascades past them); the cover is the
+  system's light or dark background, not the page's own theme where that differs.
+
 ##### Not done
 
 - A task dragged out into a window by its card head (a screen tab of its own there).
@@ -11651,6 +11674,13 @@ to a tab of its own; the desktop app opened every popup or navigation away from 
   on; Chat's frame, its message box whole; a window's page says it is drawn once, its panel drawn; the app played:
   e2e/desktop-windows.ts's `drawn`); desktop e2e/windows.spec.ts (a web page's link's window first shown with the
   Browser's panel and the list drawn).
+- 29.7: desktop windows.ts (CASCADE, `nextTo`), main.ts (`nextPlace`, `shownCovered`, `covered`, `joined`;
+  ag:open-window's place); compositor windows.ts (`opened`'s place optional; `linkPlace` and LINK_SHARE gone, a tab's
+  place only where it was let go). Tests: windows.test.ts (as big as the window it comes from, down and right; smaller
+  to stay whole on its display, at least START); Chromium e2e/own-window.spec.ts and link-windows.spec.ts (from a
+  menu or a link: no place said); desktop e2e/windows.spec.ts (a pane from its menu and a link's window as big as the
+  app's window, 24 points down and right -- from a window in full screen, as big as it is out of it; a link's window
+  covered as it first shows, its panels drawn as the cover goes).
 
 #### Step 30: who a message is from, apart from how it reaches the agent
 

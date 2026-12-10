@@ -8,10 +8,11 @@
 // - OPENED (`openInWindow`, `openItemInWindow`, `openTabInWindow`): from a menu ("Open in new window": a panel's, an app's
 //   row's, a tab's), or dragged out of the window and let go there (moves.ts's carried drops: a pane by its head; an
 //   item's row of the Sidebar's, an app's panel having no head; a tab off the tabs' bar: `tabWindows`) -- what it starts
-//   with told the desktop app as a spec (core/model/layout-window.ts), with where its window goes on the screen: what
-//   was taken out where it was let go (from a menu: over where it was, a little down and right), as big as it was, with
-//   this window's list and bars around it (`around`). Once the desktop app has made the window, it is closed here, as
-//   its × closes it (its actor, its app, go on).
+//   with told the desktop app as a spec (core/model/layout-window.ts), with where its window goes on the screen if it
+//   was let go out of the window: what was taken out there, as big as it was, with this window's list and bars around
+//   it (`around`). From a menu, nowhere is said: the desktop app opens it as a browser's new window, as big as this
+//   window, a little down and right of it (29.7). Once the desktop app has made the window, it is closed here, as its ×
+//   closes it (its actor, its app, go on).
 // - DRAGGED OUT AS CHROME'S TABS ARE (29.2: `dragOutStart`, `dragOutEnd`): as a pane, an item's row or a tab starts
 //   being dragged, the desktop app is told what it would open, the part of the page to picture and where the pointer
 //   holds it -- it has a snapshot of it follow the pointer once it is out of the window, and the window load out of
@@ -32,7 +33,7 @@
 //   (tabs.ts's closeShown), the window closes; closed, its tabs close with it (its actors, its apps go on).
 // - A LINK OPENED IN A WINDOW OF ITS OWN (29.4: `openAppInWindow`): a link clicked to something in an app whose links
 //   open in a new window (the reader's choice: pane-links.ts) and whose panel no window shows -- the app's panel in a
-//   window of its own, as one taken out is (but smaller, centred over the work area: `linkPlace`), its spec carrying
+//   window of its own, as one opened from a menu is (where the desktop app puts it: 29.7), its spec carrying
 //   what the panel is to be handed (the link); that window's page hands it once its panel is made (`handOnStart`:
 //   once, not again as the page loads again). A link to something another window shows or holds: that window in
 //   front (`viaWindows`), handed it there.
@@ -84,7 +85,7 @@ type Around = { l: number; t: number; r: number; b: number };
 type Holds = { tasks: string[]; items: string[] };
 /** What the desktop app's preload gives the page for windows of its own (frontend/desktop/src/preload.cts). */
 interface Desktop {
-  openWindow?: (spec: WindowSpec, at: WindowPlace) => Promise<boolean> | boolean;
+  openWindow?: (spec: WindowSpec, at: WindowPlace | null) => Promise<boolean> | boolean;
   closeWindow?: () => void;
   dragOut?: (
     spec: WindowSpec,
@@ -212,14 +213,14 @@ const grown = (at: WindowPlace, a: Around): WindowPlace => ({
   h: at.h + a.t + a.b,
 });
 
-/** `taken` opened in a window of its own, what it shows at `at` (this page's pixels), the window around it -> whether
- * the desktop app made it: closed here then. */
-async function opened(taken: { spec: WindowSpec; close: () => unknown } | null, at: WindowPlace): Promise<boolean> {
+/** `taken` opened in a window of its own, what it shows at `at` (this page's pixels), the window around it -- none:
+ * where the desktop app opens a new window (29.7) -> whether the desktop app made it: closed here then. */
+async function opened(taken: { spec: WindowSpec; close: () => unknown } | null, at?: WindowPlace): Promise<boolean> {
   const d = desktop();
   if (!taken || !canOpenWindows() || !d?.openWindow) return false;
   let ok = false;
   try {
-    ok = (await d.openWindow(taken.spec, grown(at, around()))) === true;
+    ok = (await d.openWindow(taken.spec, at ? grown(at, around()) : null)) === true;
   } catch (err) {
     console.error(`a window of its own not opened: ${(err as Error).message}`);
   }
@@ -227,11 +228,10 @@ async function opened(taken: { spec: WindowSpec; close: () => unknown } | null, 
   return ok;
 }
 
-/** Panel `node` (an actor's pane, an app's panel) in a window of its own -- shown at `at`, else over where it is, a
- * little down and right -> whether it was. */
+/** Panel `node` (an actor's pane, an app's panel) in a window of its own -- shown at `at` (let go there), else where
+ * the desktop app opens a new window (29.7) -> whether it was. */
 export function openInWindow(node: HTMLElement, at?: WindowPlace): Promise<boolean> {
-  const r = node.getBoundingClientRect();
-  return opened(takenOf(node), at ?? { x: r.left + 24, y: r.top + 24, w: r.width, h: r.height });
+  return opened(takenOf(node), at);
 }
 /** Item `c` of group `g` in a window of its own, shown at `at` -> whether it was. */
 export function openItemInWindow(g: string, c: string, at: WindowPlace): Promise<boolean> {
@@ -239,7 +239,7 @@ export function openItemInWindow(g: string, c: string, at: WindowPlace): Promise
 }
 
 /** (29.4) Instance `inst` of group `g` -- one no panel here shows -- in a window of its own, its panel handed `hand`
- * there once it is made (none: nothing): smaller than the work area, centred over it (`linkPlace`) -> whether it was. */
+ * there once it is made (none: nothing), where the desktop app opens a new window (29.7) -> whether it was. */
 export function openAppInWindow(g: string, inst: Instance, hand: Hand | null): Promise<boolean> {
   instCache.set(inst.id, inst);
   const taken = itemTaken(g, appItem(inst.id));
@@ -247,20 +247,7 @@ export function openAppInWindow(g: string, inst: Instance, hand: Hand | null): P
   const said = hand ? handSaid(hand) : null;
   if (hand && !said) return Promise.resolve(false); // (too much to carry: opened here)
   const spec: WindowSpec = said ? { ...taken.spec, hand: said } : taken.spec;
-  return opened({ spec, close: taken.close }, linkPlace());
-}
-
-/** (29.4) How much of the work area a link's window takes, wide and high. */
-const LINK_SHARE = { w: 0.65, h: 0.8 } as const;
-/** Where a link's window goes: centred over the work area, LINK_SHARE of it -- what it was opened from around it (the
- * desktop app keeping it whole on the screen, and no smaller than a window of its own starts). */
-function linkPlace(): WindowPlace {
-  const r = document.querySelector(".work")?.getBoundingClientRect();
-  const W = r?.width || window.innerWidth,
-    H = r?.height || window.innerHeight;
-  const w = Math.round(W * LINK_SHARE.w),
-    h = Math.round(H * LINK_SHARE.h);
-  return { x: Math.round((r?.left ?? 0) + (W - w) / 2), y: Math.round((r?.top ?? 0) + (H - h) / 2), w, h };
+  return opened({ spec, close: taken.close });
 }
 
 /** (29.4) Whether this window has app item `item` of group `g` already -- a panel of it, shown or kept for another
@@ -279,18 +266,16 @@ function tabTaken(id: string): { spec: WindowSpec; close: () => Promise<void> } 
   const t = workPlacer?.tabs.takenOut(id);
   return t ? { spec: tabSpec(t.layout, t.tab, t.name), close: t.close } : null;
 }
-/** Where a tab's screen goes in its window -- the work area's size -- its top left at (x, y) of the page's (none: over
- * the work area, a little down and right). */
-function tabPlace(at?: Point): WindowPlace {
+/** Where a tab's screen goes in its window -- the work area's size -- its top left at `at` of the page's. */
+function tabPlace(at: Point): WindowPlace {
   const r = document.querySelector(".work")?.getBoundingClientRect();
-  const w = r?.width || window.innerWidth,
-    h = r?.height || window.innerHeight;
-  return at ? { x: at.x, y: at.y, w, h } : { x: (r?.left ?? 0) + 24, y: (r?.top ?? 0) + 24, w, h };
+  return { x: at.x, y: at.y, w: r?.width || window.innerWidth, h: r?.height || window.innerHeight };
 }
-/** Screen tab `id` in a window of its own, its screen's top left at `at` (none: over the work area) -> whether it was:
- * the tab closed here then (the only one of a window of its own: that window closed). */
+/** Screen tab `id` in a window of its own, its screen's top left at `at` (let go there; none: where the desktop app
+ * opens a new window, 29.7) -> whether it was: the tab closed here then (the only one of a window of its own: that
+ * window closed). */
 export function openTabInWindow(id: string, at?: Point): Promise<boolean> {
-  return opened(tabTaken(id), tabPlace(at));
+  return opened(tabTaken(id), at && tabPlace(at));
 }
 /** Where the pointer holds what is dragged out with nothing of it under the pointer (an item's row, a tab): a little in
  * from its top left, as a window is held by its title. */

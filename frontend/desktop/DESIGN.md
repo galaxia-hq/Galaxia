@@ -142,11 +142,14 @@ The end-to-end tests play the pointer (`app.agPointer`: `e2e/page.ts` sets it ov
 (`agApp.dragOutEnd`, the window it came from closed, hidden or no longer in front) stops the following and closes the
 snapshot and any window loaded for nothing.
 
-A window of a page's own asked for, and a window onto another machine's Galaxia, is made out of sight and shown in front
-once its page says it is drawn (the preload's `agApp.windowDrawn`: what it starts with laid out, its panels in sight
-drawn), so none of its start is seen in stages -- 1.2 s after its page first painted at most, a page that never says,
-3 s after it was made in any case (`src/drawn.ts`, DESIGN.md's Step 29.5). A drag's window, shown where it was let go,
-waits on the same word. The main window is shown as it is made, its notes in sight while its platform starts.
+A window onto another machine's Galaxia is made out of sight and shown in front once its page says it is drawn (the
+preload's `agApp.windowDrawn`: what it starts with laid out, its panels in sight drawn), so none of its start is seen in
+stages -- 1.2 s after its page first painted at most, a page that never says, 3 s after it was made in any case
+(`src/drawn.ts`, DESIGN.md's Step 29.5). A drag's window, shown where it was let go, waits on the same word. A window of
+a page's own asked for from a menu or a link (DESIGN.md's Step 29.7) is shown in front at once, as a browser's new
+window is -- as big as the window it is opened from, 24 points down and right of it (`src/windows.ts`'s `nextTo`) --
+its page covered by a plain view of its background till it says it is drawn, so its start is not seen either. The main
+window is shown as it is made, its notes in sight while its platform starts.
 
 Its code changed -- its build, `dist/`, made again: by `galaxia update` where the commits change it, or by hand -- the app
 relaunches itself once the build has settled and the user isn't dragging or answering a site's permission ask; its

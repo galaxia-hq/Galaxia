@@ -1,7 +1,19 @@
 // frontend/desktop/src/windows.ts: a window of a page's own -- its spec checked, its address, its place.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { aroundOf, grownBy, LEAST, opening, placeOf, sameSpec, START, windowAddress, windowSpecOf } from "../src/windows.ts";
+import {
+  aroundOf,
+  CASCADE,
+  grownBy,
+  LEAST,
+  nextTo,
+  opening,
+  placeOf,
+  sameSpec,
+  START,
+  windowAddress,
+  windowSpecOf,
+} from "../src/windows.ts";
 
 const spec = { kind: "item", group: "demo", item: "ch1", task: "demo\u0000ch1", view: "files", name: "Fixes" };
 
@@ -122,6 +134,32 @@ describe("its place on the screen", () => {
     assert.deepEqual(placeOf("nonsense", content, Number.NaN, area), { x: 100, y: 50, ...START });
     const tiny = { x: 0, y: 0, width: 200, height: 100 };
     assert.deepEqual(opening({ x: 0, y: 0, width: 10, height: 10 }, tiny), { x: 0, y: 0, ...LEAST });
+  });
+
+  test("(29.7) from a menu or a link: as big as the window it is opened from, a little down and right of it", () => {
+    assert.deepEqual(nextTo({ x: 200, y: 100, width: 1400, height: 900 }, area), {
+      x: 200 + CASCADE,
+      y: 100 + CASCADE,
+      width: 1400,
+      height: 900,
+    });
+  });
+
+  test("(29.7) that window filling its display: smaller, to stay whole on it; never less than START", () => {
+    assert.deepEqual(nextTo({ x: 0, y: 25, width: 2560, height: 1415 }, area), {
+      x: CASCADE,
+      y: 25 + CASCADE,
+      width: 2560 - CASCADE,
+      height: 1415 - CASCADE,
+    });
+    // past the display's corner: as small as START, moved back to be whole on it
+    assert.deepEqual(nextTo({ x: 2000, y: 1000, width: 1400, height: 900 }, area), {
+      x: 2560 - START.width,
+      y: 25 + 1415 - START.height,
+      ...START,
+    });
+    const small = { x: 0, y: 0, width: 800, height: 500 };
+    assert.deepEqual(nextTo({ x: 0, y: 0, width: 800, height: 500 }, small), { x: 0, y: 0, width: 800, height: 500 });
   });
 
   test("what it shows where it was let go, the window's list and bars around it (zoomed)", () => {

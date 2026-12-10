@@ -83,6 +83,20 @@ export function opening(b: Bounds, area: Bounds): Bounds {
   return { x, y, width, height };
 }
 
+/** How far down and right of the window it is opened from a new window goes (29.7), as a browser's does. */
+export const CASCADE = 24;
+
+/** (29.7) Where a window opened from a menu or a link goes -- `from`: the bounds of the window it is opened from (out of
+ * full screen: its normal ones), in the screen's points -- as a browser's new window does: as big as that one, CASCADE
+ * down and right of it, made smaller to stay whole on `area` (the work area of that one's display), at least START. */
+export function nextTo(from: Bounds, area: Bounds): Bounds {
+  const x = from.x + CASCADE,
+    y = from.y + CASCADE;
+  const width = Math.min(from.width, area.x + area.width - x),
+    height = Math.min(from.height, area.y + area.height - y);
+  return opening({ x, y, width, height }, area);
+}
+
 /** `b` -- where what a window shows goes, in the screen's points -- with `around` it (in its page's pixels, `zoom` its
  * page's): where the window goes. */
 export function grownBy(b: Bounds, around: Around, zoom: number): Bounds {
