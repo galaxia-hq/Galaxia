@@ -35,7 +35,7 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { MessageChannel, type MessagePort, receiveMessageOnPort, Worker } from "node:worker_threads";
-import { socketPath } from "../../shared/home_folder.ts";
+import { dataFolder, socketPath } from "../../shared/home_folder.ts";
 import { DB_DOWN, DB_TRANSACTION_LOST } from "../../shared/store.ts";
 import { workerMain } from "./db_worker.ts";
 
@@ -331,10 +331,11 @@ function bridgeOf(socket: string): Bridge {
   return b;
 }
 
-/** Where the service is: GALAXIA_DB_SOCKET, else the home's run/db.sock (its home: `home`, else the database's
- * folder -- agents/'s parent for the agent layer's) -- or, where that path is too long for a socket, the temporary
- * folder's file the log service serves it at (home_folder.ts's `socketPath`: Python's home.py `socket_path`, the
- * same rule). */
+/** Where the service is: GALAXIA_DB_SOCKET, else run/db.sock of the home's data folder (home_folder.ts's `dataFolder`:
+ * the home itself, but for an instance, whose data is its server's; its home: `home`, else the database's folder --
+ * agents/'s parent for the agent layer's) -- or, where that path is too long for a socket, the temporary folder's file
+ * the log service serves it at (home_folder.ts's `socketPath`): Python's client.py `socket_for` (home.py's
+ * `db_socket`), the same rule. */
 export function socketFor(file: string, home?: string, env: NodeJS.ProcessEnv = process.env): string {
   const named = (env[ENV] || "").trim();
   if (named) return named;
@@ -343,7 +344,7 @@ export function socketFor(file: string, home?: string, env: NodeJS.ProcessEnv = 
     const folder = path.dirname(path.resolve(file));
     h = path.basename(folder) === "agents" ? path.dirname(folder) : folder;
   }
-  return socketPath(h, "db.sock");
+  return socketPath(dataFolder(h), "db.sock");
 }
 
 /** The platform store's Opener (shared/store.ts; step 38.3): each of its sessions one of the service's, `timeout` in

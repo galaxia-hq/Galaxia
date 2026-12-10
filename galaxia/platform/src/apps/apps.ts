@@ -170,7 +170,7 @@ export class Apps implements Host {
     this.notes = new NoteFollows(o.agents, this.messenger);
     this.writer = new Writer(
       {
-        db: path.join(o.home.folder, "log.db"),
+        db: o.home.logDatabase, // (in the home's data folder: its server's, for an instance)
         log: (op, args) => o.log.call(op, args),
         runsUnder: async (group) => String(await o.agents.call("runs_under", { group })),
         say: (line) => this.say(line),

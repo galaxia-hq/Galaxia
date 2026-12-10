@@ -89,6 +89,25 @@ describe("(step 34) a Galaxia page this machine serves, by its folder", () => {
     assert.deepEqual(galaxiaAt(h), { machine: h, folder: h, origin: "http://127.0.0.1:4934" });
   });
 
+  test("(step 42) an instance's: its own address, its data in its server's folder", () => {
+    const h = at("instance");
+    mkdirSync(h, { recursive: true });
+    writeFileSync(path.join(h, "data.json"), JSON.stringify({ folder: at("instance-server") })); // (no galaxia.db here)
+    said(h, "http://127.0.0.1:4935");
+    assert.deepEqual(galaxiaAt(h), { machine: h, folder: h, origin: "http://127.0.0.1:4935" });
+  });
+
+  test("(step 42) a server's folder: no Galaxia to open, its data alone", () => {
+    const s = at("server");
+    mkdirSync(path.join(s, "agents"), { recursive: true });
+    for (const f of ["galaxia.db", "log.db", path.join("agents", "agents.db")]) writeFileSync(path.join(s, f), "");
+    writeFileSync(path.join(s, "role.json"), JSON.stringify({ role: "server" }));
+    said(s, "http://127.0.0.1:4936"); // (even an address there: no page of its own)
+    assert.equal(galaxiaAt(s), null);
+    writeFileSync(path.join(s, "role.json"), "{not json"); // (a role.json that says nothing: a home's folder as before)
+    assert.deepEqual(galaxiaAt(s), { machine: s, folder: s, origin: "http://127.0.0.1:4936" });
+  });
+
   test("a client's: its window's address", () => {
     const c = at("client");
     mkdirSync(c, { recursive: true });

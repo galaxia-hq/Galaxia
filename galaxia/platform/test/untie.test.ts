@@ -324,6 +324,14 @@ describe("the untie (S2 of step 35)", () => {
     assert.equal(w?.state, "waiting");
     assert.match(String(w?.why), /could not read the group h \(database is locked\)/);
     assert.match(String(w?.log), /logs\/platform\.log$/);
+    assert.equal(
+      w?.log,
+      path.join(path.dirname(store.file), "logs", "platform.log"),
+      "a whole home's: beside galaxia.db",
+    );
+    nodes.log = "/h/logs/platform.log"; // (step 42: an instance's galaxia.db is its server's; main.ts names its log)
+    assert.equal(nodes.waits()?.log, "/h/logs/platform.log");
+    nodes.log = null;
     // the list read with the groups that were: g's member with no row in g's folder, as after the untie
     assert.equal(nodes.read().items.get("c3")?.node, "folder:8");
     // a folder made or something filed: refused, saying which group and where the log is

@@ -459,6 +459,10 @@ export class Nodes {
   /** (S2) why the untie failed as the platform started this time; null: it did not. Not tried again before the next
    * start: the tree is read untied meanwhile (`read`), and changing it refused (`change`). */
   failed: string | null = null;
+  /** the platform's log, said where the untie waits (`waits`): <home>/logs/platform.log, as main.ts gives it -- an
+   * instance's galaxia.db is in its server's folder (the split, DESIGN.md step 42); none: beside galaxia.db, a whole
+   * home's */
+  log: string | null = null;
 
   constructor(store: Store, now: () => number) {
     this.store = store;
@@ -529,7 +533,7 @@ export class Nodes {
     return {
       state: "waiting",
       why: this.failed,
-      log: path.join(path.dirname(this.store.file), "logs", "platform.log"),
+      log: this.log ?? path.join(path.dirname(this.store.file), "logs", "platform.log"),
     };
   }
 

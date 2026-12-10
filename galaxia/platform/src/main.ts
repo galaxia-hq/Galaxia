@@ -81,7 +81,7 @@ import type { Notices } from "./interfaces/overview.ts";
 import { built, ensureBuilt, rootFrom } from "./shared/build_paths.ts";
 import { Changes } from "./shared/changes.ts";
 import { Clock, CLOCK_ENV } from "./shared/clock.ts";
-import { Home, homeFolder, UPLOADS } from "./shared/home_folder.ts";
+import { dataFolder, Home, homeFolder, LOG_DB, UPLOADS, whyNotServed } from "./shared/home_folder.ts";
 import { lifeline } from "./shared/lifeline.ts";
 import { Store } from "./shared/store.ts";
 import { stopper } from "./shared/stopping.ts";
@@ -188,6 +188,7 @@ export async function build(o: {
     agents,
     installed: listed,
     settingsFile: home.settingsFile,
+    platformLog: path.join(home.logsFolder, "platform.log"), // (the home's own: not galaxia.db's folder, an instance's)
     now: () => clock.now(),
     apps, // what runs for an instance, its records, its own agents: apps/'
     instances: (hooks, calls) => new Instances(store, calls, apps as Apps, hooks), // apps/' instances
@@ -253,7 +254,7 @@ export async function build(o: {
   // overview/: the home now, derived -- the agent layer's with every part's records folded in, read once for the
   // streams a change woke, sent as patches by topic
   const kept = new Kept(); // the apps' open notifications, kept between reads of the home (apps/' rules)
-  const logDb = (folder: string) => path.join(folder, "log.db");
+  const logDb = (folder: string) => path.join(dataFolder(folder), LOG_DB); // (an instance's: its server's folder)
   const notices: Notices = {
     read: (agentHome) =>
       kept.read(
@@ -486,6 +487,11 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     return 1;
   }
   const folder = homeFolder(a.home);
+  const unserved = whyNotServed(folder); // (step 42: a server's folder, or an instance's data.json it can't read)
+  if (unserved) {
+    say(`galaxia: ${unserved}`);
+    return 1;
+  }
   process.env.GALAXIA_HOME = folder; // (and in all it starts)
   const behind = Number(a["clock-behind"]) || 0;
   if (behind) process.env[CLOCK_ENV] = String(behind);

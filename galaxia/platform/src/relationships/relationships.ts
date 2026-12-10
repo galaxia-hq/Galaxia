@@ -106,6 +106,9 @@ export class Relationships implements Offered {
     agents: AgentCalls;
     installed: InstalledApps;
     settingsFile: string;
+    /** the platform's log, <home>/logs/platform.log: where the untie waiting says to look (nodes.ts's `waits`); none:
+     * beside galaxia.db, a whole home's */
+    platformLog?: string;
     now: () => number;
     /** apps/' Host: what runs for an instance, its records, its own agents */
     apps: AppsHost;
@@ -122,6 +125,7 @@ export class Relationships implements Offered {
     this.titlesKept = new Titles(o.store, o.now);
     this.over = new CoordinatorOver(o.store);
     this.kept = new Kept(o.store, o.now);
+    if (o.platformLog) this.kept.nodes.log = o.platformLog;
     this.filing = new Filing(this.kept);
     const deps = groupDeps(this, o.agents); // (step 35)
     this.startGroup = deps.startGroup;

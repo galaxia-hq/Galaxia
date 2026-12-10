@@ -8,6 +8,10 @@
 // (Step 32.1) And this machine's CLIENTS of Galaxia servers (galaxia/core/machines/client.py): each a folder of its own
 // in ~/.galaxia-clients (GALAXIA_CLIENTS), marked by its client.json, its window onto its server in
 // windows/<server>/ -- laid out as a home's window, so it is opened as one (`clientWindows`).
+//
+// (Step 42, the home split: galaxia/core/home.py's module doc) A home may be an INSTANCE, its data (galaxia.db,
+// log.db) in a server's folder its data.json names: a home all the same, its page its own. That server's folder,
+// marked by its role.json, holds the data alone and serves no page: no Galaxia to open.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -95,10 +99,26 @@ export function serverWindowAt(home: string, url: string, clients?: string): Ser
 /** A Galaxia page this machine serves: an origin on 127.0.0.1 or localhost. */
 const HERE = /^http:\/\/(127\.0\.0\.1|localhost):\d+$/;
 
+/** (step 42) What marks a home's folder: its data (galaxia.db, log.db) or, an instance's, the data.json naming the
+ * server's folder its data is in (galaxia/platform/src/shared/home_folder.ts's DATA_FILE). */
+const HOME_MARKS = ["galaxia.db", "log.db", "data.json"];
+
+/** (step 42) Whether `folder` is a server's: its role.json says so (home_folder.ts's `isServer`). */
+function isServer(folder: string): boolean {
+  try {
+    return (
+      (JSON.parse(readFileSync(path.join(folder, "role.json"), "utf8")) as { role?: unknown } | null)?.role === "server"
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** (step 34) The Galaxia page folder `folder` serves on this machine, as a window onto it: a client's (its client.json:
  * its window's address, windows/<server>/run/address.json) or a home's (galaxia.db or log.db beside its own
- * run/address.json) -- the address read from the folder itself, never handed in -> it; null: the folder holds no
- * Galaxia, it serves no page now, or its page is not this machine's (an address not 127.0.0.1 or localhost). */
+ * run/address.json; step 42, an instance's: its data.json in their place) -- the address read from the folder itself,
+ * never handed in -> it; null: the folder holds no Galaxia (a server's folder among them: its data alone, no page), it
+ * serves no page now, or its page is not this machine's (an address not 127.0.0.1 or localhost). */
 export function galaxiaAt(folder: string): ServerWindow | null {
   const real = path.resolve(folder);
   let server: unknown = null;
@@ -112,7 +132,7 @@ export function galaxiaAt(folder: string): ServerWindow | null {
     const origin = addressIn(window);
     return origin && HERE.test(origin) ? { machine: server, folder: window, origin } : null;
   }
-  if (!existsSync(path.join(real, "galaxia.db")) && !existsSync(path.join(real, "log.db"))) return null;
+  if (isServer(real) || !HOME_MARKS.some((f) => existsSync(path.join(real, f)))) return null;
   const origin = addressIn(real);
   return origin && HERE.test(origin) ? { machine: real, folder: real, origin } : null;
 }

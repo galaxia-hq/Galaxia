@@ -1,7 +1,8 @@
 // Galaxia's home, and what the platform keeps in it (application_layer/server/galaxia_home.py, its layout and rules):
 // GALAXIA_HOME, else ~/.galaxia, or the one --home names. What the platform keeps there:
 //
-//     galaxia.db            the reader's records of groups and agents (store.ts)
+//     galaxia.db            the reader's records of groups and agents (store.ts) -- in the home's data folder
+//                           (`dataFolder`): the home itself, but for an instance (below)
 //     app_settings.json     what the reader chose for each app on the Apps page
 //     app_schedules.json    the apps' schedules: when each last ran, what waits
 //     app_ports.json        each app's panel's port (connections/http/ports.ts)
@@ -17,6 +18,24 @@
 //     machine.json          what the home's own machine is called: {name} -- written by `galaxia machines serve` for a
 //                           home it starts on another machine, the name that machine is listed by there (step 27);
 //                           none: "This Mac" on a Mac, else its host's name (machines/machines.ts's ownLabel)
+//
+// A HOME SPLIT (DESIGN.md, step 42; galaxia/core/home.py's module doc): a server's folder holds the data -- log.db,
+// galaxia.db, agents/agents.db, agents/context.db, in the same places as a whole home's -- and runs the log service
+// (with the database service), its run/ holding their sockets; it is marked by role.json ({"role": "server"}) and has
+// no page (main.ts refuses to serve one). The instance beside it is the home -- everything above but galaxia.db, the
+// platform's page among it -- with data.json ({"folder": the server's folder}: `galaxia server split` writes it, never
+// the platform) naming that folder. A home with no data.json is whole: its data in itself, as before the split.
+// galaxia.db, the log's file and the log and database services' sockets are found through `dataFolder(home)`, the
+// rule of galaxia/core/home.py's `data`:
+//
+//     dataFolder(home)      the folder the home's data is in: data.json's folder (absolute, or relative to the home, ~
+//                           expanded; read again once the file changes), else the home itself -- an Error, naming the
+//                           file, where data.json can't be read or names no folder: never the home in its place, which
+//                           would make new, empty databases in the instance
+//     isInstance(home)      whether the home's data is in another folder (data.json)
+//     isServer(folder)      whether the folder is a server's (role.json)
+//     whyNotServed(home)    why the platform serves no page for the folder, said at its start (main.ts): a server's
+//                           folder, or an instance whose data.json can't be read; null: served
 //
 // What the platform needs of the agent layer's side of the home comes through AgentAPI (connections/services/), never
 // from its files.
@@ -36,6 +55,12 @@ export const LOGS = "logs";
 export const TEST_SCHEDULES = "test_schedules.json";
 export const APPS = "apps";
 export const MACHINE = "machine.json";
+export const LOG_DB = "log.db";
+/** (the split) an instance's: {"folder": its server's folder} (galaxia/core/home.py's DATA_FILE) */
+export const DATA_FILE = "data.json";
+/** (the split) a server folder's: {"role": "server"} (galaxia/core/home.py's ROLE_FILE) */
+export const ROLE_FILE = "role.json";
+export const SERVER_ROLE = "server";
 
 /** The home's folder: `given` (--home), else GALAXIA_HOME, else ~/.galaxia -- absolute, as the agent layer's `where`
  * has it. */
@@ -52,8 +77,17 @@ export class Home {
     this.folder = folder;
   }
 
+  /** The folder the home's data is in (`dataFolder`): the home itself, but for an instance. */
+  get data(): string {
+    return dataFolder(this.folder);
+  }
+  /** galaxia.db, in the data folder. */
   get database(): string {
-    return path.join(this.folder, DATABASE);
+    return path.join(this.data, DATABASE);
+  }
+  /** The log, every group's events: log.db, in the data folder (galaxia/core/home.py's `log_db`). */
+  get logDatabase(): string {
+    return path.join(this.data, LOG_DB);
   }
   get settingsFile(): string {
     return path.join(this.folder, SETTINGS);
@@ -86,9 +120,9 @@ export class Home {
   get agentSocket(): string {
     return socketPath(this.folder, "galaxia.sock");
   }
-  /** The log service's socket (galaxia/core/home.py's `log_socket`). */
+  /** The log service's socket, in the data folder's run/ (galaxia/core/home.py's `log_socket`). */
   get logSocket(): string {
-    return socketPath(this.folder, "log.sock");
+    return socketPath(this.data, "log.sock");
   }
   /** The machines service's socket (galaxia/core/home.py's `machines_socket`). */
   get machinesSocket(): string {
@@ -137,6 +171,75 @@ export class Home {
     } catch {
       // (gone, or not its own)
     }
+  }
+}
+
+/** home -> its data.json's mtime (ns) and size, and the folder it names: read again once either changes */
+const dataSeen = new Map<string, { key: string; folder: string }>();
+
+/** The folder `home`'s data is in (the module doc, A HOME SPLIT): the folder its data.json names -- absolute, or
+ * relative to the home, "~" expanded -- else the home itself; galaxia/core/home.py's `data`, the same rule and words.
+ * A data.json that can't be read, or names no folder, is an Error saying its path: never taken for a whole home, which
+ * would open new, empty databases in the instance. */
+export function dataFolder(home: string): string {
+  const file = path.join(home, DATA_FILE);
+  const unread = (why: string) => new Error(`${file} can't be read (${why}): it should say where this home's data is`);
+  let st: fs.BigIntStats | undefined;
+  try {
+    st = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
+  } catch (err) {
+    throw unread((err as Error).message); // (ENOTDIR, EACCES: an error all the same, never the home in its place)
+  }
+  if (!st) return home;
+  const key = `${st.mtimeNs}:${st.size}`;
+  const seen = dataSeen.get(home);
+  if (seen?.key === key) return seen.folder;
+  let said: unknown;
+  try {
+    said = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (err) {
+    throw unread((err as Error).message);
+  }
+  if (!said || typeof said !== "object" || Array.isArray(said)) throw unread("not an object");
+  const folder = (said as { folder?: unknown }).folder;
+  if (typeof folder !== "string" || !folder.trim())
+    throw new Error(`${file} names no folder: it should say where this home's data is`);
+  const named = folder.trim();
+  const expanded = named === "~" || named.startsWith("~/") ? path.join(os.homedir(), named.slice(1)) : named;
+  const out = path.resolve(home, expanded);
+  dataSeen.set(home, { key, folder: out });
+  return out;
+}
+
+/** Whether `home`'s data is in another folder (the split): its data.json. */
+export function isInstance(home: string): boolean {
+  return fs.existsSync(path.join(home, DATA_FILE));
+}
+
+/** Whether `folder` is a server's (the split): its role.json says so. */
+export function isServer(folder: string): boolean {
+  try {
+    const said = JSON.parse(fs.readFileSync(path.join(folder, ROLE_FILE), "utf8")) as { role?: unknown } | null;
+    return !!said && typeof said === "object" && said.role === SERVER_ROLE;
+  } catch {
+    return false;
+  }
+}
+
+/** Why the platform serves no page for `home` (main.ts, at its start, before anything is built on it): a server's
+ * folder holds a home's data alone; an instance's data.json that can't be read is said plainly, not as a stack --
+ * null: it is served. */
+export function whyNotServed(home: string): string | null {
+  if (isServer(home))
+    return (
+      `${home} is a server's folder (its ${ROLE_FILE}): it holds a home's data and serves no page -- ` +
+      `start the home whose ${DATA_FILE} names it`
+    );
+  try {
+    dataFolder(home);
+    return null;
+  } catch (err) {
+    return (err as Error).message;
   }
 }
 
