@@ -81,9 +81,15 @@ what the platform keeps in the home is its own (galaxia/platform/src/shared/home
     folder), the context side's (paths.py), the CLI's, the clients' folder, a machine's home that defaults to it, the
     SDK's dial, the platform's (home_folder.ts) -- before anything there is opened or reached. A test that means it
     says so: DEFAULT_HOME_ENV=1. (What is read as the module is imported is never refused there: where it is used.)
+    And (2026-12-10: a rehearsal's copy of ~/.galaxia, its data.json still naming ~/.galaxia-server, wrote the
+    user's live agents.db) where a home's data is, and where its sockets are: a data.json naming one of the user's
+    own folders (`data`), a socket of a home in one (`socket_path`: the supervisor's, the database service's, the
+    log's, the router's), and a socket a variable names there (GALAXIA_DB_SOCKET, GALAXIA_LOG_SOCKET,
+    GALAXIA_SUPERVISOR: `refused_socket`) -- refused the same way, said with the path and where it came from.
 
     users_own(folder)       whether `folder` is one of the user's own Galaxia folders, or in one
     refused(home)           `home`, or UsersHome where it is the user's own under tests
+    refused_socket(path, named)   `path`, or UsersHome where it is in one of the user's own under tests
 """
 
 import hashlib
@@ -130,7 +136,7 @@ def data(home: str) -> str:
     key = (st.st_mtime_ns, st.st_size)
     seen = _data_seen.get(home)
     if seen is not None and seen[0] == key:
-        return seen[1]
+        return _data_refused(home, seen[1])
     try:
         with open(path, encoding="utf-8") as f:
             folder = json.load(f).get("folder")
@@ -140,6 +146,16 @@ def data(home: str) -> str:
         raise DataUnreadable(f"{path} names no folder: it should say where this home's data is")
     folder = os.path.abspath(os.path.join(home, os.path.expanduser(folder.strip())))
     _data_seen[home] = (key, folder)
+    return _data_refused(home, folder)
+
+
+def _data_refused(home: str, folder: str) -> str:
+    """`folder`, where `home`'s data.json names it -- or, under tests, UsersHome where it is one of the user's own
+    (module doc, UNDER TESTS): a test's copy of the user's home never reaches the user's server."""
+    if _under_tests() and users_own(folder) and not users_own(home):
+        raise UsersHome(f"{os.path.join(home, DATA_FILE)} names {folder}, the user's own Galaxia folder, and this runs "
+                        f"under tests ({TESTING_ENV}=1): refused -- a copy of the user's home is given a server of the "
+                        f"test's own (its data.json rewritten), or {DEFAULT_HOME_ENV}=1 where a test means the user's own")
     return folder
 
 
@@ -224,7 +240,9 @@ def socket_path(home: str, name: str) -> str:
     socket -- a file in the temporary folder named by a hash of the home's real path, galaxia-<hash>-<name less
     .sock>.sock, so that every process of the home finds the same one however it spells the home's path (the
     supervisor's own `socket_path` computes the same for its socket). Every socket of a home is placed by it: the
-    supervisor's clients', each declared service's (galaxia/core/services), a context source's."""
+    supervisor's clients', each declared service's (galaxia/core/services), a context source's. Under tests, a home that
+    is one of the user's own, or in one, refused (UsersHome: module doc, UNDER TESTS)."""
+    refused_socket(os.path.join(home, RUN, name), f"{home}'s")
     sock, real = os.path.join(home, RUN, name), os.path.realpath(home)
     if len(os.fsencode(os.path.join(real, RUN, name))) >= SOCKET_MAX:
         key = hashlib.sha256(os.fsencode(real)).hexdigest()[:16]
@@ -502,6 +520,20 @@ def users_own(folder: str) -> bool:
         real = os.path.realpath(os.path.expanduser(folder))
         got = _own_seen[key] = any(real == own or real.startswith(own + os.sep) for own in _own_folders())
     return got
+
+
+def _under_tests() -> bool:
+    return os.environ.get(TESTING_ENV) == "1" and os.environ.get(DEFAULT_HOME_ENV) != "1"
+
+
+def refused_socket(path: str, named: str = "") -> str:
+    """`path`, a socket -- or, under tests, UsersHome where it is in one of the user's own Galaxia folders (module doc,
+    UNDER TESTS), said with its path and `named`: where it came from (a variable, a home's)."""
+    if not path or not _under_tests() or not users_own(os.path.dirname(path)):
+        return path
+    raise UsersHome(f"{path}{f' ({named})' if named else ''} is a socket in the user's own Galaxia folder, and this runs "
+                    f"under tests ({TESTING_ENV}=1): refused -- give the test a home of its own, or set "
+                    f"{DEFAULT_HOME_ENV}=1 where a test means the user's own")
 
 
 def refused(home: str) -> str:

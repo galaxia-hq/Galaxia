@@ -23,6 +23,7 @@ import threading
 import time
 from typing import Any, Callable, Dict, List, Mapping, Optional
 
+from galaxia.core import home as homes
 from galaxia.utils import rpc
 from galaxia.utils.rpc import frames
 from galaxia.utils.rpc.client import open_socket
@@ -53,7 +54,8 @@ class LogRefused(RuntimeError):
 
 def socket_of(env: Optional[Mapping[str, str]] = None) -> Optional[str]:
     env = os.environ if env is None else env
-    return (env.get(ENV) or "").strip() or None
+    named = (env.get(ENV) or "").strip() or None
+    return homes.refused_socket(named, ENV) if named else None
 
 
 def ping(path: str, timeout: float = 1.0) -> bool:

@@ -35,7 +35,7 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { MessageChannel, type MessagePort, receiveMessageOnPort, Worker } from "node:worker_threads";
-import { dataFolder, socketPath } from "../../shared/home_folder.ts";
+import { dataFolder, refusedHome, socketPath } from "../../shared/home_folder.ts";
 import { DB_DOWN, DB_TRANSACTION_LOST } from "../../shared/store.ts";
 import { workerMain } from "./db_worker.ts";
 
@@ -338,7 +338,11 @@ function bridgeOf(socket: string): Bridge {
  * `db_socket`), the same rule. */
 export function socketFor(file: string, home?: string, env: NodeJS.ProcessEnv = process.env): string {
   const named = (env[ENV] || "").trim();
-  if (named) return named;
+  if (named) {
+    const why = refusedHome(path.dirname(named), env); // (under tests, never a socket in the user's own: home_folder.ts)
+    if (why) throw new Error(`${named} (${ENV}): ${why}`);
+    return named;
+  }
   let h = home;
   if (!h) {
     const folder = path.dirname(path.resolve(file));

@@ -25,6 +25,9 @@ supervisor's socket's), or taken from GALAXIA_SUPERVISOR where a supervised proc
                                what starts an agent, a hook server or the context server asks it
     OWN                        the variables a supervised process is told its supervisor by: never passed on to what
                                it starts (an agent's harness, a hook server) -- the token is that process's own
+    refused(path)              under tests, a supervisor's socket in one of the user's own Galaxia folders refused
+                               (core's home.py's UNDER TESTS, its `refused_socket`: computed here, the bundle has no
+                               home.py), wherever a Client dials one -- its home's, or GALAXIA_SUPERVISOR's
 """
 
 import fcntl
@@ -65,6 +68,36 @@ def socket_path(home: str) -> str:
     if len(os.fsencode(sock)) >= SOCKET_MAX:
         return os.path.join(real, RUN, SOCKET)
     return sock
+
+
+TESTING_ENV, DEFAULT_HOME_ENV = "GX_TESTING", "GX_TESTING_DEFAULT_HOME"      # (core's home.py's)
+OWN_FOLDERS = (".galaxia", ".galaxia-server", ".galaxia-clients")
+
+
+class UsersHome(RuntimeError):
+    """A supervisor's socket refused under tests: in one of the user's own Galaxia folders (`refused`)."""
+
+
+def refused(path: str) -> str:
+    """`path` -- or, under tests (GX_TESTING=1, no GX_TESTING_DEFAULT_HOME=1), UsersHome where it is in one of the
+    user's own Galaxia folders (under $HOME or the account's own home), said with its path."""
+    if not path or os.environ.get(TESTING_ENV) != "1" or os.environ.get(DEFAULT_HOME_ENV) == "1":
+        return path
+    tops = {os.path.expanduser("~")}
+    try:
+        import pwd
+        tops.add(pwd.getpwuid(os.getuid()).pw_dir)
+    except (ImportError, KeyError, AttributeError):
+        pass
+    real = os.path.realpath(os.path.dirname(path))
+    for top in tops:
+        for name in OWN_FOLDERS:
+            own = os.path.realpath(os.path.join(top, name))
+            if real == own or real.startswith(own + os.sep):
+                raise UsersHome(f"{path} is a supervisor's socket in the user's own Galaxia folder, and this runs under "
+                                f"tests ({TESTING_ENV}=1): refused -- give the test a home of its own, or set "
+                                f"{DEFAULT_HOME_ENV}=1 where a test means the user's own")
+    return path
 
 
 def _run(home: str, make: bool = False) -> str:
@@ -153,7 +186,7 @@ def start(home: str, watch_stdin: bool = False, env: Optional[Dict[str, str]] = 
 def supervised(env: Optional[Dict[str, str]] = None) -> Optional[Tuple[str, str]]:
     env = os.environ if env is None else env
     sock, token = env.get("GALAXIA_SUPERVISOR"), env.get("GALAXIA_SUPERVISOR_TOKEN")
-    return (sock, token) if sock and token else None
+    return (refused(sock), token) if sock and token else None
 
 
 def connect(home: str, token: Optional[str] = None) -> "Client":
@@ -172,6 +205,7 @@ def _hello_args(token: str, acting: Optional[str], may_connect: bool) -> Dict[st
 
 
 def _dial(path: str, connect_wait: float) -> socket.socket:
+    refused(path)                                   # (under tests, never the user's own: `refused`)
     end = time.time() + connect_wait
     while True:
         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)

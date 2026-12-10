@@ -49,6 +49,8 @@ from typing import Any, Callable, Iterable, List, Optional, Tuple, Union
 
 from galaxia_app import Instance
 
+from galaxia.core import home as homes
+
 from .apps import installed
 
 #: The command that starts the server under test, as shell words (the harness's flags follow it): another build of the
@@ -318,11 +320,19 @@ class Platform:
         self._dir = tempfile.mkdtemp(prefix="galaxia-test-server-")      # (removed as it stops, its apps' folder too)
         given = {APPS_PATH_ENV: installed(list(apps), tempfile.mkdtemp(prefix="galaxia-apps-", dir=self._dir)),  # the
                  INDEX_ENV: os.environ.get(INDEX_ENV, ""),          # test's environment the server's: what it
-                 STUB_ENV: os.environ.get(STUB_ENV) or "1"}         # passes on to its apps, the test sees too
+                 STUB_ENV: os.environ.get(STUB_ENV) or "1",         # passes on to its apps, the test sees too
+                 homes.TESTING_ENV: "1"}            # (under tests, whoever runs it: core/home.py's UNDER TESTS)
         # (the apps' folder named galaxia-apps-*, as installed() names its own: what the conformance suite takes for
         # the harness's -- tests/platform_conformance/normalise.py's APPS_DIR)
         self._was = {k: os.environ.get(k) for k in given}           # put back as they were, these alone, as it stops
         os.environ.update(given)
+        try:                                        # (a copy of the user's home whose data.json names the user's
+            homes.refused(self.home)                # server: refused before anything is started -- core/home.py)
+            homes.data(self.home)
+        except Exception:
+            self._undo()
+            shutil.rmtree(self._dir, ignore_errors=True)
+            raise
         ready = os.path.join(self._dir, "address")
         passed = ["--no-build", "--first-run" if first_run else "--no-first-run",
                   "--live-updates" if live_updates else "--no-live-updates",

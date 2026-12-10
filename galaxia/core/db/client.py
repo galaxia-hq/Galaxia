@@ -98,7 +98,7 @@ def socket_for(database: str, home: Optional[str] = None, env: Optional[Mapping[
     env = os.environ if env is None else env
     named = (env.get(ENV) or "").strip()
     if named:
-        return named
+        return homes.refused_socket(named, ENV)
     return homes.db_socket(home or home_of(database))
 
 

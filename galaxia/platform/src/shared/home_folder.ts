@@ -226,7 +226,7 @@ export function dataFolder(home: string): string {
   if (!st) return home;
   const key = `${st.mtimeNs}:${st.size}`;
   const seen = dataSeen.get(home);
-  if (seen?.key === key) return seen.folder;
+  if (seen?.key === key) return dataRefused(home, seen.folder);
   let said: unknown;
   try {
     said = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -241,7 +241,20 @@ export function dataFolder(home: string): string {
   const expanded = named === "~" || named.startsWith("~/") ? path.join(os.homedir(), named.slice(1)) : named;
   const out = path.resolve(home, expanded);
   dataSeen.set(home, { key, folder: out });
-  return out;
+  return dataRefused(home, out);
+}
+
+/** `folder`, where `home`'s data.json names it -- or, under tests, an Error where it is one of the user's own Galaxia
+ * folders and the home is not (core/home.py's `_data_refused`: a test's copy of the user's home never reaches the
+ * user's server). */
+function dataRefused(home: string, folder: string, env: NodeJS.ProcessEnv = process.env): string {
+  if (refusedHome(folder, env) && !refusedHome(home, env))
+    throw new Error(
+      `${path.join(home, DATA_FILE)} names ${folder}, the user's own Galaxia folder, and this runs under tests ` +
+        `(GX_TESTING=1): refused -- a copy of the user's home is given a server of the test's own (its data.json ` +
+        `rewritten), or GX_TESTING_DEFAULT_HOME=1 where a test means the user's own`,
+    );
+  return folder;
 }
 
 /** Whether `home`'s data is in another folder (the split): its data.json. */
