@@ -5,6 +5,11 @@
         -> {path, size, mtime, sha256, offset, length, encoding, content, cut?}: bytes `offset` to `offset + length`
         (the whole file by default; READ_MOST at most: `cut`, the bytes past what is shown) -- `content` text where
         they are UTF-8 (`encoding` "utf-8"), else base64 ("base64"); `size`, `mtime` and `sha256` the whole file's
+    read {path, line?, count?, numbered?, call?}
+        by lines instead (`line` or `count` given): `count` lines (LINES by default) from line `line` (from 1) ->
+        {path, size, mtime, sha256, line, count, total, encoding, content, lines_cut?}: `content` each line numbered
+        "N<tab>text" -- a line past LINE_MOST characters cut, `lines_cut` how many were -- or, `numbered` false, the
+        lines as they are; `count` how many it shows, `total` the file's lines (a UTF-8 text file's alone)
     write {path, content, encoding?, if_sha256?, call?}
         `content` (text, or base64 with `encoding` "base64") written atomically -- a temporary file in the same
         folder, then renamed over it (its mode kept; its folders made) -- and refused (Refused) if the file is not
@@ -38,6 +43,8 @@ from galaxia_app import Invalid, NotFound, Refused
 from . import places, records
 
 READ_MOST = 8 << 20        # the most bytes one read shows
+LINES = 2000               # a read by lines: how many it shows, by default
+LINE_MOST = 2000           # and the most characters of a numbered line it shows
 CHUNK = 1 << 20
 MOST_DELETED = 200         # a folder removed: the most of its files recorded
 
@@ -158,6 +165,8 @@ def _changed(here, caller, call: str, p: places.Place, was: Optional[str], old: 
 def read(here, args: dict, caller) -> dict:
     p = places.place(here, args.get("path"))
     st = _a_file(p)
+    if args.get("line") is not None or args.get("count") is not None:
+        return _read_lines(here, args, caller, p)
     offset = max(0, int(args.get("offset") or 0))
     length = args.get("length")
     want = max(0, st.st_size - offset) if length is None else max(0, int(length))
@@ -185,6 +194,59 @@ def read(here, args: dict, caller) -> dict:
         got["cut"] = cut
     records.insert(here, caller, [records.touched(records.call_id(args), p.path, "read",
                                                   records.read_detail(text, lines_before + 1))])
+    return got
+
+
+def _whole(args: dict, name: str, default: int) -> int:
+    value = args.get(name)
+    if value is None:
+        return default
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != int(value) or value < 1:
+        raise Invalid(f"{name}: a whole number, 1 or more (line: the first line, from 1; count: how many lines)")
+    return int(value)
+
+
+def _read_lines(here, args: dict, caller, p: places.Place) -> dict:
+    """read by lines (the module doc's second form)."""
+    if args.get("offset") is not None or args.get("length") is not None:
+        raise Invalid("read by lines (line, count) or by bytes (offset, length), not both")
+    first, count = _whole(args, "line", 1), _whole(args, "count", LINES)
+    numbered = args.get("numbered") is not False
+    h, total, kept, rest = hashlib.sha256(), 0, [], b""
+    with open(p.real, "rb") as fh:
+        for chunk in iter(lambda: fh.read(CHUNK), b""):
+            h.update(chunk)
+            parts = (rest + chunk).split(b"\n")
+            rest = parts.pop()
+            for raw in parts:
+                total += 1
+                if first <= total < first + count:
+                    kept.append(raw)
+    if rest:                                              # (its last line, with no newline after it)
+        total += 1
+        if first <= total < first + count:
+            kept.append(rest)
+    try:
+        lines = [raw.decode("utf-8") for raw in kept]
+    except UnicodeDecodeError:
+        raise Invalid(f"{p.path}: not UTF-8 text: read it by bytes (offset, length)") from None
+    cut = 0
+    if numbered:
+        shown = []
+        for n, line in enumerate(lines, start=first):
+            line = line[:-1] if line.endswith("\r") else line
+            if len(line) > LINE_MOST:
+                cut += 1
+                line = f"{line[:LINE_MOST]} ... [{len(line) - LINE_MOST} characters cut]"
+            shown.append(f"{n}\t{line}\n")
+        content = "".join(shown)
+    else:
+        ends = first + len(lines) - 1 < total or not rest   # (each line its newline, but a last one without)
+        content = "\n".join(lines) + ("\n" if lines and ends else "")
+    got = {"path": p.path, **facts(p.real, h.hexdigest()), "line": first, "count": len(lines), "total": total,
+           "encoding": "utf-8", "content": content, **({"lines_cut": cut} if cut else {})}
+    records.insert(here, caller, [records.touched(records.call_id(args), p.path, "read",
+                                                  records.read_detail("\n".join(lines), first))])
     return got
 
 

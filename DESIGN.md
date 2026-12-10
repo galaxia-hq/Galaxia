@@ -9618,6 +9618,7 @@ its own: started `client: true`, its token in its environment) and `context` (it
 | `run {command, cwd?, env?, timeout?, background?}` | a command (`bash -lc`) as a supervisor process of its own (output a ring): waited for up to `timeout`, or left running -> `{id, output, code?, cut?}` |
 | `output {id, after?, wait?}`, `input {id, text}`, `stop {id}` | a command's output after a point, written to, stopped (its process group) |
 | `read {path, offset?, length?}` | bytes or text, with `{size, mtime, sha256}` |
+| `read {path, line?, count?, numbered?}` | by lines instead: `count` (2000) from `line`, numbered `N<tab>text` (a line past 2000 characters cut), with the file's `total` -- Claude Code's Read's form, cut where the file is, so only those lines travel (2026-12-09) |
 | `write {path, content, if_sha256?}` | written atomically (a temporary file renamed), refused if the file changed since `if_sha256` |
 | `replace {path, old, new, all?, if_sha256?}` | one edit, made where the file is: one round trip, atomic |
 | `edit {path, edits, if_sha256?}` | several, in order (each `[old, new]` or `{old, new, all}`, on the text the ones before it left), all or none -- one that cannot be made refused, saying which, nothing written: one round trip, one change recorded (2026-12-09: programs wrote their own read-replace-write, 1,573 a day, 2 of them checking the file had not changed) |

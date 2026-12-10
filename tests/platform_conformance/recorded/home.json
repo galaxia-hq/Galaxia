@@ -1374,7 +1374,7 @@
         },
         {
          "name": "read",
-         "description": "Read a file, or `length` bytes of it from `offset`. Answers {path, size, mtime, sha256, offset, length, encoding, content}: content text (utf-8) or base64.",
+         "description": "Read a file, or `length` bytes of it from `offset`. Answers {path, size, mtime, sha256, offset, length, encoding, content}: content text (utf-8) or base64. Or by lines, `line` or `count` given: `count` lines (2000 by default) from line `line` (from 1), each numbered `N<tab>text` (a line past 2000 characters cut) -- answers {path, size, mtime, sha256, line, count, total, content}: `count` the lines shown, `total` the file's.",
          "input_schema": {
           "type": "object",
           "required": [
@@ -1389,6 +1389,18 @@
            },
            "length": {
             "type": "integer"
+           },
+           "line": {
+            "type": "integer",
+            "description": "instead of offset: the first line to read, from 1"
+           },
+           "count": {
+            "type": "integer",
+            "description": "how many lines: 2000 by default"
+           },
+           "numbered": {
+            "type": "boolean",
+            "description": "by lines: false for the lines as they are, not numbered"
            },
            "at": {
             "type": "string",
@@ -4444,7 +4456,7 @@
         },
         {
          "name": "read",
-         "description": "Read a file, or `length` bytes of it from `offset`. Answers {path, size, mtime, sha256, offset, length, encoding, content}: content text (utf-8) or base64.",
+         "description": "Read a file, or `length` bytes of it from `offset`. Answers {path, size, mtime, sha256, offset, length, encoding, content}: content text (utf-8) or base64. Or by lines, `line` or `count` given: `count` lines (2000 by default) from line `line` (from 1), each numbered `N<tab>text` (a line past 2000 characters cut) -- answers {path, size, mtime, sha256, line, count, total, content}: `count` the lines shown, `total` the file's.",
          "input_schema": {
           "type": "object",
           "required": [
@@ -4459,6 +4471,18 @@
            },
            "length": {
             "type": "integer"
+           },
+           "line": {
+            "type": "integer",
+            "description": "instead of offset: the first line to read, from 1"
+           },
+           "count": {
+            "type": "integer",
+            "description": "how many lines: 2000 by default"
+           },
+           "numbered": {
+            "type": "boolean",
+            "description": "by lines: false for the lines as they are, not numbered"
            },
            "at": {
             "type": "string",

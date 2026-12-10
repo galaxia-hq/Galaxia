@@ -142,6 +142,49 @@ class FilesTest(Case):
         made = self.call("write", {"path": os.path.join(self.folder, "new", "deep", "b.txt"), "content": "b"})
         self.assertTrue(made["created"])                           # its folders made
 
+    def test_read_by_lines_numbers_them_and_says_how_many_the_file_has(self):
+        path = os.path.join(self.folder, "a.txt")
+        long = "x" * 2500
+        with open(path, "wb") as fh:
+            fh.write(f"one\ntwo\r\nthree\n{long}\nfive".encode())
+        got = self.call("read", {"path": path, "line": 2, "count": 3, "call": "l1"})
+        self.assertEqual((got["line"], got["count"], got["total"], got["lines_cut"]), (2, 3, 5, 1))
+        self.assertEqual(got["content"], f"2\ttwo\n3\tthree\n4\t{'x' * 2000} ... [500 characters cut]\n")
+        self.assertEqual(got["sha256"], hashlib.sha256(f"one\ntwo\r\nthree\n{long}\nfive".encode()).hexdigest())
+        self.assertNotIn("offset", got)
+        # by default from line 1, 2000 lines; the last line, with no newline after it, a line all the same
+        got = self.call("read", {"path": path, "count": 9})
+        self.assertEqual((got["count"], got["total"]), (5, 5))
+        self.assertTrue(got["content"].endswith("5\tfive\n"))
+        self.assertEqual(self.call("read", {"path": path, "line": 1})["count"], 5)
+        # past its end: none, and how many it has
+        got = self.call("read", {"path": path, "line": 9})
+        self.assertEqual((got["content"], got["count"], got["total"]), ("", 0, 5))
+        # numbered false: the lines as they are, each with its newline but a last one without
+        self.assertEqual(self.call("read", {"path": path, "line": 2, "count": 2, "numbered": False})["content"],
+                         "two\r\nthree\n")
+        self.assertEqual(self.call("read", {"path": path, "line": 5, "numbered": False})["content"], "five")
+        # recorded as the lines it showed, from their first
+        self.assertEqual(self.touched()[0], ("read", path, {"lines": [[2, ["two\r", "three", long[:400]]]]}, "l1"))
+        # an empty file: no lines
+        empty = os.path.join(self.folder, "empty.txt")
+        open(empty, "w").close()
+        self.assertEqual(self.call("read", {"path": empty, "line": 1})["total"], 0)
+        # what it takes
+        for args, said in (({"line": 0}, "line: a whole number"), ({"count": -1}, "count: a whole number"),
+                           ({"line": 1.5}, "line: a whole number"), ({"line": True}, "line: a whole number"),
+                           ({"line": 1, "offset": 3}, "not both")):
+            with self.assertRaises(Invalid) as ctx:
+                self.call("read", {"path": path, **args})
+            self.assertIn(said, str(ctx.exception))
+        with open(os.path.join(self.folder, "bin"), "wb") as fh:
+            fh.write(b"\xff\xfe\n")
+        with self.assertRaises(Invalid) as ctx:
+            self.call("read", {"path": os.path.join(self.folder, "bin"), "line": 1})
+        self.assertIn("not UTF-8 text: read it by bytes", str(ctx.exception))
+        # by bytes as before
+        self.assertEqual(self.call("read", {"path": path, "offset": 4, "length": 3})["content"], "two")
+
     def test_edit_makes_several_replacements_in_order_all_or_none(self):
         path = os.path.join(self.folder, "a.txt")
         self.call("write", {"path": path, "content": "one\ntwo\nthree\n"})

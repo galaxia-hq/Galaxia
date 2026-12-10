@@ -85,8 +85,8 @@ input_schema = { type = "object", properties = { agents = { type = "array", item
 
 [[tools]]
 name = "read"
-description = "Read a file, or `length` bytes of it from `offset`. Answers {path, size, mtime, sha256, offset, length, encoding, content}: content text (utf-8) or base64."
-input_schema = { type = "object", required = ["path"], properties = { path = { type = "string" }, offset = { type = "integer" }, length = { type = "integer" }, at = { type = "string", description = "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)" }, call = { type = "string" } } }
+description = "Read a file, or `length` bytes of it from `offset`. Answers {path, size, mtime, sha256, offset, length, encoding, content}: content text (utf-8) or base64. Or by lines, `line` or `count` given: `count` lines (2000 by default) from line `line` (from 1), each numbered `N<tab>text` (a line past 2000 characters cut) -- answers {path, size, mtime, sha256, line, count, total, content}: `count` the lines shown, `total` the file's."
+input_schema = { type = "object", required = ["path"], properties = { path = { type = "string" }, offset = { type = "integer" }, length = { type = "integer" }, line = { type = "integer", description = "instead of offset: the first line to read, from 1" }, count = { type = "integer", description = "how many lines: 2000 by default" }, numbered = { type = "boolean", description = "by lines: false for the lines as they are, not numbered" }, at = { type = "string", description = "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)" }, call = { type = "string" } } }
 
 [[tools]]
 name = "write"
