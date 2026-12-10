@@ -202,6 +202,11 @@ The prototype's relay, made permanent and turned around: the app opens no port o
   page out without drawing it: nothing hidden costs more than before. Keeping hidden pages drawn outside the window
   would do it too, at a few percent of a core for each animating page.
 - In the app, the Browser view takes only the stream's state, not its frames.
+- A tab no pane has shown for the Browser's setting `unload` (minutes, 10 by default) is unloaded by the Browser, as
+  Chrome discards tabs: its page closed, its tab kept in the Browser's strip, dimmed, and opened again as a new page
+  when a pane shows it or its agent uses it. Every Browser's pages share one profile, so Chromium's six connections to a
+  site: hidden pages each holding a request open (a live reload's) stalled the next page of their site until one ended
+  (e2e/unload.spec.ts).
 - The same Browser opened in an ordinary browser (another tab, another computer) keeps streaming: the server
   screencasts from the app's view. To be checked: a hidden view may draw too rarely for that.
 
