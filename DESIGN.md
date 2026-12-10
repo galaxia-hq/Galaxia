@@ -15686,6 +15686,12 @@ Taken until decided otherwise:
 - Hook servers stay separate processes, supervised by the daemon.
 - The daemon holds the ptys.
 - Closed agents leave the list's index and load when the Closed section opens.
+- (Step 45) A new table in any of a home's databases -- galaxia.db's (the platform's `declare`), agents.db's (the
+  agent layer's `table`), context.db's or the log's -- needs a rule in galaxia/core/db/scope.py's RULES saying what a
+  copy by group keeps of it (by its channel, by its group, or all of it: structure, no one's words). Without one,
+  copies by group on other machines never see it -- a write to it from an instance there is not read back there --
+  and the server says so once a copy and table; test_db_copy_scope.py fails on any table a started home makes with
+  none.
 
 Open: whether agents run headless by default.
 
@@ -16143,3 +16149,34 @@ add <folder> --on <machine>`); R5 the remote-instance test and the VM.
   instance's supervisor not asked) and from the server's folder itself (with the router), its stop once none is listed.
   The far end's socket paths against core/home.py's, a short folder's and one too long. Plus test_galaxia_server's and test_galaxia_update's cases (declared by role, the
   plan's restart on the server).
+
+##### As built (R2): what changes, recorded for copies, and what a copy holds
+
+- **Recorded only while a copy is listed** (the server's copies.json; galaxia/core/db/changes.py): the database
+  service (server.py's COPIES) makes, in each database, `_db_changes` (seq AUTOINCREMENT, table, key, at) and three
+  triggers a table writing a changed row's key -- its rowid, or a WITHOUT ROWID table's primary key as JSON --
+  made again as a schema moves (a table made since recorded once whole: what was written before its triggers); log.db's
+  events found by row_id (only added to), their counts' updates recorded. The triggers are the files' own, so a
+  process writing a file itself (older code during an update) is recorded too. With no copy listed nothing is made,
+  and what an earlier copy left is taken away. An in-place VACUUM (it may renumber rowids) is refused meanwhile; the
+  log's `withdraw` counts its own rows (cursor's rowcount), not its triggers'.
+- **What a copy asks** (db 1.2): `changes(db, copy, since)` -- in one read transaction, the schema where it moved
+  (each object's SQL and each table's columns), the new events, each changed key's row now or gone, many changes to
+  one row as one, paged (20,000 changes, 5,000 events or 8 MB an answer), compressed; a position before what was
+  pruned: `fresh`. `snapshot(db, copy)` -- a copy's first, a file made in one read transaction (no trigger: a copy is
+  written by its follower alone), sent in 4 MB pieces (`piece`), `release`d. A copy not listed is refused. Kept 7
+  days, or until every copy listed has passed them.
+- **A copy's scope** (scope.py): copies.json's "whole", or {"groups": [...]} -- by group the default, an entry
+  that says neither holding nothing of anyone's: copying every group to a cloud machine is the user's call, a privacy
+  one (the coordinator's, 2026-12-10). By group, a copy holds its groups' channels (each channel's latest `group`
+  record, else its session's group) and, of each table, what its rule says (RULES: a condition on its rows by channel
+  or group, None for structure and bookkeeping; a table with no rule sent empty, and a test fails until it has one --
+  test_db_copy_scope.py, on a started home's databases). Events with no channel only of the list's structure (apps
+  opened, closed, regrouped; folders). A preamble kept when a read kept refers to it, sent as that read is. A channel
+  joining the copy's groups: its rows and earlier events sent with the next answer (20,000 events at most, else a
+  fresh copy); one leaving, or the scope changed: a fresh copy, so nothing out of scope stays on the machine. A test
+  reads the copy's file bytes for an out-of-scope channel's words.
+- **Its cost** (measured on copies of the live databases, 2026-12-10, at load ~19, off and on alternated, 1 and 4
+  writers): a one-row write transaction p50 0.01-0.04 ms -> 0.02-0.04 ms (agents.db, galaxia.db), a 20-row
+  context.db write 0.04-0.06 -> 0.07-0.13 ms, ten log count updates 0.07-0.12 -> 0.08-0.14 ms: thousands of writes a
+  second either way, against the home's few.

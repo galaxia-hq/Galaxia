@@ -1,5 +1,7 @@
 """The context side's tables -- what every policy shares -- made in its database (agents/context.db: every group's,
-the log attached to it; connection.py opens it), and kept as the log's properties grow.
+the log attached to it; connection.py opens it), and kept as the log's properties grow. (Step 45) A table added here
+needs a rule in galaxia/core/db/scope.py: what a copy by group on another machine keeps of it -- none, and those copies
+never see it (test_db_copy_scope.py fails until it has one).
 
     event_types, event_type_properties, events, _withdrawn
                          the log's (galaxia/core/log/schema.py), read here attached: every event type, the properties

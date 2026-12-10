@@ -28,6 +28,7 @@ OPENS = re.compile(r"sqlite3\.connect\(|new DatabaseSync\(|ATTACH\s+DATABASE", r
 ALLOWED = {
     "galaxia/core/db/server.py": "the database service: the one process that opens the home's databases",
     "galaxia/core/log/service.py": "the log's writer, in the database service's own process",
+    "galaxia/core/db/changes.py": "the service's copies (step 45): a snapshot made on the service's own connection",
     "galaxia/agents/execution/harnesses/agy/record.py": "Antigravity's own database, not Galaxia's",
 }
 

@@ -39,6 +39,12 @@ FOLLOWING. `follow` tells each commit to a database, whoever made it: a thread r
 `PRAGMA data_version` every WATCH_TICK seconds (at once after a session's commit), which moves when any other
 connection commits -- a session's, or another process's on the file.
 
+COPIES (step 45, R2: galaxia/core/db/changes.py). While the server's copies.json lists a copy -- an instance on
+another machine, reading copies of these databases -- each database records what changes (`changes.ensure`, made
+again as its schema moves; taken away once no copy is listed), and a copy asks: `changes` (what changed after its
+position), `snapshot` (its first: a file of the database as it is now, sent by `piece`, then `release`d). A copy not
+listed is refused. An in-place VACUUM, which may renumber rowids, is refused while copies are kept.
+
     start(home, stopping)     the service on the home's db socket: its server and threads, until stopped (`stop()`)
     Beside(home, stop, said)  the same in the log service's process, never in the log's way: one that cannot
                               start said in the log and tried again every DB_RETRY seconds
@@ -47,17 +53,22 @@ connection commits -- a session's, or another process's on the file.
     Service, Database, Session, Handlers
 """
 
+import base64
 import collections
 import itertools
+import json
 import os
 import re
 import sqlite3
 import threading
 import time
-from typing import Any, Callable, Deque, Dict, Iterator, List, Optional, Sequence, Set, cast
+import zlib
+from typing import Any, Callable, Deque, Dict, Iterator, List, Optional, Sequence, Set, Tuple, cast
 from urllib.parse import quote
 
 from galaxia.core import home as homes
+from galaxia.core.db import changes as recording
+from galaxia.core.db import scope as scopes
 from galaxia.core.db.overlay import Writes
 from galaxia.core.db.sql import DML, ENDS, READS, keyword, savepoint_name, statements, value_in, value_out
 from galaxia.utils import rpc
@@ -76,6 +87,10 @@ PRUNE_EVERY = 500               # ... the old ones deleted once every this many 
 COMMITS = "_db_service_commits"
 SETTLE_WAIT = 10.0              # how long `committed` waits for a session still settling the id, by default
 DB_RETRY = 5.0                  # seconds between tries of a service that could not start beside the log (Beside)
+COPIES_TICK = 5.0               # (step 45) how often whether the server keeps copies is looked at, and its recording made
+PRUNE_TICK = 600.0              # ... and what no copy needs pruned
+PIECE = 4 * 1024 * 1024         # a snapshot's piece, at most, before it is compressed
+COPIES_RUN = "copies"           # the snapshots being sent, in the home's run/
 #: A test's (the retry test): the service ends at that point of a commit -- "before_commit" or "after_commit" -- once,
 #: while the file TEST_EXIT_MARK names exists (removed as it ends), so the service started again goes on.
 TEST_EXIT, TEST_EXIT_MARK = "GALAXIA_DB_TEST_EXIT", "GALAXIA_DB_TEST_EXIT_MARK"
@@ -542,8 +557,17 @@ class Service:
         self._said: Dict[str, str] = {}                # what each of its threads last said of an error
         self.stats: Dict[str, Any] = collections.defaultdict(float)
         for k in ("sessions", "statements", "turns", "turns_refused", "rolled_back_idle", "writes_recorded",
-                  "follows", "hung_up"):
+                  "follows", "hung_up", "copies_asked", "snapshots"):
             self.stats[k] = 0
+        # (step 45) the copies kept: whether changes are recorded, each copy's last position by database, the
+        # snapshots being sent
+        self.recording = False
+        self.positions: Dict[str, Dict[str, int]] = {}
+        self.sent: Dict[str, str] = {}
+        self.snapshots = itertools.count(1)
+        self.schema_seen: Dict[str, int] = {}
+        self.copies_rung = threading.Event()
+        self.unkept: Dict[str, Set[Any]] = {}             # (copy, database, table) said once: no rule keeps it
 
     def database(self, path: Any) -> Database:
         if not isinstance(path, str) or not path:
@@ -691,6 +715,14 @@ class Service:
                 d.seen = version
                 d.version += 1
                 self._publish({"db": d.path, "version": d.version})
+                if self.recording:                  # (step 45: a table made since is recorded as soon as seen)
+                    try:
+                        sv = d.watch.execute("PRAGMA schema_version").fetchone()[0]
+                    except sqlite3.Error:
+                        sv = None
+                    if sv is not None and self.schema_seen.get(d.path) != sv:
+                        self.schema_seen[d.path] = sv
+                        self.copies_rung.set()
 
     def monitor(self) -> None:
         """Idle write transactions holding a turn others wait for, rolled back (module doc); an error of its own said
@@ -720,6 +752,219 @@ class Service:
             if holder.roll_back_idle(why):
                 self.stats["rolled_back_idle"] += 1
                 say(f"{why} (session {holder.id} {holder.name!r})")
+
+    # -- copies (step 45)
+
+    def served(self) -> List[str]:
+        """The home's four databases (each that is there): what a copy keeps."""
+        paths = [homes.log_db(self.home), os.path.join(homes.data(self.home), "galaxia.db"),
+                 homes.agents_db(self.home), homes.context_db(self.home)]
+        return [p for p in paths if os.path.exists(p) and os.path.getsize(p) > 0]
+
+    @staticmethod
+    def is_log(path: str) -> bool:
+        return os.path.basename(path) == homes.LOG_DB
+
+    def copies(self) -> None:
+        """Whether the server keeps copies looked at every COPIES_TICK (at once once rung: a schema moved): each of its
+        databases' recording made or taken away to match; what no copy needs pruned every PRUNE_TICK. An error of
+        its own said once and gone past (a database locked: tried again next time)."""
+        pruned = time.monotonic()
+        first = True
+        while not self.stopping.is_set():
+            try:
+                self._copies_once(first)
+                first = False
+                if self.recording and time.monotonic() - pruned >= PRUNE_TICK:
+                    pruned = time.monotonic()
+                    self._prune()
+            except Exception as exc:  # noqa: BLE001 - never the log's trouble, nor the service's end
+                self._said_once("copies", exc)
+            self.copies_rung.wait(COPIES_TICK)
+            self.copies_rung.clear()
+
+    def _copies_once(self, first: bool) -> None:
+        listed = recording.enabled(self.home)
+        was, self.recording = self.recording, listed
+        if listed != was:
+            say(f"copies of this server's databases {'listed' if listed else 'no longer listed'}: their changes "
+                f"{'recorded' if listed else 'no longer recorded'}")
+        if not listed and not first and not was:
+            return                                      # (none listed, nothing left to take away: a stat alone)
+        for path in self.served():
+            conn = sqlite3.connect(path, timeout=10.0, isolation_level=None)
+            try:
+                if listed:
+                    self.database(path)                     # (watched: its schema's moves ring this)
+                    new = recording.ensure(conn, log=self.is_log(path))
+                    if new:
+                        say(f"{os.path.basename(path)}: changes recorded for {', '.join(new)}")
+                elif recording.disable(conn):
+                    say(f"{os.path.basename(path)}: changes no longer recorded (no copy listed)")
+            finally:
+                conn.close()
+
+    def _prune(self) -> None:
+        listed = recording.copies(self.home)
+        for path in self.served():
+            seen = [self.positions.get(c, {}).get(path) for c in listed]
+            behind = min(cast(List[int], seen)) if seen and all(p is not None for p in seen) else None
+            conn = sqlite3.connect(path, timeout=10.0, isolation_level=None)
+            try:
+                n = recording.prune(conn, behind)
+                if n:
+                    say(f"{os.path.basename(path)}: {n} recorded changes pruned (no copy needs them)")
+            finally:
+                conn.close()
+
+    def recorded_now(self, path: str) -> None:
+        """A database a listed copy asks of, its changes recorded now where they are not yet (one made since the last
+        look -- a home's first platform makes galaxia.db): its copy is never told `fresh` for want of them."""
+        if not os.path.exists(path):
+            return
+        conn = sqlite3.connect(path, timeout=10.0, isolation_level=None)
+        try:
+            if not recording.recorded(conn) or recording.missing(conn):
+                new = recording.ensure(conn, log=self.is_log(path))
+                if new:
+                    say(f"{os.path.basename(path)}: changes recorded for {', '.join(new)} (a copy asked)")
+        finally:
+            conn.close()
+        self.database(path)
+
+    def _copy(self, copy: str) -> Dict[str, Any]:
+        listed = recording.copies(self.home)
+        if copy not in listed:
+            raise rpc.Refused(f"no copy {copy!r} is listed in this server's {recording.COPIES_FILE}: a copy is added "
+                              "with `galaxia server add --on <machine>`")
+        return listed[copy]
+
+    def _scoped(self, copy: str, path: str) -> Tuple[Optional[Set[str]], Optional[Dict[str, Optional[str]]],
+                                                      Optional[Set[str]]]:
+        """A copy's scope (scope.py): its groups (None: whole), the rules of the database at `path` (None: every
+        row), its channels now."""
+        groups = scopes.scope_of(self._copy(copy))
+        if groups is None:
+            return None, None, None
+        keep = scopes.keep(path)
+        if not keep:
+            say(f"{os.path.basename(path)}: no rule says what a copy by group keeps of it -- sent empty")
+        return groups, keep, self.channels(groups)
+
+    def channels(self, groups: Set[str]) -> Set[str]:
+        """A copy by group's channels now (scope.py's `channels`), on connections of the service's own."""
+        opened: List[Optional[sqlite3.Connection]] = []
+        try:
+            for path in (homes.log_db(self.home), homes.agents_db(self.home)):
+                opened.append(sqlite3.connect(_uri(path, True), uri=True, timeout=8.0) if os.path.exists(path) else None)
+            return scopes.channels(opened[0], opened[1], groups)
+        finally:
+            for c in opened:
+                if c is not None:
+                    c.close()
+
+    @staticmethod
+    def _packed(out: Dict[str, Any], compress: bool) -> Dict[str, Any]:
+        if not compress:
+            return out
+        raw = json.dumps(out, separators=(",", ":")).encode()
+        return {"z": base64.b64encode(zlib.compress(raw, 6)).decode("ascii"), "bytes": len(raw)}
+
+    def changes(self, db: str, copy: str, since: Dict[str, Any], compress: bool) -> Dict[str, Any]:
+        d = self.database(db)
+        groups, keep, chans = self._scoped(copy, d.path)
+        fp = scopes.fingerprint(groups)
+        self.stats["copies_asked"] += 1
+        if since.get("scope") not in (None, fp):
+            return self._packed({"fresh": True, "why": "the copy's scope changed (the server's copies.json)"}, compress)
+        joined: Set[str] = set()
+        if chans is not None:
+            held = set(since.get("channels") or ())
+            left = held - chans
+            if left:
+                return self._packed({"fresh": True, "why": f"{len(left)} channel(s) left the copy's groups: nothing of "
+                                     "them is kept there"}, compress)
+            joined = chans - held
+        self.recorded_now(d.path)
+        conn = sqlite3.connect(_uri(d.path, True), uri=True, timeout=8.0, isolation_level=None)
+        try:
+            if keep is not None and chans is not None and groups is not None:
+                scopes.prepare(conn, chans, groups, joined)
+            out = recording.changes(conn, since, self.is_log(d.path), keep=keep, joined=bool(joined))
+        finally:
+            conn.close()
+        for table in out.pop("outside", None) or ():
+            said = self.unkept.setdefault(copy, set())
+            if (d.path, table) not in said:
+                said.add((d.path, table))
+                say(f"{os.path.basename(d.path)}: {table} changed, but no rule of scope.py keeps it in a copy by group: "
+                    f"copy {copy} gets none of it (a write to it from there is not read back there)")
+        if not out.get("fresh"):
+            out["scope"] = fp
+            if chans is not None and (joined or "channels" not in since):
+                out["channels"] = sorted(chans)
+            self.positions.setdefault(copy, {})[d.path] = int(since.get("seq") or 0)
+        return self._packed(out, compress)
+
+    def snapshot(self, db: str, copy: str) -> Dict[str, Any]:
+        d = self.database(db)
+        groups, keep, chans = self._scoped(copy, d.path)
+        folder = os.path.join(homes.run(self.home, make=True), COPIES_RUN)
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        safe = re.sub(r"[^A-Za-z0-9._-]", "_", copy)[:40]
+        name = f"{safe}-{os.path.basename(d.path)}-{os.getpid()}-{next(self.snapshots)}"
+        to = os.path.join(folder, name)
+        self.recorded_now(d.path)
+        conn = sqlite3.connect(d.path, timeout=8.0, isolation_level=None)
+        try:
+            if keep is not None and chans is not None and groups is not None:
+                scopes.prepare(conn, chans, groups)
+            pos = recording.snapshot(conn, to, self.is_log(d.path), keep)
+            pos["scope"] = scopes.fingerprint(groups)
+            if chans is not None:
+                pos["channels"] = sorted(chans)
+        except BaseException:
+            for p in (to, to + "-journal"):
+                if os.path.exists(p):
+                    os.unlink(p)
+            raise
+        finally:
+            conn.close()
+        os.chmod(to, 0o600)
+        with self.lock:
+            self.sent[name] = to
+        self.stats["snapshots"] += 1
+        return {"name": name, "size": os.path.getsize(to), "position": pos}
+
+    def piece(self, name: str, offset: int, size: int) -> Dict[str, Any]:
+        with self.lock:
+            path = self.sent.get(name)
+        if path is None:
+            raise rpc.Refused(f"no snapshot {name!r} (released, or the service started again): ask for another")
+        with open(path, "rb") as f:
+            f.seek(max(0, int(offset)))
+            data = f.read(max(1, min(int(size), PIECE)))
+            end = f.tell() >= os.fstat(f.fileno()).st_size
+        return {"data": base64.b64encode(zlib.compress(data, 6)).decode("ascii"), "size": len(data), "end": end}
+
+    def release(self, name: str) -> None:
+        with self.lock:
+            path = self.sent.pop(name, None)
+        if path and os.path.exists(path):
+            os.unlink(path)
+
+    def sent_cleared(self) -> None:
+        """Snapshots an earlier run left (it ended while sending one): removed."""
+        folder = os.path.join(homes.run(self.home), COPIES_RUN)
+        try:
+            names = os.listdir(folder)
+        except OSError:
+            return
+        for n in names:
+            try:
+                os.unlink(os.path.join(folder, n))
+            except OSError:
+                pass
 
     # -- the rest
 
@@ -773,6 +1018,14 @@ class Service:
             if d.watch is not None:
                 d.watch.close()
                 d.watch = None
+        with self.lock:
+            sent, self.sent = list(self.sent.values()), {}
+        for p in sent:
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
+        self.copies_rung.set()
 
 
 class Handlers:
@@ -815,6 +1068,10 @@ class Handlers:
             if s.rolled_back:
                 why, s.rolled_back = s.rolled_back, None
                 raise rpc.Refused(why, {"rolled_back": why})
+            if self.service.recording and keyword(sql) == "VACUUM" and not re.search(r"\bINTO\b", sql, re.I):
+                raise rpc.Refused("an in-place VACUUM is refused while this server's databases are copied to other "
+                                  "machines: it may renumber rows the copies know them by (VACUUM INTO a file is "
+                                  "allowed)", {"sqlite": "OperationalError"})
             s.busy = True
             try:
                 self.service.stats["statements"] += 1
@@ -870,6 +1127,24 @@ class Handlers:
     def stats(self) -> Dict[str, Any]:
         return self.service.counts()
 
+    def changes(self, db: str, copy: str, since: Any = None, compress: bool = True) -> Dict[str, Any]:
+        try:
+            return self.service.changes(db, copy, cast(Dict[str, Any], since or {}), bool(compress))
+        except sqlite3.Error as exc:
+            raise refused(exc) from None
+
+    def snapshot(self, db: str, copy: str) -> Dict[str, Any]:
+        try:
+            return self.service.snapshot(db, copy)
+        except sqlite3.Error as exc:
+            raise refused(exc) from None
+
+    def piece(self, name: str, offset: int = 0, size: int = PIECE) -> Dict[str, Any]:
+        return self.service.piece(name, offset, size)
+
+    def release(self, name: str) -> None:
+        self.service.release(name)
+
 
 _interface: Optional[rpc.Interface] = None
 
@@ -915,7 +1190,8 @@ def _serve(service: Service, path: str) -> Running:
     _more_files()
     server = rpc.Server(path, interface(), Handlers(service), name=NAME, on_closed=service.hung_up)
     server.start()
-    for target, name in ((service.watch, "db-watch"), (service.monitor, "db-monitor")):
+    service.sent_cleared()
+    for target, name in ((service.watch, "db-watch"), (service.monitor, "db-monitor"), (service.copies, "db-copies")):
         threading.Thread(target=target, name=name, daemon=True).start()
     return Running(service, server, path)
 

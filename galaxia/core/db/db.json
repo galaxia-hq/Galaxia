@@ -1,7 +1,7 @@
 {
   "interface": "db",
-  "version": "1.1",
-  "doc": "The database service (DESIGN.md, step 38; galaxia/core/db/server.py), served by the log service's process on run/db.sock: the one process that opens the home's databases -- log.db, agents/context.db, agents/agents.db, galaxia.db -- for every other process, which reads and writes them through SESSIONS: a session is one SQLite connection inside the service, opened by `open` on a client's connection and closed with it (`close`, or the connection ending: its transaction rolled back). Statements run as SQLite runs them -- many readers at once, one write transaction a database at a time -- with three rules of the service's own: a write session's transactions take the database's write lock in turn (a queue, first come first served, waited for `timeout` seconds at most, then \"database is locked\", SQLite's own words); a write transaction left idle, holding the lock while another waits, is rolled back after IDLE_LIMIT seconds unless its session was opened `long`; and each write carries an id (`txid`) recorded with its commit, so a client that lost the answer asks `committed` before it runs the write again. `db` names a database file of the service's home. An SQLite error is the kind `refused`, its details {\"sqlite\": its class's name}, its message SQLite's; a session the service no longer has (the connection ended, the service restarted) the kind `refused` with {\"lost\": true}; a transaction the service rolled back, with {\"rolled_back\": why}.",
+  "version": "1.2",
+  "doc": "The database service (DESIGN.md, step 38; galaxia/core/db/server.py), served by the log service's process on run/db.sock: the one process that opens the home's databases -- log.db, agents/context.db, agents/agents.db, galaxia.db -- for every other process, which reads and writes them through SESSIONS: a session is one SQLite connection inside the service, opened by `open` on a client's connection and closed with it (`close`, or the connection ending: its transaction rolled back). Statements run as SQLite runs them -- many readers at once, one write transaction a database at a time -- with three rules of the service's own: a write session's transactions take the database's write lock in turn (a queue, first come first served, waited for `timeout` seconds at most, then \"database is locked\", SQLite's own words); a write transaction left idle, holding the lock while another waits, is rolled back after IDLE_LIMIT seconds unless its session was opened `long`; and each write carries an id (`txid`) recorded with its commit, so a client that lost the answer asks `committed` before it runs the write again. `db` names a database file of the service's home. An SQLite error is the kind `refused`, its details {\"sqlite\": its class's name}, its message SQLite's; a session the service no longer has (the connection ended, the service restarted) the kind `refused` with {\"lost\": true}; a transaction the service rolled back, with {\"rolled_back\": why}. (1.2, step 45) COPIES: while the server's copies.json lists a copy -- an instance on another machine, reading copies of these databases -- each database records what changes (galaxia/core/db/changes.py), and a copy asks `changes` and `snapshot`; one not listed is refused, and an in-place VACUUM is refused while copies are kept.",
   "types": {},
   "ops": {
     "open": {
@@ -196,6 +196,74 @@
       "params": [],
       "returns": "object",
       "ordered": false
+    },
+    "changes": {
+      "doc": "(1.2) What changed in `db` after a copy's position `since` ({seq, events, schema}; `whole`: tables it asks for whole), for the copy `copy` (listed in the server's copies.json, else refused), in one read transaction (changes.py's `changes`): {schema, objects?, shapes?, seq, events, rows, new_events?, counts?, more, fresh}; `compress`: as {z: base64 of its zlib'd JSON, bytes}.",
+      "params": [
+        {
+          "name": "db",
+          "type": "string"
+        },
+        {
+          "name": "copy",
+          "type": "string"
+        },
+        {
+          "name": "since",
+          "type": "any",
+          "default": null
+        },
+        {
+          "name": "compress",
+          "type": "boolean",
+          "default": true
+        }
+      ],
+      "returns": "object"
+    },
+    "snapshot": {
+      "doc": "(1.2) A copy's first: a file made of `db` as it is now, in one read transaction, in the service's run/copies/ (changes.py's `snapshot`), for the copy `copy`: {name, size, position} -- sent by `piece`, let go of by `release` (and as the service stops).",
+      "params": [
+        {
+          "name": "db",
+          "type": "string"
+        },
+        {
+          "name": "copy",
+          "type": "string"
+        }
+      ],
+      "returns": "object"
+    },
+    "piece": {
+      "doc": "(1.2) A snapshot's bytes from `offset`, `size` at most (4 MiB): {data: base64 of their zlib, size, end}.",
+      "params": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "offset",
+          "type": "integer",
+          "default": 0
+        },
+        {
+          "name": "size",
+          "type": "integer",
+          "default": 4194304
+        }
+      ],
+      "returns": "object"
+    },
+    "release": {
+      "doc": "(1.2) A snapshot no longer needed: its file removed.",
+      "params": [
+        {
+          "name": "name",
+          "type": "string"
+        }
+      ],
+      "returns": "null"
     }
   }
 }

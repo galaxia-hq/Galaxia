@@ -10,7 +10,9 @@
 // -- the only part that writes it; DESIGN.md, step 15, section 2, rule 4), with what becomes of its rows when what they
 // name changes (the agent layer tells the platform, relationships/ hears it: `moveActors`, `mergeGroup`,
 // `discardActor`): `actor`, the column naming an actor; `merged`, MOVE, DROP or a function of its own -- a table that
-// names a group (a `group_name` column) must say, so one added later is decided, not forgotten.
+// names a group (a `group_name` column) must say, so one added later is decided, not forgotten. (Step 45) A table added
+// needs a rule in galaxia/core/db/scope.py too: what a copy by group, on another machine, keeps of it -- without one,
+// those copies never see it (DESIGN.md's Decisions; test_db_copy_scope.py fails until it has one).
 //
 // A table is made when it is first written to (`write`, `transaction`), not before: "never kept" is its absence. Read
 // with `read()`, read-only, null while the file does not exist, and `has()`. The file's schema has a version (PRAGMA

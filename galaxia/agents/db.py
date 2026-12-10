@@ -9,7 +9,9 @@ agent service's (OWNERS). I/O alone: it knows no part's rows. (A home's file may
 own in a database of its own, <galaxia home>/galaxia.db: galaxia/platform/src/shared/store.ts.)
 
 Each table of agent.db is declared once, by the module that keeps it (`table`): its statements (CREATE TABLE, its
-indexes), the columns added to it since, and what becomes of its rows when what they name changes:
+indexes), the columns added to it since, and what becomes of its rows when what they name changes -- and (step 45) a
+rule in galaxia/core/db/scope.py, what a copy by group on another machine keeps of it (none: those copies never see
+it; test_db_copy_scope.py fails until it has one):
 
     an actor moves to another group (groups.py's `move`)   a table with `actor` (the column naming an actor: a channel,
                                                            or a session's id) has that actor's rows moved; `on_move`, a

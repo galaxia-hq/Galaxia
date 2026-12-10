@@ -233,11 +233,12 @@ def insert_row(conn: sqlite3.Connection, names: List[str], row: tuple) -> Option
 def withdraw(conn: sqlite3.Connection, row_ids: Iterable[int], read_id: Optional[int] = None) -> int:
     """Withdraw these events (the `_withdrawn` table): the harness took them back. How many were not already."""
     ids = sorted({r for r in row_ids if isinstance(r, int) and not isinstance(r, bool)})
-    before = conn.total_changes
-    conn.executemany("INSERT INTO _withdrawn (row_id, withdrawn_at, read_id) SELECT ?, ?, ? "
-                     "WHERE EXISTS (SELECT 1 FROM events WHERE row_id = ?) ON CONFLICT DO NOTHING",
-                     [(r, now(), read_id, r) for r in ids])
-    return conn.total_changes - before
+    # (the rows it inserted, by its own count: total_changes would count a trigger's rows too -- the changes
+    # recorded for copies, step 45)
+    cur = conn.executemany("INSERT INTO _withdrawn (row_id, withdrawn_at, read_id) SELECT ?, ?, ? "
+                           "WHERE EXISTS (SELECT 1 FROM events WHERE row_id = ?) ON CONFLICT DO NOTHING",
+                           [(r, now(), read_id, r) for r in ids])
+    return max(cur.rowcount, 0) if ids else 0
 
 
 def identified(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]]) -> Tuple[str, list]:
