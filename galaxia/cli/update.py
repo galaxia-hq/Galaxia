@@ -43,6 +43,16 @@ plan's restart of each names the server's folder (`server`), and `galaxia restar
 none). A full restart stops the server's supervisor too, after the instance's
 (`galaxia server stop`): it runs the same supervisor code, and holds no agent; `galaxia start` starts it again first.
 
+THE SERVER'S INSTANCES ON OTHER MACHINES (`remote_plan`; DESIGN.md, step 45, R4: galaxia/core/machines/remote.py): on
+an instance, each instance of its server made on another machine (`galaxia server add --on`) whose code is not the
+target's: its code there brought to it -- copied, installed and built there once this checkout is built, before
+anything restarts (`_remote_code`) -- then, right after the restart of the server's services and this instance's own,
+before the other instances here, what changed restarted there (`_remote`), as this checkout's map of parts says for
+the files changed since the commit kept for it, less the server's alone; its agents go on. Each named in the plan; one
+whose link is down is said and not updated, one whose supervisor's code changed too (a full restart there, every agent
+of it ending) is said and left for `galaxia server update <name> --full` -- the update going on for the rest either way.
+A step there that fails is said in its step; the update goes on.
+
 THIS MACHINE'S CLIENTS (`clients_plan`; DESIGN.md, "Step 32", 32.2c): each client here running from this checkout whose
 own processes run code of before (galaxia/core/machines/client.py's `stale`, by the same map of parts): its machines
 service and endpoints where their code changed, its window whatever changed, the whole client where its supervisor's
@@ -102,6 +112,8 @@ HOOKS = "hooks"
 CLIENTS = "clients"
 #: (step 43, I6) the other instances of the home's server on this machine, restarted after this one (`_instances`)
 INSTANCES = "instances"
+#: (step 45, R4) its instances on other machines: their code brought up before the restart, restarted after it
+REMOTE, REMOTE_CODE = "remote", "remote-code"
 #: an update's own folder where this machine has no home: in the clients' folder (`own_folder`)
 CLIENTS_OWN = ".update"
 NODE_LEAST = (22, 13)
@@ -299,7 +311,7 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
     out: Dict[str, Any] = {"checkout": repo, "home": home, "homeless": homeless(home), "can": False, "why_not": None,
                            "up_to_date": False, "live": None, "target": None, "upstream": None, "changes": [],
                            "more": 0, "files": 0, "restarts": [], "full": None, "desktop": None, "backends": [],
-                           "stops": [], "clients": [],
+                           "stops": [], "clients": [], REMOTE: [],
                            "install": {"python": False, "packages": False},
                            "node": None, "check": None, "running": running(home)}
     try:
@@ -329,6 +341,7 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
             parts = _parts(repo, sha)
             if not out["homeless"]:
                 _backends_into(out, home, repo, sha, sha, parts)
+                out[REMOTE] = remote_plan(home, repo, sha, parts)
             out["clients"] = clients_plan(repo, sha, parts)
             return out
         if not _is_ancestor(repo, "HEAD", sha):
@@ -368,6 +381,7 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
         out["clients"] = clients_plan(repo, sha, parts)
         if not out["homeless"]:
             out[INSTANCES] = instances_plan(home, repo)
+            out[REMOTE] = remote_plan(home, repo, sha, parts)
             ending = [i["name"] for i in out[INSTANCES] if i["same"] and i["running"]]
             if out.get("full") and ending:               # (every agent of those ends too: said before it starts)
                 out["full"] = {**out["full"], "instances": ending,
@@ -433,6 +447,33 @@ def instances_plan(home: str, repo: str) -> List[Dict[str, Any]]:
         out.append({"id": str(r["id"]), "name": str(r.get("name") or os.path.basename(there)), "home": there,
                     "running": checkout is not None, "checkout": checkout, "same": checkout == code})
     return out
+
+
+def remote_plan(home: str, repo: str, target: str, parts: Optional[Parts]) -> List[Dict[str, Any]]:
+    """(step 45, R4) The instances of the home's server on other machines, and what an update to `target` does to each
+    (core/machines/remote.py's Remote.plan): [{name, machine, link, home, code, commit, state, restarts, why}] --
+    state "update", "current", "full" (not updated) or "unreachable" (not updated). [] for a whole home, or none kept;
+    the server's list of them unreadable: one item saying so."""
+    try:
+        server = server_of(home)
+    except UpdateError:
+        return []
+    if not server:
+        return []
+    from galaxia.core.machines import remote
+    try:
+        if not remote.kept(server):
+            return []
+        return remote.Remote(server, source=repo).plan(repo, target, parts)
+    except remote.RemoteError as exc:
+        return [{"name": "(the server's instances on other machines)", "machine": "?", "state": "unreachable",
+                 "why": str(exc), "restarts": []}]
+
+
+def remote_due(p: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """(R4) The plan's instances on other machines an update brings up: those it reaches whose code is not the
+    target's, their supervisor's code unchanged."""
+    return [i for i in p.get(REMOTE) or [] if i.get("state") == "update"]
 
 
 def kept_instances(home: str) -> List[Dict[str, Any]]:
@@ -588,6 +629,7 @@ class Progress:
 def steps_of(p: Dict[str, Any], force: bool, apps: List[str]) -> List[Dict[str, Any]]:
     """An update's steps, as its progress lists them (Galaxia up to date: the backends' and the apps' alone)."""
     full = bool(p.get("full"))
+    remote = ", ".join(f"{i['name']} ({i['machine']})" for i in remote_due(p))
     out = []
     if not p.get("up_to_date"):
         if not force:
@@ -597,10 +639,19 @@ def steps_of(p: Dict[str, Any], force: bool, apps: List[str]) -> List[Dict[str, 
                 f" (on {', '.join(i['name'] for i in _instances_here(p))} too)" if _instances_here(p) else "")))
         out.append(("code", f"Updating the code to {p['target']['short']}"))
         out.append(("build", "Building the page and the platform"))
+        if remote and not full:
+            out.append((REMOTE_CODE, f"Copying, installing and building Galaxia on {remote}"))
         if full:
             out.append(("start", "Starting Galaxia again"))
         elif not p.get("homeless"):
             out.append(("restart", "Restarting " + ", ".join(r["label"] for r in restarted_first(p))))
+        if remote and full:
+            out.append((REMOTE_CODE, f"Copying, installing and building Galaxia on {remote}"))
+        if remote:
+            out.append((REMOTE, f"Restarting what changed on {remote}"))
+    elif remote:
+        out.append((REMOTE_CODE, f"Copying, installing and building Galaxia on {remote}"))
+        out.append((REMOTE, f"Restarting what changed on {remote}"))
     if p.get("backends") or p.get("stops"):
         out.append(("backends", backends_said(p)))
     hooks = hooks_of(p)
@@ -752,7 +803,7 @@ def work(home: str, repo: str, to: str, log: str, force: bool, apps: List[str]) 
                 "force": force, "apps": apps, "steps": steps_of(p, force, apps) if ready else [], "step": None}
         prog = Progress(home, data)
         if p.get("up_to_date") and not apps and not p.get("backends") and not p.get("stops") \
-                and not p.get("clients"):
+                and not p.get("clients") and not remote_due(p):
             prog.end("done", "Galaxia is up to date")
             return 0
         if not ready:
@@ -778,6 +829,9 @@ def _work(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool, apps
         rc = _galaxia(run, p, labels, force)
         if rc != 0:
             return rc
+    elif remote_due(p):                  # (R4: this machine up to date, an instance on another behind it)
+        _remote_code(run, p)
+        _remote(run, p)
     if p.get("backends") or p.get("stops"):
         rc = _backends(run, p)
         if rc != 0:
@@ -799,7 +853,9 @@ def _work(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool, apps
                 return 1
             prog.step("apps", "done")
         prog.end("done", f"Galaxia is updated to {sha[:8]}" if not p.get("up_to_date") else
-                 f"Updated {', '.join(apps)}" if apps else backends_said(p, done=True) or clients_said(p),
+                 f"Updated {', '.join(apps)}" if apps else backends_said(p, done=True) or (
+                     "Brought " + ", ".join(i["name"] for i in remote_due(p)) + " up to " + sha[:8]
+                     if remote_due(p) else "") or clients_said(p),
                  going=going)
         run.say("Done")
         return 0
@@ -962,6 +1018,8 @@ def _galaxia(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool) -
     prog.step("build", "done")
     if p.get("homeless"):
         return 0                                         # (no home here: its clients alone restart, after)
+    if not full:                                         # (R4: built there too, before anything restarts -- in a
+        _remote_code(run, p)                             # full restart once Galaxia runs here again, not while it's down)
     if full:
         prog.step("start", "running")
         if run.gx("start", *start_options(labels)) != 0:
@@ -983,7 +1041,53 @@ def _galaxia(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool) -
             prog.end("failed", f"Galaxia's code is at {sha[:8]}, but a restart failed (its log says which)")
             return 1
         prog.step("restart", "done")
+    if full:
+        _remote_code(run, p)
+    _remote(run, p)                                      # (R4: after the server's, before the other instances here)
     return 0
+
+
+def _remote_of(run: "Run") -> Any:
+    from galaxia.core.machines import remote
+    return remote.Remote(server_of(run.home), said=remote.Said(lambda text: print(text, flush=True)), source=run.repo)
+
+
+def _remote_code(run: "Run", p: Dict[str, Any]) -> None:
+    """(R4) Each instance on another machine the plan brings up (`remote_due`): its code copied, installed and built
+    there (core/machines/remote.py's `prepare`) -- one that fails said in the step, left as it runs; never the
+    update's failure."""
+    due = remote_due(p)
+    if not due:
+        return
+    run.prog.step(REMOTE_CODE, "running")
+    try:
+        r = _remote_of(run)
+        failed = [f"{i['name']}: {i.get('failed')}" for i in due if not r.prepare(i)]
+    except Exception as exc:  # noqa: BLE001 - said in its step: the update goes on
+        failed = [f"{type(exc).__name__}: {exc}"]
+        for i in due:
+            i.setdefault("prepared", False)
+    run.prog.step(REMOTE_CODE, "failed" if failed else "done", "not done: " + "; ".join(failed) if failed else "")
+
+
+def _remote(run: "Run", p: Dict[str, Any]) -> None:
+    """(R4) What changed restarted on each instance on another machine whose code was brought up (`_remote_code`):
+    core/machines/remote.py's `restart` -- one that fails said in the step; never the update's failure."""
+    due = remote_due(p)
+    if not due:
+        return
+    ready = [i for i in due if i.get("prepared")]
+    if not ready:
+        run.prog.step(REMOTE, "failed", "none of them was brought up: nothing restarted there")
+        return
+    run.prog.step(REMOTE, "running")
+    try:
+        r = _remote_of(run)
+        failed = [f"{i['name']}: {i.get('failed')}" for i in ready if not r.restart(i)]
+    except Exception as exc:  # noqa: BLE001 - said in its step: the update goes on
+        failed = [f"{type(exc).__name__}: {exc}"]
+    failed += [f"{i['name']}: not brought up" for i in due if not i.get("prepared")]
+    run.prog.step(REMOTE, "failed" if failed else "done", "not done: " + "; ".join(failed) if failed else "")
 
 
 def _desktop(run: "Run") -> None:
@@ -1021,7 +1125,8 @@ def _failed_before_restart(run: Run, frm: str, full: bool, labels: Dict[str, Any
 def said(p: Dict[str, Any]) -> str:
     """A plan, for a terminal."""
     if p.get("up_to_date"):
-        return "\n".join([f"Galaxia is up to date ({p['live']['short']})."] + _backends_lines(p) + _clients_lines(p))
+        return "\n".join([f"Galaxia is up to date ({p['live']['short']})."] + _backends_lines(p) + _clients_lines(p)
+                         + _remote_lines(p))
     if p.get("why_not") and not p.get("target"):
         return f"Can't update: {p['why_not']}"
     n = len(p["changes"]) + p["more"]
@@ -1043,6 +1148,7 @@ def said(p: Dict[str, Any]) -> str:
     if hooks:
         out.append(f"  {hooks['label']}, last: {hooks['closes']}")
     out += _clients_lines(p)
+    out += _remote_lines(p)
     out += _instances_lines(p)
     if p.get("desktop"):
         out.append(f"  {p['desktop']['label']} is built again ({p['desktop']['why']}): {p['desktop']['closes']}")
@@ -1078,6 +1184,24 @@ def _instances_lines(p: Dict[str, Any]) -> List[str]:
             out.append(f"  the instance {i['name']} here: stopped and started again too -- every agent of it ends")
         elif instance_restarts(p):
             out.append(f"  the instance {i['name']} here: restarted the same, after this one")
+    return out
+
+
+def _remote_lines(p: Dict[str, Any]) -> List[str]:
+    """(R4) The server's instances on other machines, for a terminal."""
+    from galaxia.core.machines import remote
+    out = []
+    for i in p.get(REMOTE) or []:
+        where = f"the instance {i['name']} on {i['machine']}"
+        if i.get("state") == "update":
+            out.append(f"  {where}: {remote.words(i.get('restarts') or [])} restart there, after the server -- its "
+                       "agents keep running")
+        elif i.get("state") == "full":
+            out.append(f"  {where}: not updated -- Galaxia's supervisor changed ({i.get('why')}), which ends every "
+                       f"agent of it there: `galaxia server update {i['name']} --full` does it")
+        elif i.get("state") == "unreachable":
+            out.append(f"  {where}: not reached ({i.get('why')}) -- not updated; `galaxia server update {i['name']}` "
+                       "brings it up once it is")
     return out
 
 

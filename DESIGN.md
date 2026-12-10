@@ -16207,3 +16207,87 @@ add <folder> --on <machine>`); R5 the remote-instance test and the VM.
   copy read here and a write read back at once, in a transaction too; the server's own writes followed; the log's
   writes and withdrawals read back at once; four writers here each reading its own; the server stopped and started
   again; a copy made again past the server's pruning; a copy instance's services and restarts its own.
+
+##### As built (R4): an instance made on another machine, removed, updated, and said
+
+- **`galaxia server add <home there> --on <machine> --groups g1,g2 | --whole [--name N] [--code F] [--port P]
+  [--no-start]`** (galaxia/core/machines/remote.py's Remote, galaxia/cli/server.py), run on the server's machine --
+  on an instance of it, or with --folder on its folder. A flow of the command, not a job of a machines service: the
+  server's machines service runs only once an instance is listed, near the flow's end; the server's folder runs no
+  other; and no page asks for it yet (Settings' button later). Its steps are said as a job's are (step and said, as
+  jobs.py's Job), so it can become one. Each said:
+  1. **The machine** is one the home it is asked from lists, else the server's folder. Its reach is copied for the
+     instance's link. A client that dialed in is refused: it reaches this machine, not the other way.
+  2. **Checked there:** Node and Python (servers.py's CHECK). The instance's home must be new or an empty folder. One
+     holding anything is refused, a home kept from an earlier instance too: its copy's place in the server's changes
+     went with it, and R2's recording numbers again from 1 once a copy is listed anew. Its code folder (by default
+     `<home>-code`) is refused if it is there and no `galaxia server add` made it for this server (its
+     .galaxia-instance.json, CODE_MARK), so never someone's checkout, ~/galaxia's. A path under this machine's home is
+     said under the one there (the shell here made `~` this machine's).
+  3. **This checkout copied in** (git's files, with the commit it is, client.py's COMMIT_FILE, and CODE_MARK),
+     installed and built there: servers.py's scripts. The version is the server's own, the commit kept.
+  4. **Its home made there, by the copied code:** the home and data/ are 0700, id.json is core/home.py's `home_id` (the
+     copy's id), data.json is {"folder": "data"}, and data/role.json is {"role": "copy", "server": <the server's folder
+     here>, "copy": <id>}. That shape is R3's galaxia/core/db/copy.py `mark`; remote.py's `mark` writes the same, a
+     test holding both to it.
+  5. **Its link listed** in the server's machines.json ({name: <machine>-<name>, reach, home, instance: true}),
+     through the server's machines service where it answers, its file else. **Its copy listed** in copies.json
+     ({name, machine, home, scope}), and the record kept in the server's instances.json (0600: link, reach, home, code,
+     port, copy, scope, commit, what add made). Then the server's services are ensured: its machines service runs from
+     then on, holding the link.
+  6. **Started** unless --no-start: its link up first (120 s at most), the port the first free from 4200 there unless
+     said, then servers.py's START (`galaxia --home <home> start` in the login shell's environment).
+  A step that fails undoes what those before it made, the last first: Galaxia stopped there where its start was
+  tried, the record dropped, the copy and the link taken off, the home and a code folder it made removed there.
+  Without --groups or --whole nothing is done: copying every group to another machine is the user's call, said so.
+- **`galaxia server remove <name> [--purge] [--force]`** (by the instance's name or its link's). Galaxia is stopped
+  there (`stop --all`); one not stopped is refused with nothing changed, unless --force. Its link and its copy are
+  taken off the lists (the server stops recording once no copy is listed), its record dropped, and the server's
+  machines service stops once no instance is listed. The folders there are kept unless --purge, which removes them by
+  their exact paths, checked there first: the home only where its data/role.json names this server and this copy
+  (the folder, or what add put in an empty one), the code folder only where its CODE_MARK names this server, add made
+  it, and no other instance kept runs from it.
+- **`galaxia server status`** (and `galaxia status` on an instance, which shows its server) names each instance on
+  another machine: its machine, home and port, its link up or down (the server's machines service's state, "doesn't
+  run" where it doesn't), what it holds, and the commit it runs; anything listed in one list and not the other is said.
+- **`galaxia update`** (update.py's `remote_plan`, `_remote_code`, `_remote`) brings each one up whose code is not the
+  target's, as the plan names it: "the instance i on vm1: the agent service and the platform restart there, after
+  the server -- its agents keep running". What restarts there is what the files changed since its kept commit restart
+  here (core/restarts.py), less the server's alone (db-watch, the router, the server's machines service). The `log`
+  there stays among them: on a copy, it is R3's copy service. Its code is copied, installed and built there once this
+  checkout is built and before anything restarts: in a full restart, once Galaxia runs here again, so as not to keep
+  it down for minutes. It is restarted right after the restart of the server's services and this instance's own (one
+  `galaxia restart`, I6's), before the other instances here, then its apps' backends as servers.py's update has them.
+  This machine up to date and an instance behind it: it alone is brought up. Two are said and left, the update going
+  on: one whose link is down ("not reached ... `galaxia server update <name>` brings it up once it is"), and one whose
+  supervisor's code changed. That one would be a full restart, ending every agent there: refused as servers.py's
+  update refuses it, "`galaxia server update <name> --full` does it". A step there that fails is said in its own
+  progress step ("remote-code", "remote") and never fails the update.
+- **`galaxia server update <name> [--full]`**: one brought to this checkout's code from a terminal. What changed is
+  restarted where it runs; a supervisor's change is refused unless --full, which stops it there and starts it again on
+  the new code. Started there where it doesn't run, which is also how one added with --no-start starts. Added beyond
+  the plan, so that a full restart's refusal and an unreachable one's skip each have a way through.
+- **Not yet:** the router's version check refusing an instance on other code (the commit is kept for it); the
+  instance's first copy, the copy service and its start there (R3): until R3, `galaxia start` there waits for a log
+  service its data folder doesn't serve. Settings' button. R5's live run on the VM.
+- **Tests** (tests/test_remote_instances.py, 23, ~40 s). The machine is a local stand-in, its reach this Python, so
+  what runs "there" runs here in the test's folders; the copied checkout is a small one with the home module and what
+  it imports. Installing, building, starting, stopping and the apps' backends there are played; the rest runs for real.
+  They cover:
+  - add: the home, data.json, role.json against `mark`'s, id.json the copy's id, modes, and the machines.json,
+    copies.json and instances.json entries;
+  - add refused without --groups or --whole, or with both (the command's line too), nothing run there; a machine not
+    listed, an old Node, a foreign code folder (nothing copied into it), and a home holding anything refused; one made
+    for this server copied into, an empty home taken;
+  - a failed install, a failed start, and a start with no link up, each undone (the order checked);
+  - a start on a free port there, after the link is up;
+  - remove with and without --purge: exactly what add made removed, siblings kept; a home not this copy's, and a code
+    folder another instance runs from, left; a stop not done refused, then forced;
+  - status, from the module and the command;
+  - the update's plan on a checkout of the test's own: what restarts there (`log` yes, the server's alone no), its
+    steps' order, a supervisor's change and an unreachable one said and left, one behind an up-to-date machine;
+  - an update run bringing the code up before the restart and restarting `--agents --web` after, its commit kept; one
+    not reached said in its step, the update going on;
+  - `server update` refusing a supervisor's change unless --full, and starting one not running;
+  - with a real server: its machines service holding the link once add lists it (the far end's upstream db.sock in the
+    instance's data folder), status saying it up, remove taking the link away and the service stopped.

@@ -1,5 +1,7 @@
 """`galaxia server start | stop | status [--folder F]`, `galaxia server split [--to F]` and `galaxia server join` (DESIGN.md,
-step 42: the home split) -- a split home's server:
+step 42: the home split), `galaxia server add <folder>` (step 43, I6), and (step 45, R4) `galaxia server add <home there>
+--on <machine> --groups g1,g2 | --whole`, `galaxia server remove <name> [--purge]` and `galaxia server update <name>
+[--full]` -- a server's Galaxia instances on other machines (galaxia/core/machines/remote.py) -- a split home's server:
 the folder that holds the home's data (log.db, galaxia.db, agents/agents.db, agents/context.db; marked by role.json:
 core/home.py's `is_server`), run by a supervisor of its own (galaxia/core/supervisor/, started as `galaxia start`
 starts a home's) with the server's services alone -- the log service, whose process serves the database service too
@@ -35,6 +37,16 @@ default), and `join` makes it whole again -- while what runs there goes on (spli
                             it, started (`galaxia --home <it> start`) where `start`, on `port` (else the first free
                             from 4200); its settings come from the server at its first start (I4), its harness ports
                             the first free ones -> its folder
+    remote(folder, start)   (step 45, R4) the server's instances on other machines (core/machines/remote.py's Remote),
+                            the server's services ensured as their lists change (`start`: started where they don't
+                            run -- an instance there reaches the server through them; else only where they run).
+                            `add --on <machine>`: one made there -- its code copied, installed and built in a folder of
+                            its own, its home made with its data folder a copy of the server's, its link listed in the
+                            server's machines.json and its copy, with what it holds (--groups or --whole: one said,
+                            never assumed), in its copies.json, then started; `remove`: stopped there and taken off
+                            both lists (--purge: its folders there removed too); `update`: brought to this checkout's
+                            code, what changed restarted (--full: a supervisor's change, every agent of it ending);
+                            `status` names each, its machine, its link up or down and what it holds
     Live                    what `galaxia server split | join` (split.py, step 42's part D: its Live) asks of what runs,
                             through the supervisors: runs(home), stop_data(folder), start_data(folder),
                             restart_instance(home)
@@ -173,7 +185,7 @@ def lines(folder: str) -> List[str]:
     from . import supervised
     held = supervised.status(folder)
     if held is None:
-        return [f"server:        {folder}  (not running: galaxia server start)"]
+        return [f"server:        {folder}  (not running: galaxia server start)"] + remote_lines(folder)
     out = [f"server:        {folder}  (supervisor pid {held['pid']})"]
     kind_of = {p["name"]: (p.get("labels") or {}).get("kind") for p in held["processes"]}
     for r in held["services"]:
@@ -182,7 +194,18 @@ def lines(folder: str) -> List[str]:
         line += f" (exit {r.code})" if r.state == "exited" else ""
         line += f"  restarted {r.restarts}x" if r.restarts else ""
         out.append(line)
-    return out
+    return out + remote_lines(folder)
+
+
+def remote_lines(folder: str) -> List[str]:
+    """(step 45, R4) The server's instances on other machines, for a terminal: [] where it keeps none."""
+    from galaxia.core.machines import remote as remotes
+    try:
+        if not remotes.kept(folder):
+            return []
+        return remotes.lines(remotes.Remote(folder).status())
+    except remotes.RemoteError as exc:
+        return [f"  instances:     {exc}"]
 
 
 class Live:
@@ -307,21 +330,76 @@ def add(folder: str, server: str, port: Optional[int] = None, start: bool = True
     return folder
 
 
+def remote(folder: str, start: bool = True) -> Any:
+    """(module doc) The server's instances on other machines, their steps said on this terminal."""
+    from galaxia.core.clients import supervisor as sv
+    from galaxia.core.machines import remote as remotes
+
+    def ensured() -> bool:
+        if not start and sv.running(folder) is None:
+            return True
+        return ensure(folder)
+    return remotes.Remote(folder, ensure=ensured)
+
+
+def _remote(args: Any, home: str, folder: str) -> int:
+    """`galaxia server add --on | remove | update` (module doc)."""
+    from galaxia.core.machines import remote as remotes
+    try:
+        if args.what == "add":
+            scope = remotes.scope_of([g for g in (args.groups or "").split(",") if g.strip()], args.whole)
+            say(f"making a Galaxia instance of the server at {folder} on {args.on}, at {args.path} there")
+            got = remote(folder, start=not args.no_start).add(
+                args.path, args.on, scope, port=args.port, name=args.name, code=args.code, start=not args.no_start,
+                near=home)
+            say(f"the instance {got['name']} on {got['machine']}: "
+                + (f"its platform answers at {got['address']} there" if got.get("address") else
+                   f"made, not started (galaxia server update {got['name']} starts it)"))
+            return 0
+        if not args.path:
+            say(f"{args.what}: name the instance (galaxia server status lists them)")
+            return 2
+        if args.what == "remove":
+            got = remote(folder, start=False).remove(args.path, purge=args.purge, force=args.force)
+            say(f"the instance {got['name']} on {got['machine']} is no longer the server's"
+                + ("" if args.purge else f": its folders stay there ({got['home']}, {got['code']})"))
+            return 0
+        got = remote(folder).update(args.path, full=args.full)
+        say(f"the instance {got['name']} on {got['machine']} runs this checkout's code"
+            + (f" (at {str(got.get('commit'))[:8]})" if got.get("commit") else ""))
+        return 0
+    except remotes.RemoteError as exc:
+        say(str(exc))
+        return 1
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(
         prog="galaxia server", description="A split home's server: the folder holding the home's data, run by a "
         "supervisor of its own with the log service (and the database service in it) and db-watch alone (DESIGN.md, "
         "step 42). Its instance -- the home -- runs the rest: `galaxia start` starts its server first.")
-    ap.add_argument("what", choices=("start", "stop", "status", "split", "join", "add"),
+    ap.add_argument("what", choices=("start", "stop", "status", "split", "join", "add", "remove", "update"),
                     help="start: its supervisor and services, each unless it runs; stop: them ended (the instance's "
                          "agents go on; refused while other instances use it, unless --force); status: what runs "
                          "there; split: a whole home's data moved to a server's folder beside it, the home its "
                          "instance; join: the data moved back, the home whole again; add: another instance of the "
-                         "server, in a new folder (the path), started")
-    ap.add_argument("path", nargs="?", help="add: the new instance's folder")
+                         "server, in a new folder (the path), started -- with --on, on another machine; remove, "
+                         "update: an instance on another machine, by its name")
+    ap.add_argument("path", nargs="?", help="add: the new instance's folder (with --on: its home there); remove, "
+                                            "update: the instance's name")
+    ap.add_argument("--on", help="add: the machine the instance is made on (one `galaxia machines list` lists)")
+    ap.add_argument("--groups", help="add --on: the groups whose data the instance holds, separated by commas")
+    ap.add_argument("--whole", action="store_true", help="add --on: every group's data copied to that machine (your "
+                                                         "call: nothing is copied by default)")
+    ap.add_argument("--name", help="add --on: the instance's name (default: its home's folder name)")
+    ap.add_argument("--code", help="add --on: where Galaxia's code goes there (default: <home there>-code)")
+    ap.add_argument("--purge", action="store_true", help="remove: its home and code folder there removed too")
+    ap.add_argument("--full", action="store_true", help="update: even where Galaxia's supervisor changed -- every "
+                                                        "agent of the instance ends")
     ap.add_argument("--port", type=int, help="add: where its platform listens (default: the first free from 4200)")
     ap.add_argument("--no-start", action="store_true", help="add: made, not started")
-    ap.add_argument("--force", action="store_true", help="stop: even while other instances use the server")
+    ap.add_argument("--force", action="store_true", help="stop: even while other instances use the server; remove: "
+                                                         "even where it can't be stopped there")
     ap.add_argument("--to", help="split: the server's folder (default: <home>-server; new or empty, on the home's disk)")
     ap.add_argument("--folder", help="the server's folder (default: the home's data folder, where the home is an "
                                      "instance)")
@@ -340,6 +418,11 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 1
     try:
         folder = folder_of(home, args.folder)
+        if args.what in ("remove", "update") or (args.what == "add" and args.on):
+            return _remote(args, home, folder)
+        if args.groups or args.whole or args.name or args.code:
+            say("--groups, --whole, --name and --code go with --on: an instance on another machine")
+            return 2
         if args.what == "add":
             if not args.path:
                 say("add: give the new instance's folder (galaxia server add <folder>)")
