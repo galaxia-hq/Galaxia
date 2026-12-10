@@ -315,6 +315,14 @@ the build in it: setup.py runs build.mjs as the wheel is made, where Node and pn
 app's browser tests the same way: tests/apps/notepad, a package of its pnpm workspace for its Playwright alone (the
 browser job's app-e2e step; DESIGN.md, "Testing").
 
+## Running suites at once
+
+Tests read the built panels in place (`apps/<name>/panel/dist`, served from the checkout). A build of a shipped app's
+panel empties its `dist` first (apps/settings/panel's vite config has `emptyOutDir: true`), so a build that runs while
+another suite reads the panels breaks that suite: Settings is read as broken (`panel/dist/index.html: no such file`),
+and a recording taken then holds that. Build first, then run. Run Galaxia's `python -m platform_conformance --record`
+alone, with no other suite and no build running, and read its diff before committing it.
+
 ## What it does not cover
 
 - An app that reaches the outside world (a web API) fakes it in its own tests. Its backend runs in a process of its own,
