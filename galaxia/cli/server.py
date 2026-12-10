@@ -330,6 +330,52 @@ def add(folder: str, server: str, port: Optional[int] = None, start: bool = True
     return folder
 
 
+class Instances:
+    """(step 45) The server's agents.db's `instances` (step 43's I1), as removing an instance on another machine drops its
+    row and puts it back where the stop is refused (core/machines/remote.py's Remote has no database code of its own):
+    through the server's database service."""
+    COLUMNS = ("id", "name", "home", "machine", "first_seen", "started_at")
+
+    def __init__(self, folder: str):
+        self.folder = folder
+
+    def _conn(self) -> Any:
+        from galaxia.core import home as homes
+        from galaxia.core.db import client as dbc
+        path = homes.agents_db(self.folder)
+        if not os.path.exists(path):
+            return None
+        return dbc.connect(path, home=self.folder, isolation_level=None, name="agents.db")
+
+    def drop(self, instance: str) -> Optional[Dict[str, Any]]:
+        conn = self._conn()
+        if conn is None:
+            return None
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'instances'").fetchone():
+                    return None
+                row = conn.execute(f"SELECT {', '.join(self.COLUMNS)} FROM instances WHERE id = ?", (instance,)).fetchone()
+                if row is not None:
+                    conn.execute("DELETE FROM instances WHERE id = ?", (instance,))
+            finally:
+                conn.execute("COMMIT")
+            return dict(zip(self.COLUMNS, row)) if row is not None else None
+        finally:
+            conn.close()
+
+    def put(self, row: Dict[str, Any]) -> None:
+        conn = self._conn()
+        if conn is None:
+            return
+        try:
+            conn.execute(f"INSERT OR IGNORE INTO instances ({', '.join(self.COLUMNS)}) VALUES "
+                         f"({', '.join('?' * len(self.COLUMNS))})", [row.get(k) for k in self.COLUMNS])
+        finally:
+            conn.close()
+
+
 def remote(folder: str, start: bool = True) -> Any:
     """(module doc) The server's instances on other machines, their steps said on this terminal."""
     from galaxia.core.clients import supervisor as sv
@@ -339,7 +385,7 @@ def remote(folder: str, start: bool = True) -> Any:
         if not start and sv.running(folder) is None:
             return True
         return ensure(folder)
-    return remotes.Remote(folder, ensure=ensured)
+    return remotes.Remote(folder, ensure=ensured, instances=Instances(folder))
 
 
 def _remote(args: Any, home: str, folder: str) -> int:

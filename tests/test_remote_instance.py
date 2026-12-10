@@ -205,6 +205,26 @@ class RemoteInstanceTest(unittest.TestCase):
         self.assertEqual(self.turns(ch), (turns[0] + 1, None), "the turn across the cut: not ended as a turn ends")
         self.assertTrue(self.heard("vm", "a turn across the cut"))
 
+    def test_6_vm_removed_a_is_its_servers_one_instance_again(self):
+        """As `galaxia server remove` takes vm off: its row in the server's instances dropped (the CLI's Instances,
+        through the server's database service), then vm stopped -- a's agent service then says one instance, a's
+        platform reads it again as vm's going is told it, and follows nothing (I5b: only while there are several)."""
+        from galaxia.agents.protocols import agent_api
+        from galaxia.cli import server as server_cli
+        from galaxia.utils import rpc
+        vm = homes.home_id(self.bed.homes["vm"])
+        a = homes.home_id(self.bed.homes["a"])
+        link = rpc.Client(homes.agents_socket(self.bed.homes["a"]), interface=agent_api.INTERFACE,
+                          version=agent_api.VERSION, caller="platform", timeout=10.0, name="test")
+        self.addCleanup(link.close)
+        ids = lambda: sorted(i["id"] for i in link.call("galaxia_instances", {})["instances"])   # noqa: E731
+        self.assertEqual(ids(), sorted([a, vm]))
+        row = server_cli.Instances(self.bed.server).drop(vm)
+        self.assertEqual((row or {}).get("id"), vm)
+        self.bed.stop("vm")
+        self.assertEqual(ids(), [a])
+        self.assertIsNone(server_cli.Instances(self.bed.server).drop(vm), "dropped once")
+
     def turns(self, channel):
         """The server's record of `channel`'s turns ended, and its last error."""
         db = self.bed.db("agents")

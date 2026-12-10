@@ -41,8 +41,9 @@ ADDING, each step said (`said`: a terminal's lines, or a job's steps -- jobs.py'
   A step that fails undoes what those before it made, the last first: the record dropped, the copy and the link taken
   off the lists, Galaxia stopped there where it was started, the home and a code folder it made removed there (PURGE).
 
-REMOVING: Galaxia stopped there (`galaxia --home <home> stop --all`) -- not done: refused, nothing changed, unless
-`force` --, its link and its copy taken off the server's lists (the server stops recording changes once no copy is
+REMOVING: its row in the server's instances dropped (`instances`: the CLI's Instances -- so that the server's other
+instances count it gone as it stops), Galaxia stopped there (`galaxia --home <home> stop --all`) -- not done: the row
+put back, refused, nothing changed, unless `force` --, its link and its copy taken off the server's lists (the server stops recording changes once no copy is
 listed; its machines service stops once no instance is: `ensure`), its record dropped. Its folders there are kept
 unless `purge`, which removes them -- the home only where its data/role.json names this server and this copy (the
 folder, or what add put in an empty one), the code folder only where add made it, its CODE_MARK names this server (or
@@ -74,7 +75,7 @@ import re
 import subprocess
 import time
 from contextlib import contextmanager
-from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple, cast
 
 from galaxia.core import home as homes, restarts as R
 from galaxia.utils import rpc
@@ -505,13 +506,15 @@ class Remote:
     machine's Galaxia checkout (servers.py's `checkout` where None)."""
 
     def __init__(self, server: str, runner: Any = None, listing: Any = None,
-                 ensure: Optional[Callable[[], bool]] = None, said: Any = None, source: Optional[str] = None):
+                 ensure: Optional[Callable[[], bool]] = None, said: Any = None, source: Optional[str] = None,
+                 instances: Any = None):
         self.server = os.path.abspath(server)
         self.runner = runner or run.Runner()
         self.listing = listing or Listing(self.server)
         self.ensure = ensure or (lambda: True)
         self.job = said or Said()
         self._source = source
+        self.instances = instances                 # (Instances: the server's agents.db's rows; the CLI's, none here)
 
     @property
     def source(self) -> str:
@@ -772,11 +775,19 @@ class Remote:
         job, name = self.job, record["name"]
         transport = K.transport_of(record.get("reach") or [])
         job.step(f"Stopping Galaxia there ({record['home']} on {record['machine']})")
+        # (its row in the server's instances dropped first: its going, as the server's router tells it, then finds the
+        # server's other instances one fewer -- a home back to one instance follows nothing again, I5b; put back where
+        # the stop is refused, so that nothing was changed)
+        dropped = self._forget(str(record.get("copy") or ""))
         stopped, said = self._stop(transport, record)
         if not stopped and not force:
+            if dropped is not None:
+                self._remember(dropped)
             raise RemoteError(f"the instance {name} on {record['machine']} was {said}: nothing was changed -- "
                               "--force takes it off the server's lists anyway, leaving what runs there as it is")
         job.said(said if stopped else f"{said}: what runs there runs on, and no longer reaches the server")
+        if dropped is not None:
+            job.said("the server's instances no longer list it")
         job.step(f"Taking it off the server's lists: its link {record['link']} and its copy")
         gone = self.listing.remove(record["link"])
         unlisted = unlist_copy(self.server, str(record.get("copy") or ""))
@@ -807,6 +818,24 @@ class Remote:
         job.said(said + (f"; {record['code']} stays: {', '.join(shared)} runs from it" if shared else "")
                  + ("" if made.get("code") or shared else f"; {record['code']} stays: this instance did not make it"))
         return record
+
+    def _forget(self, instance: str) -> Optional[Dict[str, Any]]:
+        """Its row in the server's instances dropped (`instances`: Instances) -> the row, None where there was none or it
+        could not be dropped (said: the rest of the removal goes on)."""
+        if self.instances is None or not instance:
+            return None
+        try:
+            return cast(Optional[Dict[str, Any]], self.instances.drop(instance))
+        except Exception as exc:  # noqa: BLE001 - said; the server's lists are what removing is for
+            self.job.said(f"its row in the server's instances not dropped ({exc}): the server's other instances keep "
+                          "counting it until it is")
+            return None
+
+    def _remember(self, row: Dict[str, Any]) -> None:
+        try:
+            self.instances.put(row)
+        except Exception as exc:  # noqa: BLE001 - said
+            self.job.said(f"its row in the server's instances not put back ({exc}): it is listed again at its next start")
 
     # -- what there is
 

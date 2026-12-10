@@ -42,7 +42,8 @@ def _wait(cond, seconds=10.0):
     return cond()
 
 
-class CopyService(unittest.TestCase):
+class CopyBed(unittest.TestCase):
+    """A server's databases served, and an instance's copy of them made and kept (`SCOPE`): no test of its own."""
     SCOPE = "whole"
 
     def setUp(self):
@@ -129,6 +130,10 @@ class CopyService(unittest.TestCase):
 
     def names(self, conn):
         return [r[0] for r in conn.execute("SELECT name FROM folders ORDER BY id")]
+
+
+class CopyService(CopyBed):
+    SCOPE = "whole"
 
     def test_first_copy_read_here_and_a_write_read_back_at_once(self):
         r = self.here(read_only=True)
@@ -268,8 +273,9 @@ class ByGroupCopyService(CopyService):
         self.addCleanup(lc.close)
         log = os.path.join(self.data, "log.db")
         lc.call("open", db=log)
-        lc.call("insert", db=log, events=[{"type": "app_opened", "payload": {"app": "notes"}, "text": "shared"}],
-                add_types=True)
+        lc.call("insert", db=log, events=[{"type": "app_opened", "text": "shared",
+                                           "payload": {"app": "notes", "instance": {"id": "i1", "gatherer": "g"}},
+                                           "properties": {"app": "notes", "instance": "i1"}}], add_types=True)
         c = sqlite3.connect(f"file:{log}?mode=ro", uri=True)
         self.addCleanup(c.close)
         self.assertEqual(c.execute("SELECT text FROM events").fetchall(), [("shared",)])

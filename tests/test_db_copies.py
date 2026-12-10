@@ -248,11 +248,14 @@ class ByGroup(Base):
         for t in ("group", "user_message", "app_opened", "app_call"):
             self.lg.execute("INSERT INTO event_types(name, created_at) VALUES (?, 'now')", (t,))
         log_schema_declare(self.lg, "channel")
+        log_schema_declare(self.lg, "instance")
         self.group("a", "g1")
         self.group("b", "g2")                           # (c: none -- its session's group, g1)
         for ch in "abc":
             self.say(ch, f"secret of {ch} one")
-        self.event("app_opened", None, "an app opened")
+        self.event("app_opened", None, "an app opened", {"instance": {"id": "i1", "gatherer": "g1"}}, instance="i1")
+        self.event("app_opened", None, "an app of g2's: never copied by group", {"instance": {"id": "i2", "gatherer": "g2"}},
+                   instance="i2")
         self.event("app_call", None, "a call with nobody's channel: never copied by group")
         self.cx = sqlite3.connect(self.context, isolation_level=None)
         self.addCleanup(self.cx.close)
@@ -274,10 +277,12 @@ class ByGroup(Base):
             json.dump({"copies": {name: {"name": name, "machine": "vm", "scope": {"groups": groups}}}}, f)
         self.running.service.copies_rung.set()
 
-    def event(self, kind, ch, text, payload=None):
+    def event(self, kind, ch, text, payload=None, instance=None):
         tid = self.lg.execute("SELECT event_type_id FROM event_types WHERE name = ?", (kind,)).fetchone()[0]
-        self.lg.execute("INSERT INTO events(inserted_at, event_type_id, payload_json, tokens, text, p_channel) VALUES "
-                        "('now', ?, ?, 1, ?, ?)", (tid, json.dumps(payload or {}), text, ch))
+        self.lg.execute("INSERT INTO events(inserted_at, event_type_id, payload_json, tokens, text, p_channel"
+                        + (", p_instance" if instance else "") + ") VALUES ('now', ?, ?, 1, ?, ?"
+                        + (", ?" if instance else "") + ")",
+                        (tid, json.dumps(payload or {}), text, ch) + ((instance,) if instance else ()))
 
     def group(self, ch, g):
         self.event("group", ch, None, {"group": g})
@@ -317,7 +322,7 @@ class ByGroup(Base):
         self.assertEqual([r[0] for r in cx.execute("SELECT text FROM cleaned_messages")], ["clean a"])
         self.assertEqual([r[0] for r in cx.execute("SELECT preamble_id FROM _preambles ORDER BY 1")], [1, 3])
         self.assertEqual(sorted(r[0] for r in cx.execute("SELECT name FROM _polls")),
-                         ['file_changes:/w {"channel": "a"}', "plain"])
+                         ['file_changes:/w {"channel": "a"}'])                # (a mark of no channel's: none)
         self.assertEqual(cx.execute("SELECT count(*) FROM unclassified").fetchone()[0], 0)   # (no rule: sent empty)
         self.assertEqual(sorted(r[0] for r in self.cp[self.agents].execute("SELECT session_id FROM sessions")),
                          ["a", "c"])
@@ -355,7 +360,7 @@ class ByGroup(Base):
         with open(os.path.join(self.home, C.COPIES_FILE), "w") as f:
             json.dump({"copies": {"vm1": {"name": "vm1"}}}, f)
         self.copies()
-        self.assertEqual(self.texts(self.log), ["an app opened"])
+        self.assertEqual(self.texts(self.log), [])                  # (not even the list's: no group is its)
 
 
 def log_schema_declare(conn, name):

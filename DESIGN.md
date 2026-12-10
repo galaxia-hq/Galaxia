@@ -16440,6 +16440,37 @@ add <folder> --on <machine>`); R5 the remote-instance test and the VM.
   writes and withdrawals read back at once; four writers here each reading its own; the server stopped and started
   again; a copy made again past the server's pruning; a copy instance's services and restarts its own.
 
+##### As built (step 45, before the first live use): a copy by group holds nothing of another group's
+
+Read on the user's live databases before their VM was made an instance of their server holding one new group
+(2026-12-10), R2's rules still copied some of every group's: the log's list events with no channel (407 app_opened
+with each instance's title, folder and data folders; app_closed, app_regrouped; folder events with folder names), and
+of galaxia.db, the plain folders' names (grp NULL), every agent's and app's item, every grant (token hashes), the
+coordinators', leads' and apps' own agents' rows -- and of agents.db, every group's settings file (I4's
+shared_settings). Now (galaxia/core/db/scope.py's RULES; tests/test_db_copy_others.py reads the copy byte by byte):
+- **The list's events with no channel** are the copy's groups' alone: an app instance's opening, closing and move
+  where it was opened in one of them (app_opened's `instance.gatherer`) or moved into one (app_regrouped's `group`),
+  by its `p_instance`; a folder's where its `group` is one of them (or, its `gone`, its id one of theirs).
+- **galaxia.db's tree:** its groups' nodes, and the plain folders on the way to its own things (by `parent`, from the
+  nodes its agents' items are in and its groups' nodes); items of its agents, and app instances ("<app>:<id>") in its
+  groups' nodes; a plain folder its agent is put in sent with the item (`DEPENDS`: items -> nodes, `referred`); one
+  emptied of its things goes at its next change. Grants and lead_subagents where both agents are its own;
+  coordinator_over, lead_folders and own_agents by its agent; gatherer_folders (step 35's groups' folders, names)
+  none (NOTHING). Kept whole: node_numbers, untie_pending, home_instances (first-party apps' names; each instance holds
+  its own, I5b).
+- **agents.db's shared settings:** "config" (config.toml's SHARED keys: never a secret -- [harnesses.*] and its env
+  stay each instance's file, I4) and its groups' files. Kept whole: instances (each Galaxia instance's id, name, home
+  and machine), and bookkeeping (home_index, agent_state_rows, the old rule's and runtime facts' marks); git_read
+  (read by nothing since step 39; its rows name logs and agents of every group) none.
+- **context.db's `_polls`:** a source's mark by its conversation's channel; one with none -- the pollers' of before
+  sources, "file_changes:<a folder on the server's machine>", written by nothing since -- not copied (a rehearsal on a
+  clone of the user's live server found other groups' work folders named there).
+- **Kept whole, said here:** the log's event_types and their properties (names), and context.db's _open, _migrated
+  and _made_folded.
+- **Known limits:** an app instance moved into the copy's groups after the copy is made comes with its move, but its
+  opening -- an earlier event -- only with a fresh copy; a plain folder's row comes once the copy's own item is put in
+  it (with the item), or with its own next change.
+
 ##### As built (R4): an instance made on another machine, removed, updated, and said
 
 - **`galaxia server add <home there> --on <machine> --groups g1,g2 | --whole [--name N] [--code F] [--port P]
@@ -16478,7 +16509,12 @@ add <folder> --on <machine>`); R5 the remote-instance test and the VM.
   machines service stops once no instance is listed. The folders there are kept unless --purge, which removes them by
   their exact paths, checked there first: the home only where its data/role.json names this server and this copy
   (the folder, or what add put in an empty one), the code folder only where its CODE_MARK names this server, add made
-  it, and no other instance kept runs from it.
+  it, and no other instance kept runs from it. Its row in the server's agents.db `instances` (I1) is dropped first, before the stop
+  (the CLI's Instances, through the server's database service: core/machines has no database code), and put back where
+  the stop is refused: its going, as the router tells the server's other instances, then finds one fewer, and a home
+  back to its one instance follows nothing again (I5b-1: only while there are several). The server's recording of
+  changes -- `_db_changes`, `_db_changes_pruned` and each table's triggers, in all four databases -- is taken away by
+  its database service once copies.json lists none (changes.py's `disable`, said in its log).
 - **`galaxia server status`** (and `galaxia status` on an instance, which shows its server) names each instance on
   another machine: its machine, home and port, its link up or down (the server's machines service's state, "doesn't
   run" where it doesn't), what it holds, and the commit it runs; anything listed in one list and not the other is said.

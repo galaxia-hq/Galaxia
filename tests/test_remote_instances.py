@@ -116,11 +116,11 @@ class Case(unittest.TestCase):
         self.lines = []
         self.ensured = []
 
-    def remote(self, runner=None, listing=None, ensure=True):
+    def remote(self, runner=None, listing=None, ensure=True, instances=None):
         self.runner = runner or Played()
         return remote.Remote(self.srv, runner=self.runner, listing=listing or remote.Listing(self.srv),
                              ensure=lambda: self.ensured.append(1) or ensure,
-                             said=remote.Said(self.lines.append), source=self.src)
+                             said=remote.Said(self.lines.append), source=self.src, instances=instances)
 
     def added(self, **kw):
         r = self.remote(**{k: kw.pop(k) for k in ("runner", "listing") if k in kw})
@@ -318,6 +318,42 @@ class RemoveTest(Case):
         self.assertEqual(store.instances(self.srv), [])
         self.assertEqual(changes.copies(self.srv), {})
         self.assertEqual(remote.kept(self.srv), {})
+
+    def test_its_row_in_the_servers_instances_dropped_before_it_stops_and_put_back_where_the_stop_is_refused(self):
+        """(the server's other instances count it gone as it stops: a home back to one instance follows nothing, I5b)"""
+        _, rec = self.added()
+        case = self
+
+        class Rows:
+            def __init__(self):
+                self.did = []
+
+            def drop(self, instance):
+                self.did.append(("drop", instance, len(case.runner.did("stop"))))
+                return {"id": instance, "name": "i"}
+
+            def put(self, row):
+                self.did.append(("put", row["id"]))
+        rows = Rows()
+        with self.assertRaisesRegex(remote.RemoteError, "nothing was changed"):
+            self.remote(runner=Played(fail={"stop"}), instances=rows).remove("i")
+        self.assertEqual(rows.did, [("drop", rec["copy"], 0), ("put", rec["copy"])], "dropped before the stop, put back")
+        rows.did.clear()
+        self.remote(instances=rows).remove("i", purge=True)
+        self.assertEqual(rows.did, [("drop", rec["copy"], 0)])
+        self.assertEqual(self.runner.did("stop"), [[self.code, self.home]])
+        self.assertIn("the server's instances no longer list it", "\n".join(self.lines))
+
+    def test_a_row_not_dropped_is_said_and_the_removal_goes_on(self):
+        self.added()
+
+        class Down:
+            def drop(self, instance):
+                raise OSError("the database service does not answer")
+        self.remote(instances=Down()).remove("i")
+        self.assertIn("its row in the server's instances not dropped (the database service does not answer)",
+                      "\n".join(self.lines))
+        self.assertEqual(store.instances(self.srv), [])
 
     def test_purge_leaves_a_home_not_this_copys_and_a_code_folder_another_instance_runs_from(self):
         _, rec = self.added()

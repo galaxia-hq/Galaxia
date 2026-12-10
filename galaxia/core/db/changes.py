@@ -397,9 +397,9 @@ def changes(conn: sqlite3.Connection, since: Dict[str, Any], log: bool = False,
         for (_db, src), dst in scopes.DEPENDS.items():  # (a row kept because a kept one refers to it)
             if keep is None or src not in rows or dst not in shapes or dst not in keep:
                 continue
-            ids = scopes.preambles(rows[src]["columns"], rows[src]["put"])
+            ids = scopes.referred(conn, src, rows[src]["columns"], rows[src]["put"])
             if ids:
-                put, _ = _rows(conn, dst, shapes[dst], sorted(set(ids)))
+                put, _ = _rows(conn, dst, shapes[dst], sorted(set(ids)), cond_of(dst))
                 entry = rows.setdefault(dst, {"columns": _columns(conn, dst), "rowid": shapes[dst] is None,
                                               "put": [], "gone": []})
                 have = {r[0] for r in entry["put"]}
