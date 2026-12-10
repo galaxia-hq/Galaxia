@@ -15584,3 +15584,79 @@ Taken until decided otherwise:
 - Closed agents leave the list's index and load when the Closed section opens.
 
 Open: whether agents run headless by default.
+
+#### Step 42: the home split -- a data-only server's folder, and the home its instance
+
+**Why** (the user's, 2026-12-09; the design: galaxia-plans/data-server-and-instances.md). The server is to run less: the
+data and the services that keep it, nothing else -- no page, no agents, no apps -- and every Galaxia an instance of a
+server. Copies of the data on other machines, reading local files, and each instance running its own agents and
+platform come later; everything is on one machine for now. So this step splits a home in two on the same machine: a
+server's folder that holds the data and runs its two services, and the home beside it -- its instance -- that runs the
+rest. A home that is not split is whole, exactly as before.
+
+**The shape.**
+- **The server's folder** (`<home>-server` by default): the four databases in the places a whole home has them (log.db,
+  galaxia.db, agents/agents.db, agents/context.db), its run/ (its supervisor, log.sock, db.sock, log.lock) and logs/;
+  marked by role.json ({"role": "server"}). A supervisor of its own runs the log service (the database service in its
+  process, step 38) and db-watch, each with --home <the folder>, and nothing else.
+- **The instance** is the home: its settings, apps, uploads, run/ (the agent, context and machines services' sockets,
+  the platform's address) and logs, and the supervisor that holds the agents' terminals -- so the agents live through a
+  split -- running machines, agents, context and web. Its data.json ({"folder": the server's folder}) says where its
+  data is.
+- **One rule finds the data**, the same in Python and TypeScript: core/home.py's `data(home)` and home_folder.ts's
+  `dataFolder(home)` -- data.json's folder (absolute, or relative to the home), read again once the file changes, else
+  the home itself; a data.json that can't be read is an error naming it, never taken for a whole home (that would make
+  new, empty databases in the instance). Every database's path, and the log and database services' sockets and lock, are
+  found through it; nothing else of the home is.
+
+**As built (42 A-E, 2026-12-09), each part its own commit:**
+- **A. The data folder (Python).** core/home.py: `data`, `is_instance`, `is_server`, `point_data`, `mark_server`,
+  `server_folder`, `agents_db`; log_db, context_db, log_socket, db_socket and log_lock through `data`. agents/db.py's
+  path, the context store's paths, the harness launcher's log read and db-watch's galaxia.db through the helpers; the log
+  service serves `data(home)` whoever starts it. tests/test_data_folder.py (an instance's log service serves the server's
+  folder, nothing made in the instance).
+- **B. The platform and the desktop app.** home_folder.ts `dataFolder` (its paths checked against Python's for a whole
+  home, an instance and a server folder too long for its sockets); galaxia.db, the log's file and the two sockets
+  through it; the untie's waiting names the home's own logs/platform.log; the platform refuses to serve a server's
+  folder and says an unreadable data.json plainly; the desktop app's `galaxiaAt` finds an instance as a home and a
+  server's folder as none.
+- **C. The server's role.** supervised.py's `declared(home)` by role (a server's folder: log, db-watch; an instance:
+  machines, agents, context, web; a whole home: all six, as before). Services declared `data` (the log service,
+  db-watch) have their sockets in the data folder; an instance's need of the log service is waited for at the server's
+  socket, never started there (core/services' `start_all(..., outside=)`), said plainly where it does not answer; the
+  agent service, on an instance, waits for the server's rather than ensuring one. `galaxia server start | stop | status
+  [--folder F]` (cli/server.py), F the instance's data folder by default, a folder without role.json refused. On an
+  instance `galaxia start` starts its server first, `stop` and `stop --all` leave it running, `status` shows it, and
+  `restart --log/--db-watch` -- so `galaxia update` -- act on the server's supervisor (core/restarts.py ON_SERVER). A
+  supervisor code change restarts both supervisors, the instance's first; the server's holds no agent.
+- **D. `galaxia server split [--to F]` and `join`** (cli/split.py, with server.py's Live). The four databases, each with
+  its -wal and -shm, renamed into the server's folder (never copied: refused across file systems, or into a folder that
+  holds anything), role.json and data.json written; on a running home the log service and db-watch stopped first (the
+  log service commits what it holds), then the server started and the instance's agents, context and web started again
+  on it. `join` the inverse. A move that fails part way is undone. Only the databases move: the apps' own data and the
+  home's backups of galaxia.db stay. Tested on the files and on a running home (tests/test_server_split.py).
+- **E. Tests and finding.** galaxia/testing builds a split home on request (`build(split=True)`, HomeBase.SPLIT;
+  GALAXIA_TESTS_SPLIT=1 makes every HomeBase home split, serve.py --split one run); the machines service's search for
+  Galaxias (probe.py) finds a split home as the server Galaxia it is, its data folder said on its card in Settings ->
+  Galaxias, a server's folder never as a Galaxia; the checks that refuse a folder holding another Galaxia refuse either
+  half.
+- **E2. The user's home refused under tests.** Part E's first run reached the user's own home: a local variable shadowed
+  `galaxia client connect`'s --home, and a test's subprocess, its GALAXIA_* stripped, fell back to ~/.galaxia, where the
+  live machines service took a test machine ("mac1") into machines.json. A marker that survives that stripping,
+  GX_TESTING=1 (the suite's guard, the selection's runners, galaxia/testing), makes resolving one of the user's own
+  Galaxia folders (~/.galaxia, its -server, ~/.galaxia-clients) refuse with its path unless a test means it
+  (GX_TESTING_DEFAULT_HOME=1): core/home.py, the CLI before any command, the context store's paths, the clients' folder,
+  a machine's default home, the SDK's dial and the platform's homeFolder. tests/test_users_home_refused.py replays the
+  slip.
+
+**Rehearsed** (2026-12-09) on a copy of the user's home (6.7 GB, 1.56 M events; only its databases, config.toml and
+id.json copied -- no app with a sign-in -- on ports of its own; Claude Code run only in the copy's folders), a fresh
+Claude Code agent on Haiku across each step: `galaxia server split` while its turn ran a 15 s command took 22.1 s, the
+same Claude Code process through it, its turn finished with every event kept and its next message answered; the
+instance and its server both stopped, then `galaxia start` on the instance: its server started first, 5.3 s, the
+agent's session resumed and answering; `galaxia server join` while its turn ran took 16.1 s, the same again. The home
+read 130-161 ms after each. The copy, its server's folder, the agent's transcripts and folder-trust entry removed after.
+
+**Not yet** (the design's later steps): copies of the data on other machines and reading local files; the database
+service carried to clients; each instance running its own agents, context and platform, and calls between instances.
+Several instances of one server: a full restart of one stops the server for all (C), to look at then.
