@@ -19,7 +19,7 @@ base64: video frames, screenshots, uploads. Each bytes value in the message stan
     {"stream": id, "item"}                                  each as it comes,
     {"stream": id, "end": true}                             until its end
     {"stream": id, "error": kind, "message"}                or its failure
-    {"cancel": id}                                          a stream no longer wanted, by either side
+    {"cancel": id}                                          a stream (or a call) no longer wanted, by either side
 
 - **Ids** are each side's own: the app's odd, Galaxia's even, so an id names one request whichever side sends on it.
 - **Both majors the same**, or both sides refuse, each saying so (`refusal`): a minor is only additions.
@@ -63,6 +63,7 @@ import json
 import queue
 import sys
 import threading
+import time
 import traceback
 from dataclasses import asdict, is_dataclass
 from typing import Any, BinaryIO, Callable, Dict, Iterable, Iterator, List, Optional, Tuple
@@ -399,9 +400,12 @@ class Connection:
 
     # -- asking
 
-    def request(self, call: str, args: Optional[dict] = None, timeout: Optional[float] = None) -> Any:
+    def request(self, call: str, args: Optional[dict] = None, timeout: Optional[float] = None,
+                cancelled: Optional[threading.Event] = None) -> Any:
         """`call` asked of the other side with `args`: its answer, or a Stream; its failure raised (errors.py). With
-        `timeout`, a GalaxiaError of kind "timeout" after that many seconds (the request cancelled)."""
+        `timeout`, a GalaxiaError of kind "timeout" after that many seconds (the request cancelled); (2026-12-10) with
+        `cancelled`, one of kind "cancelled" once it is set before the answer came -- the other side told `{"cancel"}`,
+        which sets its Incoming's `cancelled`, as the platform's cancel of an agent's call does."""
         if self.closed.is_set():
             raise Gone(f"{call}: {self.name} is closed ({self.why})")
         rid = next(self._ids)
@@ -415,13 +419,22 @@ class Connection:
             with self._tables:
                 self._waiting.pop(rid, None)
             raise
-        if not w.done.wait(timeout):
+        if cancelled is None:
+            answered = w.done.wait(timeout)
+        else:                                            # (looked at often: its cancel, and its time)
+            end = None if timeout is None else time.monotonic() + timeout
+            while not (answered := w.done.wait(0.05)):
+                if cancelled.is_set() or (end is not None and time.monotonic() >= end):
+                    break
+        if not answered:
             with self._tables:
                 self._waiting.pop(rid, None)
             try:
                 self._send({"cancel": rid}, attachment)
             except GalaxiaError:
                 pass
+            if cancelled is not None and cancelled.is_set():
+                raise GalaxiaError(f"{call}: cancelled", "cancelled")
             raise GalaxiaError(f"{call}: no answer within {timeout:g} s", "timeout")
         if w.error is not None:
             raise w.error

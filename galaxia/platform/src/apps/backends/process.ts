@@ -176,6 +176,7 @@ export interface BackendProcess {
     handler: string,
     args: Record<string, unknown>,
     timeout?: number | null,
+    signal?: AbortSignal, // (2026-12-10: aborted, the request cancelled -- connection.ts's `request`)
   ): Promise<{ value: unknown } | { id: number; stream: AsyncIterable<unknown> & { close(): void } }>;
   /** stopped for good */
   stop(): Promise<void>;

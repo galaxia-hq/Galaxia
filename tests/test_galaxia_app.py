@@ -321,6 +321,58 @@ class FakeTest(unittest.TestCase):
         self.assertEqual(Caller.from_dict(None), Caller())
 
 
+class CancelledTest(unittest.TestCase):
+    """(2026-12-10) A tool call the platform cancels -- its agent's harness stopped waiting for it -- seen by the app's
+    handler as `caller.cancelled` set (the protocol's {"cancel": id} of a plain call), so a handler that waits ends at
+    once; a call not cancelled as before; a cancel after the answer nothing. FakeGalaxia's `tool(cancelled=...)`."""
+
+    def setUp(self):
+        self.seen = []
+
+        def setup(galaxia):
+            def wait(here, args, caller):
+                self.seen.append(caller.cancelled)
+                stopped = caller.cancelled.wait(float(args.get("seconds", 5)))
+                return "stopped: cancelled" if stopped else "waited"
+            galaxia.tools.handle("wait", wait)
+
+        self.fake = FakeGalaxia(setup)
+        self.addCleanup(self.fake.close)
+        self.inst = self.fake.open()
+
+    def test_a_cancelled_call_stops_its_handler_at_once(self):
+        import threading
+        cancel = threading.Event()
+        threading.Timer(0.2, cancel.set).start()
+        began = time.monotonic()
+        with self.assertRaises(GalaxiaError) as got:
+            self.fake.tool(self.inst, "wait", {"seconds": 10}, "c1", cancelled=cancel)
+        self.assertEqual(got.exception.kind, "cancelled")
+        self.assertLess(time.monotonic() - began, 3)
+        for _ in range(100):                                   # (the handler's own end, told the cancel)
+            if self.seen and self.seen[0].is_set():
+                break
+            time.sleep(0.02)
+        self.assertTrue(self.seen[0].is_set())
+
+    def test_a_call_not_cancelled_is_as_before_and_a_late_cancel_is_nothing(self):
+        import threading
+        cancel = threading.Event()
+        got = self.fake.tool(self.inst, "wait", {"seconds": 0.1}, "c1", cancelled=cancel)
+        self.assertEqual(got["content"][0]["text"], "waited")
+        self.assertFalse(self.seen[0].is_set())
+        cancel.set()                                           # after its answer: nothing sent, nothing raised
+        self.assertEqual(self.fake.tool(self.inst, "wait", {"seconds": 0.1}, "c1")["content"][0]["text"], "waited")
+        self.assertFalse(self.seen[1].is_set())                # (each call its own)
+
+    def test_the_caller_keeps_its_event_out_of_what_it_says(self):
+        import threading
+        c = Caller(channel="c1", cancelled=threading.Event())
+        self.assertNotIn("cancelled", c.to_dict())
+        self.assertEqual(c, Caller(channel="c1"))              # (not compared)
+        self.assertEqual(Caller.from_dict(c.to_dict()).cancelled, None)
+
+
 class ReattachTest(unittest.TestCase):
     """The platform attaching the app again mid-session (the protocol's reattach hello, DESIGN.md step 23, 6): the
     app's calls waiting fail (Gone), its streams end, and its handlers, followers and state go on -- the process the

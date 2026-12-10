@@ -191,7 +191,8 @@ export interface AgentToolsParts {
     given: Record<string, unknown>,
   ): Promise<[string, string, Instance, Record<string, unknown>]>;
   /** a tool of app `app` called on `instance` by `caller` (app_host.py's `call`: asked again whether it may);
-   * `reachesAll`, a group's own agent, attached to none */
+   * `reachesAll`, a group's own agent, attached to none; (2026-12-10) `signal`, its agent's call cancelled (its harness's
+   * Esc, a call it stopped waiting for stopped): the app's backend told, its handler's `caller.cancelled` set */
   call(
     app: string,
     instance: Instance,
@@ -199,6 +200,7 @@ export interface AgentToolsParts {
     args: Record<string, unknown>,
     caller: Caller,
     reachesAll: boolean,
+    signal?: AbortSignal,
   ): Promise<ToolResult>;
   /** the app of the executor that runs the machine tools of the agent of `row` -- its task's executor window's, else
    * the Local executor's where every agent is given one; null: none (relationships/' serving.ts) */

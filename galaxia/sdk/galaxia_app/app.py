@@ -91,7 +91,7 @@ import queue
 import sys
 import threading
 import traceback
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields, replace
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple, Union, overload
 
 from galaxia_interface import definition, frames
@@ -165,9 +165,13 @@ class Caller:
     folder: Optional[str] = None
     panel: Optional[str] = None
     call: Optional[str] = None              # (1.14) this call's id while it is answered: the coordinate calls' `call`
+    #: (2026-12-10) set once the platform cancels this call -- its agent's harness stopped waiting for it (Esc, a call it
+    #: had moved to the background stopped): a handler that waits looks at it and ends early. The app's own, never sent
+    #: (to_dict leaves it out); None where no platform's request gives one (a Caller made by hand).
+    cancelled: Optional[threading.Event] = field(default=None, compare=False, repr=False)
 
     def to_dict(self) -> dict:
-        d = asdict(self)
+        d = {f.name: getattr(self, f.name) for f in fields(self) if f.name != "cancelled"}
         if d.get("panel") is None:
             d.pop("panel", None)                  # (a caller from no panel says nothing of one, as before 1.2)
         if d.get("call") is None:
@@ -566,7 +570,8 @@ class Session:
             fn = h["tool"].get(str(args.get("tool") or ""))
             if fn is None:
                 raise NotFound(f"{args.get('tool')}: not a tool of {self.name}'s backend")
-            got = fn(self.at(args.get("instance")), dict(args.get("args") or {}), Caller.from_dict(args.get("caller")))
+            caller = replace(Caller.from_dict(args.get("caller")), cancelled=incoming.cancelled)   # (2026-12-10)
+            got = fn(self.at(args.get("instance")), dict(args.get("args") or {}), caller)
             return ToolResult.of(got).to_dict()
         if call == "open":
             inst = Instance.from_dict(args.get("instance"))

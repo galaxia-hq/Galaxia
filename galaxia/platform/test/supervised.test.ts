@@ -22,11 +22,15 @@ const hello = { hello: { protocol: "1.10", app: "fake", library: "fake 1", ...(p
 send(hello);
 const text = (t) => ({ content: [{ type: "text", text: t }], isError: false });
 let galaxia = 0;
+const cancelled = [];
 rl.on("line", (line) => {
   const m = JSON.parse(line);
   if (m.hello) { galaxia += 1; if (galaxia > 1 && m.hello.reattach) send(hello); return; }
+  if (m.cancel !== undefined) return void cancelled.push(m.cancel);
   if (m.call === "tool") {
     if (m.args.tool === "die") process.exit(3);
+    if (m.args.tool === "hold") return; // (answered never: what a wait no one stops does)
+    if (m.args.tool === "cancelled") return send({ reply: m.id, value: text(JSON.stringify(cancelled)) });
     return send({ reply: m.id, value: text(process.pid + " " + JSON.stringify(m.args.args) + " " + galaxia) });
   }
   if (m.call) send({ reply: m.id, value: null });
@@ -95,6 +99,29 @@ describe("an app's backend as a supervisor's process", () => {
       const end = Date.now() + 5000;
       while (timers() > before && Date.now() < end) await new Promise((ok) => setImmediate(ok));
       assert.equal(timers(), before, `timers left: ${JSON.stringify(process.getActiveResourcesInfo())}`);
+    },
+  );
+
+  it(
+    "(2026-12-10) is told to cancel a tool call whose signal aborts: {cancel: id} to the app, the call failed cancelled",
+    { timeout: 60_000 },
+    async () => {
+      const client = new Supervisor(at);
+      const p = backend(client);
+      await echo(p);
+      const ctrl = new AbortController();
+      const held = p.request("tool", { tool: "hold", args: {} }, 30, ctrl.signal);
+      setTimeout(() => ctrl.abort(), 100);
+      const began = Date.now();
+      await assert.rejects(held, (e: Error & { kind?: string }) => e.kind === "cancelled");
+      assert.ok(Date.now() - began < 5000);
+      const seen = (await p.request("tool", { tool: "cancelled", args: {} }, 10)) as {
+        value: { content: { text: string }[] };
+      };
+      assert.equal((JSON.parse(seen.value.content[0].text) as number[]).length, 1); // (the app was told, once)
+      await p.stop();
+      await client.collect("app-fake").catch(() => null);
+      client.close();
     },
   );
 

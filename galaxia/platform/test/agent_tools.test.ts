@@ -137,6 +137,20 @@ describe("tools.ts: the apps' tools for an agent", () => {
     );
   });
 
+  it("(2026-12-10) hands an app's call its agent's cancel: the MCP call's signal, as given", async () => {
+    const { p } = parts({ usable: { c1: [[inst("b1", "book"), "your task (task:1)"]] } });
+    const given: (AbortSignal | undefined)[] = [];
+    p.call = async (_a, _i, _tool, _args, _caller, _all, signal) => {
+      given.push(signal);
+      return { content: [{ type: "text", text: "ok" }], isError: false };
+    };
+    const g = new AgentTools(p);
+    const esc = new AbortController();
+    await g.call(ROWS, "c1", "book_add", { text: "x" }, esc.signal);
+    await g.call(ROWS, "c1", "book_add", { text: "y" });
+    assert.deepEqual(given, [esc.signal, undefined]);
+  });
+
   it("a group's app with any number: its folder's one in no task, else the group's one if alone, else one opened", async () => {
     const shelf = app("shelf", { access: "group", instances: "many" });
     const notes = app("notes", { access: "group" }); // (its own `instances` finds the one for its folder)

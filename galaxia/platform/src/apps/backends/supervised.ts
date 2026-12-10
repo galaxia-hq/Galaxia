@@ -177,8 +177,8 @@ export class SupervisedProcess implements BackendProcess {
     }
   }
 
-  async request(handler: string, args: Record<string, unknown>, timeout: number | null) {
-    return (await this.connection()).request(handler, args, timeout);
+  async request(handler: string, args: Record<string, unknown>, timeout: number | null, signal?: AbortSignal) {
+    return (await this.connection()).request(handler, args, timeout, signal);
   }
 
   /** Stopped for good: its stream closed, and the supervisor's process stopped (not restarted). */

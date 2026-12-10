@@ -648,8 +648,9 @@ export class Apps implements Host {
     fromPanel = false,
     reachesAll = false,
     pageWait?: number,
+    signal?: AbortSignal,
   ): Promise<ToolResult> {
-    return this.tools.call(name, instance, tool, args, caller, fromPanel, reachesAll, pageWait);
+    return this.tools.call(name, instance, tool, args, caller, fromPanel, reachesAll, pageWait, signal);
   }
 
   answerPanel(instance: Pick<Instance, "id">, cid: string, result: unknown): void {

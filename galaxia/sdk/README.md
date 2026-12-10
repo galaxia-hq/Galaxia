@@ -219,7 +219,7 @@ except Busy:
 
 | Registration | Called as |
 |---|---|
-| `@galaxia.tools.handle(name)` | `fn(here, args, caller)` -> a ToolResult, text or JSON. `caller.channel` is the agent's; None for the user, from the panel, `caller.panel` its id |
+| `@galaxia.tools.handle(name)` | `fn(here, args, caller)` -> a ToolResult, text or JSON. `caller.channel` is the agent's; None for the user, from the panel, `caller.panel` its id. `caller.cancelled` (a `threading.Event`) is set once the platform cancels the call -- its agent's harness stopped waiting for it -- so a tool that waits looks at it and ends early |
 | `@galaxia.agents.on_attached`, `on_detached` | `fn(here, channel)` |
 | `@galaxia.instances.on_open` | `fn(here, args)` -> `{title?, data?}` |
 | `@galaxia.instances.on_close`, `on_sleep` | `fn(here)` |

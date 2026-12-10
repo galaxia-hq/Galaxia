@@ -96,9 +96,10 @@ export class DialedProcess implements BackendProcess {
     handler: string,
     args: Record<string, unknown>,
     timeout: number | null = null,
+    signal?: AbortSignal,
   ): Promise<{ value: unknown } | { id: number; stream: AsyncIterable<unknown> & { close(): void } }> {
     const conn = await this.connection();
-    return conn.request(handler, args, timeout);
+    return conn.request(handler, args, timeout, signal);
   }
 
   async stop(): Promise<void> {

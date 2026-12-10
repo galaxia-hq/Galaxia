@@ -233,14 +233,16 @@ export class Connection {
   }
 
   /** `call` asked of the app with `args`: its value, or {id, stream} (a stream); a GalaxiaError of its failure, or
-   * "timeout" after `timeout` seconds with no answer (the request cancelled). */
+   * "timeout" after `timeout` seconds with no answer (the request cancelled); (2026-12-10) "cancelled" once `signal`
+   * aborts before its answer, the app told to cancel it (its handler's `caller.cancelled`). */
   async request(
     call: string,
     args: Record<string, unknown>,
     timeout: number | null,
+    signal?: AbortSignal,
   ): Promise<{ value: unknown } | { id: number; stream: AsyncIterable<unknown> & { close(): void } }> {
     if (this.closed) throw failed("gone", `${call}: ${this.name} is closed (${this.why})`);
-    const asked = this.peer.request(call, args);
+    const asked = this.peer.request(call, args, signal);
     if (timeout === null) return asked as never;
     let timer: NodeJS.Timeout | undefined;
     const late = new Promise<never>((_, reject) => {

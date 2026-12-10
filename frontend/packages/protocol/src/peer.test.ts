@@ -162,3 +162,57 @@ describe("a peer asking for either", () => {
     assert.deepEqual(items, [{ status: 200 }, "a"]);
   });
 });
+
+describe("a call cancelled by the asker's signal (2026-12-10)", () => {
+  it("tells the other side {cancel: id} and fails cancelled while it waits; aborted after its answer, or never, nothing", async () => {
+    const { peer, sent } = pair();
+    const ctrl = new AbortController();
+    const waiting = peer.request("tool", { tool: "wait" }, ctrl.signal);
+    const [asked] = sent.filter((m) => m.call === "tool");
+    ctrl.abort();
+    await assert.rejects(
+      waiting,
+      (e: Error & { kind?: string }) => e.kind === "cancelled" && /tool: cancelled/.test(e.message),
+    );
+    assert.deepEqual(sent.at(-1), { cancel: asked.id });
+    peer.take({ reply: asked.id, value: "late" }); // (an answer after the cancel: let go of)
+    // answered first: a later abort sends nothing
+    const later = new AbortController();
+    const answered = peer.request("tool", { tool: "quick" }, later.signal);
+    const quick = sent.at(-1) as Message;
+    peer.take({ reply: quick.id, value: { content: [] } });
+    assert.deepEqual(await answered, { value: { content: [] } });
+    const before = sent.length;
+    later.abort();
+    await tick();
+    assert.equal(sent.length, before);
+    // never aborted, and no signal at all: as before
+    const plain = peer.request("tool", { tool: "plain" });
+    const p = sent.at(-1) as Message;
+    peer.take({ reply: p.id, value: 1 });
+    assert.deepEqual(await plain, { value: 1 });
+    // aborted before it is asked: cancelled at once, told
+    const gone = new AbortController();
+    gone.abort();
+    await assert.rejects(
+      peer.request("tool", {}, gone.signal),
+      (e: Error & { kind?: string }) => e.kind === "cancelled",
+    );
+    assert.ok("cancel" in (sent.at(-1) as Message));
+  });
+
+  it("answering, sees the asker's cancel of a plain call as its Incoming's cancelled", async () => {
+    let seen: Incoming | null = null;
+    const { peer } = pair(async (_call, _args, inc) => {
+      seen = inc;
+      await inc.whenCancelled;
+      return "stopped";
+    });
+    peer.take({ id: 2, call: "tool", args: {} });
+    await tick();
+    assert.equal((seen as Incoming | null)?.cancelled, false);
+    peer.take({ cancel: 2 });
+    await tick();
+    assert.equal((seen as Incoming | null)?.cancelled, true);
+  });
+});

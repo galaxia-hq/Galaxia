@@ -336,8 +336,8 @@ export async function build(o: {
     executors: () => apps.executors(),
     isExecutorTool: (name) => apps.isExecutorTool(name),
     ...places.toolParts(), // relationships/': access, serving, tasks, platform_ls; each row marked (a lead: step 26)
-    call: (app, instance, tool, args, caller, reachesAll) =>
-      apps.call(app, instance, tool, args, caller, false, reachesAll),
+    call: (app, instance, tool, args, caller, reachesAll, signal) =>
+      apps.call(app, instance, tool, args, caller, false, reachesAll, undefined, signal),
     agentCalls: () => AGENT_CALLS,
     ask: (op, args, signal) => agents.call(op, args, signal ? { signal } : {}),
     jobs, // (a galaxia_exec program runs as one: agents/exec.ts)

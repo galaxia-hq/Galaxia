@@ -164,11 +164,13 @@ class FakePlatform:
         return self.conn.reattach(hello(calls, self.manifest.label if self.manifest is not None else "", mine),
                                   timeout)
 
-    def ask(self, handler: str, args: dict, timeout: Optional[float] = 30.0) -> Any:
-        """One of the app's handlers called, as the platform calls it."""
+    def ask(self, handler: str, args: dict, timeout: Optional[float] = 30.0,
+            cancelled: Optional[threading.Event] = None) -> Any:
+        """One of the app's handlers called, as the platform calls it; (2026-12-10) `cancelled`, once set before its
+        answer, the call cancelled as the platform cancels an agent's (GalaxiaError "cancelled" here)."""
         if self.conn is None:
             raise GalaxiaError("not connected")
-        return self.conn.request(handler, args, timeout)
+        return self.conn.request(handler, args, timeout, cancelled)
 
     def close(self) -> None:
         if self.conn is not None:
@@ -806,12 +808,14 @@ class FakeGalaxia:
         self.platform.ask("folded", {"instance": inst.to_dict(), "was": was, "title": title or was}, self.timeout)
 
     def tool(self, inst: Instance, tool: str, args: Optional[dict] = None,
-             caller: Union[None, str, dict] = None) -> dict:
+             caller: Union[None, str, dict] = None, cancelled: Optional[threading.Event] = None) -> dict:
         """Its tool called: by the agent `caller` (a channel), or the user (None) -> {content, isError}. A tool it
-        doesn't have, or a refusal its handler raised: the error, raised."""
+        doesn't have, or a refusal its handler raised: the error, raised. (2026-12-10) `cancelled`: set while it runs,
+        the call cancelled as the platform cancels one whose agent stopped waiting -- the handler's `caller.cancelled`
+        set -- and GalaxiaError "cancelled" raised here."""
         who = {"channel": caller, "gatherer": inst.gatherer} if isinstance(caller, str) else dict(caller or {})
         return self.platform.ask("tool", {"instance": inst.to_dict(), "tool": tool, "args": dict(args or {}),
-                                           "caller": who}, self.timeout)
+                                           "caller": who}, self.timeout, cancelled)
 
     def text(self, inst: Instance, tool: str, args: Optional[dict] = None, caller: Union[None, str, dict] = None) -> str:
         """A tool's answer as its text (the error's, for an error result)."""

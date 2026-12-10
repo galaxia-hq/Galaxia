@@ -13598,6 +13598,29 @@ last, calls being answered, its note; the last once nothing runs; `in` once; `ab
 again 30 s later; kept in its file and armed again by the next platform, a missed one told once; flights.ts's calls an
 agent's own; galaxia_timer given every agent and routed as its caller's).
 
+##### A cancelled tool call reaches its app (2026-12-10)
+
+**Why.** An agent's harness that stops waiting for a call -- Esc, Claude Code's TaskStop of a call it had moved to the
+background -- aborted the platform's side of it (the MCP gateway's `signal`), but an app's tool call went on: its
+backend was never told, so a Browser `wait` kept looking until its own limit, "waiting for ..." in the user's bar.
+
+**What changed:** the abort is carried down: agents/tools.ts's `callApp` -> AgentToolsParts' `call` (its new `signal`)
+-> apps.ts and apps/tools.ts's `call` -> backend.ts's `call` -> the process's and connection's `request` ->
+@galaxia/protocol's Peer `request(name, args, signal)`, which, aborted while the answer is awaited, sends the app
+`{"cancel": id}` (the protocol's cancel of a request, protocols/README.md: no new message, no version) and fails the call
+"cancelled" here. An abort after the answer, or none, changes nothing. The Python library sets the handler's
+`caller.cancelled` (a `threading.Event`, galaxia_app's Caller: the app's own, never sent) from the request's Incoming;
+`Connection.request(..., cancelled=)` and FakeGalaxia's `tool(..., cancelled=)` cancel one the same way, for tests. A
+galaxia_exec program's calls go the same way (their `cancel`). Not yet: a call carried to another Galaxia instance's app
+through the server's router (tools_there.ts's `callThere`: the agent service's `route`) -- its cancel is not carried
+across, so the owner's app runs it to its end; nor @galaxia/app's (Node) handlers, which get no `cancelled` yet.
+
+Tests: peer.test.ts (the cancel sent and the call failed while it waits; none after its answer, none unasked; the
+answering side's Incoming cancelled), supervised.test.ts (a real backend process told `{cancel: id}` once),
+agent_tools.test.ts (the MCP call's signal handed to the app's call), test_galaxia_app's CancelledTest (a handler waiting
+on `caller.cancelled` ends at once; a call not cancelled as before; a late cancel nothing; the Event never sent). Each
+fails without its change.
+
 ##### A program's row in Chat (2026-12-09)
 
 Once a program ended, Chat drew its calls alone, each its own row: nothing showed the `galaxia_exec` call itself -- its

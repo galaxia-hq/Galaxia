@@ -141,6 +141,14 @@ class IncomingCall implements Incoming {
 const kindOf = (e: unknown): string => (e ? (e as { kind?: string }).kind : "") || "error";
 const messageOf = (e: unknown): string => String((e && (e as { message?: string }).message) || e);
 
+/** (2026-12-10) What cancels a call this side asked (`request`'s `signal`): an AbortSignal's, as Node and the page
+ * have it -- this package names no runtime's own. */
+export interface CancelSignal {
+  readonly aborted: boolean;
+  addEventListener(type: "abort", listener: () => void, options?: { once?: boolean }): void;
+  removeEventListener(type: "abort", listener: () => void): void;
+}
+
 export class Peer {
   readonly #o: PeerOptions;
   #seq: number;
@@ -192,6 +200,7 @@ export class Peer {
   request(
     name: string,
     args?: Record<string, unknown> | null,
+    signal?: CancelSignal | null,
   ): Promise<{ value: unknown } | { id: number; stream: GalaxiaStream<unknown> }> {
     let streamed = false,
       to: StreamTo | null = null,
@@ -202,7 +211,24 @@ export class Peer {
     });
     const asked = this.ask(name, args, to);
     id = asked.id;
+    if (signal) this.#cancelOn(signal, id, name, asked.promise);
     return asked.promise.then((value) => (streamed ? { id, stream } : { value }));
+  }
+
+  /** (2026-12-10) A call this side asked, cancelled once `signal` aborts while its answer is awaited: the other side
+   * told (`{cancel: id}`: its Incoming's `cancelled` set, as a stream's is) and the call failed "cancelled" here. Aborted
+   * once it was answered, or never: nothing. */
+  #cancelOn(signal: CancelSignal, id: number, name: string, answered: Promise<unknown>): void {
+    const abort = () => {
+      const w = this.#waiting.get(id);
+      if (w === undefined) return;
+      this.#cancel(id);
+      w.reject(failure("cancelled", `${name}: cancelled`));
+    };
+    if (signal.aborted) return abort();
+    signal.addEventListener("abort", abort, { once: true });
+    const off = () => signal.removeEventListener("abort", abort);
+    answered.then(off, off);
   }
 
   /** An item sent the other way on the stream `id` this side asked for (a two-way stream); `end`: its items over. */

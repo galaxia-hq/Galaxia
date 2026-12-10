@@ -424,7 +424,7 @@ export class AgentTools implements AgentToolsOffered {
       if (err instanceof AppError) return failed(err.message);
       throw err;
     }
-    return this.callApp(row, ...resolved);
+    return this.callApp(row, ...resolved, signal);
   }
 
   private callApp(
@@ -433,6 +433,7 @@ export class AgentTools implements AgentToolsOffered {
     tool: string,
     inst: Instance,
     own: Record<string, unknown>,
+    signal?: AbortSignal, // (2026-12-10: its harness cancelled the call -- the app told: interfaces/agents.ts's `call`)
   ): Promise<ToolResult> {
     const id = crypto.randomUUID(); // (1.14) the call's id while it is answered: what `coordinate` acts for (forCall)
     const caller = {
@@ -443,7 +444,7 @@ export class AgentTools implements AgentToolsOffered {
       call: id,
     };
     const waits = this.on().some((m) => m.name === app && m.tools.some((t) => t.name === tool && t.waits));
-    const answered = () => this.p.call(app, inst, tool, own, caller, coordinatesGroup(row));
+    const answered = () => this.p.call(app, inst, tool, own, caller, coordinatesGroup(row), signal);
     return this.flights.run(id, row, app, tool, waits, answered, own); // (`own`: what it is for, flights.ts's `of`)
   }
 

@@ -55,6 +55,7 @@ export class Tools {
     fromPanel = false,
     reachesAll = false,
     pageWait?: number,
+    signal?: AbortSignal, // (2026-12-10) its caller's call cancelled: the backend told (backend.ts's `call`)
   ): Promise<ToolResult> {
     const m = this.host.need(name).manifest;
     const t = toolOf(m, tool);
@@ -62,7 +63,8 @@ export class Tools {
     if (t.handled_by === "panel" && fromPanel) return toolError(`${tool}: its panel answers it, not its backend`);
     const gs = this.host.galaxias?.() ?? null;
     const there = gs?.elsewhere(instance.id) ?? null; // (I5b: its owner's to answer, whole)
-    if (gs && there) return callThere(gs, there, m.label, { app: name, instance, tool, args, caller, fromPanel, reachesAll });
+    if (gs && there)
+      return callThere(gs, there, m.label, { app: name, instance, tool, args, caller, fromPanel, reachesAll });
     if (caller.channel && !reachesAll && !(await this.host.mayUse(instance, caller)))
       return toolError(`you may not use this ${m.label}`); // (another group's, another agent's executor: DESIGN.md step 44)
     let got: ToolResult;
@@ -75,7 +77,7 @@ export class Tools {
           ? await this.askPanel(m.label, instance, tool, given, caller, pageWait ?? this.pageWait)
           : await (
               await this.host.backend(name, instance)
-            ).call(instance, tool, given, caller, waits !== undefined ? WAITS_CALL_WAIT : undefined);
+            ).call(instance, tool, given, caller, waits !== undefined ? WAITS_CALL_WAIT : undefined, signal);
     } catch (err) {
       if (err instanceof AppError) got = toolError(err.message);
       else got = toolError(`${tool} failed: ${(err as Error)?.name ?? "Error"}: ${(err as Error)?.message ?? err}`);

@@ -83,17 +83,27 @@ export class Backend {
     return this.process.detach();
   }
 
-  private async ask(handler: string, args: Record<string, unknown>, timeout: number | null = CALL_WAIT) {
+  private async ask(
+    handler: string,
+    args: Record<string, unknown>,
+    timeout: number | null = CALL_WAIT,
+    signal?: AbortSignal,
+  ) {
     try {
-      const got = await this.process.request(handler, args, timeout);
+      const got = await this.process.request(handler, args, timeout, signal);
       return "value" in got ? got.value : got;
     } catch (err) {
       throw appError(err);
     }
   }
 
-  private async value(handler: string, args: Record<string, unknown>, timeout: number | null = CALL_WAIT) {
-    const got = await this.ask(handler, args, timeout);
+  private async value(
+    handler: string,
+    args: Record<string, unknown>,
+    timeout: number | null = CALL_WAIT,
+    signal?: AbortSignal,
+  ) {
+    const got = await this.ask(handler, args, timeout, signal);
     if (got && typeof got === "object" && "stream" in (got as object) && "id" in (got as object)) {
       ((got as { stream: { close(): void } }).stream as { close(): void }).close();
       return null;
@@ -139,11 +149,13 @@ export class Backend {
     args: Record<string, unknown>,
     caller: Caller,
     wait: number = CALL_WAIT, // (1.15: a tool that waits, longer)
+    signal?: AbortSignal, // (2026-12-10: its caller's call cancelled -- the app told, its handler's caller.cancelled)
   ): Promise<ToolResult> {
     const got = await this.value(
       "tool",
       { instance: instanceDict(instance), tool, args: { ...args }, caller: callerDict(caller) },
       wait,
+      signal,
     );
     const d = got as Record<string, unknown> | null;
     if (!d || typeof d !== "object" || !Array.isArray(d.content))
