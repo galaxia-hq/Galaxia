@@ -145,6 +145,23 @@ describe("a turn's files", () => {
     expect(fetched).toHaveLength(2);
   });
 
+  it("fetches the latest turn's again for a view come while they were fetched only if they are not of its turns", async () => {
+    const f = latest();
+    const first = loadFiles(f); // (no view yet: the turns fetched with them)
+    const asView = loadFiles(f, { stamp: stampOf(served) }); // its view come meanwhile: the same turns
+    await answer();
+    expect(await asView).toBe(await first);
+    expect(fetched).toHaveLength(1);
+    const g = latest();
+    loadFiles(g);
+    await new Promise((r) => setTimeout(r, 0)); // (the call made, of turn 0 alone: the fake answers it a moment later)
+    served = [turn(0), turn(1)]; // a view of turns on from those being fetched: fetched again, once they come
+    const moved = loadFiles(g, { stamp: stampOf(served) });
+    await answer();
+    expect((await moved).turns).toHaveLength(2);
+    expect(fetched).toHaveLength(3);
+  });
+
   it("fetches an earlier turn's once, by its row", async () => {
     const f: FilesOf = { ...latest(), turn: 0, row: 0 };
     loadFiles(f);

@@ -218,13 +218,19 @@ function fetchNow(f: FilesOf): Promise<FilesData> {
 /**
  * The files of `f`, as kept -- fetched if none are, or if `fresh` (the page not streaming: nothing says when they
  * move on), or (the latest turn's) if the stream's view has turns (`stamp`, data.ts's stampOf) they were not fetched
- * for.
+ * for -- where they are being fetched as that view comes, once those have come, and only if they are not of its turns
+ * (2026-12-09: each actor shown fetched them twice, the view coming while the first fetch went: e2e chat-data:24).
  */
-export function loadFiles(f: FilesOf, { fresh = false, stamp }: { fresh?: boolean; stamp?: string } = {}) {
+export function loadFiles(
+  f: FilesOf,
+  { fresh = false, stamp }: { fresh?: boolean; stamp?: string } = {},
+): Promise<FilesData> {
   const id = idOf(f),
     kept = filesClient.getQueryData<FilesData>(filesKey(f));
   const behind = f.turn === null && stamp !== undefined && current.get(id) !== stamp;
   if (kept && !fresh && !behind) return Promise.resolve(kept);
+  const now = flying.get(id);
+  if (behind && !fresh && now) return now.catch(() => undefined).then(() => loadFiles(f, { stamp }));
   if (behind) current.set(id, stamp);
   return fetchNow(f);
 }
