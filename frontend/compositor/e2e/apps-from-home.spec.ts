@@ -25,7 +25,7 @@ async function groupReads(page: Page): Promise<{ sidebar: Args[]; page: Args[] }
   return asked;
 }
 
-test("an app opened, renamed, put in a task and closed elsewhere is in the list at once, no group's apps read for it", async ({
+test("an app opened, renamed, given an agent and closed elsewhere is in the list at once, no group's apps read for it", async ({
   page,
   request,
 }) => {
@@ -48,7 +48,7 @@ test("an app opened, renamed, put in a task and closed elsewhere is in the list 
   await expect(own).toHaveCount(1); // opened: its row
   await request.post("/api/apps/rename", { data: { gatherer: GATHERER, instance: id, name: "Named elsewhere" } });
   await expect(side(page).locator("#agents .agent.app-row", { hasText: "Named elsewhere" })).toHaveCount(1); // renamed
-  await request.post("/api/apps/attach", { data: { gatherer: GATHERER, instance: id, channel: claude } });
+  await request.post("/_test/attach", { data: { gatherer: GATHERER, instance: id, channel: claude } }); // (as an app puts its own)
   const task = side(page).locator("#agents .agent.task", { hasText: CLAUDE });
   await expect(task.locator(".t-faces .t-app")).toHaveCount(1); // attached: in Claude's task, its mark among its faces
   await expect(side(page).locator("#agents .agent.app-row")).toHaveCount(0); // not a row of its own

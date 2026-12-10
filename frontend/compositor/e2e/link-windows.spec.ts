@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { appFrame, chat, closePanel, expect, test } from "./test";
+import { appFrame, chat, closePanel, expect, openApp, test } from "./test";
 import { CLAUDE, GATHERER, openActor } from "./home";
 import { appPane, appPanel, project } from "./app-home";
 import { desktopWindows, windowPage } from "./desktop-windows";
@@ -160,7 +160,7 @@ test("chosen a new window, the actor's own Scribe shown above it takes a link th
   const { repo } = project();
   const file = path.join(repo, "notes.txt");
   fs.writeFileSync(file, "one\ntwo\n");
-  const opened = await page.request.post("/api/apps/open", {
+  const opened = await openApp(page, {
     data: { app: "scribe", gatherer: GATHERER, folder: repo, channel: CLAUDE_CHANNEL },
   });
   const mine = ((await opened.json()) as { id: string }).id;

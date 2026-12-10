@@ -1,0 +1,23 @@
+# A board two agents of its own keep: the test app for an app that makes its own agents (apps protocol 1.17, DESIGN.md
+# step 44) -- its [[agents]], one made for each entry as an instance of it opens, named as the entry says, the instance's
+# own: listed with it as one row, opened together, gone with it. The browser tests (frontend/compositor/e2e/
+# app-own-agents.spec.ts) open it from a folder's "+" and read what the list and the page make of it. Its backend is a
+# plain program of its own (duo.backend); its panel names it.
+name = "duo"
+label = "Duo"
+version = "1"
+description = "a board two agents of its own keep"
+instances = "per-folder"
+galaxia = "1.17"
+
+[backend]
+command = ["python", "-m", "duo.backend"]
+
+[panel]
+entry = "panel/index.html"
+
+[[agents]]
+name = "{app} writer · {folder}"
+
+[[agents]]
+name = "{app} checker · {folder}"

@@ -140,9 +140,9 @@ test("a task's arrangement, the first time it shows, is made from the widths an 
 }) => {
   await taskHome(page, true);
   const home = await (await page.request.get("/api/home")).json();
-  const t = listViews(home).tasks,
-    id = t.tasked[Object.keys(t.tasked)[0]];
-  const [a, b] = Object.keys(t.tasked);
+  const t = listViews(home).tasks;
+  const [a, b] = Object.keys(t.tasked).filter((k) => !k.startsWith("app:")); // (its actors: its Pair has no panel)
+  const id = t.tasked[a];
   await page.addInitScript(
     ([key, a, b]) => {
       if (localStorage.getItem("ag-platform-task-trees")) return;

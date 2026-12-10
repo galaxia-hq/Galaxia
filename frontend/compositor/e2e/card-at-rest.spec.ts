@@ -3,7 +3,7 @@
 // row is under the pointer (pointerover, no move) -- brings up no card of the task's over the app's new panel; the
 // pointer moved on the row, it does. (Found in the desktop app's links.spec: a Browser opened from a link of the actor's
 // joined its task, the task's card came up over the Browser's panel -- its native page hidden under it -- and stayed.)
-import { expect, oneProcess, test } from "./test";
+import { expect, oneProcess, openApp, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { popupPage, side } from "./sidebar";
 
@@ -21,7 +21,7 @@ test("an app joining the task of the actor under a resting pointer brings up no 
   await expect(card).toBeVisible();
   const at = (await row.boundingBox())!;
   // a Notepad given to the actor, not by the pointer: its task now, the row drawn again as the task's
-  const r = await page.request.post("/api/apps/open", {
+  const r = await openApp(page, {
     data: { app: "notepad", gatherer: GATHERER, folder: "/w/at-rest", channel: CLAUDE_CHANNEL },
   });
   expect(r.ok()).toBe(true);

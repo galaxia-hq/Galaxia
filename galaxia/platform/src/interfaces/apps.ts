@@ -139,6 +139,11 @@ export interface AppPlaces {
   }>;
   /** the instance and agent `agent` in one task, if either is in none (task_links.py's `link`): whether they are */
   link(gatherer: string, instance: string, agent: string, move?: boolean): Promise<boolean>;
+  /** (a test's alone: the control route /_test/detach, DESIGN.md step 44) agent `agent` taken back out of the instance's
+   * task, detached from it (task_links.ts's `unlink`) */
+  unlink(gatherer: string, instance: string, agent: string): Promise<void>;
+  /** (a test's alone: /_test/untask) `items` taken out of the tasks they are in (task_links.ts's `untask`) */
+  untask(gatherer: string, items: string[]): Promise<void>;
   attach(gatherer: string, instance: string, channel: string, by: string): Promise<void>;
   detach(gatherer: string, instance: string, channel: string, by: string): Promise<void>;
   /** an instance an app's actor had before it was an app here, kept with that id, the actor attached (app_host.py's

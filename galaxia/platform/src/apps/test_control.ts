@@ -16,6 +16,10 @@
 //                       page's Attach did before DESIGN.md step 44 refused it, kept for a test's caller known by its
 //                       channel alone (apps/' `mayUse`: such a caller uses its own app's instance only); an instance
 //                       of an app every agent of the group uses, or a coordinator agent: not attached (false)
+//   POST /_test/detach  {gatherer, instance, channel} -> {}: the agent taken back out of the instance's task, detached
+//                       (task_links.ts's `unlink`): what /_test/attach did, undone
+//   POST /_test/untask  {gatherer, items} -> {}: those items taken out of the tasks they are in (task_links.ts's
+//                       `untask`): a browser test's home put back between its tests (galaxia/testing/e2e/test.ts)
 //   POST /_test/adopt   {rows: [{session_id, gatherer, cwd, role}]} -> {}: actors an older version of an app started --
 //                       the role naming the app and its instance -- attached to their instances, as the platform does
 //                       as it starts with live updates (own_agents.ts's `adoptAll`)
@@ -57,6 +61,11 @@ const isNumber = (v: unknown): v is number | boolean => typeof v === "number" ||
 
 /** The control routes added (module doc): the test's schedules apps/' own, kept with `host`. */
 export function addControlRoutes(routes: Routes, host: Apps, home: Home): void {
+  // (a test's alone: on a test home -- GX_TESTING, galaxia.testing's -- never on a home of anyone's, flag or not)
+  if (process.env.GX_TESTING !== "1") {
+    process.stderr.write("platform: --test-control refused: the control routes are a test's (GX_TESTING=1)\n");
+    return;
+  }
   let schedules: Schedules | null = null;
   const clock = { now: 0 }; // the schedules' clock: the time a test last gave
   const own = (fn: (body: Record<string, unknown>) => Promise<Res> | Res) => async (req: { body: Buffer }) => {
@@ -122,9 +131,33 @@ export function addControlRoutes(routes: Routes, host: Apps, home: Home): void {
     "/_test/attach",
     own(async (body) => {
       const [gatherer, instance, channel] = [text(body, "gatherer"), text(body, "instance"), text(body, "channel")];
+      if (/^(task|folder|group|app):/.test(channel)) return failure(400, `channel: an agent's, not ${channel}`);
       await host.places.find(gatherer, instance); // (404: none open there)
       await host.places.link(gatherer, instance, channel, true);
       return answer({ attached: host.places.agentsOf(instance).includes(channel) });
+    }),
+    "apps",
+  );
+  routes.add(
+    "POST",
+    "/_test/detach",
+    own(async (body) => {
+      const [gatherer, instance, channel] = [text(body, "gatherer"), text(body, "instance"), text(body, "channel")];
+      await host.places.find(gatherer, instance);
+      await host.places.unlink(gatherer, instance, channel);
+      return answer({});
+    }),
+    "apps",
+  );
+  routes.add(
+    "POST",
+    "/_test/untask",
+    own(async (body) => {
+      const items = body.items;
+      if (!Array.isArray(items) || !items.every((x) => typeof x === "string" && x))
+        return failure(400, "items: a list of items (channels, app:<id>)");
+      await host.places.untask(text(body, "gatherer"), items as string[]);
+      return answer({});
     }),
     "apps",
   );

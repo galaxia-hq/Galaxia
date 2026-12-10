@@ -13,7 +13,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { appNamed, takeApps } from "../frame/apps";
 import { Card } from "../list/Card";
-import type { AgentPicked, CardSaid, CardWire, Keys } from "../list/card-wire";
+import type { CardSaid, CardWire, Keys } from "../list/card-wire";
 import type { CardHost, CardWhat } from "../list/CardParts";
 import { L } from "../list/link";
 import { LIST_HOST } from "../list/list-host";
@@ -116,32 +116,13 @@ export function startCard(popup: GalaxiaPopupSelf): void {
       closeActor: (g, a, how) => act("closeActor", g.name, a.channel, how),
       togglePick: (g, a) => act("togglePick", g.name, a.channel),
       dragEnd: () => {},
-      joinEnter: () => {},
-      joinOver: () => {},
       dropLeave: () => {},
-      joinDrop: () => {},
       // put away once what the press does has gone to the panel (a row's click hides the card, then shows its item):
       // the hide first, the panel has the page close the card, and is told so -- its end of their port closed, what
       // came after the hide on it dropped -- on the page's own way, which may beat the port's messages (Firefox's)
       cardHide: () => queueMicrotask(() => act("cardHide")),
-      takeOut: (g, k) => act("takeOut", g, k),
       openNotice: (g, id, n) => act("openNotice", g, id, n),
       dismissNotice: (g, id, n) => act("dismissNotice", g, id, n),
-      adds: () => w.adds,
-      addMenu: () =>
-        w.addMenu && {
-          where: w.addMenu.where,
-          items: w.addMenu.items.map((it, i) => ({
-            mark: nodeOf(it.html),
-            text: it.text || "",
-            note: it.note || undefined,
-            depth: it.depth || 0,
-            small: !!it.small,
-            ...(it.picks ? { picks: it.picks } : {}),
-            run: (picked?: AgentPicked) => act("addRun", i, picked),
-          })),
-        },
-      addClosed: () => act("addClosed"),
       startInfo: (which) => w.start[which],
       startPress: (which, g, f) => act("startPress", which, g.name, f ? f.id : null),
       executor: (g, a) => executorOf(ctx, g.name, a, (app) => !!appNamed(app)?.executor),

@@ -380,10 +380,11 @@ describe("the list's tree as calls (tree.*)", () => {
     const task = `task:${places.tasksKept.add("g", "c1", ["c2"], "Pair")}`; // (as an app makes one)
     got = (await t.move({ to: paper, nodes: [task] })) as Got; // the task, its items with it
     assert.deepEqual([node(got, task)?.parent, got.items], [paper, { c1: task, c2: task }]);
-    await assert.rejects(t.move({ to: "all", group: "g", items: ["c2"] }), /an app's agents are the ones/);
+    got = (await t.move({ to: shelf, group: "g", items: ["c2"] })) as Got; // an item of a task: its whole task with it
+    assert.deepEqual([node(got, task)?.parent, got.items], [shelf, { c1: task, c2: task }]);
     places.tasksKept.takeOut("g", ["c2"]); // (its last item a task of its own again: the task gone)
     got = (await t.move({ to: "all", group: "g", items: ["c2"] })) as Got;
-    assert.deepEqual([node(got, task), got.items], [undefined, { c1: paper }]);
+    assert.deepEqual([node(got, task), got.items], [undefined, { c1: shelf }]);
     got = (await t.move({ to: shelf, nodes: [paper] })) as Got;
     assert.equal(node(got, paper)?.parent, shelf);
     got = (await t.move({ to: "all", nodes: [paper] })) as Got;

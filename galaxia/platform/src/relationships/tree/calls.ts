@@ -201,8 +201,9 @@ export class TreeCalls {
   }
 
   /** Items of `group` put under node `to` (null: the top), each keeping its group: into a task of their group,
-   * joining it; else filed there -- a task all of whose items move going with them, an item moved without the rest of
-   * its task out of it first. */
+   * joining it (refused since DESIGN.md step 44: nothing is put with an app by hand); else filed there -- an item of a
+   * task moving its whole task (an app and its own agents go together), a task all of whose items move going with
+   * them. */
   private async fileItems(s: Snapshot, group: string, items: string[], to: string | null): Promise<Row> {
     if (!group) throw new Mistake("whose items? `group`");
     if (items.some((i) => kindOf(i) !== null))
@@ -214,13 +215,13 @@ export class TreeCalls {
       if (lead === null) throw new Mistake(`no task ${quoted(to)}`);
       return this.answer(await this.d.taskChange({ gatherer: group, do: "add", to: lead, items }));
     }
-    const leaving = items.filter((i) => {
+    const whole = [...items];
+    for (const i of items) {
       const t = this.d.tasks.taskOf(group, i);
-      return t !== null && !this.d.tasks.members(group, t).every((m) => items.includes(m));
-    });
-    if (leaving.length) await this.d.taskChange({ gatherer: group, do: "out", items: leaving });
-    await this.d.changing.made(() => this.d.filing.file(items, to));
-    return this.answer({ filed: { group, items, to } });
+      if (t !== null) for (const x of this.d.tasks.members(group, t)) if (!whole.includes(x)) whole.push(x);
+    }
+    await this.d.changing.made(() => this.d.filing.file(whole, to));
+    return this.answer({ filed: { group, items: whole, to } });
   }
 
   async task(a: Row): Promise<Row> {

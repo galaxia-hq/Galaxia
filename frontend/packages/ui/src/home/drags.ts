@@ -1,5 +1,6 @@
 // WHAT A DRAG MAY DO, and what a drop does -- apart from what draws and runs it (the Sidebar's list and rail): an actor's
-// row, a task's, an app's or a folder's line dragged into a folder or the list's top, or an item's task. A drop only
+// row, a task's, an app's or a folder's line dragged into a folder or the list's top (never into an item's task: DESIGN.md
+// step 44, only an app makes one). A drop only
 // files (step 35's untie): no one's group changes by it. What each takes with it: its task, which moves whole -- an app's
 // own agent and its window together where they are one task, as starting them makes them.
 import * as LG from "./groups";
@@ -22,16 +23,6 @@ export interface Rules {
 }
 const named = (r: Rules, name: string): Group | null => LG.gathererNamed(r.ctx, name);
 
-/** Whether what is dragged may be put in item `k`'s task (dropped on its row): items of `k`'s group -- a task is one
- * group's -- not `k` itself, and one of them at least not in its task yet; none of them an app that doesn't join tasks,
- * nor `k` one in no task. */
-export function canJoin(r: Rules, d: Drag | null, g: Group, k: string): boolean {
-  if (!d || d.g !== g.name || !d.cs || d.cs.includes(k)) return false;
-  if ((LK.keptOut(r.ctx, g, k) && LK.itemTaskOf(r.ctx, g, k) === null) || d.cs.some((c) => LK.keptOut(r.ctx, g, c)))
-    return false;
-  const t = LK.itemTaskOf(r.ctx, g, k);
-  return d.cs.some((c) => t === null || LK.itemTaskOf(r.ctx, g, c) !== t);
-}
 /** Whether what is dragged may go into folder `id` (null: the list's top): a folder, not into itself nor one of its
  * own, nor where it is; items, one of them at least not there yet. */
 export function canDrop(r: Rules, d: Drag | null, id: number | null): boolean {

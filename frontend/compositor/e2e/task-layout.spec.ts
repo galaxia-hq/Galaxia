@@ -1,6 +1,6 @@
 // A task opened again is laid out as it was left (features/layout/panes.js's rememberTask, enterTask): the chat minimized under its apps
 // or not, the view each of its actors' panes showed, and how wide each pane was.
-import { chat, expect, paneChat, test } from "./test";
+import { chat, expect, openApp, paneChat, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { addNotepad, taskHome, taskRow } from "./task-home";
 import { side } from "./sidebar";
@@ -96,7 +96,7 @@ test("a task opened again has its apps' row as tall as it was left", async ({ pa
     (x: { name: string }) => x.name === GATHERER,
   ).agents;
   const channel = agents.find((a) => a.harness === "codex")!.channel;
-  const opened = await page.request.post("/api/apps/open", {
+  const opened = await openApp(page, {
     data: { app: "notepad", gatherer: GATHERER, folder: "/w/codex", channel },
   });
   expect(opened.ok()).toBe(true); // Codex's task: a Notepad of its own (another folder's) above

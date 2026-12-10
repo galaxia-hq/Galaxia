@@ -250,31 +250,17 @@ test("the search box keeps its caret where it is typed, though the page is drawn
   await expect(appsPage(page).locator(".ap-row")).toHaveCount(1);
 });
 
-test("an app's details choose what + on an actor or a task does with it, beside how it opens; kept at once", async ({
+test('an app\'s details say how it opens, and nothing of a "+" adding it to a task (DESIGN.md step 44)', async ({
   page,
 }) => {
-  const state = await appsHome(page);
+  await appsHome(page);
   await open(page);
   await fromSettings(page);
   await appRow(page, "browser").click();
   const side = appsPage(page).locator(".ap-side");
-  const opens = side.getByRole("group", { name: "How Browser opens" });
-  const choice = side.getByRole("group", { name: "What + on an actor or a task does with Browser" });
-  await expect(opens).toBeVisible(); // the two, one under the other
-  await expect(choice.getByRole("button")).toHaveText(["Joins it", "At the agent's folder", "Not offered"]);
-  await expect(choice.getByRole("button", { name: "Joins it" })).toHaveAttribute("aria-pressed", "true");
-  await expect(side.locator(".ap-on-task .ap-opens-note")).toContainText("Its default.");
-  await choice.getByRole("button", { name: "At the agent's folder" }).click();
-  await expect
-    .poll(() => state.asked.filter(([p]) => p === "apps.choose"))
-    .toEqual([["apps.choose", { app: "browser", on_task: "folder" }]]);
-  await expect(choice.getByRole("button", { name: "At the agent's folder" })).toHaveAttribute("aria-pressed", "true");
-  await expect(side.locator(".ap-on-task .ap-opens-note")).toHaveText(
-    "Opened at the agent's directory, shown with the task, not part of it.",
-  );
-  await appRow(page, "standup").click(); // an app every agent of the group may use: never in a task
-  const its = side.getByRole("group", { name: "What + on an actor or a task does with Standup" });
-  await expect(its.getByRole("button")).toHaveText(["At the agent's folder", "Not offered"]);
+  await expect(side.getByRole("group", { name: "How Browser opens" })).toBeVisible();
+  await expect(side.getByRole("group", { name: /What \+ on an actor or a task does/ })).toHaveCount(0);
+  await expect(side.locator(".ap-on-task")).toHaveCount(0);
 });
 
 test("the executor's details choose no executor for every agent: each agent is started with its own", async ({

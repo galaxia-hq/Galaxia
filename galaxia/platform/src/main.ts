@@ -374,7 +374,7 @@ export async function build(o: {
     apps.find(); // (its backend stopped where it is gone or changed)
   });
   addAppRoutes(front, apps, panels, agents, clock);
-  if (o.testControl) addControlRoutes(front, apps, home);
+  if (o.testControl) addControlRoutes(front, apps, home); // (on a test home alone: test_control.ts)
   return {
     home,
     at,

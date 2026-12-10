@@ -37,7 +37,7 @@ import {
   startWith,
   type Group,
 } from "./sidebar-starts-kit";
-import { appOrigin, chat, closePanel, expect, homeAs, oneProcess, panelMenu, PASS, Refusal, test } from "./test";
+import { appOrigin, chat, expect, homeAs, oneProcess, panelMenu, PASS, Refusal, test } from "./test";
 
 oneProcess(); // (Esc in a popup of the Sidebar's, which closes it: e2e/test.ts)
 
@@ -366,68 +366,6 @@ test("an app with an agent of its own started from the Sidebar's +: its box in t
   await expect
     .poll(async () => JSON.stringify(await (await request.get("/api/home")).json()).includes(sid), { timeout: 15000 })
     .toBe(false);
-});
-
-test("an actor's + in the Sidebar starts a new agent in its directory, put in a task with it, shown", async ({
-  page,
-}) => {
-  const asked: { call: string; args: Record<string, unknown> }[] = [];
-  await sidebarAs(page, {
-    home: startable("/work/demo"),
-    answers: {
-      "agents.create": (args) => {
-        asked.push({ call: "agents.create", args });
-        return { session_id: "new-1", gatherer: GATHERER, harness: "codex", cwd: "/work/demo" };
-      },
-      "tree.task": (args) => {
-        asked.push({ call: "tree.task", args });
-        return { task: 3, tasks: { [GATHERER]: { tasks: [{ id: 3, name: "" }], tasked: {} } }, attached: {} };
-      },
-    },
-  });
-  const held = await sidebarHeld(page, ["layout.set_start", "layout.show"]);
-  await openSidebar(page);
-  const row = sideRows(page).filter({ hasText: CLAUDE });
-  await row.hover();
-  await row.locator(".task-add").click();
-  await expect(menuItem(page, "Agent")).toHaveCount(1); // (its note: a new agent in the same directory)
-  await pick(page, "Harness").selectOption("codex");
-  await menuItem(page, "Agent").click();
-  await expect.poll(() => asked.map((x) => x.call)).toEqual(["agents.create", "tree.task"]);
-  expect(asked[0].args).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "codex" });
-  expect(asked[1].args).toEqual({ group: GATHERER, items: [CLAUDE_CHANNEL, "new-1"] });
-  await expect
-    .poll(async () => (await held.made("layout.show")).at(-1))
-    .toMatchObject({ group: GATHERER, item: "new-1", view: "files", focus: true });
-  expect(await held.made("layout.set_start")).toEqual([]); // (added to a task: not where the next one starts)
-});
-
-test("an actor's + in the Sidebar adds an app to its task: its panel shown above it; the page's menu of the panel, from the task's card, closes the panel, the app left in the task", async ({
-  page,
-  request,
-}) => {
-  await openSidebar(page);
-  const row = sideRows(page).filter({ hasText: CLAUDE });
-  await row.locator(".a-main").click();
-  await expect(page.locator("#pane-here")).toBeVisible();
-  await row.hover();
-  await row.locator(".task-add").click();
-  await menuItem(page, "Notepad").click();
-  const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
-  await expect(pane).toHaveCount(1);
-  await expect(pane.frameLocator("iframe").locator("body[data-ready='1']")).toHaveCount(1);
-  const task = side(page).locator("#agents .agent.task");
-  await expect(task).toHaveCount(1); // the actor and its app, one task
-  const src = new URL((await pane.locator("iframe").getAttribute("src")) || "");
-  await closePanel(page, pane); // (no row of its own: its row in the task's card, a popup of the Sidebar's)
-  await expect(page.locator("#top-row > .app-pane")).toHaveCount(0);
-  await expect(task).toHaveCount(1); // the app open still, in the task
-
-  // the home as it was, for the tests after: its app closed
-  const closed = await request.post("/api/apps/close", {
-    data: { gatherer: src.searchParams.get("gatherer"), instance: src.searchParams.get("instance") },
-  });
-  expect(closed.ok(), await closed.text()).toBe(true);
 });
 
 test("an app's row right-clicked in the Sidebar: the page's menu of its panel there, Close panel closing it, its row kept", async ({

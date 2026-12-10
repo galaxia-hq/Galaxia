@@ -14,7 +14,6 @@ import type { AnyDrag } from "./host";
 import { L } from "./link";
 import { clearPicks, CTX, picked, picks, renderAgents } from "./list";
 import { railDragged } from "./modes";
-import { joinTask } from "./task-acts";
 import { taskItems, taskOf } from "./tasks";
 import type { Actor, Gatherer } from "./types";
 
@@ -97,27 +96,6 @@ export function draggedWith(g: Gatherer, a: Actor): string[] {
   if (picked(g, a) && picks.cs.size > 1) return [...picks.cs];
   const id = taskOf(CTX, a);
   return id === null ? [a.channel] : taskItems(CTX, g, id);
-}
-// An item's row, what is dragged dropped on it: put in its task (joinTask) -- the list's rows and the rail's tiles
-// (React's handlers, RowViews.tsx's joins): `ev.currentTarget` the row
-const canJoin = (g: Gatherer, k: string) => DR.canJoin(RULES, listDrag, g, k);
-export function joinEnter(ev: AnyDrag, g: Gatherer, k: string): void {
-  if (!canJoin(g, k)) return;
-  evOf(ev).preventDefault();
-  (evOf(ev).currentTarget as Element).classList.add("drop-on");
-}
-export function joinOver(ev: AnyDrag, g: Gatherer, k: string): void {
-  if (!canJoin(g, k)) return;
-  evOf(ev).preventDefault();
-  evOf(ev).dataTransfer!.dropEffect = "move";
-}
-export function joinDrop(ev: AnyDrag, g: Gatherer, k: string): void {
-  if (!canJoin(g, k)) return;
-  evOf(ev).preventDefault();
-  const d = listDrag!;
-  endDrag();
-  if (d.cs!.length > 1) clearPicks(false);
-  void joinTask(g.name, k, d.cs!);
 }
 export function endDrag(): void {
   const d = listDrag;

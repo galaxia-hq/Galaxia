@@ -7,7 +7,7 @@
 // each task's state marked on its lead's box in the tab's map. The list numbers each row open by its tab.
 // Kept in this browser.
 import type { Locator, Page } from "@playwright/test";
-import { chat, chatDocument, expect, galaxiaAs, galaxiaHeld, galaxiaRouted, homeAs, PASS, test } from "./test";
+import { chat, chatDocument, expect, galaxiaAs, galaxiaHeld, galaxiaRouted, homeAs, openApp, PASS, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, settledBox } from "./home";
 import { launcher } from "./launcher";
 import { appsSlow } from "./list-calls";
@@ -447,7 +447,7 @@ const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
 async function twoAppTabs(page: Page, claude = ["a"]): Promise<Record<string, string>> {
   const made: Record<string, string> = {};
   for (const [channel, folder] of [...claude.map((f) => [CLAUDE_CHANNEL, f]), [CODEX_CHANNEL, "b"]]) {
-    const r = await page.request.post("/api/apps/open", {
+    const r = await openApp(page, {
       data: { app: "notepad", gatherer: GATHERER, folder: `/w/${folder}`, channel },
     });
     expect(r.ok()).toBe(true);

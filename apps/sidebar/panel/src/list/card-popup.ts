@@ -13,15 +13,14 @@ import { appItem, key, taskId } from "@galaxia/ui/home/keys";
 import { galaxia } from "../frame/features";
 import { appsFound } from "../frame/apps";
 import { appInfo } from "./apps";
-import type { AgentPicked, CardSaid, CardWire, Keys, WhatWire } from "./card-wire";
+import type { CardSaid, CardWire, Keys, WhatWire } from "./card-wire";
 import type { CardEdit, CardHost, CardModel, CardWhat } from "./CardParts";
 import { folderById } from "./folders";
-import type { AddItem } from "./host";
 import { cardGone, cardHovered, cardRelease } from "./hover-card";
 import { S } from "./link";
 import { CTX } from "./list";
-import { htmlOf, type Hung } from "./menu-popup";
-import { appTaskOf, taskApps, taskLead, taskOf } from "./tasks";
+import { type Hung } from "./menu-popup";
+import { appTaskOf, taskOf } from "./tasks";
 import type { Gatherer } from "./types";
 
 /** The card's width (the page's card's), and its popup's box's edge either side. */
@@ -53,8 +52,6 @@ function cardAt(): { x: number; y: number } | null {
   const a = want.anchor;
   return { x: a.x, y: placedAs.side === "below" ? a.y + a.h + GAP : a.y - GAP - placedAs.h };
 }
-/** The task card's "+": what its menu holds as it was last handed the card (its items run by their index). */
-let adding: AddItem[] = [];
 
 /** Whether a card is shown (or opening). */
 export const cardShown = (): boolean => !!want;
@@ -71,12 +68,6 @@ function tabKeys(w: CardWhat): string[] {
   const t = appTaskOf(CTX, w.o.id);
   return [key(g, t === null ? appItem(w.o.id) : taskId(t))];
 }
-/** The task card's "+": on its lead, else its first app (CardTask.tsx's TaskCard). */
-function firstOf(g: Gatherer, id: number): string | null {
-  const lead = taskLead(CTX, g, id),
-    apps = taskApps(CTX, g, id);
-  return lead ? lead.channel : apps.length ? appItem(apps[0].id) : null;
-}
 const whatWire = (w: CardWhat): WhatWire =>
   w.kind === "actor"
     ? { kind: "actor", a: w.a.channel, shown: w.shown }
@@ -92,10 +83,6 @@ function wireOf(m: CardModel, live: boolean, label: string | null, h: CardHost):
     g = w.g;
   const tabs: CardWire["tabs"] = {};
   for (const k of tabKeys(w)) tabs[k] = h.tabAt(k);
-  const first = w.kind === "task" ? firstOf(w.g, w.t.id) : null;
-  const add = first !== null && g ? h.adds(g, first, "Add an agent or an app") : null;
-  const menu = first !== null && add && g ? h.addMenu(g, first) : null;
-  adding = menu ? menu.items : [];
   const f = w.kind === "folder" ? w.f : null;
   const home = S().home!;
   // a folder's card, its tree of every group's actors: the home whole; another's, its group's alone
@@ -115,18 +102,6 @@ function wireOf(m: CardModel, live: boolean, label: string | null, h: CardHost):
     found: appsFound(),
     tabs,
     nameNote: w.kind === "actor" ? h.nameNote(w.g, w.a) : "",
-    adds: add,
-    addMenu: menu && {
-      where: menu.where,
-      items: menu.items.map((it) => ({
-        html: htmlOf(it.mark || h.icon(it.icon || "app", 16)),
-        text: it.text,
-        note: it.note,
-        ...(it.depth ? { depth: it.depth } : {}),
-        ...(it.small ? { small: true } : {}),
-        ...(it.picks ? { picks: it.picks } : {}),
-      })),
-    },
     start: f && g ? { new: h.startInfo("new", g, f), more: h.startInfo("more", g, f) } : { new: null, more: null },
     closeAsk: w.kind === "folder" && w.asking && w.live ? h.closeAsk(w.f) : null,
   };
@@ -254,11 +229,8 @@ const ACTS: Record<string, (h: CardHost, ...a: never[]) => void> = {
     if (gg && a) h.togglePick(gg, a);
   },
   cardHide: (h) => h.cardHide(),
-  takeOut: (h, g: string, k: string) => h.takeOut(g, k),
   openNotice: (h, g: string, id: string, n: object) => h.openNotice(g, id, n),
   dismissNotice: (h, g: string, id: string, n: object) => h.dismissNotice(g, id, n),
-  addRun: (_h, i: number, picked?: AgentPicked) => adding[i]?.run(picked),
-  addClosed: (h) => h.addClosed(),
   editIn: (h, e: Omit<CardEdit, "n" | "value">) => h.editIn(e),
   editTyped: (h, v: string) => h.editTyped(v),
   editEnd: (h, keep: boolean) => h.editEnd(keep),

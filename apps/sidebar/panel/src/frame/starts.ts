@@ -151,8 +151,8 @@ const shown = (group: string, item: string, opts: { beside?: boolean; view?: str
   });
 
 /** The new actor shown, its message box ready: its agent starts with its first message. Listed before it is shown.
- * `join`, for one added to a task (the list's addToTask): what puts it there, once started -- and it shown beside the
- * actor it was added to. `alone`: an actor on its own from its start, run under `gatherer` (the list head's "+").
+ * `join`: what is done with it once started -- and it shown beside the one shown (none calls it so since DESIGN.md
+ * step 44, the list adding to no task). `alone`: an actor on its own from its start, run under `gatherer` (the list head's "+").
  * `where` (34b, start-where.ts): the instance it runs on (a full client: its run there, at its folder's last part under
  * the home there) and the one its commands run on (its own executor's, step 25), where not there -- the platform
  * refusing, nothing started. Where it

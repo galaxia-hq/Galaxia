@@ -8,7 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { appFrame, chat, closePanel, expect, galaxiaAs, homeAs, PASS, test } from "./test";
+import { appFrame, chat, closePanel, expect, galaxiaAs, homeAs, openApp, PASS, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, openActor } from "./home";
 import { appPane, appPanel, project } from "./app-home";
 import { pointerOffList, side } from "./sidebar";
@@ -108,7 +108,7 @@ test("a link to a file in an app of the agent's task opens it in the agent's own
   const other = path.join(repo, "notes.txt");
   fs.writeFileSync(other, "one\ntwo\nthree\n");
   // a Scribe of the actor's, on the project: an app its task alone uses, whose [[links]] take file/<path...>
-  const opened = await page.request.post("/api/apps/open", {
+  const opened = await openApp(page, {
     data: { app: "scribe", gatherer: GATHERER, folder: repo, channel: CLAUDE_CHANNEL },
   });
   const mine = ((await opened.json()) as { id: string }).id;
@@ -144,7 +144,7 @@ test("a file's path an agent writes opens in the app open in the group that take
     data: { app: "shelf", gatherer: GATHERER, folder: repo },
   });
   const shelf = ((await opened.json()) as { id: string }).id;
-  const scribe = await page.request.post("/api/apps/open", {
+  const scribe = await openApp(page, {
     data: { app: "scribe", gatherer: GATHERER, folder: repo, channel: CLAUDE_CHANNEL },
   });
   const theirs = ((await scribe.json()) as { id: string }).id;
@@ -314,7 +314,7 @@ test("a relative path from an actor with no folder opens nothing and says why", 
 });
 
 test("a link to an app another task holds shows that task, as the app's row would", async ({ page }) => {
-  const opened = await page.request.post("/api/apps/open", {
+  const opened = await openApp(page, {
     data: { app: "notepad", gatherer: GATHERER, folder: "/w/codex", channel: CODEX_CHANNEL },
   });
   const pad = ((await opened.json()) as { id: string }).id;

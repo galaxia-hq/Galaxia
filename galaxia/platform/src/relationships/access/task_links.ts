@@ -196,6 +196,26 @@ export class TaskLinks {
     return null;
   }
 
+  /** (a test's alone: the control route /_test/detach) Agent `channel` taken back out of the instance's task -- what
+   * /_test/attach put there (`link`) -- detached from its apps; one in no task with it, detached from it alone. */
+  async unlink(gatherer: string, instance: string, channel: string): Promise<void> {
+    const has = this.tasks.of(gatherer).tasked;
+    const tid = await this.taskOf(has, channel);
+    if (tid !== null && has[appItem(instance)] === tid) {
+      await this.change(gatherer, () => this.tasks.takeOut(gatherer, [channel]));
+      return;
+    }
+    await this.host()?.detach(gatherer, instance, channel);
+  }
+
+  /** (a test's alone: the control route /_test/untask, a browser test's home put back between tests) `items` taken out
+   * of the tasks they are in, detached from their apps. */
+  async untask(gatherer: string, items: string[]): Promise<void> {
+    const known = this.tasks.of(gatherer).tasked;
+    const inOne = items.filter((x) => known[x] !== undefined);
+    if (inOne.length) await this.change(gatherer, () => this.tasks.takeOut(gatherer, inOne));
+  }
+
   /** An app's instance closed: out of its task (its agents detached already, by the host). */
   closed(gatherer: string, instance: string): void {
     const item = appItem(instance);

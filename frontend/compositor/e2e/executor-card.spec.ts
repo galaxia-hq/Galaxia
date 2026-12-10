@@ -8,7 +8,7 @@ import path from "node:path";
 import { CLAUDE, GATHERER, NOW, open } from "./home";
 import { Refused } from "./list-calls";
 import { sideBox, sideCard, side, sidebarAs } from "./sidebar";
-import { expect, test } from "./test";
+import { expect, openApp, test } from "./test";
 
 /** the folder the test's actors work in, as the home lists them */
 const CWD = "/w/demo";
@@ -88,8 +88,8 @@ test("an agent's card shows its Chat and its executor; its executor picked onto 
 test("a task's card shows each agent's executor under its row, and a click on it opens the picker for that agent (25.5)", async ({
   page,
 }) => {
-  // a real agent (POST /api/sessions, the "+"'s way: its own executor, in a task of the two) with a Notepad put in its
-  // task (an app with a panel): a task row, whose card has the agent's row and its executor under it
+  // a real agent (POST /api/sessions, the "+"'s way: its own executor) with a Notepad it is put with (openApp, an app's
+  // own agent as the harness makes one): a task row, whose card has the agent's row and its executor under it
   const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "task-exec-")));
   const moved: Args[] = [];
   await sidebarAs(page, {
@@ -107,7 +107,7 @@ test("a task's card shows each agent's executor under its row, and a click on it
   let pad = "";
   try {
     expect(agent).toBeTruthy();
-    const opened = await page.request.post("/api/apps/open", {
+    const opened = await openApp(page, {
       data: { app: "notepad", gatherer: GATHERER, folder: cwd, channel: agent },
     });
     pad = ((await opened.json()) as { id: string }).id;
@@ -115,9 +115,10 @@ test("a task's card shows each agent's executor under its row, and a click on it
     const now = (await (await page.request.get("/api/home")).json()) as Listed;
     const task = now.items[agent];
     expect(task).toMatch(/^task:/);
-    expect(now.items[`app:${pad}`]).toBe(task); // (the Notepad in the agent's task, with its own executor)
+    expect(now.items[`app:${pad}`]).toBe(task); // (the Notepad in the agent's task)
     const own = Object.entries(now.instances).find(([, i]) => i.app === "executor" && i.agent === agent);
-    expect(own && now.items[`app:${own[0]}`]).toBe(task);
+    expect(own).toBeTruthy();
+    expect(now.items[`app:${own![0]}`]).not.toBe(task); // (its executor in no task: DESIGN.md step 44)
 
     await open(page);
     const row = side(page).locator(`#agents .agent.task[data-key="${GATHERER}/${task}"]`);

@@ -6,8 +6,6 @@ import { ago } from "@galaxia/ui/format";
 import { contributions } from "../frame/features";
 import { taskApps, taskOf } from "./bound";
 import {
-  addInfo,
-  addItems,
   closeActor,
   closeApp,
   closeSession,
@@ -125,7 +123,6 @@ export const LIST_HOST: ListHost = {
   closeIcon: () => H().closeIcon(),
   crew: crewInfo,
   openCoordinator: (g, node) => L.panes.openCoordinator(g, node),
-  adds: (g, k) => addInfo(g, k),
   contributed: (g, a, status) => {
     if (snap()) return [];
     const t = taskOf(a);
@@ -146,7 +143,6 @@ export const LIST_HOST: ListHost = {
         }),
   badges: (g, a) => (snap() ? [] : contributions.badges(g.name, a.channel)),
   contributionIcon: (name, size) => contributions.icon(name, size),
-  addMenu: (g, k) => addItems(g, k),
   toggleFolder,
   toggleFold,
   foldMore,
@@ -223,7 +219,4 @@ export const LIST_HOST: ListHost = {
   dropOver: drag.dropOver,
   dropLeave: drag.dropLeave,
   drop: drag.dropDone,
-  joinEnter: drag.joinEnter,
-  joinOver: drag.joinOver,
-  joinDrop: drag.joinDrop,
 };

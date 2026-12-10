@@ -334,15 +334,16 @@ class PlatformTest(HomeBase):
         self.assertEqual(node(self.value("tree.hide", {"node": top["made"], "choice": "hidden"}), top["made"])["hidden"],
                          "hidden")
         self.assertEqual(self.value("agents.save", {"group": "g", "channel": "c1", "saved": True}).keys(), {"g"})
-        got = self.value("tree.task", {"group": "g", "items": ["c1", "c2"], "name": "Pair"})
-        task = f"task:{got['task']}"
-        self.assertEqual(got["items"], {"c1": task, "c2": task})
+        self.assertEqual(self.error("tree.task", {"group": "g", "items": ["c1", "c2"], "name": "Pair"})["error"],
+                         "invalid")                       # (DESIGN.md step 44: a task is an app's, never made by hand)
+        self.assertTrue(self.d.in_task(self.inst, "c1") and self.d.in_task(self.inst, "c2"))   # (as an app makes one)
+        items = self.d.get("/api/home")["items"]
+        task = items["c1"]
+        self.assertEqual([items.get("c2"), items.get("app:" + self.inst.id)], [task, task])
         self.value("tree.rename", {"node": task, "name": "Two"})
         self.assertEqual(node(self.d.get("/api/home"), task)["name"], "Two")
-        left = self.value("tree.move", {"to": "all", "items": ["c2"], "group": "g"})  # out: a task of one is none
-        self.assertEqual((node(left, task), left["items"]), (None, {}))
-        self.assertEqual(self.error("tree.task", {"group": "g", "items": ["c1", "app:" + self.inst.id],
-                                                  "name": 3})["error"], "invalid")      # (a name is text)
+        moved = self.value("tree.move", {"to": top["made"], "items": ["c2"], "group": "g"})  # an item: its task whole
+        self.assertEqual((node(moved, task)["parent"], moved["items"].get("c1")), (top["made"], task))
         group = self.value("tree.make", {"name": "Second", "kind": "group"})
         self.assertIn(group["made"].split(":", 1)[1], [g["name"] for g in self.d.get("/api/home")["gatherers"]])
         self.assertFalse([n for n in self.d.get("/api/home")["nodes"] if n["kind"] == "group"], "no group's node")

@@ -3,7 +3,7 @@
 // coordinates, with its app and instance; covered while something of the page is over it; then its still picture,
 // as the desktop app sends one, drawn by the panel (galaxia.ui.nativeStills), and the desktop app told it is drawn
 // (galaxia.ui.nativeDrawn), on which it would hide the page.
-import { desktopApp, expect, test } from "./test";
+import { desktopApp, expect, openApp, test } from "./test";
 import { CLAUDE, GATHERER, openActor } from "./home";
 import { appPanel, project } from "./app-home";
 
@@ -14,7 +14,7 @@ test("a panel's native page is placed over it, covered while the page is over it
 }) => {
   const desktop = await desktopApp(page);
   const { repo } = project();
-  const opened = await page.request.post("/api/apps/open", {
+  const opened = await openApp(page, {
     data: { app: "scribe", gatherer: GATHERER, folder: repo, channel: CLAUDE_CHANNEL },
   });
   const id = ((await opened.json()) as { id: string }).id;

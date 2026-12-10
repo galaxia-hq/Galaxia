@@ -1,6 +1,7 @@
 // The Sidebar's popups (step 11: the list the Sidebar's where the page asks, `?sidebar`): its hover card and its menus
 // each a popup of its own -- its page again in a frame the page places outside the Sidebar's, which is only as wide as
 // the list's column -- never cut off at the column's edge; what the reader does in one done by the panel.
+import { withAgents } from "./task-home";
 import type { Page } from "@playwright/test";
 import { CLAUDE, CODEX, GATHERER } from "./home";
 import { openSidebar, side, sideCard, sideMenu, sidePopup, sideRows, SIDE, folderLine } from "./sidebar";
@@ -54,13 +55,7 @@ test("a task's card is one to use: the pointer onto it keeps it, a press on an a
     (x: { name: string }) => x.name === GATHERER,
   ).agents;
   const [a, b] = agents.filter((x) => x.harness === "claude" || x.harness === "codex").map((x) => x.channel);
-  expect(
-    (
-      await page.request.post("/api/tasks", {
-        data: { gatherer: GATHERER, do: "add", to: a, items: [b], name: "Parser work" },
-      })
-    ).ok(),
-  ).toBe(true);
+  await withAgents(page, [a, b], "Parser work", "pair"); // (a Pair with both: a task -- an app's own agents, DESIGN.md step 44)
   await openSidebar(page);
   const row = sideRows(page).filter({ hasText: "Parser work" });
   await row.hover();

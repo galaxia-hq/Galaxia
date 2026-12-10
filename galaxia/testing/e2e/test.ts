@@ -120,7 +120,8 @@ export function atEnd(undo: (page: Page) => Promise<unknown>) {
 }
 
 /** Every app a test opened closed, and every task it made undone: an app open is a row of the list, and an actor in a
- * task one of its row's, in the tests after it. */
+ * task one of its row's, in the tests after it. (DESIGN.md step 44: the page takes nothing out of a task; the control
+ * route /_test/untask does, on a test's platform with them on -- elsewhere, not found, and nothing undone.) */
 async function clearApps(page: Page) {
   type Listed = { instances: { id: string; gatherer: string }[] };
   const home = (await (await page.request.get("/api/home")).json()) as Home;
@@ -137,8 +138,8 @@ async function clearApps(page: Page) {
     (await (await page.request.get("/api/home")).json()) as Home,
   );
   for (const [g, items] of Object.entries(left))
-    await page.request.post("/api/tasks", {
-      data: { gatherer: g, do: "out", items },
+    await page.request.post("/_test/untask", {
+      data: { gatherer: g, items },
     });
 }
 
@@ -302,8 +303,9 @@ export async function closePanel(page: Page, pane: Locator) {
   await page.mouse.move(0, 0); // the task's card, if one was shown for it, put away
 }
 
-/** An agent attached to an app's instance (or detached), as attaching it to the app's task does -- what the panel's
- * head's agents menu asked, before panels had no head. */
+/** An agent attached to an app's instance (or detached), put in the app's task as an app puts its own agent -- the
+ * platform's control routes /_test/attach and /_test/detach (DESIGN.md step 44: the page attaches no agent to an app),
+ * which a test's platform answers when serve.py is asked for them (GALAXIA_SERVE_TEST_CONTROL=1). */
 export async function attachTo(
   page: Page,
   gatherer: string,
@@ -311,10 +313,36 @@ export async function attachTo(
   channel: string,
   on = true,
 ) {
-  const r = await page.request.post(`/api/apps/${on ? "attach" : "detach"}`, {
+  const r = await page.request.post(`/_test/${on ? "attach" : "detach"}`, {
     data: { gatherer, instance, channel },
   });
-  expect(r.ok()).toBe(true);
+  expect(r.ok(), await r.text()).toBe(true);
+}
+
+/** App `data.app` opened as POST /api/apps/open opens it -- and, given `data.channel`, that agent put with it, in its
+ * task, as an app puts its own (attachTo: DESIGN.md step 44, an app opened for an actor is only opened) -> the open's
+ * answer. */
+export async function openApp(
+  page: Page,
+  {
+    data,
+  }: {
+    data: { app: string; gatherer: string; channel?: string } & Record<
+      string,
+      unknown
+    >;
+  },
+) {
+  const { channel, ...rest } = data;
+  const r = await page.request.post("/api/apps/open", { data: rest });
+  if (channel && r.ok())
+    await attachTo(
+      page,
+      data.gatherer,
+      String(((await r.json()) as { id: string }).id),
+      channel,
+    );
+  return r;
 }
 
 /** Where a panel's native page is asked kept, as the desktop app is told it: in the page's own coordinates, the app and

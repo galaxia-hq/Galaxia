@@ -188,7 +188,9 @@ test.beforeAll(async () => {
   site = `http://127.0.0.1:${(siteServer.address() as AddressInfo).port}/`;
   port = await ports.platform();
   ports.keepApps(home);
-  const stubbed = { ...env(), GALAXIA_STUB_HARNESS: "1" }; // the stub in every harness's place: nothing real run
+  // the stub in every harness's place: nothing real run; the platform's control routes on (serve.py's
+  // GALAXIA_SERVE_TEST_CONTROL): an agent put with an app or taken from it as an app does (DESIGN.md step 44)
+  const stubbed = { ...env(), GALAXIA_STUB_HARNESS: "1", GALAXIA_SERVE_TEST_CONTROL: "1" };
   platform = spawn(PYTHON, ["-m", "galaxia.testing.serve", "--home", home, "--as-is", "--port", String(port)], { cwd: REPO, env: stubbed,
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
   await until(async () => (await ask("/api/home").catch((): Record<string, unknown> => ({}))).home === home);
@@ -196,8 +198,9 @@ test.beforeAll(async () => {
   const made = systemCall(PYTHON, REPO, stubbed, port, "apps.start", { app: "browser", group: "g", cwd: root, harness: "claude" });
   keys.push(String((made.instance as { id: string }).id));
   agent = String((made.session as { session_id: string }).session_id);
-  const second = await ask("/api/apps/open", { app: "browser", gatherer: "g", folder: root, channel: agent });
+  const second = await ask("/api/apps/open", { app: "browser", gatherer: "g", folder: root });
   keys.push(String(second.id));
+  expect((await ask("/_test/attach", { gatherer: "g", instance: second.id, channel: agent })).attached).toBe(true);
   expect(keys[0]).not.toBe(keys[1]);
   // another actor with a Browser of its own, on a blank tab
   const other = systemCall(PYTHON, REPO, stubbed, port, "apps.start", { app: "browser", group: "g", cwd: root, harness: "claude" });
@@ -296,7 +299,7 @@ test("its pages shown again after the page is reloaded, and after the platform r
     const gone = new Promise((r) => platform!.once("exit", r));
     platform!.kill();
     await gone;
-    const stubbed = { ...env(), GALAXIA_STUB_HARNESS: "1" }; // the stub in every harness's place: nothing real run
+    const stubbed = { ...env(), GALAXIA_STUB_HARNESS: "1", GALAXIA_SERVE_TEST_CONTROL: "1" }; // (as before: beforeAll)
     platform = spawn(PYTHON, ["-m", "galaxia.testing.serve", "--home", home, "--as-is", "--port", String(port)], { cwd: REPO, env: stubbed,
       stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
     await until(async () => (await ask("/api/home").catch((): Record<string, unknown> => ({}))).home === home);
@@ -465,7 +468,7 @@ test("a hover card in the rail over the Browsers: the pages under it covered whi
     };
     await hovered(sidebar(page).locator(`#rail .r-task[data-card$="task:${await taskOf(otherAgent)}"]`), "the other task's tile");
     // the other actor on its own: an actor's tile, its card the pointer's to pass through
-    await ask("/api/tasks", { gatherer: "g", do: "out", items: [otherAgent] });
+    await ask("/_test/detach", { gatherer: "g", instance: keys[2], channel: otherAgent }); // (out of its app's task)
     const tile = sidebar(page).locator(`#rail .r-actor:not(.r-task)[data-card$="${otherAgent}"]`);
     await expect(tile).toHaveCount(1);
     await hovered(tile, "the other actor's tile");

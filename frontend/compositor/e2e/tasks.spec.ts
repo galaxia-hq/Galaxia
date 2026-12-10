@@ -1,20 +1,20 @@
-// TASKS (apps/sidebar/panel/src/list/list.ts, tasks.py): actors and apps alike kept together as one task -- one row in the list, its actors'
-// faces and its apps' marks at its right, opened as one layout (its apps above, its actors side by side), its card listing
-// them, each taken out from there -- "+", on an item's row or a task's, adding to its task a new actor or an app (a task
-// made of the two, for a lone one), an item dragged onto another's row put in its task, and an app in no task a row of
-// its own.
+// TASKS (apps/sidebar/panel/src/list/list.ts, tasks.py): an app and its own agents kept together as one task (DESIGN.md
+// step 44: only the app makes one; task-home.ts's helpers make one as the harness's in_task does) -- one row in the list,
+// its actors' faces and its app's mark at its right, opened as one layout (its app above, its actors side by side), its
+// card listing them -- and an app in no task a row of its own. Nothing is added to a task or taken from one in the list:
+// no "+" on a row, no "take out" in a card, nothing dropped on a row (app-own-agents.spec.ts: an app making its own).
 import type { Page } from "@playwright/test";
-import { closePanel, expect, oneProcess, paneChat, test } from "./test";
+import { closePanel, expect, oneProcess, openApp, paneChat, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { channelOf, newFolder, noFolders, treeOf } from "./folder-tree";
 import { listAppsAs, listCalls, PASS } from "./list-calls";
-import { type Agent, addNotepad, cardOf, taskHome, taskRow } from "./task-home";
+import { addNotepad, cardOf, taskHome, taskRow, withAgents } from "./task-home";
 import { panelRouted } from "./panel-as";
 import { drag, folderLine, popupPage, side } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
-test("a task is one row, its actors' faces at its right; opened, its actors side by side; its card takes one out", async ({
+test("a task is one row, its actors' faces at its right; opened, its actors side by side; its card lists them, nothing to take out", async ({
   page,
 }) => {
   await taskHome(page, true);
@@ -30,34 +30,12 @@ test("a task is one row, its actors' faces at its right; opened, its actors side
   await expect(row.locator(".a-main")).toHaveAttribute("aria-current", "true");
 
   await page.mouse.move(0, 0);
-  await row.hover(); // its card: live, its two actors, each with its own "take out"
+  await row.hover(); // its card: live, its two actors -- nothing in it to take out, no "+"
   const card = popupPage(page).locator("#actor-card.live");
   await expect(card).toHaveAttribute("aria-label", "The task Parser work");
   await expect(card.locator(".c-task-row")).toHaveCount(2);
-  await card.locator(".c-task-row", { hasText: CODEX }).locator(".take-out").hover();
-  await card.locator(".c-task-row", { hasText: CODEX }).locator(".take-out").click(); // one left: the task gone
-  await expect(side(page).locator("#agents .agent.task")).toHaveCount(0);
-  await expect(side(page).locator("#agents .agent", { hasText: CLAUDE })).toHaveCount(1);
-  await expect(side(page).locator("#agents .agent", { hasText: CODEX })).toHaveCount(1);
-});
-
-test("a task's + adds an app to it: in it, opened above its actors, every one of them attached to it", async ({
-  page,
-}) => {
-  await taskHome(page, true);
-  await open(page);
-  const row = taskRow(page);
-  await row.hover();
-  await row.locator(".task-add").click();
-  const menu = popupPage(page).locator(".row-menu[role=menu]");
-  await expect(menu.locator("[role=menuitem] .nm").first()).toHaveText("Agent"); // the agent first, then the apps
-  await menu.locator("[role=menuitem] .nm", { hasText: /^Notepad$/ }).click();
-  const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
-  await expect(pane).toHaveCount(1);
-  await expect(pane.frameLocator("iframe").locator("#agents")).toHaveText(/^[^,]+, [^,]+$/); // both its actors attached
-  await expect(row.locator(".t-faces .t-app")).toHaveCount(1); // in it: its mark among the task's faces
-  await expect(side(page).locator("#agents .agent.app-row")).toHaveCount(0); // not a row of its own
-  await expect(row.locator(".a-main")).toHaveAttribute("aria-current", "true"); // the task's: the app, selected
+  await expect(card.locator(".take-out, .task-add")).toHaveCount(0);
+  await expect(row.locator(".task-add")).toHaveCount(0);
 });
 
 test("a task opened again is as it was left: an actor's pane closed in it stays closed", async ({ page }) => {
@@ -76,9 +54,7 @@ test("a task opened again is as it was left: an actor's pane closed in it stays 
   await expect(panes).toHaveCount(1);
 });
 
-test("a task's card lists its actors and its apps; one taken out is a row of its own, closed from there", async ({
-  page,
-}) => {
+test("a task's card lists its actors and its app; the app closed from there, its panel goes", async ({ page }) => {
   await taskHome(page, true);
   await open(page);
   const row = taskRow(page);
@@ -89,15 +65,10 @@ test("a task's card lists its actors and its apps; one taken out is a row of its
   const card = await cardOf(page, row);
   await expect(card.locator(".c-task-row:not(.c-app-row)")).toHaveCount(2); // its actors
   await expect(card.locator(".c-app-row", { hasText: "Notepad" })).toHaveCount(1); // and its app
-  await card.locator(".c-app-row .take-out").click(); // out of the task: an app of its own
-  const own = side(page).locator("#agents .agent.app-row");
-  await expect(own).toHaveCount(1);
+  await card.locator(".c-app-row .close-btn").click(); // closed from its card: its mark gone, and its panel
   await expect(row.locator(".t-faces .t-app")).toHaveCount(0);
-  await page.mouse.move(0, 0);
-  await own.hover();
-  await own.locator(".close-btn").click(); // closed: its row gone, and its panel
-  await expect(own).toHaveCount(0);
   await expect(page.locator("#top-row > .app-pane[data-app=notepad]")).toHaveCount(0);
+  await expect(side(page).locator("#agents .agent.app-row")).toHaveCount(0); // (no row of its own: closed)
 });
 
 test("an app's panel closed in a task stays closed when the task is opened again", async ({ page }) => {
@@ -146,9 +117,7 @@ test("in the folded rail, a task is one tile: its lead's face, and how many it h
   await expect(page.locator("#panes > .pane")).toHaveCount(2);
 });
 
-test("an app added to an actor on its own makes a task of the two: its card lists both, its rail tile has both", async ({
-  page,
-}) => {
+test("an actor with an app of its own is one task: its card lists both, its rail tile has both", async ({ page }) => {
   await taskHome(page, false);
   await open(page);
   const claude = side(page).locator("#agents .agent:not(.task)", { hasText: CLAUDE });
@@ -223,9 +192,7 @@ test("an app picked in a task's card is shown, however late the card's word reac
   await expect(popupPage(page).locator("#actor-card")).toHaveCount(0); // and the card put away
 });
 
-test("a task's card lists its apps: one selected by a click, taken out by its ×, a row of its own then", async ({
-  page,
-}) => {
+test("a task's card lists its app: selected by a click, its panel back", async ({ page }) => {
   await taskHome(page, true);
   await open(page);
   const row = taskRow(page);
@@ -242,14 +209,6 @@ test("a task's card lists its apps: one selected by a click, taken out by its ×
   await expect(card.locator(".c-sub")).toHaveText(/2 actors, 1 app/);
   await app.locator(".c-row").click(); // selected: its panel back
   await expect(notes).toHaveCount(1);
-  await page.mouse.move(0, 0);
-  await row.hover();
-  await card.locator(".c-app-row", { hasText: "Notepad" }).locator(".take-out").click(); // out of the task: gone from the card
-  await expect(card.locator(".c-app-row")).toHaveCount(0);
-  const own = side(page).locator("#agents .agent.app-row"); // an app of its own
-  await expect(own).toHaveCount(1);
-  await expect(own.locator(".app-face")).toHaveAttribute("title", /^Notepad/);
-  await expect(row.locator(".t-faces .t-app")).toHaveCount(0);
 });
 
 // the gatherer's apps as `instances` (Notepads, each {id, title}), the host's own left out -- as they are listed to the
@@ -264,15 +223,12 @@ async function fakeApps(page: Page, instances: { id: string; title: string }[]) 
 
 test("several apps' marks in a task are stacked over one another, as its faces are", async ({ page }) => {
   await taskHome(page, false);
-  await fakeApps(page, [
-    { id: "n1", title: "notes 1" },
-    { id: "n2", title: "notes 2" },
-  ]);
   const home = await (await page.request.get("/api/home")).json();
-  const claude = home.gatherers[0].agents.find((a: Agent) => a.harness === "claude").channel;
-  await page.request.post("/api/tasks", {
-    data: { gatherer: GATHERER, do: "add", to: claude, items: ["app:n1", "app:n2"] },
-  });
+  const claude = home.gatherers[0].agents.find((a: { harness?: string }) => a.harness === "claude").channel;
+  for (const folder of ["/w/notes-1", "/w/notes-2"]) {
+    const r = await openApp(page, { data: { app: "notepad", gatherer: GATHERER, folder, channel: claude } });
+    expect(r.ok(), await r.text()).toBe(true); // (each put with Claude, as an app puts its own: its task)
+  }
   await open(page);
   const marks = taskRow(page).locator(".t-faces .t-apps .t-app");
   await expect(marks).toHaveCount(2);
@@ -281,7 +237,7 @@ test("several apps' marks in a task are stacked over one another, as its faces a
   expect(b.x).toBeGreaterThan(a.x);
 });
 
-test("an app in no task is a row of its own, its face lined up with the actors'; dragged onto an actor, in its task", async ({
+test("an app in no task is a row of its own, its face lined up with the actors'; dropped on an actor, nothing", async ({
   page,
 }) => {
   await taskHome(page, false);
@@ -296,12 +252,11 @@ test("an app in no task is a row of its own, its face lined up with the actors';
   const xs = await Promise.all([0, 1, 2].map(async (n) => Math.round((await faces.nth(n).boundingBox())!.x)));
   expect(new Set(xs).size).toBe(1);
   const asked = await listCalls(page, () => PASS, /^tree\./);
-  await drag(page, app, side(page).locator("#agents .agent", { hasText: CODEX }));
-  await expect.poll(() => asked.length).toBe(1);
-  expect(asked[0]).toMatchObject({ call: "tree.task", items: [expect.any(String), "app:n1"] }); // the actor's task
-  await expect(taskRow(page)).toHaveCount(1); // Codex and the app: one task
-  await expect(taskRow(page).locator(".t-faces .t-app")).toHaveCount(1);
-  await expect(app).toHaveCount(0);
+  await drag(page, app, side(page).locator("#agents .agent", { hasText: CODEX })); // dropped on an actor: nothing asked
+  await page.waitForTimeout(500);
+  expect(asked).toEqual([]);
+  await expect(taskRow(page)).toHaveCount(0);
+  await expect(app).toHaveCount(1);
 });
 
 test("a task dragged onto a folder goes in it whole: every actor in it filed there, its group kept", async ({
@@ -365,10 +320,7 @@ test("the actor the page opens on, given an app since, gets it once clicked, and
   const channel = ((await shown.getAttribute("data-key")) || "").split("/").pop();
   const list = await panelRouted(page, "sidebar");
   list.still = true; // (the list's home held still too: as it is)
-  const opened = await page.request.post("/api/apps/open", {
-    data: { app: "notepad", gatherer: GATHERER, folder: "/w/opened-on", channel },
-  });
-  expect(opened.ok()).toBe(true); // opened by the actor: in its task (its stream held back: the page not told yet)
+  await withAgents(page, [channel!]); // an app's own now (its stream held back: the page not told yet)
   const notes = page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])");
   await expect(notes).toHaveCount(0);
   await shown.click(); // laid out now: its app with it
@@ -393,9 +345,10 @@ test("an app is selected as an actor is: one thing selected, the panes below lef
   const panes = page.locator("#panes > .pane");
   await claude.click();
   await addNotepad(page, claude);
-  await expect(notes).toHaveClass(/focused/); // added: selected
   const task = taskRow(page);
   const app = async () => (await cardOf(page, task)).locator(".c-app-row .c-row");
+  await (await app()).click();
+  await expect(notes).toHaveClass(/focused/); // selected from its card
   await expect(task.locator(".a-main")).toHaveAttribute("aria-current", "true"); // its task's row
   await expect(panes.and(page.locator(".focused"))).toHaveCount(0); // the actor's pane not, while it is
   await (await cardOf(page, task)).locator(".c-task-row:not(.c-app-row) .c-row").click(); // the actor: selected again
@@ -435,7 +388,7 @@ test("a row's buttons show over its face while it is hovered, its face alone at 
   const [a, f] = [(await acts.boundingBox())!, (await face.boundingBox())!];
   expect(Math.abs(a.x + a.width - (f.x + f.width))).toBeLessThan(2); // over it, at the row's right edge
   expect(a.y).toBeLessThan(f.y + f.height);
-  await expect(acts.locator(".task-add")).toBeVisible();
+  await expect(acts.locator(".task-add")).toHaveCount(0); // (no "+": DESIGN.md step 44)
   await expect(acts.locator(".save-btn")).toBeVisible();
 });
 

@@ -6,7 +6,8 @@
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { CLAUDE, open, GATHERER } from "./home";
 import { openSettings, settings } from "./settings-app";
-import { atEnd, chat, expect, test } from "./test";
+import { chat, expect, openApp, test } from "./test";
+import { cardOf, withAgents } from "./task-home";
 import { popupPage, side, folderLine } from "./sidebar";
 
 const MAC = process.platform === "darwin";
@@ -90,11 +91,7 @@ test("a task's menu in the list offers an app's command for it, run on that task
     (x: { name: string }) => x.name === "demo",
   )!.agents;
   const [a, b] = agents.filter((x) => x.harness === "claude" || x.harness === "codex").map((x) => x.channel);
-  const made = await page.request.post("/api/tasks", {
-    data: { gatherer: "demo", do: "add", to: a, items: [b], name: "Beacon work" },
-  });
-  expect(made.ok(), await made.text()).toBe(true);
-  atEnd((p) => p.request.post("/api/tasks", { data: { gatherer: "demo", do: "out", items: [a, b] } }));
+  await withAgents(page, [a, b], "Beacon work", "beacon"); // (a Beacon with both: a task -- an app's own agents, DESIGN.md step 44)
   const { panel } = await openBeacon(page); // (its instance in the group: told what the command was picked on)
   const task = side(page).locator("#agents .agent.task").filter({ hasText: "Beacon work" });
   await task.hover();
@@ -115,11 +112,11 @@ test("an actor's pane offers an app's command in its menu (Chat's: the point act
   await row.click();
   await expect(chat(page).locator("#pane-head")).toBeVisible();
   await expect(chat(page).locator(".pane-more")).toHaveCount(0); // not in a task with Beacon: none offered
-  await row.hover();
-  await row.locator(".task-add").first().click(); // Beacon added to its task
-  await popupPage(page)
-    .locator(".row-menu[role=menu] [role=menuitem] .nm", { hasText: /^Beacon$/ })
-    .click();
+  const opened = await openApp(page, { data: { app: "beacon", gatherer: GATHERER, channel: CLAUDE_CHANNEL } });
+  expect(opened.ok(), await opened.text()).toBe(true); // Beacon with Claude: its task (as an app's own agent)
+  const task = side(page).locator("#agents .agent.task").filter({ hasText: CLAUDE });
+  await expect(task).toHaveCount(1);
+  await (await cardOf(page, task)).locator(".c-app-row", { hasText: "Beacon" }).locator(".c-row").click(); // shown
   const pane = page.locator("#top-row > .app-pane[data-app=beacon]").last();
   await expect(pane).toHaveCount(1);
   const panel = pane.frameLocator("iframe");

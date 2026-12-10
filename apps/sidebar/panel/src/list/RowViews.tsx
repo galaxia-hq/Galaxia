@@ -1,15 +1,14 @@
-// The list's ROWS (model.ts's Row): an actor's, a task's, an app's, a terminal's -- each its item's state at its left,
-// its name, its buttons over its face while hovered (list.css), its face or faces at its right; pressed, its item shown;
-// dragged, put in a folder or another item's task; an item dropped on it, put in its task. A row is a box (`.agent`, what
-// is dragged and dropped on) holding its main button (`.a-main`: its state, name and face; what a press, a key or a
-// right-click on the row does) and, beside it, its own buttons ("+", bookmark, ×, a selected actor's check): no button
+// The list's ROWS (model.ts's Row): an actor's, a task's (an app with its own agents: DESIGN.md step 44), an app's, a
+// terminal's -- each its item's state at its left, its name, its buttons over its face while hovered (list.css), its face
+// or faces at its right; pressed, its item shown; dragged, put in a folder (nothing is put in an app's row by hand). A row
+// is a box (`.agent`, what is dragged) holding its main button (`.a-main`: its state, name and face; what a press, a key
+// or a right-click on the row does) and, beside it, its own buttons (bookmark, ×, a selected actor's check): no button
 // inside another, each one the keys reach in turn. A row being named is a box in place of its name, its main part a div.
 import { type DragEvent, type MouseEvent, type ReactNode } from "react";
 import { firstLine } from "@galaxia/ui/format";
 import { frameOf } from "@galaxia/ui/stage/model";
 import { Html } from "../page/PageNode";
 import type { ListHost } from "./host";
-import { PageMenu } from "./Menus";
 import { Badges, offeredButton, taskOfferedButton } from "./Offered";
 import { bgLines } from "./bg";
 import { peerSaid, type Peer } from "./peer";
@@ -20,29 +19,9 @@ import type { Actor, Gatherer } from "./types";
 /** What a row's own buttons and drags call of the page: the list's, or the rail's. */
 export type RowHost = Pick<
   ListHost,
-  | "snapshot"
-  | "saveIcon"
-  | "closeIcon"
-  | "icon"
-  | "setSaved"
-  | "togglePick"
-  | "dragEnd"
-  | "joinEnter"
-  | "joinOver"
-  | "dropLeave"
-  | "joinDrop"
+  "snapshot" | "saveIcon" | "closeIcon" | "icon" | "setSaved" | "togglePick" | "dragEnd"
 >;
 
-/** What an item's row does with what is dragged over it: put in its task (`k`, its item). */
-export const joins = (host: RowHost, g: Gatherer, k: string) =>
-  host.snapshot
-    ? {}
-    : {
-        onDragEnter: (ev: DragEvent) => host.joinEnter(ev, g, k),
-        onDragOver: (ev: DragEvent) => host.joinOver(ev, g, k),
-        onDragLeave: (ev: DragEvent) => host.dropLeave(ev),
-        onDrop: (ev: DragEvent) => host.joinDrop(ev, g, k),
-      };
 /** A row dragged -- by the pointer, carry.ts's (`data-carry`: the browser's own drag is not carried out of a frame) --:
  * `start` says what. */
 export const drags = (host: RowHost, start: (ev: DragEvent) => void) =>
@@ -69,30 +48,8 @@ const namedOnDouble = (host: ListHost, g: Gatherer, k: string) =>
         },
       };
 
-/** A row's buttons ("+", bookmark, ×), one group -- shown over its face while it is hovered; none: nothing. */
+/** A row's buttons (bookmark, ×), one group -- shown over its face while it is hovered; none: nothing. */
 const acts = (...bs: ReactNode[]) => (bs.some(Boolean) ? <span className="a-acts">{bs}</span> : null);
-/** "+": something added to the item's task -- a new agent, or an app -- from its menu (`key`: the item's). */
-function addButton(host: ListHost, g: Gatherer, k: string): ReactNode {
-  const add = host.adds(g, k);
-  return add ? <AddMenu key="add" host={host} g={g} k={k} title={add.title} /> : null;
-}
-/** Its menu (Menus.tsx's PageMenu: a popup of the Sidebar's), headed by where it adds to. */
-function AddMenu({ host, g, k, title }: { host: ListHost; g: Gatherer; k: string; title: string }) {
-  return (
-    <PageMenu
-      host={host}
-      trigger={{ className: "task-add", "data-pop": `add:${g.name}:${k}`, title, "aria-label": "Add to this task" }}
-      menu={() => {
-        const m = host.addMenu(g, k);
-        return m && { head: `Add to ${m.where}`, items: m.items.map((it) => ({ ...it, run: (_b, p) => it.run(p) })) };
-      }}
-    >
-      <span className="task-add-in" aria-hidden="true">
-        +
-      </span>
-    </PageMenu>
-  );
-}
 /** A bookmark: saved (filled), or to be; in a snapshot, filled if saved, and nothing to press. */
 export function saveButton(
   host: RowHost,
@@ -237,7 +194,7 @@ export function ActorRowView({ host, r }: { host: ListHost; r: ActorRow }) {
         {check}
       </div>
     );
-  const drag = r.coordinator ? {} : { ...drags(host, (ev) => host.dragActor(ev, g, a)), ...joins(host, g, a.channel) };
+  const drag = r.coordinator ? {} : drags(host, (ev) => host.dragActor(ev, g, a));
   return (
     <div className={cl} {...box} data-card={`${g.name}\u0000${a.channel}`} {...drag}>
       <button
@@ -263,7 +220,7 @@ export function ActorRowView({ host, r }: { host: ListHost; r: ActorRow }) {
       >
         {kids}
       </button>
-      {acts(offeredButton(host, g, a, cls), addButton(host, g, a.channel), actorSave(host, g, a, r.saved), close)}
+      {acts(offeredButton(host, g, a, cls), actorSave(host, g, a, r.saved), close)}
       {check}
     </div>
   );
@@ -347,8 +304,7 @@ export function TaskRowView({ host, r }: { host: ListHost; r: TaskRow }) {
         </div>
       </div>
     );
-  const drag =
-    first && !r.coordinator ? { ...drags(host, (ev) => host.dragItems(ev, g, r.items)), ...joins(host, g, first) } : {};
+  const drag = first && !r.coordinator ? drags(host, (ev) => host.dragItems(ev, g, r.items)) : {};
   return (
     <div
       className={"agent task" + (r.coordinator ? " coordinator" : "")}
@@ -375,7 +331,7 @@ export function TaskRowView({ host, r }: { host: ListHost; r: TaskRow }) {
       >
         {kids}
       </button>
-      {acts(taskOfferedButton(host, g, r), first ? addButton(host, g, first) : null, save || null, close || null)}
+      {acts(taskOfferedButton(host, g, r), save || null, close || null)}
     </div>
   );
 }
@@ -433,7 +389,6 @@ export function AppRowView({ host, r }: { host: ListHost; r: AppRow }) {
       {...box}
       data-card={`${g.name}\u0000${k}`}
       {...drags(host, (ev) => host.dragItems(ev, g, [k]))}
-      {...joins(host, g, k)}
     >
       <button
         className="a-main"
@@ -455,7 +410,6 @@ export function AppRowView({ host, r }: { host: ListHost; r: AppRow }) {
         {kids}
       </button>
       {acts(
-        addButton(host, g, k),
         snap ? null : closeButton(host, `Close ${o.app.label}`, `Close ${o.app.label}`, () => host.closeApp(g.name, o)),
       )}
     </div>

@@ -3,7 +3,7 @@
 // finds (tests/web_home.py: GALAXIA_APPS_PATH). The server and its home are one for the whole run: a test leaves what it
 // opened as it found it, or asserts nothing another test changes.
 import type { FrameLocator, Locator, Page } from "@playwright/test";
-import { appFrame, appOrigin, attachTo, chat, closePanel, expect, galaxiaHeld, test } from "./test";
+import { appFrame, appOrigin, attachTo, chat, closePanel, expect, galaxiaHeld, openApp, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, openActor, settled } from "./home";
 import { newTabBox } from "./launcher";
 import { popupPage, side, folderLine } from "./sidebar";
@@ -169,7 +169,7 @@ test("a panel that connects before the page has read its agents is told them whe
   // a pane made reads who is attached to its instance while its frame loads; the panel connecting first is told the
   // agents known then -- none -- and the host's stream tells only of agents attached later (a busy server, or CI's
   // machine, whose answers come late at times, made app-links.spec.ts's test of another task's app fail so)
-  await page.request.post("/api/apps/open", {
+  await openApp(page, {
     data: { app: "notepad", gatherer: GATHERER, folder: "/w/late", channel: CODEX_CHANNEL },
   });
   // (a group's apps, as the page lists them: apps.list of it, on its own connection)

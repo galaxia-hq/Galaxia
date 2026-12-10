@@ -53,10 +53,6 @@ export interface StartMenu extends MenuInfo {
   label: string;
 }
 
-/** A "+" adding to an item's task (addButton): what it says it adds. */
-export interface AddInfo {
-  title: string;
-}
 /** The list's own buttons, as its shape is now: folded to the rail or not, over the whole page, hidden; in a pane's
  * frame (no list to hide). */
 export interface ListButtonsInfo {
@@ -64,19 +60,6 @@ export interface ListButtonsInfo {
   hidden: boolean;
   pane: boolean;
 }
-/** An item of its menu: a new agent (`picks`: its harness and machine drop-downs; `run` given what they said), or an
- * app. */
-export interface AddItem {
-  mark: Node | null;
-  icon?: string;
-  text: string;
-  note?: string;
-  depth?: number;
-  small?: boolean;
-  picks?: AgentPicks;
-  run: (picked?: AgentPicked) => void;
-}
-
 /** What every view of the list -- the list, the rail, the monitor, a card -- draws as the page draws it. */
 export interface PageParts {
   /** a snapshot of the page: no server, nothing to press */
@@ -138,10 +121,9 @@ export interface ListHost extends PageParts {
   /** a folder's ×: closed, or asked first */
   pressClose(f: TreeFolder): void;
 
-  // -- a button starting a coordinator agent, a "+" adding to a task
+  // -- a button starting a coordinator agent
   crew(g: Gatherer | null, node: string): CrewInfo | null;
   openCoordinator(g: Gatherer | null, node: string): void;
-  adds(g: Gatherer, k: string): AddInfo | null;
   /** (1.4) What apps offer in an actor's menu ("⋯": the contribution point actor.row), for it as it is now (`status`,
    * the list's word for what it does), and the badges they set on it. */
   contributed(g: Gatherer, a: Actor, status: string): Offered[];
@@ -149,8 +131,6 @@ export interface ListHost extends PageParts {
   taskContributed(g: Gatherer, r: TaskRow): Offered[];
   badges(g: Gatherer, a: Actor): BadgeShown[];
   contributionIcon(name: string, size: number): Element | null;
-  /** its menu: where it adds to, and what it can add (a harness's mark, or an app's; else an icon of ICONS) */
-  addMenu(g: Gatherer, k: string): { where: string; items: AddItem[] } | null;
 
   // -- what a press does
   /** a folder opened, if it is folded (something held over it) */
@@ -205,7 +185,4 @@ export interface ListHost extends PageParts {
   dropOver(ev: AnyDrag, id: number | null): void;
   dropLeave(ev: AnyDrag): void;
   drop(ev: AnyDrag, id: number | null): void;
-  joinEnter(ev: AnyDrag, g: Gatherer, k: string): void;
-  joinOver(ev: AnyDrag, g: Gatherer, k: string): void;
-  joinDrop(ev: AnyDrag, g: Gatherer, k: string): void;
 }

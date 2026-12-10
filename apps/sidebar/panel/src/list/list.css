@@ -78,9 +78,9 @@ button:disabled { opacity: .5; cursor: default; }
 .agent .a-acts { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); z-index: 1; display: inline-flex; align-items: center; gap: 2px;
   padding: 2px; border-radius: 8px; background: var(--surface); box-shadow: 0 0 0 1px var(--ring), 0 2px 6px rgba(0, 0, 0, .16);
   opacity: 0; pointer-events: none; }
-.agent .a-acts :is(.task-add, .save-btn, .close-btn, .row-more) { opacity: 1; width: 22px; min-width: 22px; height: 22px; border-radius: 6px; }
-.agent:not(.renaming):is(:hover, :has(> .a-main:focus-visible), :has(.a-acts :focus-visible), :has(.task-add[aria-expanded="true"]), :has(.row-more[aria-expanded="true"])) .a-acts { opacity: 1; pointer-events: auto; }
-.agent:not(.renaming):is(:hover, :has(> .a-main:focus-visible), :has(.a-acts :focus-visible), :has(.task-add[aria-expanded="true"]), :has(.row-more[aria-expanded="true"])) :is(.a-face, .t-faces) { visibility: hidden; }
+.agent .a-acts :is(.save-btn, .close-btn, .row-more) { opacity: 1; width: 22px; min-width: 22px; height: 22px; border-radius: 6px; }
+.agent:not(.renaming):is(:hover, :has(> .a-main:focus-visible), :has(.a-acts :focus-visible), :has(.row-more[aria-expanded="true"])) .a-acts { opacity: 1; pointer-events: auto; }
+.agent:not(.renaming):is(:hover, :has(> .a-main:focus-visible), :has(.a-acts :focus-visible), :has(.row-more[aria-expanded="true"])) :is(.a-face, .t-faces) { visibility: hidden; }
 @media (hover: none) {
   .agent:not(.renaming) .a-acts { opacity: 1; pointer-events: auto; }
   .agent:not(.renaming) :is(.a-face, .t-faces) { visibility: hidden; }
@@ -215,16 +215,8 @@ button.agent-group.fold-more { text-transform: none; letter-spacing: 0; font-wei
 .t-faces .t-face.none .logo { width: 14px; height: 14px; }
 .t-faces .t-more { font-size: var(--fs-label); color: var(--muted); margin-left: 4px; font-variant-numeric: tabular-nums; }
 .t-faces .t-app { width: 16px; height: 16px; border-radius: 4px; flex: none; display: block; }
-.task-add { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 2px;
-  border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
-.task-add-in { font-size: 15px; font-weight: 600; line-height: 1; }
-.agent .task-add { opacity: 0; }
-.agent:is(:hover, :has(> .a-main:focus-visible), [data-current="true"]) .task-add, .agent .task-add:is(:focus-visible, [aria-expanded="true"]) { opacity: 1; }
-@media (hover: none) { .agent .task-add { opacity: 1; } }
-.task-add:is(:hover, :focus-visible, [aria-expanded="true"]) { color: var(--s1); background: var(--surface); outline: none; }
-/* its card (features/list/CardTask.tsx's taskCard): its actors, each a row showing it and its own "take out" */
+/* its card (features/list/CardTask.tsx's taskCard): its actors, each a row showing it */
 .actor-card .c-who .t-faces { margin-top: 0; }
-.actor-card .c-acts .task-add { height: 24px; min-width: 24px; border-radius: 6px; }
 .actor-card .c-task-row { display: flex; align-items: center; gap: 2px; }
 .actor-card .c-task-row .c-row { flex: 1 1 auto; min-width: 0; }
 /* an agent's executor on a small line under its row (features/list/CardParts.tsx's ExecutorRow, `under`): set in to its
@@ -268,9 +260,6 @@ button.agent-group.fold-more { text-transform: none; letter-spacing: 0; font-wei
 /* a × alone in a small button: no padding (a button's own would squeeze it to nothing), the icon at its size */
 .actor-card .take-out { padding: 0; }
 .actor-card .take-out svg { flex: none; }
-/* "+"'s label, in a task's card */
-.task-add-in .t-lbl { font-size: var(--fs-meta); font-weight: 600; margin-left: 5px; }
-.actor-card .c-acts .task-add { padding: 0 8px 0 6px; }
 /* an app with no mark of its own: its tile, so several stack as marks do */
 .t-app.none { background: var(--surface); border-radius: 4px; }
 .t-app.none svg { width: 10px; height: 10px; }

@@ -4,7 +4,7 @@
 // are. One actor of a task closed from the task's card: its pane closed, as its pane's × does.
 import type { Page } from "@playwright/test";
 import { expect, oneProcess, test } from "./test";
-import { CLAUDE, CODEX, GATHERER, open } from "./home";
+import { CLAUDE, CODEX, open } from "./home";
 import { newTabBox } from "./launcher";
 import { listCalls } from "./list-calls";
 import { cardOf, taskHome, taskRow } from "./task-home";
@@ -66,43 +66,6 @@ test("an actor closed in the list: its tab, shown, holding nothing else, closed 
   await expect(newTab(page)).toBeVisible();
   await expect(panes(page)).toHaveCount(0);
   await expect(mark(page, CLAUDE)).toHaveCount(0);
-});
-
-// Claude in a task with its own executor, as every agent started since step 25 is: an app with no panel, so not one of
-// the task's items shown -- Claude listed alone (soleActor), its tab holding the task's key
-async function ownExecutorTask(page: Page) {
-  const home = await (await page.request.get("/api/home")).json();
-  const gs = home.gatherers as { name: string; agents: { channel: string; harness?: string }[] }[];
-  const claude = gs.find((g) => g.name === GATHERER)!.agents.find((a) => a.harness === "claude")!.channel;
-  const made = await page.request.post("/api/tasks", {
-    data: { gatherer: GATHERER, do: "add", to: claude, items: ["app:x-own"] },
-  });
-  expect(made.ok()).toBe(true);
-}
-
-test("an actor alone in its task but for its own executor, closed in the list: its tab closed, the next shown", async ({
-  page,
-}) => {
-  await ownExecutorTask(page);
-  await taskHome(page, false, true);
-  const asked = await stops(page);
-  await open(page);
-  await row(page, CODEX).click();
-  await row(page, CLAUDE).click(); // Claude's task in a tab of its own, shown
-  await expect(tabs(page)).toHaveCount(2);
-  await expect(tabs(page).nth(1)).toHaveAttribute("aria-selected", "true");
-  await closeRow(page, CLAUDE); // its tab closed, Codex's shown -- no tab left showing nothing
-  await expect.poll(() => asked.length).toBe(1);
-  await expect(tabs(page)).toHaveCount(1);
-  await expect(tabs(page).first()).toHaveAttribute("aria-selected", "true");
-  await expect(newTab(page)).toBeHidden();
-  await expect(panes(page)).toHaveCount(1);
-  await expect(row(page, CODEX).locator(".a-main")).toHaveAttribute("aria-current", "true");
-  await expect(mark(page, CLAUDE)).toHaveCount(0);
-  await closeRow(page, CODEX); // the only tab: emptied, a new tab's page
-  await expect.poll(() => asked.length).toBe(2);
-  await expect(tabs(page)).toHaveCount(1);
-  await expect(newTab(page)).toBeVisible();
 });
 
 test("an actor closed in the list, open in another tab: that tab closed, the tab shown as it is", async ({ page }) => {

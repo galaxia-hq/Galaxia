@@ -223,17 +223,14 @@ test("closed, a group's coordinator agent is in its box's closed line, its \"+\"
   expect(asked).toEqual([]); // none started
 });
 
-test('an open coordinator agent\'s row: its x, its bookmark, and a "+" of apps alone', async ({ page }) => {
+test('an open coordinator agent\'s row: its bookmark, no "+"', async ({ page }) => {
   await withEditor(page, { group: true });
   await open(page);
   const row = crews(page);
   await row.hover();
   await expect(row.locator(".save-btn")).toHaveCount(1);
   await expect(row.locator(".regroup-btn")).toHaveCount(0); // (no row has one: an agent's group is its Details', step 35)
-  await row.locator(".task-add").click();
-  const menu = popupPage(page).locator(".row-menu[role=menu]");
-  await expect(menu.locator("[role=menuitem]", { hasText: "Notepad" })).toHaveCount(1);
-  await expect(menu.locator("[role=menuitem] .nm", { hasText: /^Agent$/ })).toHaveCount(0); // never another agent
+  await expect(row.locator(".task-add")).toHaveCount(0); // (no row has one: DESIGN.md step 44, nothing added to a task)
 });
 
 test("one over everything is listed first at the list's top, not as an actor on its own", async ({ page }) => {

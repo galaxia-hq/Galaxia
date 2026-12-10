@@ -214,6 +214,8 @@ export class Answers {
       },
       link: (group: string, instance: string, agent: string, move = false) =>
         this.d.links.link(group, instance, agent, move),
+      unlink: (group: string, instance: string, agent: string) => this.d.links.unlink(group, instance, agent),
+      untask: (group: string, items: string[]) => this.d.links.untask(group, items),
       attach: (group: string, instance: string, channel: string, by: string) =>
         ins.attach(group, instance, channel, by),
       detach: (group: string, instance: string, channel: string, by: string) =>

@@ -10,7 +10,7 @@ import { titleOf } from "./groups";
 import { Face } from "./Parts";
 import type { RActor, RApp, RTask } from "./rail-model";
 import type { RailHost } from "./Rail";
-import { actorSave, closeButton, drags, joins, PickCheck, saveButton } from "./RowViews";
+import { actorSave, closeButton, drags, PickCheck, saveButton } from "./RowViews";
 import { appTitle } from "./tasks";
 import type { AppItem } from "./types";
 
@@ -83,10 +83,7 @@ export function TaskTile({ n, host }: { n: RTask; host: RailHost }) {
   const { g, t } = n,
     [cls, label] = n.status;
   const gt = titleOf(g);
-  const drag =
-    n.first && !n.coordinator
-      ? { ...drags(host, (ev) => host.dragItems(ev, g, n.items)), ...joins(host, g, n.first) }
-      : {};
+  const drag = n.first && !n.coordinator ? drags(host, (ev) => host.dragItems(ev, g, n.items)) : {};
   return (
     <div
       className="r-actor r-task"
@@ -151,7 +148,6 @@ export function AppTile({ n, host }: { n: RApp; host: RailHost }) {
       data-current={n.chosen ? "true" : undefined}
       data-card={n.card}
       {...drags(host, (ev) => host.dragItems(ev, g, [n.item]))}
-      {...joins(host, g, n.item)}
     >
       <button
         className="r-main"

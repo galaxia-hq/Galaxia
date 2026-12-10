@@ -26,6 +26,11 @@ GALAXIA_SERVE_SAY_LOGS=1 (Galaxia's own browser tests set it; off by default): a
 each of that home's logs -- its services', its apps' backends' -- said on its output first, where the test's runner
 keeps it (a Playwright worker's platform-w<N>.log, which the test selection shows for a worker with a failure).
 
+GALAXIA_SERVE_TEST_CONTROL=1 (Galaxia's own browser tests set it: frontend/compositor/e2e/platforms.ts; off by default):
+the platform started with --test-control, its control routes (/_test/...: README.md, "The control routes") answered --
+the e2e helpers' /_test/attach, an agent put with an app as the app puts its own (DESIGN.md step 44). Never for a home
+of anyone's: the platform answers them on a test home alone (GX_TESTING=1).
+
 `--port 0`: any free port, and `--ready-file FILE`: the platform's address (http://127.0.0.1:<port>) written there once
 its page answers -- what a Playwright worker's own platform is started with (frontend/compositor/e2e/platforms.ts: one
 platform per worker, each on a home and ports of its own); `--watch-stdin`: stopped, as Ctrl-C stops it, once this
@@ -95,6 +100,8 @@ def _address(file: str, ended: Callable[[], Optional[str]], wait: float = START_
 #: Lines of each of its home's logs said as it stops, before the home goes -- if asked (SAY_LOGS_ENV: module doc).
 LOG_LINES = 200
 SAY_LOGS_ENV = "GALAXIA_SERVE_SAY_LOGS"
+#: The platform started with its control routes -- if asked (TEST_CONTROL_ENV: module doc).
+TEST_CONTROL_ENV = "GALAXIA_SERVE_TEST_CONTROL"
 
 
 def _said(home: str) -> None:
@@ -205,7 +212,8 @@ def _supervised(where: str, port: int, shift: float, address: str) -> Tuple[subp
     address, once the page answers there (the web server writes it to `address` as it listens)."""
     from galaxia.cli import supervised as declared
     from galaxia.core.clients import supervisor as sv
-    held = [*(["--clock-behind", repr(shift)] if shift else []), "--ready-file", address]
+    held = [*(["--clock-behind", repr(shift)] if shift else []), "--ready-file", address,
+            *(["--test-control"] if os.environ.get(TEST_CONTROL_ENV) == "1" else [])]
     supervisor, web = supervised(where, port, held, live_updates=True, clock_behind=shift or None)
     client = sv.connect(where)
     try:

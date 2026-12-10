@@ -44,9 +44,6 @@ export interface RailHost
       | "dropOver"
       | "dropLeave"
       | "drop"
-      | "joinEnter"
-      | "joinOver"
-      | "joinDrop"
     > {
   ctx: ListCtx;
   /** the rail drilled in there (null: the list's top); or there, unless it is there already */

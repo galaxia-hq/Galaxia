@@ -16127,6 +16127,22 @@ and the page's layout (the "+" and the drags gone, an app with its agents drawn 
   app" for an app's own agent's instance; Settings' Apps page lost "Added to a task" and its words; the galaxia app's
   and the CLI's texts say apps and agents.
 
+##### As built (44.4): the list and the page without the reader's tasks
+
+- **The Sidebar** (apps/sidebar/panel/src/list): no "+" on an actor's, a task's or an app's row, none in a task's card,
+  no "take out" there, nothing dropped on a row (drag.ts's join, @galaxia/ui's `canJoin`, gone): a row is dragged into a
+  folder alone. A task's row and card are an app with its own agents, drawn as a task was. The folder's "+" stays: it
+  starts an agent, or opens an app -- one with [[agents]] making its own as it opens.
+- **Moving an item of a task** (tree.move with items, the platform's): its whole task goes with it (an app and its own
+  agents together), never taken out of it.
+- **The browser tests** make a task as the Python harness's `in_task` does: task-home.ts's `withAgents` opens a Notepad
+  and puts agents with it through the control route /_test/attach (`addNotepad`, `taskHome(together)`: "Parser work", a
+  Notepad with both test actors), so the layout specs keep testing what they did with the recorded conversations. The
+  control routes are a test's alone: a platform answers them only when started with --test-control on a test home
+  (GX_TESTING=1; refused otherwise, tests/test_testing_harness.py); serve.py passes the flag only when asked
+  (GALAXIA_SERVE_TEST_CONTROL=1, which compositor/e2e/platforms.ts sets). app-own-agents.spec.ts covers the real path:
+  Duo (tests/apps/duo), two [[agents]], made as it opens, one row, opened together, gone with it.
+
 #### Step 45: Galaxia instances on other machines, the plan
 
 **Why** (the user's, 2026-12-10: "build the deferred steps, i.e. instances on other machines, such as your VM"; the

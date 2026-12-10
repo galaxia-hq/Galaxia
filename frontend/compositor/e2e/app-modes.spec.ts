@@ -6,7 +6,7 @@
 // there is room, closed by Esc, a press away or the pointer off it, talking to its panel over their own port; in the
 // desktop app (played: desktopApp), shown only once the native page under it is out of sight.
 import type { FrameLocator, Locator, Page } from "@playwright/test";
-import { appFrame, chat, desktopApp, expect, oneProcess, test } from "./test";
+import { appFrame, chat, desktopApp, expect, oneProcess, openApp, test } from "./test";
 import { CLAUDE, GATHERER, openActor } from "./home";
 import { appPane, appPanel, project } from "./app-home";
 import { side } from "./sidebar";
@@ -24,7 +24,7 @@ async function withApps(page: Page, ...apps: string[]): Promise<string[]> {
   const { repo } = project();
   const ids: string[] = [];
   for (const app of apps) {
-    const r = await page.request.post("/api/apps/open", {
+    const r = await openApp(page, {
       data: { app, gatherer: GATHERER, folder: repo, channel: CLAUDE_CHANNEL },
     });
     expect(r.ok()).toBe(true);

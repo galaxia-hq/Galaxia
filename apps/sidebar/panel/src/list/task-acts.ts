@@ -2,24 +2,20 @@
 // at once -- actors and apps alike, its ITEMS: an actor by its channel, an app's instance by "app:<its id>" -- one row in
 // the list (RowViews.tsx's TaskRowView), a leaf: what is in it shown in its card (CardTask.tsx), and in its layout,
 // opened by a click (openTask). An item in none is a task of its own: an actor's row, an app's. Within a task every
-// agent is attached to every app (task_links.py). Its "+" adds to it a new agent (addToTask) or an app (addAppToTask);
-// an item dragged onto another's row is put in its task (joinTask); the × in its card takes one out (takeOut). What is
-// in a task, its lead and its state: tasks.ts. What a press on an item does -- shown, opened, closed -- is here too.
+// agent is attached to every app (task_links.py). (DESIGN.md step 44) A task is an app with its own agents: only the
+// app makes one, and nothing is added to it or taken from it here. What is in a task, its lead and its state: tasks.ts.
+// What a press on an item does -- shown, opened, closed -- is here too.
 import { closable } from "@galaxia/ui/home/session";
 import { appInfo, readApps } from "./apps";
 import { sys } from "./calls";
 import { keysOf } from "../frame/page";
 import { pressed as pressedItem } from "../frame/shown";
-import { cardDraw, hover } from "./hover-card";
-import type { StartWhere } from "../frame/start-where";
-import type { AgentPicked } from "./card-wire";
-import type { AddItem, AnyEvent } from "./host";
-import { L, S, inPane, snap } from "./link";
+import type { AnyEvent } from "./host";
+import { L, S, snap } from "./link";
 import { CTX, renderAgents, setSaved } from "./list";
 import { takeTree } from "./seen";
-import { isCoordinator, savedAs } from "./status";
+import { savedAs } from "./status";
 import * as LK from "./tasks";
-import { nodeOf } from "@galaxia/ui/home/list";
 import type { Actor, AppItem, Gatherer } from "./types";
 
 export const APP_ITEM = "app:";
@@ -124,70 +120,6 @@ export async function openTask(gname: string, id: number, focus: string | null =
   await showIt(gname, `t${id}`, ev).finally(answered);
   if (focus) await showIt(gname, focus, null);
 }
-// "+" on an item's row, a task's (on its first item), and in a task's card: something added to the item's task -- a new
-// agent on a harness picked (addToTask), or an app, as adding it does (onTask): put in the task (addAppToTask), or opened
-// at the item's directory beside it (openAppAt) -- from its menu. A coordinator agent's, or its task's: apps alone, never
-// another agent in its task. addInfo: its menu's key and title, none (null) where nothing can be added; addItems: its
-// menu.
-function addWhat(g: Gatherer, k: string) {
-  const a = isAppItem(k) ? null : LK.actorOf(g, k),
-    o = a ? null : appInfo(g.name, k.slice(APP_ITEM.length));
-  if ((!a && !o) || (o && LK.groupApp(o.app))) return null;
-  const id = LK.itemTaskOf(CTX, g, k),
-    crew = (!!a && isCoordinator(a)) || (id !== null && LK.taskMembers(CTX, g, id).some(isCoordinator));
-  const hs = snap() || crew ? [] : L.panes.startable();
-  const apps =
-    snap() || inPane()
-      ? []
-      : L.appHost.found().filter((app) => LK.onTask(app) !== "no" && !app.failed && !app.first_party);
-  return hs.length || apps.length ? { a, o, hs, apps } : null;
-}
-// its menu's key: its own, apart from the list's "+" for the same item, which the menu would hang from otherwise
-const addKey = (g: Gatherer, k: string, label: string | null) => `${label ? "card-" : ""}task-add:${g.name}/${k}`;
-export function addInfo(g: Gatherer, k: string, label: string | null = null): { key: string; title: string } | null {
-  const w = addWhat(g, k);
-  return (
-    w && {
-      key: addKey(g, k, label),
-      title: `Add ${[w.hs.length ? "an agent" : null, w.apps.length ? "an app" : null].filter(Boolean).join(" or ")} to this task`,
-    }
-  );
-}
-// what its menu says: where it adds to, and its items -- drawn by RowViews.tsx's AddMenu in the list, CardTask.tsx's
-// AddAct in a task's card
-export function addItems(g: Gatherer, k: string): { where: string; items: AddItem[] } | null {
-  const w = addWhat(g, k);
-  if (!w) return null;
-  const { a, o, hs, apps } = w,
-    id = LK.itemTaskOf(CTX, g, k);
-  const where = id !== null ? LK.taskName(CTX, g, LK.taskById(CTX, id)!) : a ? LK.actorTitle(a) : LK.appTitle(o!);
-  return {
-    where,
-    items: [
-      ...L.panes.agentItems(hs, "a new agent in the same directory", L.panes.nextFace(g)).map(({ h: hn, ...it }) => ({
-        ...it,
-        run: (picked?: AgentPicked) => void addToTask(g.name, k, picked?.harness || hn, picked),
-      })),
-      ...apps.map((app) =>
-        LK.onTask(app) === "folder"
-          ? {
-              icon: "app",
-              mark: app.mark ? L.panes.appMarkImg(app) : null,
-              text: app.label,
-              note: "opened at its directory, beside the task",
-              run: () => void openAppAt(g.name, k, app.name),
-            }
-          : {
-              icon: "app",
-              mark: app.mark ? L.panes.appMarkImg(app) : null,
-              text: app.label,
-              note: "an app the task's agents can use",
-              run: () => void addAppToTask(g.name, k, app.name),
-            },
-      ),
-    ],
-  };
-}
 // the task of item `k` shown, if another is: entered as a click on it would -- where it is open, else in a tab of its own
 export async function showItemsTask(g: Gatherer, k: string): Promise<void> {
   if (L.panes.selectedTask() === L.panes.taskKey(g.name, k)) return;
@@ -198,110 +130,4 @@ export async function showItemsTask(g: Gatherer, k: string): Promise<void> {
     const o = appInfo(g.name, k.slice(APP_ITEM.length));
     if (o) await selectApp(g.name, o, {});
   }
-}
-const itemOf = (gname: string, k: string) => {
-  const g = named(gname);
-  const a = g && !isAppItem(k) ? LK.actorOf(g, k) : null,
-    o = g && !a ? appInfo(gname, k.slice(APP_ITEM.length)) : null;
-  return { g, a, o };
-};
-async function addToTask(gname: string, k: string, harness: string, where?: StartWhere): Promise<void> {
-  const { g, a, o } = itemOf(gname, k);
-  if (!g || (!a && !o)) return;
-  const cwd = (a ? L.panes.cwdOf(a) : o!.folder) || L.panes.startCwd(g);
-  if (!cwd) return L.panes.paneNote("Can't add an agent: no directory to start it in");
-  const to = LK.keptAs(CTX, g, k);
-  await showItemsTask(g, k);
-  try {
-    // started as any actor is (startSession): listed, shown in Chat -- beside the one it is added to -- its task joined
-    // first, which files it where the task is (step 35: filed apart from it, an item leaves its task); it runs, and runs
-    // its commands, on the instances picked on its line (34b)
-    await L.panes.startSession(
-      gname,
-      cwd,
-      harness,
-      async (s) => {
-        takeTasks(await sys().tree.task(gname, [to, s.session_id]));
-        void readApps(gname, true);
-      },
-      where,
-    );
-  } catch (e) {
-    L.panes.paneNote(`Add an agent: ${(e as Error).message}`);
-  }
-}
-// An app added to an item's task: an instance of it (for the directory it works in, where the app has one per folder),
-// put in the task -- every agent of it attached to it (task_links.py) -- its panel above them, selected; the task shown
-// first, if another is. Agents attached so are given the app's tools the next time they start (tool_gateway.py: at
-// launch).
-async function addAppToTask(gname: string, k: string, name: string): Promise<void> {
-  const { g, a, o } = itemOf(gname, k);
-  const app = a || o ? L.appHost.named(name) : null;
-  if (!g || !app) return;
-  await showItemsTask(g, k);
-  try {
-    const inst = await L.appHost.open(name, gname, (a ? L.panes.cwdOf(a) : o!.folder) || null);
-    if (!o || inst.id !== o.id) takeTasks(await sys().tree.task(gname, [LK.keptAs(CTX, g, k), appItem(inst.id)]));
-    await readApps(gname, true);
-    await showIt(gname, appItem(inst.id), null); // added: its panel shown above them and selected (layout.show)
-  } catch (e) {
-    L.panes.paneNote(`${app.label}: ${(e as Error).message}`);
-  }
-  renderAgents();
-}
-// An app added to an item that it doesn't join (onTask "folder": the Files app's): opened at the item's directory -- an
-// actor's working directory, an app's folder -- the one open there already, if the app has any number (`reuse`), its
-// panel shown above and selected; put in no task, no agent attached to it. The item's task shown first, if another is.
-// Not kept with the task's layout yet: the task left and entered again, it is not opened with it.
-async function openAppAt(gname: string, k: string, name: string): Promise<void> {
-  const { g, a, o } = itemOf(gname, k);
-  const app = a || o ? L.appHost.named(name) : null;
-  if (!g || !app) return;
-  const folder = (a ? L.panes.cwdOf(a) : o!.folder) || L.panes.startCwd(g);
-  if (!folder) return L.panes.paneNote(`${app.label}: no directory to open it at`);
-  await showItemsTask(g, k);
-  try {
-    const inst = await L.appHost.open(name, gname, folder, null, true);
-    await readApps(gname, true);
-    await showIt(gname, appItem(inst.id), null); // (its panel shown above and selected: layout.show, as addAppToTask's)
-  } catch (e) {
-    L.panes.paneNote(`${app.label}: ${(e as Error).message}`);
-  }
-  renderAgents();
-}
-// An item taken out of its task: a task of its own again (the task gone, if one item is left in it) -- detached from the
-// task's others (task_links.py)
-export async function takeOut(gname: string, k: string): Promise<void> {
-  const g = named(gname);
-  if (!g || LK.itemTaskOf(CTX, g, k) === null) return;
-  try {
-    // out of it where it is: moved, without the task's others, into the folder the task is in
-    const fid = LK.itemFolder(CTX, g, k);
-    takeTasks(
-      await sys().tree.move(nodeOf(fid), {
-        items: [LK.keptAs(CTX, g, k)],
-        group: gname,
-      }),
-    );
-  } catch (e) {
-    L.panes.paneNote(`Take it out of the task: ${(e as Error).message}`);
-  }
-  void readApps(gname, true);
-  renderAgents();
-  if (hover.shown) cardDraw();
-}
-// Items put in item `k`'s task (dropped on its row): each out of its own, the task made if `k` is in none -- each then
-// where that task is
-export async function joinTask(gname: string, k: string, items: string[]): Promise<void> {
-  const g = named(gname);
-  if (!g) return;
-  try {
-    // (each in it filed where the task is: step 35's tree, a task's items under its node)
-    takeTasks(await sys().tree.task(gname, [LK.keptAs(CTX, g, k), ...items.map((c) => LK.keptAs(CTX, g, c))]));
-  } catch (e) {
-    L.panes.paneNote(`Put in the task: ${(e as Error).message}`);
-    return;
-  }
-  void readApps(gname, true);
-  renderAgents();
 }

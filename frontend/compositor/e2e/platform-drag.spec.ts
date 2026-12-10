@@ -5,7 +5,7 @@
 // platform (playwright.config.ts's "platform" projects).
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { CLAUDE, GATHERER, open } from "./home";
-import { expect, oneProcess, test } from "./test";
+import { attachTo, expect, oneProcess, test } from "./test";
 import { popupPage, side, folderLine } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
@@ -44,17 +44,15 @@ test("a panel's note dragged onto another app's panel that takes drops: handed i
 }) => {
   await open(page);
   const { pane: beacon, panel } = await openBeacon(page);
-  // Dock (a first party panel taking drops: no menu offers it) opened in the group, one task with Beacon -- the task
-  // shown, Dock's panel shown from its card
+  // Dock (a first party panel taking drops: no menu offers it) opened in the group, one task with Beacon -- Claude put
+  // with both, as an app puts its own agent (attachTo: DESIGN.md step 44) -- the task shown, Dock's panel from its card
   const id = (p: string) => new URL(p).searchParams.get("instance") || "";
   const opened = await page.request.post("/api/apps/open", { data: { app: "dock", gatherer: GATHERER } });
   expect(opened.ok()).toBe(true);
   const dockId = ((await opened.json()) as { id: string }).id;
   const beaconId = id((await beacon.locator("iframe").getAttribute("src")) || "");
-  const tasked = await page.request.post("/api/tasks", {
-    data: { gatherer: GATHERER, do: "add", to: `app:${beaconId}`, items: [`app:${dockId}`] },
-  });
-  expect(tasked.ok(), await tasked.text()).toBe(true);
+  await attachTo(page, GATHERER, beaconId, CLAUDE_CHANNEL);
+  await attachTo(page, GATHERER, dockId, CLAUDE_CHANNEL);
   const task = side(page).locator("#agents .agent.task");
   await page.mouse.move(0, 0);
   await task.hover();

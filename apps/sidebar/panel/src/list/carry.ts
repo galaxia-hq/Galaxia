@@ -23,8 +23,7 @@ import type { Gatherer } from "./types";
 /** How far (px) the pointer goes, pressed, before the press is a drag. */
 const STEP = 4;
 /** What a press on starts no drag: a box, a row's own buttons. */
-const BUSY =
-  "input, textarea, select, [contenteditable], .act, .save-btn, .close-btn, .task-add, .row-more, .pick, .crew-btn";
+const BUSY = "input, textarea, select, [contenteditable], .act, .save-btn, .close-btn, .row-more, .pick, .crew-btn";
 
 /** A DataTransfer of the drag's own (a browser that makes none: one that keeps what is set, as the list reads it). */
 function transfer(): DataTransfer {

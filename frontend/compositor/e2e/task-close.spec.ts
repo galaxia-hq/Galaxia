@@ -1,14 +1,17 @@
 // A TASK SAVED AND CLOSED (apps/sidebar/panel/src/list/RowViews.tsx's taskSaveButton, taskCloseButton): its bookmark saves every actor in it; its
 // × closes them and puts its apps to sleep (kept, in the task: app_host.py's `sleep_instance`), opened again as it was --
 // from its row in the list, or its tile in the folded rail; in its card, each actor's and each app's own close (an app's
-// closing it for good: closeApp), and "take out" a mark of its own. An app on its own: closed from its card or its tile.
+// closing it for good: closeApp) -- nothing taken out of it (DESIGN.md step 44). An app on its own: closed from its card
+// or its tile.
 import type { Page } from "@playwright/test";
 import { listViews } from "@galaxia/ui/home/list";
-import { expect, test } from "./test";
+import { expect, oneProcess, test } from "./test";
 import { GATHERER, open } from "./home";
 import { listCalls, PASS } from "./list-calls";
 import { addNotepad, cardOf, taskHome, taskRow } from "./task-home";
 import { popupPage, side, folderLine } from "./sidebar";
+
+oneProcess(); // (a card hovered after a press in another frame: e2e/test.ts)
 
 const notepad = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]");
 // the apps open in the test gatherer, as the server has them (the Monitor's, the home's own, in none)
@@ -70,9 +73,7 @@ test("a task's bookmark saves every actor in it; its × closes them and puts its
   }
 });
 
-test("in a task's card each actor has its own bookmark and close, and a mark of its own to take it out", async ({
-  page,
-}) => {
+test("in a task's card each actor has its own bookmark and close, and nothing to take it out", async ({ page }) => {
   await taskHome(page, true, true);
   const asked = await closings(page);
   await open(page);
@@ -82,7 +83,7 @@ test("in a task's card each actor has its own bookmark and close, and a mark of 
   for (const r of await actors.all()) {
     await expect(r.locator(".save-btn")).toHaveCount(1);
     await expect(r.locator(".close-btn")).toHaveCount(1);
-    await expect(r.locator(".take-out circle")).toHaveCount(0); // not a close's circled ×
+    await expect(r.locator(".take-out")).toHaveCount(0); // (nothing taken out of a task: DESIGN.md step 44)
   }
   const first = actors.first(),
     channel = await first.locator(".nm").textContent();
@@ -128,14 +129,14 @@ test("in the folded rail, a task's tile has its row's bookmark and ×, left of i
     await close.click(); // closed: its actors' processes, its app asleep, its panel gone
     await expect.poll(() => [...asked].sort()).toEqual(["sleep", ...channels.map((c) => `stop ${c}`)].sort());
     await expect(notepad(page)).toHaveCount(0);
-    expect(await instances(page)).toBe(1); // asleep, not closed: still in the task
+    expect(await instances(page)).toBe(2); // asleep, not closed: still in the task (its Notepad, and the Pair it is)
   } finally {
     for (const channel of channels)
       await page.request.post("/api/saved", { data: { gatherer: GATHERER, channel, saved: false } });
   }
 });
 
-test("in a task's card an app has its own close: the app closed for good, out of the task and its card", async ({
+test("in a task's card an app has its own close: the app closed for good, gone from the task and its card", async ({
   page,
 }) => {
   await taskHome(page, true);
@@ -146,10 +147,10 @@ test("in a task's card an app has its own close: the app closed for good, out of
   const card = await cardOf(page, row);
   const app = card.locator(".c-app-row", { hasText: "Notepad" });
   await expect(app.locator(".close-btn")).toHaveCount(1);
-  await expect(app.locator(".take-out")).toHaveCount(1); // taking it out still there, a mark of its own
+  await expect(app.locator(".take-out")).toHaveCount(0); // (nothing taken out of a task: DESIGN.md step 44)
   await app.locator(".close-btn").click();
   await expect(notepad(page)).toHaveCount(0);
-  await expect.poll(() => instances(page)).toBe(0);
+  await expect.poll(() => instances(page)).toBe(1); // (the Pair the task is, left: no panel of its own)
   await expect(card.locator(".c-app-row")).toHaveCount(0);
   await expect(side(page).locator("#agents .agent.app-row")).toHaveCount(0); // closed: not a row of its own either
   await expect(row.locator(".t-faces .t-app")).toHaveCount(0);

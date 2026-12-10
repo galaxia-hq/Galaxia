@@ -29,7 +29,6 @@ describe("a drag of the list's rows (step 35: a drop only files)", () => {
   const rules = (more = {}): DR.Rules => ({
     ctx: ctxOf({ ...home, ...more }, { apps: { g: [app("g", "n1"), app("g", "n2")] } }),
   });
-  const g = home.gatherers[0];
 
   it("takes a task whole: every item in it, only that", () => {
     expect(DR.dropOf(rules(), drag({ cs: ["a1"] }), 1)).toMatchObject({ items: ["a1", "app:n1"] });
@@ -44,12 +43,6 @@ describe("a drag of the list's rows (step 35: a drop only files)", () => {
     expect(DR.canDrop(rules(), drag({ g: "", folder: 2 }), 1)).toBe(false); // where it is
     expect(DR.canDrop(rules(), drag({ g: "", folder: 2 }), null)).toBe(true);
     expect(DR.canDrop(rules(), null, null)).toBe(false);
-  });
-  it("puts an item in another's task of its group, not in its own", () => {
-    expect(DR.canJoin(rules(), drag({ cs: ["a2"] }), g, "a1")).toBe(true);
-    expect(DR.canJoin(rules(), drag({ cs: ["a1"] }), g, "a1")).toBe(false);
-    expect(DR.canJoin(rules(), drag({ cs: ["app:n1"] }), g, "a1")).toBe(false); // in its task already
-    expect(DR.canJoin(rules(), drag({ g: "lab", cs: ["b1"] }), g, "a1")).toBe(false); // of another group
   });
   it("says what a drop does: items filed with their tasks, keeping their group; a folder moved", () => {
     expect(DR.dropOf(rules(), drag({ cs: ["a1", "a2"] }), 1)).toEqual({

@@ -5,7 +5,7 @@ import { instanceName } from "@galaxia/ui/home/instances";
 import type { TreeFolder } from "@galaxia/ui/home/list";
 import { useCallback, type MouseEvent, type ReactNode } from "react";
 import { Html } from "../page/PageNode";
-import type { AddItem, ListHost, PageParts } from "./host";
+import type { ListHost, PageParts } from "./host";
 import type { HungFrom } from "./menu-popup";
 import type { TabAt } from "./rows";
 import type { Actor, AppItem, Folder, Gatherer, ListCtx, Task } from "./types";
@@ -66,8 +66,7 @@ export interface CardHost
   extends
     PageParts,
     Pick<ListHost, "nameNote" | "pick" | "selectApp" | "appPanelMenu" | "closeApp" | "setSaved">,
-    Pick<ListHost, "closeActor" | "togglePick" | "dragEnd" | "joinEnter" | "joinOver" | "dropLeave">,
-    Pick<ListHost, "joinDrop"> {
+    Pick<ListHost, "closeActor" | "togglePick" | "dragEnd" | "dropLeave"> {
   ctx: ListCtx;
   tabAt(k: string): TabAt | null;
   /** an actor's working directory, and a path said from the home (~) */
@@ -76,13 +75,8 @@ export interface CardHost
   /** an actor's face with its harness's badge, as the list's rows had it */
   actorLogo(a: Actor): Node;
   cardHide(ev?: MouseEvent): void;
-  takeOut(gname: string, k: string): void;
   openNotice(gname: string, id: string, n: Notice): void;
   dismissNotice(gname: string, id: string, n: Notice): void;
-  /** "+" adding to a task: its menu's key and title (none: nothing to add), what its menu holds, and it closed */
-  adds(g: Gatherer, k: string, label: string): { key: string; title: string } | null;
-  addMenu(g: Gatherer, k: string): { where: string; items: AddItem[] } | null;
-  addClosed(): void;
   /** a card's "+ actor" and "+ ⋯": what each says, and a press */
   startInfo(which: "new" | "more", g: Gatherer, f: Folder | null): StartInfo | null;
   startPress(which: "new" | "more", g: Gatherer, f: Folder | null, at: HungFrom): void;

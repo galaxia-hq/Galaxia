@@ -32,7 +32,7 @@ import { menuShown } from "./menu-popup";
 import { listMode, railAt, railDrill, sameAt } from "./modes";
 import { itemNamed, nameItem } from "./naming";
 import { boxShown } from "./start-popup";
-import { addInfo, addItems, isAppItem, takeOut, APP_ITEM } from "./task-acts";
+import { isAppItem, APP_ITEM } from "./task-acts";
 import { actorTitle, appTitle, taskById, taskName } from "./tasks";
 import { executorOf } from "@galaxia/ui/home/executors";
 import { appNamed } from "../frame/apps";
@@ -235,12 +235,8 @@ const CARD_HOST = (): CardHost =>
     tilde: (p) => L.code.tildePath(p, S().home!.home_dir),
     actorLogo: (a) => L.appActors.actorLogo(a),
     cardHide,
-    takeOut: (gname, k) => void takeOut(gname, k),
     openNotice: (gname, id, n) => L.notify.openNotice(gname, id, n),
     dismissNotice: (gname, id, n) => L.notify.dismissNotice(gname, id, n),
-    adds: addInfo,
-    addMenu: addItems,
-    addClosed: cardRelease,
     startInfo: (which, g, f) => L.panes.cardStart(which, g, f),
     startPress: (which, g, f, button) => L.panes.cardStartPress(which, g, f, button),
     executor: (g, a) => executorOf(CTX, g.name, a, (app) => !!appNamed(app)?.executor),

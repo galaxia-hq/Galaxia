@@ -135,7 +135,7 @@ test.afterAll(async () => {
   rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
-test("a link opens a Browser in the actor's task, then new tabs of it, each a native page over its panel", async () => {
+test("a link opens a Browser above the actor, then new tabs of it, each a native page over its panel", async () => {
   const app = await electron.launch({ args: [DESKTOP, "--home", home, "--port", String(port)], env: env() });
   if (process.env.AG_E2E_DEBUG) app.process().stdout?.on("data", (d) => process.stdout.write(`[app] ${d}`));
   try {
@@ -152,7 +152,8 @@ test("a link opens a Browser in the actor's task, then new tabs of it, each a na
     const panels = page.locator("#top-row .app-pane[data-app=browser]");
     await expect(panels).toHaveCount(0);
 
-    // the first link: a new Browser, in the actor's task, its page native over the panel's screen
+    // the first link: a new Browser above the actor, its page native over the panel's screen -- only opened, in no task
+    // (DESIGN.md step 44: an app opened for an agent joins none; every agent of the group uses it)
     await (await addLink(page, "l1", `${site}one`)).click();
     await expect(panels).toHaveCount(1);
     await until(async () => (await shown(app)).some((p) => p.url === `${site}one`), 30_000).catch(async (e) => {
@@ -171,9 +172,9 @@ test("a link opens a Browser in the actor's task, then new tabs of it, each a na
     };
     const browsers = listed.instances.filter((i) => i.app === "browser");
     expect(browsers).toHaveLength(1);
-    expect(listed.attached[browsers[0].id]).toEqual([agent]);
-    expect(listed.tasks.tasked[`app:${browsers[0].id}`]).toBe(listed.tasks.tasked[agent]); // one task
-    expect(listed.tasks.tasked[agent]).toBeDefined();
+    expect(listed.attached[browsers[0].id] || []).toEqual([]);
+    expect(listed.tasks.tasked[`app:${browsers[0].id}`]).toBeUndefined(); // in no task, nor the actor
+    expect(listed.tasks.tasked[agent]).toBeUndefined();
 
     // a second link: a new tab of the same Browser, its page the one shown
     await (await addLink(page, "l2", `${site}two`)).click();

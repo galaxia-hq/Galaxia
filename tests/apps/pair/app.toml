@@ -1,0 +1,10 @@
+# An app with no panel and no backend, whose agents work together: the test app for a task of agents with nothing of
+# the app's shown (DESIGN.md step 44: a task is an app with its own agents). The browser tests' task-home.ts puts two
+# agents with one (/_test/attach, as an app puts its own) for "Parser work": a task row of two actors, opened side by
+# side, no panel above them.
+name = "pair"
+label = "Pair"
+version = "1"
+description = "agents that work together, nothing of it shown"
+instances = "many"
+galaxia = "1.17"

@@ -122,24 +122,32 @@ class NoAppsTest(HomeBase):
 
     def test_the_control_routes_answer_the_harness_alone(self):
         """The control routes (/_test/...) on the server the harness started with --test-control; on one started
-        without it, not found -- a platform of anyone's never answers them."""
+        without it, not found -- nor on one started with it off a test home (GX_TESTING unset: DESIGN.md step 44's
+        /_test/attach, an agent put with an app, never on a home of anyone's) -- a platform of anyone's never answers
+        them."""
         from galaxia.cli import supervised
         self.assertEqual(self.d.post("/_test/flush"), {})
-        plain = subprocess.Popen([*supervised.ts_command(), "--home", self.home, "--port", "0", "--no-open",
-                                  "--no-build", "--no-first-run", "--no-live-updates",
-                                  "--ready-file", os.path.join(self.tmp.name, "plain"), "--watch-stdin"],
-                                 stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                 env={**os.environ, supervised.PYTHON_ENV: sys.executable})
-        self.addCleanup(lambda: (plain.stdin.close(), plain.wait(30)))
-        self.assertTrue(until(lambda: os.path.exists(os.path.join(self.tmp.name, "plain")), 60))
-        with open(os.path.join(self.tmp.name, "plain")) as fh:
-            port = int(fh.read().strip().rsplit(":", 1)[1])
-        for method, path, body in (("POST", "/_test/flush", {}), ("POST", "/_test/call", {"app": "x"}),
-                                   ("POST", "/_test/adopt", {"rows": []}), ("GET", "/_test/schedules", None),
-                                   ("POST", "/_test/schedules", {"groups": ["g"], "now": 0}),
-                                   ("POST", "/_test/backend", {"app": "x"})):
-            self.assertEqual(self.d.ask(method, path, body, port=port)[0], 404, path)
-        self.assertEqual(self.d.ask("GET", "/api/home", port=port)[0], 200)        # (it serves, all the same)
+        routes = (("POST", "/_test/flush", {}), ("POST", "/_test/call", {"app": "x"}),
+                  ("POST", "/_test/adopt", {"rows": []}), ("GET", "/_test/schedules", None),
+                  ("POST", "/_test/schedules", {"groups": ["g"], "now": 0}), ("POST", "/_test/backend", {"app": "x"}),
+                  ("POST", "/_test/attach", {"gatherer": "g", "instance": "0" * 16, "channel": "c1"}),
+                  ("POST", "/_test/detach", {"gatherer": "g", "instance": "0" * 16, "channel": "c1"}),
+                  ("POST", "/_test/untask", {"gatherer": "g", "items": ["c1"]}))
+        off_tests = {k: v for k, v in os.environ.items() if k != "GX_TESTING"}
+        for name, flags, env in (("plain", [], os.environ), ("flagged", ["--test-control"], off_tests)):
+            ready = os.path.join(self.tmp.name, name)
+            started = subprocess.Popen([*supervised.ts_command(), "--home", self.home, "--port", "0", "--no-open",
+                                        "--no-build", "--no-first-run", "--no-live-updates", *flags,
+                                        "--ready-file", ready, "--watch-stdin"],
+                                       stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                       env={**env, supervised.PYTHON_ENV: sys.executable})
+            self.addCleanup(lambda p=started: (p.stdin.close(), p.wait(30)))
+            self.assertTrue(until(lambda: os.path.exists(ready), 60), name)
+            with open(ready) as fh:
+                port = int(fh.read().strip().rsplit(":", 1)[1])
+            for method, path, body in routes:
+                self.assertEqual(self.d.ask(method, path, body, port=port)[0], 404, (name, path))
+            self.assertEqual(self.d.ask("GET", "/api/home", port=port)[0], 200)    # (it serves, all the same)
         listed = subprocess.run([*supervised.ts_command(), "--home", self.home, "--routes"], capture_output=True,
                                 text=True, timeout=60, env={**os.environ, supervised.PYTHON_ENV: sys.executable})
         routes = listed.stdout.replace("\\", "")                               # (each a pattern: its / escaped)
