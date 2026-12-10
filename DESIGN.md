@@ -15649,6 +15649,10 @@ rest. A home that is not split is whole, exactly as before.
   a machine's default home, the SDK's dial and the platform's homeFolder. tests/test_users_home_refused.py replays the
   slip.
 
+**After (42 F):** a data.json that can't be read, or names no folder, is said by the `galaxia` command in one line --
+its path and what is wrong (core/home.py's DataUnreadable) -- before any command runs: `restart`, `status`, `start`,
+`galaxia server` among them, none of them a traceback, nothing made in the home (tests/test_data_folder.py).
+
 **Rehearsed** (2026-12-09) on a copy of the user's home (6.7 GB, 1.56 M events; only its databases, config.toml and
 id.json copied -- no app with a sign-in -- on ports of its own; Claude Code run only in the copy's folders), a fresh
 Claude Code agent on Haiku across each step: `galaxia server split` while its turn ran a 15 s command took 22.1 s, the

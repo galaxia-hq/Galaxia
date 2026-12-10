@@ -294,6 +294,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         except homes.UsersHome as exc:
             print(f"galaxia: {exc}", file=sys.stderr)
             return 1
+        try:                                                  # (step 42: a split home's data.json said plainly, in
+            homes.data(os.path.abspath(os.path.expanduser(home)) if home else homes.galaxia_home())   # one line,
+        except homes.DataUnreadable as exc:                   # before any command -- restart, status -- trips on it)
+            print(f"galaxia: {exc}", file=sys.stderr)
+            return 1
     if home:
         # `--home DIR` decided here, once, before any command reads a home: for what this process starts and reads
         # GALAXIA_HOME as it goes, and for the agent layer, whose home core's home.py read as this module was imported
@@ -356,7 +361,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             agent = attach.start(cmd, args, None if group == PER_SESSION else group, os.getcwd())
             print(f"galaxia: {cmd} started: {agent}, in group {group}", file=sys.stderr)
             return attach.attach(agent, settings["defaults"]["detach_key"])
-    except (AgError, config.ConfigError, homes.UsersHome) as exc:
+    except (AgError, config.ConfigError, homes.UsersHome, homes.DataUnreadable) as exc:
         print(f"galaxia: {exc}", file=sys.stderr)
         return 1
     return platform._error(f"no command {cmd!r} (galaxia --help)")

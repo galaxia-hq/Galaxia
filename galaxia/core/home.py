@@ -22,7 +22,8 @@ what the platform keeps in the home is its own (galaxia/platform/src/shared/home
     data.json is whole: its data in itself, as before the split. Every path to a database, and the log and database
     services' sockets and lock, are found through `data(home)`.
 
-    data(home)              the folder the home's data is in: data.json's folder, else the home itself
+    data(home)              the folder the home's data is in: data.json's folder, else the home itself;
+                            DataUnreadable (its path and what is wrong) where data.json can't be read
     is_instance(home)       whether the home's data is in another folder (data.json)
     is_server(home)         whether the folder is a server's (role.json)
     point_data(home, folder), mark_server(folder)
@@ -105,6 +106,11 @@ SERVER_SUFFIX = "-server"          # a home's server folder by default: <home>-s
 _data_seen: Dict[str, Any] = {}    # home -> (data.json's mtime_ns and size, the folder it names): read again on change
 
 
+class DataUnreadable(RuntimeError):
+    """A home's data.json that can't be read, or names no folder: its path and what is wrong, in one line (the
+    `galaxia` command says it as it is, before any command: cli/main.py)."""
+
+
 def data(home: str) -> str:
     """The folder `home`'s data is in (module doc, A HOME SPLIT): the folder its data.json names -- absolute, or
     relative to the home -- else the home itself. A data.json that can't be read, or names no folder, is an error, said
@@ -122,9 +128,9 @@ def data(home: str) -> str:
         with open(path, encoding="utf-8") as f:
             folder = json.load(f).get("folder")
     except (OSError, ValueError, AttributeError) as e:
-        raise RuntimeError(f"{path} can't be read ({e}): it should say where this home's data is") from None
+        raise DataUnreadable(f"{path} can't be read ({e}): it should say where this home's data is") from None
     if not isinstance(folder, str) or not folder.strip():
-        raise RuntimeError(f"{path} names no folder: it should say where this home's data is")
+        raise DataUnreadable(f"{path} names no folder: it should say where this home's data is")
     folder = os.path.abspath(os.path.join(home, os.path.expanduser(folder.strip())))
     _data_seen[home] = (key, folder)
     return folder

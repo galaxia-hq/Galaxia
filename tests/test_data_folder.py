@@ -152,5 +152,37 @@ class InstanceServicesTest(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(self.home, name)), f"{name} made in the instance")
 
 
+class UnreadableDataJsonTest(unittest.TestCase):
+    """An instance's data.json that can't be read, said by the `galaxia` command in one line -- its path and what is
+    wrong -- before any command trips on it (cli/main.py): no traceback, nothing made in the home."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = os.path.join(self.tmp.name, "h")
+        os.makedirs(self.home)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("GALAXIA_", "AG_")) and k != "PYTHONPATH"}
+        self.env["PYTHONPATH"] = ROOT
+
+    def test_restart_and_status_say_it_in_one_line(self):
+        path = os.path.join(self.home, homes.DATA_FILE)
+        for text, said in (("{not json", "can't be read (Expecting property name"),
+                           (json.dumps({"folder": ""}), "names no folder"),
+                           (json.dumps(["x"]), "can't be read")):
+            with open(path, "w") as f:
+                f.write(text)
+            for command in (["status"], ["restart"], ["server", "status"]):
+                with self.subTest(text=text, command=command):
+                    got = subprocess.run([sys.executable, "-P", "-m", "galaxia.cli", "--home", self.home, *command],
+                                         cwd=self.tmp.name, env=self.env, capture_output=True, text=True, timeout=60)
+                    self.assertEqual(got.returncode, 1, got.stdout + got.stderr)
+                    lines = got.stderr.strip().splitlines()
+                    self.assertEqual(len(lines), 1, got.stderr)
+                    self.assertTrue(lines[0].startswith(f"galaxia: {path} "), lines[0])
+                    self.assertIn(said, lines[0])
+                    self.assertNotIn("Traceback", got.stdout + got.stderr)
+                    self.assertEqual(os.listdir(self.home), [homes.DATA_FILE])     # (nothing made in the home)
+
+
 if __name__ == "__main__":
     unittest.main()
