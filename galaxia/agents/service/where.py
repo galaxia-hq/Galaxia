@@ -9,6 +9,8 @@ top of Galaxia's home (galaxia/platform/src/shared/home_folder.ts: the layout), 
                      of ag's files
     point_at(home)   the agent layer of this process kept to Galaxia's home `home` from now on (what it kept open to
                      the one before closed); the home before
+    close_kept()     what the agent layer of this process keeps open to the home it keeps to, closed (point_at's
+                     first step: a test's harness that puts the home before back itself, galaxia/testing's HomeBase)
     group_key(name)  a group's name as ag keys it -- its folder's, its unsafe characters `_` -- which a change the agent
                      layer rings (a Ring) names it by
     serving(url)     this process named the platform serving ag's home, at `url`, where ag finds it (ag's platform.py:
@@ -29,9 +31,13 @@ def ag_home() -> str:
     return _home.HOME
 
 
-def point_at(home: str) -> str:
+def close_kept() -> None:
     from galaxia.agents import db as store
-    store.close_kept()                       # the connections kept to the home before (db.py's `kept_group_db`)
+    store.close_kept()                       # the connections kept to the home (db.py's `kept_group_db`)
+
+
+def point_at(home: str) -> str:
+    close_kept()                             # what it kept open to the home before
     return _home.point_at(home)
 
 

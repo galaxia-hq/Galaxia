@@ -365,9 +365,9 @@ class HomeBase(unittest.TestCase):
             stop()
         from galaxia.agents.context.store import connection, paths
         connection.release()                # this thread's connections to the home (`conn`): its files closed
-        from galaxia.agents import db as store
+        from galaxia.agents.service import where
         from galaxia.core import home as homes
-        store.close_kept()                  # the agent layer's kept to it (where.point_at's)
+        where.close_kept()                  # what the agent layer kept open to it (where.point_at's first step)
         # The home kept to before the test's, put back as it was -- not through point_at, which under tests refuses the
         # user's own: the default read as Galaxia was imported where GALAXIA_HOME is not set (an app's repository's
         # tests, as its CI runs them). Nothing of it is opened here, and a use of it is refused (core/home.py).
