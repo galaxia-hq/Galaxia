@@ -146,6 +146,26 @@ class ProgramsTest(unittest.TestCase):
         got = chat_backend.files("g", "p11", cwd="/w")["commands"]
         self.assertEqual([c["text"] for c in got], ["Count the TODOs", "notes_add"])
 
+    def test_an_edit_is_shown_as_its_files_edit_each_replacement_its_own_as_replace_s_one_is(self):
+        # galaxia.machine.edit(path, [(old, new), {old, new, all}]): as its record keeps what the program gave (JSON:
+        # a tuple a list), each pair an edit of the view; replace's its one
+        edit = {"tool": "executor_edit", "kind": "machine", "short": "edit", "ok": True, "output": "{}",
+                "input": {"path": "/w/a.py", "edits": [["a", "b"], {"old": "c", "new": "d", "all": True}, "junk"]}}
+        self.assertEqual(programs.view(edit), {"shape": "edit", "title": "executor_edit", "path": "/w/a.py",
+                                               "all": True, "edits": [{"old": "a", "new": "b"},
+                                                                      {"old": "c", "new": "d"}]})
+        one = {**edit, "input": {"path": "/w/a.py", "edits": [["a", "b"]]}}
+        self.assertFalse(programs.view(one)["all"])
+        replace = {**edit, "tool": "executor_replace", "short": "replace",
+                   "input": {"path": "/w/a.py", "old": "a", "new": "b"}}
+        self.assertEqual({k: v for k, v in programs.view(replace).items() if k != "title"},
+                         {k: v for k, v in programs.view(one).items() if k != "title"})
+        self.add(("model_call", {"kind": "turn", "harness": "claude"}), files_test.asked("fix it"),
+                 files_test.call("x1", EXEC, {"code": CODE}), *run_records("r1", CODE, [edit]),
+                 files_test.result("x1", ""), files_test.said("Done."), channel="p12")
+        got = self.commands("p12")
+        self.assertEqual((got[0]["call"]["view"]["shape"], got[0]["call"]["view"]["path"]), ("edit", "/w/a.py"))
+
     def test_a_program_s_description_is_its_line_while_it_runs_and_after_its_calls_rows_their_own(self):
         # galaxia_exec(code, description): the user's (the platform's told.ts) -- the program's line (calls.py's
         # `label`: the turn's last action, Chat's running line and its collapsed commands), while it runs and once its

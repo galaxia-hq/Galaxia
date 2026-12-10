@@ -131,8 +131,8 @@ def _place(call: Dict[str, Any]) -> int:
 
 def view(call: Dict[str, Any]) -> Dict[str, Any]:
     """An exec_call's view, as a harness's own tool's is (harness_kit's Shape): a machine call's by its tool -- a
-    command (with the description the program gave it, Bash's), a file read, written or edited, a search; any other,
-    its tool's name alone."""
+    command (with the description the program gave it, Bash's), a file read, written or edited (replace, edit), a
+    search; any other, its tool's name alone."""
     short: Any = call.get("short")
     given: Dict[str, Any] = cast(Dict[str, Any], call["input"]) if isinstance(call.get("input"), dict) else {}
     title = str(call.get("tool") or "")
@@ -149,6 +149,21 @@ def view(call: Dict[str, Any]) -> Dict[str, Any]:
     if short == "replace":
         return {"shape": Shape.EDIT, "title": title, "path": given.get("path"), "all": bool(given.get("all")),
                 "edits": [{"old": given.get("old") or "", "new": given.get("new") or ""}]}
+    if short == "edit":                    # several at once: each [old, new], or {old, new, all}
+        edits: List[Dict[str, str]] = []
+        every = False
+        listed: Any = given.get("edits")
+        for one in cast(List[Any], listed) if isinstance(listed, list) else []:
+            if isinstance(one, dict):
+                pair = cast(Dict[str, Any], one)
+                old, new = pair.get("old"), pair.get("new")
+                every = every or pair.get("all") is True
+            elif isinstance(one, list) and len(cast(List[Any], one)) == 2:
+                old, new = cast(List[Any], one)
+            else:
+                continue
+            edits.append({"old": str(old or ""), "new": str(new or "")})
+        return {"shape": Shape.EDIT, "title": title, "path": given.get("path"), "all": every, "edits": edits}
     if short in ("grep", "glob"):
         return {"shape": Shape.SEARCH, "title": title, "pattern": given.get("pattern"), "path": given.get("path"),
                 "glob": given.get("glob"), "finds": "files" if short == "glob" or given.get("files") else "lines"}

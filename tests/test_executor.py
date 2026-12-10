@@ -142,6 +142,74 @@ class FilesTest(Case):
         made = self.call("write", {"path": os.path.join(self.folder, "new", "deep", "b.txt"), "content": "b"})
         self.assertTrue(made["created"])                           # its folders made
 
+    def test_edit_makes_several_replacements_in_order_all_or_none(self):
+        path = os.path.join(self.folder, "a.txt")
+        self.call("write", {"path": path, "content": "one\ntwo\nthree\n"})
+        got = self.call("edit", {"path": path, "edits": [["one", "1"], {"old": "two", "new": "2"}], "call": "e1"})
+        self.assertEqual((got["path"], got["replaced"]), (path, [1, 1]))
+        self.assertEqual(got["sha256"], hashlib.sha256(b"1\n2\nthree\n").hexdigest())
+        # each on the text the ones before it left
+        self.assertEqual(self.call("edit", {"path": path, "edits": [["1", "x"], ["x\n2", "y"]]})["replaced"], [1, 1])
+        with open(path) as fh:
+            self.assertEqual(fh.read(), "y\nthree\n")
+        before = os.stat(path)
+        # one that cannot be made: refused, saying which, and none written -- not the one before it either
+        for edits, said in (([["three", "3"], ["nope", "z"]], "`old` is not in it (edit 2 of 2, after the ones before it; "
+                                                              "nothing written)"),
+                            ([["y", "Y"], ["e", "E"]], "`old` is in it 2 times: give more of the text around it, or "
+                                                       "all: true (edit 2 of 2, after the ones before it; nothing "
+                                                       "written)"),
+                            ([["zzz", "z"], ["y", "Y"]], "`old` is not in it (edit 1 of 2; nothing written)")):
+            with self.assertRaises(Invalid) as ctx:
+                self.call("edit", {"path": path, "edits": edits})
+            self.assertEqual(str(ctx.exception), f"{path}: {said}")
+        with open(path) as fh:
+            self.assertEqual(fh.read(), "y\nthree\n")
+        self.assertEqual(os.stat(path).st_mtime_ns, before.st_mtime_ns)
+        self.assertEqual(os.listdir(self.folder), ["a.txt"])            # no temporary file left
+        # `all`: everywhere it is
+        self.call("write", {"path": path, "content": "a a b"})
+        got = self.call("edit", {"path": path, "edits": [["b", "c"], {"old": "a", "new": "d", "all": True}]})
+        self.assertEqual(got["replaced"], [1, 2])
+        with open(path) as fh:
+            self.assertEqual(fh.read(), "d d c")
+        # if_sha256: on the file as it was read
+        sha = got["sha256"]
+        with open(path, "a") as fh:
+            fh.write("!")
+        with self.assertRaises(Refused) as ctx:
+            self.call("edit", {"path": path, "edits": [["c", "e"]], "if_sha256": sha})
+        self.assertIn("changed since", str(ctx.exception))
+        now = hashlib.sha256(b"d d c!").hexdigest()
+        self.assertEqual(self.call("edit", {"path": path, "edits": [["c", "e"]], "if_sha256": now})["replaced"], [1])
+        # what it takes
+        for edits, said in (([], "edits: the replacements"), ("a", "edits: the replacements"),
+                            ([["a"]], "edits: edit 1: [old, new]"), ([["e", "e"]], "edit 1: old and new are the same"),
+                            ([["e", "f"], ["", "x"]], "edits: edit 2: old, the text to replace"),
+                            ([["e", "f"], {"old": "d", "new": 3}], "edits: edit 2: new, the text"),
+                            ([{"old": "d", "new": "D", "all": "yes"}], "edits: edit 1: all, true or false")):
+            with self.assertRaises(Invalid) as ctx:
+                self.call("edit", {"path": path, "edits": edits})
+            self.assertIn(said, str(ctx.exception))
+        with self.assertRaises(NotFound):
+            self.call("edit", {"path": os.path.join(self.folder, "none.txt"), "edits": [["a", "b"]]})
+        with open(os.path.join(self.folder, "bin"), "wb") as fh:
+            fh.write(b"\xff\xfe a")
+        with self.assertRaises(Invalid) as ctx:
+            self.call("edit", {"path": os.path.join(self.folder, "bin"), "edits": [["a", "b"]]})
+        self.assertIn("not UTF-8 text", str(ctx.exception))
+
+    def test_an_edit_is_one_change_recorded(self):
+        path = os.path.join(self.folder, "a.txt")
+        self.call("write", {"path": path, "content": "one\ntwo\nthree\n", "call": "w1"})
+        self.call("edit", {"path": path, "edits": [["one", "ONE"], ["three", "THREE"]], "call": "e1"})
+        got = self.touched()
+        self.assertEqual(len(got), 2)
+        how, where, detail, call = got[1]
+        self.assertEqual((how, where, call), ("modified", path, "e1"))
+        self.assertEqual([(h["at"], h["old"], h["new"]) for h in detail["hunks"]],   # one change, each its hunk
+                         [(1, ["one"], ["ONE"]), (3, ["three"], ["THREE"])])
+
     def test_its_records_are_file_touched_s(self):
         path = os.path.join(self.folder, "a.txt")
         self.call("write", {"path": path, "content": "one\ntwo\nthree\n", "call": "w1"})

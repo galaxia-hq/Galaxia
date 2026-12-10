@@ -9620,6 +9620,7 @@ its own: started `client: true`, its token in its environment) and `context` (it
 | `read {path, offset?, length?}` | bytes or text, with `{size, mtime, sha256}` |
 | `write {path, content, if_sha256?}` | written atomically (a temporary file renamed), refused if the file changed since `if_sha256` |
 | `replace {path, old, new, all?, if_sha256?}` | one edit, made where the file is: one round trip, atomic |
+| `edit {path, edits, if_sha256?}` | several, in order (each `[old, new]` or `{old, new, all}`, on the text the ones before it left), all or none -- one that cannot be made refused, saying which, nothing written: one round trip, one change recorded (2026-12-09: programs wrote their own read-replace-write, 1,573 a day, 2 of them checking the file had not changed) |
 | `list`, `stat`, `remove`, `move`, `mkdir` | the file system |
 | `grep {pattern, path, glob?, ...}`, `glob {pattern, path}` | ripgrep where installed, else Python's |
 | `port {port}` | a port on its machine, reachable from the home (through `machines/`) |
@@ -12678,7 +12679,10 @@ network connection, the loopback's too; starting a process; the user's environme
   - `galaxia.app("<app>").<tool>(**args)`: an app's tool (`instance=` where the agent may use several, as the MCP
     tools take it);
   - `galaxia.machine.<tool>(**args)`: its executor's -- `run`, `output`, `input`, `stop`, `read`, `write`, `replace`,
-    `list`, `stat`, `grep`, `remove`, `move`, `mkdir` (not `stop_agent`, which is the agent layer's);
+    `edit`, `list`, `stat`, `grep`, `remove`, `move`, `mkdir` (not `stop_agent`, which is the agent layer's) -- and
+    the library's own `sh(command, description=, cwd=, timeout=, env=, **more)`: `run`, its output printed, with its
+    exit code where it failed and its id where it runs on, and returned (2026-12-09: 4,954 programs of a day's 13,251
+    printed a command's output without its exit code);
   - `galaxia.actors.<call>(...)`: the agent calls (`actors_list` as `galaxia.actors.list()`);
   - `galaxia.say(text, type)`: the platform's `chat_say`;
   - `galaxia.call("<name>", {...})`: any of them by its MCP name.

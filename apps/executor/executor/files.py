@@ -12,6 +12,10 @@
     replace {path, old, new, all?, if_sha256?, call?}
         `old` replaced by `new` in the file's text where it is (refused unless it is there once, or `all`) -- one
         round trip, written as `write` writes -> {path, replaced, size, mtime, sha256}
+    edit {path, edits, if_sha256?, call?}
+        several replacements at once, in order: each of `edits` ([old, new], or {old, new, all?}) made as `replace`
+        makes one, on the text the ones before it left; all or none -- one that cannot be made refused, saying which,
+        and nothing written -> {path, replaced: [each one's count], size, mtime, sha256}
     list {path}               -> {path, entries: [{name, type, size, mtime}]}  (type: file, folder, link, other)
     stat {path}               -> {path, exists, type, size, mtime, mode, target?}  (a link: what it points to)
     remove {path, recursive?, call?}       a file or link, an empty folder, or (`recursive`) a folder and all in it
@@ -198,7 +202,6 @@ def write(here, args: dict, caller) -> dict:
 
 
 def replace(here, args: dict, caller) -> dict:
-    p = places.place(here, args.get("path"))
     old_text, new_text = args.get("old"), args.get("new")
     if not isinstance(old_text, str) or not old_text:
         raise Invalid("old: the text to replace, please")
@@ -206,6 +209,43 @@ def replace(here, args: dict, caller) -> dict:
         raise Invalid("new: the text to put in its place")
     if old_text == new_text:
         raise Invalid("old and new are the same: nothing to change")
+    got = _text_changed(here, args, caller, [(old_text, new_text, bool(args.get("all")))])
+    return {**got, "replaced": got["replaced"][0]}
+
+
+def edit(here, args: dict, caller) -> dict:
+    return _text_changed(here, args, caller, _edits(args.get("edits")))
+
+
+def _edits(given) -> List[Tuple[str, str, bool]]:
+    """edit's `edits`: [(old, new, all)], each [old, new] or {old, new, all?}."""
+    if not isinstance(given, list) or not given:
+        raise Invalid("edits: the replacements, in order -- each [old, new], or {old, new, all} -- at least one")
+    out = []
+    for n, one in enumerate(given, start=1):
+        if isinstance(one, dict):
+            old_text, new_text, every = one.get("old"), one.get("new"), one.get("all")
+        elif isinstance(one, list) and len(one) == 2:
+            (old_text, new_text), every = one, False
+        else:
+            raise Invalid(f"edits: edit {n}: [old, new], or {{old, new, all}}")
+        if not isinstance(old_text, str) or not old_text:
+            raise Invalid(f"edits: edit {n}: old, the text to replace, please")
+        if not isinstance(new_text, str):
+            raise Invalid(f"edits: edit {n}: new, the text to put in its place")
+        if old_text == new_text:
+            raise Invalid(f"edits: edit {n}: old and new are the same: nothing to change")
+        if every is not None and not isinstance(every, bool):
+            raise Invalid(f"edits: edit {n}: all, true or false")
+        out.append((old_text, new_text, bool(every)))
+    return out
+
+
+def _text_changed(here, args: dict, caller, edits: List[Tuple[str, str, bool]]) -> dict:
+    """The file's text with each of `edits` (old, new, all) made in turn -- each `old` where it is once, or everywhere
+    with `all` -- written as `write` writes; one that cannot be made refused, and none of them written: its number
+    said where there are several -> {path, replaced: [how many places each changed], size, mtime, sha256}."""
+    p = places.place(here, args.get("path"))
     _a_file(p)
     records.guarded(here, p.path, caller)
     with _lock(p.real):
@@ -217,14 +257,21 @@ def replace(here, args: dict, caller) -> dict:
             text = old.decode("utf-8")
         except UnicodeDecodeError:
             raise Invalid(f"{p.path}: not UTF-8 text: write it whole") from None
-        n = text.count(old_text)
-        if n == 0:
-            raise Invalid(f"{p.path}: `old` is not in it")
-        if n > 1 and not args.get("all"):
-            raise Invalid(f"{p.path}: `old` is in it {n} times: give more of the text around it, or all: true")
-        data = text.replace(old_text, new_text).encode("utf-8")
+        counts = []
+        for n, (old_text, new_text, every) in enumerate(edits, start=1):
+            which = "" if len(edits) == 1 else (
+                f" (edit {n} of {len(edits)}{', after the ones before it' if n > 1 else ''}; nothing written)")
+            found = text.count(old_text)
+            if found == 0:
+                raise Invalid(f"{p.path}: `old` is not in it{which}")
+            if found > 1 and not every:
+                raise Invalid(f"{p.path}: `old` is in it {found} times: give more of the text around it, or all: "
+                              f"true{which}")
+            text = text.replace(old_text, new_text)
+            counts.append(found)
+        data = text.encode("utf-8")
         _write_atomic(p.real, data)
-        got = {"path": p.path, "replaced": n, **facts(p.real, hashlib.sha256(data).hexdigest())}
+        got = {"path": p.path, "replaced": counts, **facts(p.real, hashlib.sha256(data).hexdigest())}
     _changed(here, caller, records.call_id(args), p, was, old, data)
     return got
 

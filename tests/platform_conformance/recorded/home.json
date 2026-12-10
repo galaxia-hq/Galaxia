@@ -1482,6 +1482,69 @@
          "reply": "Done."
         },
         {
+         "name": "edit",
+         "description": "Several replacements in a file's text at once, in order: each `old` replaced by its `new` where it is once (or everywhere, its `all`), on the text the ones before it left; all or none -- one that cannot be made is refused, saying which, and nothing is written; refused if the file is no longer as `if_sha256` says. Answers {path, replaced: each one's count, size, mtime, sha256}.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "path",
+           "edits"
+          ],
+          "properties": {
+           "path": {
+            "type": "string"
+           },
+           "edits": {
+            "type": "array",
+            "description": "the replacements, in order: each [old, new], or {old, new, all}",
+            "items": {
+             "anyOf": [
+              {
+               "type": "array",
+               "items": {
+                "type": "string"
+               },
+               "minItems": 2,
+               "maxItems": 2
+              },
+              {
+               "type": "object",
+               "required": [
+                "old",
+                "new"
+               ],
+               "properties": {
+                "old": {
+                 "type": "string"
+                },
+                "new": {
+                 "type": "string"
+                },
+                "all": {
+                 "type": "boolean"
+                }
+               }
+              }
+             ]
+            }
+           },
+           "if_sha256": {
+            "type": "string"
+           },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
+           },
+           "call": {
+            "type": "string"
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
          "name": "list",
          "description": "A folder's entries: {path, entries: [{name, type, size, mtime}]}.",
          "input_schema": {
@@ -4471,6 +4534,69 @@
            },
            "all": {
             "type": "boolean"
+           },
+           "if_sha256": {
+            "type": "string"
+           },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
+           },
+           "call": {
+            "type": "string"
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "edit",
+         "description": "Several replacements in a file's text at once, in order: each `old` replaced by its `new` where it is once (or everywhere, its `all`), on the text the ones before it left; all or none -- one that cannot be made is refused, saying which, and nothing is written; refused if the file is no longer as `if_sha256` says. Answers {path, replaced: each one's count, size, mtime, sha256}.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "path",
+           "edits"
+          ],
+          "properties": {
+           "path": {
+            "type": "string"
+           },
+           "edits": {
+            "type": "array",
+            "description": "the replacements, in order: each [old, new], or {old, new, all}",
+            "items": {
+             "anyOf": [
+              {
+               "type": "array",
+               "items": {
+                "type": "string"
+               },
+               "minItems": 2,
+               "maxItems": 2
+              },
+              {
+               "type": "object",
+               "required": [
+                "old",
+                "new"
+               ],
+               "properties": {
+                "old": {
+                 "type": "string"
+                },
+                "new": {
+                 "type": "string"
+                },
+                "all": {
+                 "type": "boolean"
+                }
+               }
+              }
+             ]
+            }
            },
            "if_sha256": {
             "type": "string"

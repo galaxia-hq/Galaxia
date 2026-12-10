@@ -3,8 +3,8 @@ FakeGalaxia's); run as its manifest says (`python -m executor.backend`), it serv
 the connection -- its commands, the supervisor's processes, running on whatever becomes of it.
 
     run, output, input, stop, stop_agent, running     commands.py
-    read, write, replace, list, stat, remove, move,   files.py
-    mkdir
+    read, write, replace, edit, list, stat, remove,   files.py
+    move, mkdir
     grep, glob                                        search.py
     port                                              not yet: a port of its machine reached from the home needs the
                                                       machines part (phase 23.4)
@@ -21,8 +21,8 @@ from galaxia_app import Refused, connect
 
 from . import commands, files, places, search
 
-TOOLS = ("run", "output", "input", "stop", "stop_agent", "running", "read", "write", "replace", "list", "stat",
-         "remove", "move", "mkdir", "grep", "glob", "port")
+TOOLS = ("run", "output", "input", "stop", "stop_agent", "running", "read", "write", "replace", "edit", "list",
+         "stat", "remove", "move", "mkdir", "grep", "glob", "port")
 
 
 def port(here, args: dict, caller) -> dict:
@@ -53,7 +53,8 @@ def setup(galaxia, supervisor: Optional[Callable] = None,
 
     handlers = {"run": ran.run, "output": ran.output, "input": ran.input, "stop": ran.stop,
                 "stop_agent": ran.stop_agent, "running": ran.running,
-                "read": files.read, "write": files.write, "replace": files.replace, "list": files.listing,
+                "read": files.read, "write": files.write, "replace": files.replace, "edit": files.edit,
+                "list": files.listing,
                 "stat": files.stat, "remove": files.remove, "move": files.move, "mkdir": files.mkdir,
                 "grep": search.grep, "glob": search.glob, "port": port}
     for name in TOOLS:

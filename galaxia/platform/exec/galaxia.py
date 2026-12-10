@@ -2,7 +2,9 @@
 
     galaxia.app("<app>").<tool>(**args)   an app's tool, by its short name (read) or its full one (notes_read)
                                           (`instance=`, where you may use several of its instances)
-    galaxia.machine.<tool>(**args)        your machine's, through your executor: run, read, write, replace, grep, ...
+    galaxia.machine.<tool>(**args)        your machine's, through your executor: run, read, write, replace, edit,
+                                          grep, ... -- and sh(command, description), a command whose output is
+                                          printed for you, with its exit code where it failed
     galaxia.actors.<call>(**args)         the other agents: list, send, new, wait, ...
     galaxia.say(text, type)               chat_say: a message to the user, shown in Chat when the program ends
     galaxia.show(image)                   an image (a path on your machine, its bytes, a galaxia.Image) shown to you:
@@ -264,6 +266,34 @@ def app(name: str) -> types.ModuleType:
     return _apps[name]
 
 
+def sh(command: str, description: Optional[str] = None, cwd: Optional[str] = None, timeout: Optional[float] = None,
+       env: Optional[Dict[str, Any]] = None, **more: Any) -> str:
+    """Run a shell command (your executor's run, `more` its other arguments) and print what it printed -- with its
+    exit code where it failed, or its id where it runs on past `timeout` -- for you to read; its output returned too.
+    `description`: what it does, in a few words for the user (Chat's line for it). A command whose answer the program
+    itself uses: galaxia.machine.run."""
+    given = {"command": command, "description": description, "cwd": cwd, "timeout": timeout, "env": env, **more}
+    got = call(machine_tool("run"), {k: v for k, v in given.items() if v is not None})
+    if not isinstance(got, dict):
+        print(got)
+        return "" if got is None else str(got)
+    output = str(got.get("output") or "")
+    if output:
+        print(output, end="" if output.endswith("\n") else "\n")
+    if got.get("running"):
+        print("(still running as {0}: galaxia.machine.output({0!r}, after={1}) reads on)".format(got.get("id"),
+                                                                                             got.get("next") or 0))
+    elif got.get("code"):
+        print("(exit code {})".format(got["code"]))
+    return output
+
+
+_signed = inspect.signature(sh)                             # (help() says it as it says a tool's: no annotations)
+setattr(sh, "__signature__", _signed.replace(
+    parameters=[q.replace(annotation=inspect.Parameter.empty) for q in _signed.parameters.values()],
+    return_annotation=inspect.Signature.empty))
+
+
 def say(text: str, type: str = "progress_update") -> Any:
     """chat_say: tell the user `text` (`type` persistent_message or progress_update), shown in Chat when the program
     ends, beside its calls (the platform's records of them: DESIGN.md "Step 33", 7)."""
@@ -334,6 +364,8 @@ def _given(listed_tools: List[Dict[str, Any]]) -> None:
             full_names.setdefault(str(listed["app"]), {})[name] = short
         elif kind == MACHINE and listed.get("tool"):
             mine[str(listed["tool"])] = _function(listed, str(listed["tool"]))
+            if listed.get("tool") == "run":
+                mine["sh"] = sh                                 # (the library's own, over run)
         if kind in (AGENT, APP) and name.startswith(ACTORS):     # (step 37.2: the galaxia app's actors_* too)
             theirs[name[len(ACTORS):]] = _function(listed, name[len(ACTORS):])
     for name, fns in by_app.items():

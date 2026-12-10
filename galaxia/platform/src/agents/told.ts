@@ -19,6 +19,7 @@ export const GROUP = "group";
 export const MACHINE_CALLS =
   "run(command, cwd=, env=, timeout=, background=) -> {output, code}, read(path, offset=, length=) -> {content, " +
   "sha256, ...}, write(path, content, encoding=, if_sha256=), replace(path, old, new, all=, if_sha256=), " +
+  "edit(path, edits) -> {replaced}, " +
   "list(path=) -> {entries}, grep(pattern, path=, glob=, ignore_case=, files=) -> {matches: [{path, line, text}]}, " +
   "glob(pattern, path=) -> {files}";
 
@@ -100,6 +101,9 @@ export const AG_TOOLS: readonly ListedTool[] = [
       'galaxia.actors.<call>(...) one of your actors_<call> tools, galaxia.call("<tool name>", {...}) any tool by ' +
       "its name, and " +
       `galaxia.machine.<tool>(...) acts on your machine through your executor: ${MACHINE_CALLS}. ` +
+      "edit makes several replacements in a file in one call: its edits [(old, new), ...] in order, each old where " +
+      "it is once (or {old, new, all}), all of them or none. galaxia.machine.sh(command, description=) runs a " +
+      "command and prints what it printed, with its exit code where it failed, for you to read. " +
       "galaxia.tools() lists every tool's name, help(galaxia.app(\"<app>\")) an app's, and help() of one what it " +
       "takes. Each call is checked as your own; a refused or failed one raises galaxia.ToolError. A result is the " +
       "tool's text, parsed where it is JSON. To keep something for a later run, write it to your machine with " +

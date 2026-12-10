@@ -181,7 +181,7 @@ describe("exec.ts: a program's calls, what it prints", () => {
       assert.equal(lines[0], "ToolError notes_fail: you may not use this Notes: it is not in your task");
       assert.equal(lines[1], "ToolError galaxia_exec: a program can't run another program");
       assert.match(lines[2], /^ToolError no app 'book' among those whose tools you may call now: notes$/);
-      assert.match(lines[3], /^AttributeError galaxia.machine has no 'nope' \(not your executor's tool\): run$/);
+      assert.match(lines[3], /^AttributeError galaxia.machine has no 'nope' \(not your executor's tool\): run, sh$/);
       assert.equal(lines[4], "  page (string, required): the page's title");
       assert.equal(lines[5], "True True");
       // the program's own failure: its traceback, its lines alone, and the call an error
@@ -215,6 +215,49 @@ describe("exec.ts: a program's calls, what it prints", () => {
         "galaxia.app('notes') has no 'notes_add' (not its tool): fail, read -- or by their full names: notes_fail, notes_read",
       ]);
       assert.deepEqual(calls, [["notes_read", { page: "Plan" }]]);
+    },
+  );
+
+  it(
+    "sh runs a command and prints its output, its exit code where it failed, its id where it runs on",
+    { skip },
+    async () => {
+      const calls: [string, Record<string, unknown>][] = [];
+      const call: Caller = async (name, args) => {
+        calls.push([name, { ...args }]);
+        const answers: Record<string, unknown> = {
+          "echo ok": { id: "e1", output: "ok\n", code: 0, seconds: 0.1 },
+          fail: { id: "e2", output: "boom", code: 2, seconds: 0.1 },
+          slow: { id: "e3", output: "part\n", next: 5, running: true },
+          quiet: { id: "e4", output: "", code: 0, seconds: 0.1 },
+        };
+        return said(JSON.stringify(answers[String(args.command)]));
+      };
+      const got = await run(
+        [
+          "import inspect",
+          "out = galaxia.machine.sh('echo ok', 'Say ok', cwd='w')",
+          "print(repr(out))",
+          "galaxia.machine.sh('fail')",
+          "galaxia.machine.sh('slow', timeout=1, waited_on=True)",
+          "print(repr(galaxia.machine.sh('quiet')))",
+          "print(inspect.signature(galaxia.machine.sh), 'sh' in dir(galaxia.machine), 'executor_sh' in galaxia.tools())",
+        ].join("\n"),
+        { call },
+      );
+      assert.equal(got.isError, false, text(got));
+      assert.equal(
+        text(got),
+        "ok\n'ok\\n'\nboom\n(exit code 2)\npart\n(still running as e3: galaxia.machine.output('e3', after=5) reads on)\n" +
+          "''\n(command, description=None, cwd=None, timeout=None, env=None, **more) True False\n",
+      );
+      for (const [, a] of calls) delete a.call;
+      assert.deepEqual(calls, [
+        ["executor_run", { command: "echo ok", description: "Say ok", cwd: "w" }],
+        ["executor_run", { command: "fail" }],
+        ["executor_run", { command: "slow", timeout: 1, waited_on: true }],
+        ["executor_run", { command: "quiet" }],
+      ]);
     },
   );
 });
