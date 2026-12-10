@@ -5,7 +5,8 @@ its output kept in its ring until read, its exit until collected; the backend ke
 supervisor does not (each command's labels say what it was started as).
 
     run {command, cwd?, env?, timeout?, background?, stdin?, shown?, followed?, call?}
-        `bash -lc <command>`, in `cwd` (the instance's folder by default; a relative one from it), its environment the
+        `bash -lc <command>` -- its login profile read once, not each time (shells.py) -- in `cwd` (the instance's
+        folder by default; a relative one from it), its environment the
         backend's own (less the supervisor's word to it) with `env` over it (a null: unset), its own process group,
         its output (stdout and stderr) a ring; its stdin a pipe `input` writes to (`stdin`; by default a background
         command's), else none; `shown`, the command as the agent gave it where `command` wraps it (a translation's
@@ -57,7 +58,7 @@ from galaxia_app import GalaxiaError, Gone, Invalid, NotFound, Refused
 
 from galaxia.core.clients import supervisor as sv
 
-from . import places, records
+from . import places, records, shells
 
 TIMEOUT = 120.0            # a command waited for this long, by default
 MOST_TIMEOUT = 600.0       # and at most this long
@@ -165,6 +166,7 @@ class Commands:
         self._answered: Dict[Tuple[str, str, str, str], Tuple[float, Dict[str, Any]]] = {}   # a call's answer (module doc)
         self._finishing = threading.Lock()
         self.bash = shutil.which("bash") or "/bin/bash"
+        self.shells = shells.Snapshots(self.bash)               # (its login shell, taken once: shells.py)
 
     # -- the supervisor
 
@@ -183,6 +185,7 @@ class Commands:
             client, self._client = self._client, None
         if client is not None:
             client.close()
+        self.shells.close()
 
     def _call(self, fn: Callable[["sv.Client"], Any]) -> Any:
         """`fn(client)`, its supervisor's refusal raised as one (a command's that is no longer there: NotFound)."""
@@ -243,7 +246,8 @@ class Commands:
         labels = {LABEL: "command", "instance": here.instance.id, "command": shown_of(args)[:2000], "cwd": cwd,
                   "background": background, "started": time.time(), "channel": getattr(caller, "channel", None),
                   "call": records.call_id(args), "line": line_mark(args), "followed": bool(args.get("followed"))}
-        spec = {"name": name, "argv": [self.bash, "-lc", command], "env": env, "cwd": cwd,
+        argv, env = self.shells.argv(command, env, cwd)          # (`bash -lc`, its profile read once: shells.py)
+        spec = {"name": name, "argv": argv, "env": env, "cwd": cwd,
                 "stdin": "pipe" if stdin else "null",
                 "output": "ring", "keep": KEEP, "restart": "never", "stop_wait": STOP_WAIT, "labels": labels}
         began = time.monotonic()

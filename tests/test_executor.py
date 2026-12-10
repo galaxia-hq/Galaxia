@@ -12,8 +12,10 @@ import re
 import shutil
 import signal
 import stat
+import subprocess
 import sys
 import tempfile
+import threading
 import time
 import tomllib
 import unittest
@@ -30,7 +32,7 @@ from galaxia_app.testing import FakeGalaxia  # noqa: E402
 from galaxia_interface.manifest import Manifest, parse  # noqa: E402
 
 from galaxia.core.clients import supervisor as sv  # noqa: E402
-from executor import backend, commands, files, places, records, search  # noqa: E402
+from executor import backend, commands, files, places, records, search, shells  # noqa: E402
 
 FOLDER = os.path.join(ROOT, "apps", "executor")
 MANIFEST = "app.toml"
@@ -603,6 +605,105 @@ class SearchTest(Case):
         self.assertTrue(t("src/[ab].p?").match("src/a.py") and not t("src/[!ab].py").match("src/a.py"))
 
 
+class ShellsTest(unittest.TestCase):
+    """A command's login shell taken once (executor/shells.py): what a command gets is what `bash -lc` gives it."""
+
+    PROFILE = "\n".join([
+        'export FROM_PROFILE="a b"', "PLAIN_VAR='not exported'", 'export PATH="/opt/from-profile:$PATH"', "unset GONE",
+        'greet() { echo "hi $1"; }', "export -f greet", "shopt -s expand_aliases", "alias ll='echo listed'",
+        "set -o noclobber", "umask 027", "trap 'true' USR1", "MULTI=$'line one\\nline two'", "export WHERE=$PWD", ""])
+    PROBES = ["env | LC_ALL=C sort", "alias -p", "declare -f", "declare -F", 'echo "$PATH"', "pwd", 'echo "$PLAIN_VAR"',
+              "ll", "greet you", "bash -c 'greet child'", "umask", "shopt -p", "set +o", "trap -p", 'echo "$MULTI"',
+              'echo "${GONE-unset}"', "cd / && pwd", 'bash -c \'echo "child BASH_ENV: ${BASH_ENV-unset}"\'',
+              'echo "BASH_ENV: ${BASH_ENV-unset}"', "shopt -q login_shell && echo login", "echo $-", "nosuch_command",
+              "ulimit -a", "echo $SHLVL", "exit 3"]
+
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="gx-shells-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.home = os.path.join(self.tmp, "home")
+        self.cwd = os.path.join(self.tmp, "work")
+        os.makedirs(self.home)
+        os.makedirs(self.cwd)
+        self.env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": self.home, "LANG": "C",
+                    "USER": os.environ.get("USER", "u"), "GONE": "x", "KEPT": "y"}
+        self.said = []
+        self.shells = shells.Snapshots(shutil.which("bash") or "/bin/bash", say=self.said.append)
+        self.addCleanup(self.shells.close)
+        self.profile(self.PROFILE)
+
+    def profile(self, text):
+        path = os.path.join(self.home, ".bash_profile")
+        with open(path, "w") as fh:
+            fh.write(text)
+        later = time.time() + len(self.said) + self.shells.taken + 10    # (its time a new one, whatever the clock says)
+        os.utime(path, (later, later))
+
+    def both(self, command, cwd=None):
+        """`command` run as today (`bash -lc`) and as a snapshot runs it -> ((stdout, stderr, code), the same)."""
+        cwd = cwd or self.cwd
+        argv, env = self.shells.argv(command, self.env, cwd)
+        today = subprocess.run([self.shells.bash, "-lc", command], env=self.env, cwd=cwd, capture_output=True)
+        now = subprocess.run(argv, env=env, cwd=cwd, capture_output=True)
+        return argv, (today.stdout, today.stderr, today.returncode), (now.stdout, now.stderr, now.returncode)
+
+    def test_a_command_gets_exactly_what_bash_lc_gives_it(self):
+        for command in self.PROBES:
+            argv, today, now = self.both(command)
+            self.assertEqual(argv[1], "--noprofile", self.said)               # (the snapshot used)
+            self.assertEqual(now, today, command)
+        self.assertEqual(self.shells.taken, 1)
+        self.assertEqual(self.said, [])
+        # in another folder: a snapshot of its own (its profile may read it), the same as bash -lc's there
+        other = os.path.join(self.tmp, "other")
+        os.makedirs(other)
+        argv, today, now = self.both("echo $WHERE; pwd", cwd=other)
+        self.assertEqual(now, today)
+        self.assertEqual(today[0].decode().split("\n")[0], other)
+        self.assertEqual(self.shells.taken, 2)
+
+    def test_taken_again_once_its_profile_changes(self):
+        self.both("true")
+        self.profile(self.PROFILE + "export LATER=new\n")
+        argv, today, now = self.both('echo "$LATER"')
+        self.assertEqual((now, now[0]), (today, b"new\n"))
+        self.assertEqual(self.shells.taken, 2)
+        self.both("true")
+        self.assertEqual(self.shells.taken, 2)                               # (unchanged since: kept)
+        with mock.patch.object(shells, "FRESH", 0.0):                         # (and taken again once stale)
+            self.both("true")
+        self.assertEqual(self.shells.taken, 3)
+
+    def test_bash_lc_where_a_snapshot_cannot_be_the_same_said_once(self):
+        for profile, why in (("echo hello from the profile\n", "prints something"),
+                             ("echo oops >&2\n", "writes to stderr"),
+                             ("cd /\n", "moves to another folder"),
+                             ("ulimit -S -n 256\n", "has another limits than its login shell")):
+            self.said.clear()
+            self.profile(self.PROFILE + profile)
+            for _ in range(2):
+                argv, today, now = self.both("echo $FROM_PROFILE; pwd")
+                self.assertEqual(argv[:2], [self.shells.bash, "-lc"], profile)
+                self.assertEqual(now, today)
+            self.assertEqual(len(self.said), 1, self.said)
+            self.assertIn(why, self.said[0])
+            self.assertTrue(self.said[0].startswith("commands run with bash -lc, not a snapshot of it: "))
+
+    def test_commands_at_once_take_it_once(self):
+        got = []
+        threads = [threading.Thread(target=lambda: got.append(self.shells.snapshot(self.env, self.cwd)))
+                   for _ in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(len(set(got)), 1)
+        self.assertIsNotNone(got[0])
+        self.assertEqual(self.shells.taken, 1)
+        self.shells.close()
+        self.assertFalse(os.path.exists(self.shells.folder))
+
+
 class TextTest(unittest.TestCase):
     def test_a_command_s_environment_is_the_backend_s_less_its_own(self):
         import galaxia_app
@@ -681,6 +782,20 @@ class CommandsTest(Case):
             if "code" in got:
                 return out, got["code"]
         self.fail(f"{cid} did not end")
+
+    def test_a_command_runs_with_its_login_shell_taken_once_as_bash_lc_would(self):
+        home = os.path.realpath(tempfile.mkdtemp(prefix="gx-ex-home-"))
+        self.addCleanup(shutil.rmtree, home, True)
+        with open(os.path.join(home, ".bash_profile"), "w") as fh:
+            fh.write(ShellsTest.PROFILE)
+        self.environment = {**self.environment, "HOME": home}
+        fake, inst = self.make()
+        command = 'echo "$FROM_PROFILE"; ll; greet you; umask; pwd'
+        today = subprocess.run(["bash", "-lc", command], env=self.environment, cwd=self.folder, capture_output=True,
+                               text=True)
+        for _ in range(2):
+            got = self.call("run", {"command": command}, fake=fake, inst=inst)
+            self.assertEqual((got["output"], got["code"]), (today.stdout + today.stderr, today.returncode))
 
     def test_a_command_waited_for(self):
         line = "echo hi; echo err >&2; pwd; exit 3"

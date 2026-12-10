@@ -9616,6 +9616,7 @@ its own: started `client: true`, its token in its environment) and `context` (it
 | Tool | Does |
 |---|---|
 | `run {command, cwd?, env?, timeout?, background?}` | a command (`bash -lc`) as a supervisor process of its own (output a ring): waited for up to `timeout`, or left running -> `{id, output, code?, cut?}` |
+| (its login shell, once) | `bash -lc` read the login profile for every command: 0.22 s a command on a Mac, 0.003 s without. The state a login shell has once its profile ran (variables, exported or not; functions and which are exported; aliases; options; traps; umask) is taken once for each environment and folder, and each command runs as `bash --noprofile -lc` with it as BASH_ENV -- still a login shell, the same command line. Used only once a shell that read it says the same as the login shell did, over all of that and its limits and folder; taken again once a profile file changes, or 5 minutes on. Where the profile prints, moves folder, or anything differs, `bash -lc` as before, said once in the executor's log (executor/shells.py, 2026-12-09) |
 | `output {id, after?, wait?}`, `input {id, text}`, `stop {id}` | a command's output after a point, written to, stopped (its process group) |
 | `read {path, offset?, length?}` | bytes or text, with `{size, mtime, sha256}` |
 | `read {path, line?, count?, numbered?}` | by lines instead: `count` (2000) from `line`, numbered `N<tab>text` (a line past 2000 characters cut), with the file's `total` -- Claude Code's Read's form, cut where the file is, so only those lines travel (2026-12-09) |
