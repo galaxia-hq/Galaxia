@@ -19,7 +19,7 @@ import { DatabaseSync } from "node:sqlite";
 import { platform, type Row } from "./relationships_home.ts";
 
 describe("an app's instances, kept by apps/ for relationships/", () => {
-  it("opens one per folder, names it, attaches an agent into its task, detaches, moves, closes", async () => {
+  it("opens one per folder, names it, refuses the reader's attaching, puts its own agent with it, moves, closes", async () => {
     const { places, apps, home } = platform();
     const ins = places.instances;
     const work = path.join(home, "work");
@@ -28,11 +28,14 @@ describe("an app's instances, kept by apps/ for relationships/", () => {
     assert.equal(a.title, "work");
     assert.equal((await ins.open("pad", "g", work)).id, a.id, "one per folder: the same again");
     assert.equal((await ins.rename("g", a.id, "  Shopping   list ")).name, "Shopping list");
-    await places.instanceAnswers.attach("g", a.id, "c1");
+    await assert.rejects(places.instanceAnswers.attach("g", a.id), /PAD's agents are the ones it makes/);
+    await assert.rejects(places.instanceAnswers.detach("g", a.id), /PAD's agents are the ones it makes/);
+    assert.equal(await places.links.link("g", a.id, "c1"), true); // (its own agent: apps/own_agents.ts puts it)
     assert.deepEqual(ins.agentsOf(a.id), ["c1"]);
-    assert.deepEqual(places.tasksKept.of("g").tasked, { c1: 1, [`app:${a.id}`]: 1 }, "the app put in the agent's task");
-    await places.instanceAnswers.detach("g", a.id, "c1");
-    assert.deepEqual(ins.agentsOf(a.id), [], "taken out of the task: detached");
+    assert.deepEqual(places.tasksKept.of("g").tasked, { c1: 1, [`app:${a.id}`]: 1 }, "the app's record of its agent");
+    await ins.detach("g", a.id, "c1", "task"); // (as the host detaches it, the two apart again: DESIGN.md step 44)
+    places.tasksKept.takeOut("g", ["c1"]);
+    assert.deepEqual(ins.agentsOf(a.id), []);
     assert.deepEqual(places.tasksKept.of("g").tasked, {});
     await ins.regroup("g", a.id, "h");
     await assert.rejects(ins.instance("g", a.id), /no such instance in g/);
@@ -81,11 +84,12 @@ describe("an app's instances, kept by apps/ for relationships/", () => {
       got.map((i) => [i.id, i.name]),
       [[opened.id, "Kept"]],
     );
-    assert.deepEqual(places.instances.agentsOf(opened.id), ["c1"]);
     await places.instances.instancesOf("g");
     assert.equal(agents.asked.filter(([op]) => op === "app_events").length, 1, "read once");
     assert.equal(places.tasksKept.grouped("g"), true, "its items sharing an app made one task, once");
-    assert.deepEqual(places.tasksKept.of("g").tasked, { c1: 1, [`app:${opened.id}`]: 1 });
+    // (DESIGN.md step 44) a task holds an app and its own agents alone: c1 is not its own, so taken out, detached
+    assert.deepEqual(places.tasksKept.of("g").tasked, {});
+    assert.deepEqual(places.instances.agentsOf(opened.id), []);
   });
 
   it("finds the instance a panel's connection names, its group read first where it was not yet", async () => {
@@ -108,8 +112,8 @@ describe("an app's instances, kept by apps/ for relationships/", () => {
     const work = path.join(home, "work");
     fs.mkdirSync(work);
     const a = await ins.open("pad", "g", work);
-    await places.instanceAnswers.attach("g", a.id, "c1");
-    await places.instanceAnswers.attach("g", a.id, "c2");
+    await places.links.link("g", a.id, "c1"); // (its own agents, as apps/own_agents.ts puts them)
+    await places.links.link("g", a.id, "c2");
     assert.deepEqual(ins.agentsOf(a.id), ["c1", "c2"]);
     await places.application.agentDiscarded("g", "c2"); // (never started: the agent layer forgot it)
     assert.deepEqual(ins.agentsOf(a.id), ["c1"]);
@@ -153,47 +157,70 @@ describe("an app's instances, kept by apps/ for relationships/", () => {
     await assert.rejects(places.instances.attach("", own.id, "c1"), /the home's own/);
   });
 
-  it("refuses an agent for an app every agent of its group uses, and a coordinator agent", async () => {
+  it("refuses the reader's attaching an agent to any app, and the host a coordinator agent", async () => {
     const { places } = platform({ rows: [{ session_id: "boss", gatherer: "g", role: "coordinator" }] });
     const b = await places.instances.open("board", "g");
-    await assert.rejects(places.instanceAnswers.attach("g", b.id, "c1"), /every agent of the group can use BOARD/);
+    await assert.rejects(places.instanceAnswers.attach("g", b.id), /BOARD's agents are the ones it makes/);
     const p = await places.instances.open("pad", "g");
     await assert.rejects(places.instances.attach("g", p.id, "boss"), /is the coordinator agent/);
   });
 
-  it("puts a coordinator agent in a task with apps, attached to none of them, never with another agent", async () => {
+  it("refuses the reader's adding to a task or taking from one: what a task is now, an app makes (step 44)", async () => {
     const { places } = platform({ rows: [{ session_id: "boss", gatherer: "g", role: "coordinator" }] });
     const p = await places.instances.open("pad", "g");
-    const got = await places.taskChange({ gatherer: "g", do: "add", to: "boss", items: [`app:${p.id}`] });
-    assert.deepEqual(places.tasksKept.of("g").tasked, { boss: 1, [`app:${p.id}`]: 1 }, "a task of it and the app");
-    assert.deepEqual(got.attached, {}, "it reaches every app without being attached");
-    assert.deepEqual(places.instances.agentsOf(p.id), []);
-    const another = /the coordinator agent shares a task with apps only/;
-    await assert.rejects(places.taskChange({ gatherer: "g", do: "add", to: "boss", items: ["c1"] }), another);
-    await assert.rejects(places.taskChange({ gatherer: "g", do: "add", to: `app:${p.id}`, items: ["c1"] }), another);
-    await assert.rejects(places.taskChange({ gatherer: "g", do: "add", to: "c1", items: ["boss"] }), another);
-    assert.deepEqual(places.tasksKept.of("g").tasked, { boss: 1, [`app:${p.id}`]: 1 }, "as it was");
+    const refused = /an app's agents are the ones it makes: nothing is added to an app or taken from it/;
+    await assert.rejects(places.taskChange({ gatherer: "g", do: "add", to: "boss", items: [`app:${p.id}`] }), refused);
+    await assert.rejects(places.taskChange({ gatherer: "g", do: "add", to: "c1", items: [`app:${p.id}`] }), refused);
+    await assert.rejects(places.taskChange({ gatherer: "g", do: "out", items: ["c1"] }), refused);
+    assert.deepEqual(places.tasksKept.of("g").tasked, {}, "as it was");
+  });
+
+  it("takes out of a task, filed where it was, every item but an app and its own agents (step 44: the migration)", async () => {
+    const { places, apps, store } = platform();
+    const p = await places.instances.open("pad", "g");
+    const q = await places.instances.open(
+      "pad",
+      "g",
+      fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR || "/tmp"), "q-")),
+    );
+    apps.host.ownAgents.put("own", "pad", p.id);
+    places.tasksKept.add("g", "own", [`app:${p.id}`, "added", `app:${q.id}`], "Pad"); // (made before: the reader's too)
+    places.tasksKept.add("g", "lone", ["other"], "Pair"); // (agents alone: no app's)
+    assert.deepEqual(await places.links.ownOnly("g"), [], "the group read once already: migrated, nothing more");
+    store.transaction("relationships", ["tasks_own_only"], (db) => db.exec("DELETE FROM tasks_own_only")); // (of before)
+    assert.deepEqual((await places.links.ownOnly("g")).sort(), [`app:${q.id}`, "added", "lone", "other"].sort());
+    assert.deepEqual(places.tasksKept.of("g").tasked, { own: 1, [`app:${p.id}`]: 1 }, "the app and its own agent");
+    assert.deepEqual(places.tasksKept.of("g").tasks, [{ id: 1, name: "Pad" }], "its name kept");
+    // kept as left by their tasks, for a screen tab holding one: "Pad" (task 1) and "Pair" (task 2, gone)
+    assert.deepEqual(places.tasksKept.left(), { "1": ["added", `app:${q.id}`].sort(), "2": ["lone", "other"] });
+    assert.deepEqual(places.listTree().left, places.tasksKept.left(), "sent with the list's tree");
+    places.tasksKept.add("g", "own", ["late"]); // (after it: never again)
+    assert.deepEqual(await places.links.ownOnly("g"), [], "once only");
+    assert.equal(places.tasksKept.left()["1"].includes("late"), false);
   });
 });
 
 describe("what the agent layer's changes of groups do to every part's rows", () => {
   it("moves an actor's rows, replacing the other group's, its task with it; merges; discards", async () => {
-    const { places, reader, store } = platform();
+    const { places, reader, store, apps } = platform();
     reader.choose("g", "c1", true);
     reader.choose("h", "c1", true); // made there meanwhile: replaced, never twice
-    places.tasksKept.add("g", "c1", ["c2"], "Pair");
+    apps.host.ownAgents.put("c1", "pad", "x1"); // (an app's record of its own agent, step 44: what a task is now)
+    places.tasksKept.add("g", "c1", ["app:x1"], "Pair");
     places.titlesKept.give("g", "Lab");
     await places.application.groupsChanged({
       tag: "agents_moved",
       source: "g",
       group: "h",
-      items: ["c1", "c2"],
-      agents: ["c1", "c2"],
+      items: ["c1", "app:x1"],
+      agents: ["c1"],
       apps: [],
       replaced: {},
     });
     assert.deepEqual(Object.keys(reader.saved()), ["h"]);
-    assert.deepEqual(places.tasksKept.stored(), { h: { tasks: [{ id: 1, name: "Pair" }], tasked: { c1: 1, c2: 1 } } });
+    assert.deepEqual(places.tasksKept.stored(), {
+      h: { tasks: [{ id: 1, name: "Pair" }], tasked: { c1: 1, "app:x1": 1 } },
+    });
     await places.application.groupsChanged({
       tag: "group_merged",
       source: "h",
@@ -204,7 +231,7 @@ describe("what the agent layer's changes of groups do to every part's rows", () 
     });
     assert.deepEqual(Object.keys(reader.saved()), ["g"]);
     assert.deepEqual(Object.keys(places.tasksKept.stored()), ["g"]);
-    await places.application.agentDiscarded("g", "c2");
+    await places.application.agentDiscarded("g", "c1");
     assert.deepEqual(places.tasksKept.stored(), {}, "a task left with one item: gone");
     assert.equal(
       store.reading(
@@ -348,15 +375,14 @@ describe("the list's tree as calls (tree.*)", () => {
     );
     got = (await t.move({ to: figs, group: "g", items: ["c1", "c2"] })) as Got;
     assert.deepEqual(got.items, { c1: figs, c2: figs });
-    got = (await t.task({ group: "g", items: ["c1", "c2"], name: "Pair" })) as Got;
-    const task = `task:${got.task}`;
-    assert.deepEqual(
-      [node(got, task)?.parent, node(got, task)?.name, got.items],
-      [figs, "Pair", { c1: task, c2: task }],
-    );
+    // (DESIGN.md step 44) a task is an app's record of its own agents: the reader makes none, takes nothing from one
+    await assert.rejects(t.task({ group: "g", items: ["c1", "c2"], name: "Pair" }), /an app's agents are the ones/);
+    const task = `task:${places.tasksKept.add("g", "c1", ["c2"], "Pair")}`; // (as an app makes one)
     got = (await t.move({ to: paper, nodes: [task] })) as Got; // the task, its items with it
     assert.deepEqual([node(got, task)?.parent, got.items], [paper, { c1: task, c2: task }]);
-    got = (await t.move({ to: "all", group: "g", items: ["c2"] })) as Got; // out of its task, at the top: the task gone
+    await assert.rejects(t.move({ to: "all", group: "g", items: ["c2"] }), /an app's agents are the ones/);
+    places.tasksKept.takeOut("g", ["c2"]); // (its last item a task of its own again: the task gone)
+    got = (await t.move({ to: "all", group: "g", items: ["c2"] })) as Got;
     assert.deepEqual([node(got, task), got.items], [undefined, { c1: paper }]);
     got = (await t.move({ to: shelf, nodes: [paper] })) as Got;
     assert.equal(node(got, paper)?.parent, shelf);

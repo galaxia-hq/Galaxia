@@ -512,12 +512,14 @@ class Platform:
         return self._origins[app]
 
     def open(self, app: str, group: str, folder: Optional[str] = None, channel: Optional[str] = None) -> Instance:
-        """An instance of `app` in `group`, opened as the page opens one (POST /api/apps/open) -- in agent `channel`'s
-        task, where opening it with an agent puts it there -- as galaxia_app's Instance (its id, app, gatherer, folder,
-        title, ...)."""
-        got = self.post("/api/apps/open", {"app": app, "gatherer": group, "folder": folder,
-                                           **({"channel": channel} if channel else {})})
-        return Instance.from_dict(got)
+        """An instance of `app` in `group`, opened as the page opens one (POST /api/apps/open) -- and, given agent
+        `channel`, that agent put with it as an app puts its own (in_task: since DESIGN.md step 44 an app opened for an
+        agent is only opened) -- as galaxia_app's Instance (its id, app, gatherer, folder, title, ...)."""
+        got = self.post("/api/apps/open", {"app": app, "gatherer": group, "folder": folder})
+        instance = Instance.from_dict(got)
+        if channel:
+            self.in_task(instance, channel)
+        return instance
 
     def instances(self, group: str = "g", app: Optional[str] = None) -> List[Instance]:
         """The group's open instances (of `app`), as the page lists them (GET /api/apps?gatherer=)."""
@@ -569,16 +571,14 @@ class Platform:
         return self.post("/api/apps/settings", {"app": app, "settings": values})["settings"]
 
     def in_task(self, instance: Instance, channel: str) -> bool:
-        """The instance put in the task of agent `channel` -- as the page's Attach does (POST /api/apps/attach): the
-        agent put in the app's task, the app in the agent's if it is in none -- so that agent may use it (an app whose
-        access is "task") -> whether it is attached now. An app every agent of the group uses is in no task: False."""
-        status, got, _ = self.ask("POST", "/api/apps/attach", {"gatherer": instance.gatherer, "instance": instance.id,
-                                                              "channel": channel})
-        if status == 409:
-            return False
+        """Agent `channel` put with the instance as an app puts its own agent (the control route /_test/attach: since
+        DESIGN.md step 44 the page's Attach is refused) -- attached to it, so a caller known by its channel alone may
+        use it -> whether it is attached now. An app every agent of the group uses: False."""
+        status, got, _ = self.ask("POST", "/_test/attach", {"gatherer": instance.gatherer, "instance": instance.id,
+                                                           "channel": channel})
         if status >= 400:
-            raise AssertionError(f"POST /api/apps/attach: {status} {got!r}")
-        return channel in self.agents_of(instance)
+            raise AssertionError(f"POST /_test/attach: {status} {got!r}")
+        return bool(got.get("attached"))
 
     def events(self, app: str, instance: Instance, types: Iterable[str], channel: Optional[str] = None,
                after: int = 0, limit: int = 500) -> List[dict]:

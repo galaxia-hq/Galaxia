@@ -15,6 +15,12 @@
 //
 // `add` puts items in the task another item is in -- one in none, a task made of them all; `takeOut` takes them out.
 // A task left with one item, or none, is gone: its last item a task of its own again.
+//
+// (DESIGN.md step 44) Table `tasks_left`: the items taken out of a task as tasks became an app's record of its own agents
+// alone -- written once for a group, by that migration (task_links.ts's `ownOnly`, `note`; `tasks_own_only` marks the
+// group done), and only read after -- each by the task it was in: what a screen tab keeping that task's key (each
+// browser's own, in its storage: the page's features/layout/) shows in its place once the task is gone or smaller
+// (`left`, sent with the list's tree).
 import { DROP, has, type Store } from "../shared/store.ts";
 import { cut, oneLine, quoted, textOf } from "../shared/text.ts";
 import { sortedStrings } from "../shared/order.ts";
@@ -33,7 +39,7 @@ import {
 export const OWNER = "relationships";
 export const TASK_CHARS = 80; // the longest name a task takes
 export const APP = "app:"; // an app's instance, as an item: APP + its id
-export const TABLES = ["tasks_grouped"];
+export const TABLES = ["tasks_grouped", "tasks_left", "tasks_own_only"];
 
 export function appItem(instanceId: string): string {
   return APP + String(instanceId);
@@ -45,6 +51,19 @@ export function appOf(item: string): string | null {
 }
 
 const GROUPED = `CREATE TABLE IF NOT EXISTS tasks_grouped (
+    group_name TEXT PRIMARY KEY,
+    at         TEXT NOT NULL
+)`;
+
+const LEFT = `CREATE TABLE IF NOT EXISTS tasks_left (
+    group_name TEXT NOT NULL,
+    task       INTEGER NOT NULL,
+    item       TEXT NOT NULL,
+    at         TEXT NOT NULL,
+    PRIMARY KEY (group_name, task, item)
+)`;
+
+const OWN_ONLY = `CREATE TABLE IF NOT EXISTS tasks_own_only (
     group_name TEXT PRIMARY KEY,
     at         TEXT NOT NULL
 )`;
@@ -87,12 +106,43 @@ export function tasksOf(s: Snapshot): Record<string, GroupTasks> {
 export class Tasks {
   private store: Store;
   private nodes: Nodes;
+  private clock: () => number;
 
   constructor(store: Store, now: () => number) {
     this.store = store;
+    this.clock = now;
     this.nodes = nodesOf(store, now);
     // the other group's own items were grouped, or not, on their own
     store.declare({ name: "tasks_grouped", owner: OWNER, statements: [GROUPED], merged: DROP });
+    store.declare({ name: "tasks_left", owner: OWNER, statements: [LEFT], merged: DROP });
+    store.declare({ name: "tasks_own_only", owner: OWNER, statements: [OWN_ONLY], merged: DROP });
+  }
+
+  /** Whether the group's tasks were made an app and its own agents alone already (task_links.ts's `ownOnly`: its
+   * migration, once). */
+  ownOnly(gatherer: string): boolean {
+    return this.store.reading(
+      (db) =>
+        !!db &&
+        has(db, "tasks_own_only") &&
+        db.prepare("SELECT 1 FROM tasks_own_only WHERE group_name = ?").get(gatherer) !== undefined,
+    );
+  }
+
+  /** {task number: the items taken out of it} (`takeOut`'s `note`), of every group: a task's number is never used
+   * again, so the page finds a tab's task by it. */
+  left(): Record<string, string[]> {
+    const out: Record<string, string[]> = {};
+    for (const r of this.store.reading((db) =>
+      db && has(db, "tasks_left")
+        ? (db.prepare("SELECT task, item FROM tasks_left ORDER BY task, at, item").all() as {
+            task: number;
+            item: string;
+          }[])
+        : [],
+    ))
+      (out[String(r.task)] ??= []).push(r.item);
+    return out;
   }
 
   /** {gatherer: {tasks: [{id, name}] (oldest first), tasked: {channel: task id}}}, of every gatherer with a task: {}
@@ -172,10 +222,42 @@ export class Tasks {
   takeOut(gatherer: string, channels: Iterable<unknown>): void {
     const items = channelsOf(channels);
     if (!items.length) throw new TaskError("which actors or apps?");
+    this.takeOutNoting(gatherer, items, []);
+  }
+
+  /** (DESIGN.md step 44) The group's tasks made an app and its own agents alone, once (task_links.ts's `ownOnly`):
+   * `items` taken out (`takeOut`), those of `note` kept as left by the task they were in (`left`), the group marked done
+   * -- in one transaction. Done already: nothing (false). */
+  migrateOwnOnly(gatherer: string, items: readonly string[], note: readonly string[]): boolean {
+    if (this.ownOnly(gatherer)) return false;
+    if (!items.length) {
+      // (nothing to take out: the group marked done alone, its tree unchanged -- no change to tell)
+      this.store.transaction(OWNER, ["tasks_own_only"], (db) =>
+        db
+          .prepare("INSERT OR IGNORE INTO tasks_own_only (group_name, at) VALUES (?, ?)")
+          .run(gatherer, new Date(this.clock() * 1000).toISOString()),
+      );
+      return true;
+    }
+    this.takeOutNoting(gatherer, channelsOf(items), note, true);
+    return true;
+  }
+
+  private takeOutNoting(gatherer: string, items: string[], note: readonly string[], mark = false): void {
+    const noted = new Set(note);
     this.change(gatherer, (w) => {
+      if (mark) {
+        if (w.db.prepare("SELECT 1 FROM tasks_own_only WHERE group_name = ?").get(gatherer)) return;
+        w.db.prepare("INSERT INTO tasks_own_only (group_name, at) VALUES (?, ?)").run(gatherer, w.at);
+      }
       for (const c of items) {
         const task = this.taskOfIn(w, gatherer, c);
-        if (task) w.leave(c, w.row(task)?.parent ?? null);
+        if (!task) continue;
+        if (noted.has(c))
+          w.db
+            .prepare("INSERT OR IGNORE INTO tasks_left (group_name, task, item, at) VALUES (?, ?, ?, ?)")
+            .run(gatherer, numberOf(task) as number, c, w.at);
+        w.leave(c, w.row(task)?.parent ?? null);
       }
     });
   }

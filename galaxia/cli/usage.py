@@ -30,8 +30,7 @@ COMMANDS = (
                                                "or to the coordinator agent (`galaxia actors --help`)."),
     ("galaxia apps [list|help|mine|call ...]", "The apps: every one installed, an app's instructions and tools, the instances "
                                           "this actor may use, and a call of one (`galaxia apps --help`)."),
-    ("galaxia tasks [path]", "From an actor's shell: the platform's folders, tasks, actors and apps, walked like a "
-                        "directory."),
+    ("galaxia ls [path]", "From an actor's shell: the platform's folders, actors and apps, walked like a directory."),
     ("galaxia groups [show|folder|actor|merge|rename ...]", "The home's groups, who shares context with whom, and changes "
                                                         "to them, each said first (`galaxia groups --help`)."),
     ("galaxia config groups", "List every group: its policy, context sources, events and last activity."),

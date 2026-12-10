@@ -157,11 +157,11 @@ describe("where a subagent goes (step 26)", () => {
       [[pad.id, "you coordinate this group"]],
     );
     assert.equal(await p.places.access.mayUse(pad, { gatherer: "g", channel: "c" }), true);
-    await p.places.taskChange({ gatherer: "g", do: "add", to: "p1", items: [`app:${pad.id}`] });
+    await p.places.links.link("g", pad.id, "p1"); // (as its app makes it its own: step 44)
     assert.equal(
       await p.places.access.mayUse(pad, { gatherer: "g", channel: "p1" }),
       true,
-      "in its task: as any actor",
+      "its app's own agent: as any actor",
     );
   });
 

@@ -200,7 +200,7 @@ describe("the executor rule (serving.ts)", () => {
     );
     const [l1, t1] = [host.held("l1") as Instance, host.held("t1") as Instance];
     assert.equal(access.why(ROWS[2], l1), EXECUTOR_WHY);
-    assert.equal(access.why(ROWS[0], t1), "your task (task:1)");
+    assert.equal(access.why(ROWS[0], t1), "your app"); // (an app's own agent: the record of the two, step 44)
     assert.equal(access.why(ROWS[0], l1), null); // its task has one: not its
     assert.equal(access.why(ROWS[3], l1), null); // another folder's
     const o8 = host.held("o8") as Instance;
@@ -265,12 +265,12 @@ describe("an executor's tools (agents/tools.ts)", () => {
     assert.equal((await g.launchKit(ROWS[2])).executor, undefined); // (a Local one at its folder all the same)
   });
 
-  it("opens a new agent's own executor at its folder, for it alone, and puts it in its task (openOwn)", async () => {
+  it("opens a new agent's own executor at its folder, for it alone, in no task (openOwn; step 44)", async () => {
     const h = home();
     const own = await h.serving.openOwn(ROWS[3]);
     assert.deepEqual([own?.folder, own?.agent], ["/elsewhere", "c4"]);
     assert.deepEqual(h.opened, ["executor /elsewhere c4 for c4"]);
-    assert.deepEqual(h.linked, ["g n1 c4"]); // (a task of the two: task_links.ts's)
+    assert.deepEqual(h.linked, []); // (in no task: its `agent` says whose it is)
     assert.equal(heldExecutor(h.host, ROWS[3], h.known)?.id, "n1");
     assert.deepEqual((await gateway(h).g.launchKit(ROWS[3])).executor, { server: APPS_SERVER, prefix: "executor_" });
     assert.equal(await h.serving.openOwn({ ...ROWS[3], cwd: "" }), null); // no folder

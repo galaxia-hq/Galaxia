@@ -7,11 +7,11 @@ it gives one (Claude Code, codex) has the same tools there (apps_list, apps_help
                                                 each takes) and the instances of it you may use -- and every app
                                                 installed, and who may use it
     galaxia apps help <app>                          an app's instructions and its tools
-    galaxia apps mine                                the instances you may use now, and why (your task, your group)
+    galaxia apps mine                                the instances you may use now, and why (your app, your group)
     galaxia apps call <app>_<tool> [ARGS]            a tool called: ARGS its arguments, a JSON object (- reads it from
                                                 stdin; none: {}); --instance I, which one, when you may use several
-    galaxia tasks [PATH]                             the platform's folders, tasks, actors and apps, walked like a
-                                                directory (platform_ls): a folder's path, task:<id>, or / for the top
+    galaxia ls [PATH]                                the platform's folders, actors and apps, walked like a
+                                                directory (platform_ls): a folder's path, app:<id>, or / for the top
 
 Installing (the platform's Apps page does the same; an app installed is on in every group, its tools given to an
 agent when its terminal next starts):
@@ -115,11 +115,12 @@ def main(argv: List[str]) -> int:
     return 1 if op in ("call", "help", "mine") and got.get("isError") else 0
 
 
-def tasks_main(argv: List[str]) -> int:
-    """`galaxia tasks [PATH]`: the platform's folders, tasks, actors and apps (platform_ls), for the actor it runs in."""
-    ap = argparse.ArgumentParser(prog="galaxia tasks", description="The platform's folders, tasks, actors and app "
-                                 "instances, walked like a directory: what is in a folder or a task. Read only.")
-    ap.add_argument("path", nargs="?", default="", help="a folder's path (Figures/Plots), task:<id>, or / for the top; "
+def ls_main(argv: List[str]) -> int:
+    """`galaxia ls [PATH]` (`galaxia tasks`, its older name, too): the platform's folders, actors and apps (platform_ls),
+    for the actor it runs in."""
+    ap = argparse.ArgumentParser(prog="galaxia ls", description="The platform's folders, actors and app instances, "
+                                 "walked like a directory: what is in a folder, or an app with its agents. Read only.")
+    ap.add_argument("path", nargs="?", default="", help="a folder's path (Figures/Plots), app:<id>, or / for the top; "
                                                         "none: where you are")
     ap.add_argument("--as", dest="who", help="ask as this actor (its id), not the session the command runs in")
     opts = ap.parse_args(argv)
@@ -133,7 +134,7 @@ def tasks_main(argv: List[str]) -> int:
         got = actors.ask(url, "agent/call", {"actor": actor, "tool": "platform_ls", "args": {"path": opts.path}},
                          api="apps")
     except actors.ActorsError as exc:
-        print(f"galaxia tasks: {exc}", file=sys.stderr)
+        print(f"galaxia ls: {exc}", file=sys.stderr)
         return 1
     print(said(got))
     return 1 if got.get("isError") else 0
@@ -346,3 +347,6 @@ def uninstall_said(a: dict, data: bool) -> str:
         out.append("It comes with Galaxia: `galaxia apps install " + a["name"] + "` brings it back.")
     out.append(f"Its data ({a['data']['path']}) is " + ("deleted." if data else "kept."))
     return "\n".join(out)
+
+
+tasks_main = ls_main   # (`galaxia tasks`, the older name: agents told it before DESIGN.md step 44)

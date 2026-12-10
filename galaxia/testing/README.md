@@ -105,7 +105,7 @@ Three levels, from the fastest:
   | `d.tool(app, inst, tool, args, caller="c1")` | its tool, called as agent `caller` -- one that may use the instance -- as the tool gateway calls it; `caller=None`: the user, from its panel (`panel=`: that panel's id) |
   | `d.panel_tool(app, inst, tool, args, caller, wait)` | a tool its panel answers, asked of its open panels (a `Panel` of the test's answers it) |
   | `d.set_settings(app, **values)` | its settings, set as the Apps page sets them: its backend and its panels told |
-  | `d.in_task(inst, "c1")` | the instance put in agent c1's task, as the page's Attach does: c1 may use it (an app whose access is "task") |
+  | `d.in_task(inst, "c1")` | agent c1 put with the instance as an app puts its own agent (`/_test/attach`; the page's Attach is gone since DESIGN.md step 44): attached, so c1 -- known by its channel alone -- may use it |
   | `d.events(app, inst, types, channel)` | its events, as it may read them, its records written first |
   | `d.guard(group, channel, path)` | what its edit guard says to an agent about to change `path` with its own tools (None: nothing) |
   | `d.backend_pid(app)` | its backend's process id, the backend started if it was not |
@@ -170,6 +170,7 @@ machine by name, as every route. They are the harness's contract with any server
 | `POST /_test/call {app, gatherer, instance, tool, args, caller?, panel?, folder?, harness?, wait?}` | a tool called as the tool gateway calls one for agent `caller` of the group -- no session of the server's needed -- or, `caller` null, by the user from its panel -> MCP's result. `wait`: seconds a tool its panel answers waits for a panel to be open |
 | `POST /_test/flush {}` | the apps' records handed to be written so far, written |
 | `POST /_test/backend {app}` | its backend started, if it was not -> `{pid}` (null: in the server's own process) |
+| `POST /_test/attach {gatherer, instance, channel}` | the agent put with the instance as an app puts its own agent, attached (`d.in_task`) |
 | `POST /_test/adopt {rows}` | actors an older version of an app started, attached to their instances, as the server does as it starts |
 | `POST /_test/schedules {groups, now}` | the apps' schedules, looked at by the test alone from now on, afresh |
 | `POST /_test/schedules/tick {at, now?}` | one look at time `at`, each run due then done -> `{ran}` |

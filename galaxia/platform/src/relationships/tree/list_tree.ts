@@ -19,7 +19,8 @@ export type ListNode = {
 /** The list's tree as the home gives it: `nodes` -- every folder (in a group, or of groups: none above it), task, and
  * group or the top ("all") with a place, title or hidden mark; by kind, folders in their order (`folderOrder`), tasks by
  * number -- and `items`, {item: the node it is under} (an item with none: at its group's top), in the order put there. */
-export type ListTree = { nodes: ListNode[]; items: Record<string, string> };
+/** `left` (DESIGN.md step 44; relationships/tasks.ts's): {task number: the items taken out of it}. */
+export type ListTree = { nodes: ListNode[]; items: Record<string, string>; left?: Record<string, string[]> };
 
 const KIND_ORDER: Record<Kind, number> = { all: 0, group: 1, folder: 2, task: 3 };
 

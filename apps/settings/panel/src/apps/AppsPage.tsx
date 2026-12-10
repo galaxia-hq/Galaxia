@@ -14,7 +14,6 @@ import { connected, kb, said, shipped, who, whoGets, windows } from "./said";
 import {
   busy,
   chooseLinks,
-  chooseOnTask,
   chooseOpens,
   confirmUninstall,
   fromSource,
@@ -24,7 +23,7 @@ import {
   stageUpdate,
   useCatalog,
 } from "./store";
-import type { Broken, CatalogApp, LinksOpen, OnTask } from "./types";
+import type { Broken, CatalogApp, LinksOpen } from "./types";
 import { Adds } from "./Adds";
 
 export function AppsPage() {
@@ -324,21 +323,14 @@ function More({ app: a }: { app: CatalogApp }) {
   );
 }
 
-// what "+" on an actor or a task does with it (application_layer/server/app_policy.py): its words, and what it does
-const ON_TASK: Record<OnTask, [string, string]> = {
-  join: ["Joins it", "Put in the task: its agents are attached to it and get its tools."],
-  folder: ["At the agent's folder", "Opened at the agent's directory, shown with the task, not part of it."],
-  no: ["Not offered", "Left out of the + menu, and not put in a task by dragging."],
-};
-
 // (step 29.4) where a link to something in it opens, clicked in a conversation or another app: its words, what it does
 const LINKS: [LinksOpen, string, string][] = [
   ["window", "New window", "In a new window of the desktop app (in a browser: this tab)."],
-  ["tab", "New tab", "In a screen tab: its task's, else a tab of its own."],
+  ["tab", "New tab", "In a screen tab: the one showing its agents, else a tab of its own."],
   ["here", "This tab", "Above what the tab shows."],
 ];
 
-// ITS DETAILS, beside the list: how it opens, what "+" does with it, what agents get, what it may do, when it works on
+// ITS DETAILS, beside the list: how it opens, what agents get, what it may do, when it works on
 // its own, its windows, its data
 function Details({ app: a }: { app: CatalogApp }) {
   const allTools = useCatalog((s) => s.allTools),
@@ -347,7 +339,6 @@ function Details({ app: a }: { app: CatalogApp }) {
     more = (a.tools || []).length - 5;
   const art = /^[aeiou]/i.test(a.label) ? "an" : "a";
   const openNow = Object.entries(a.open || {}).filter(([, n]) => n);
-  const can = a.on_task_can || [];
   return (
     <aside className="ap-side" aria-label={`${a.label}'s details`}>
       <div className="ap-dtop">
@@ -390,21 +381,6 @@ function Details({ app: a }: { app: CatalogApp }) {
           options={LINKS}
           pick={(v) => void chooseLinks(a, v)}
           note={LINKS.find(([v]) => v === a.links_open)?.[2]}
-        />
-      ) : null}
-      {a.on_task && can.length >= 2 ? (
-        <Choice
-          label="Added to a task"
-          className=" ap-on-task"
-          group={`What + on an actor or a task does with ${a.label}`}
-          value={a.on_task}
-          options={can.map((v) => [
-            v,
-            ON_TASK[v][0],
-            v === a.on_task_own ? `${ON_TASK[v][1]} (its default)` : ON_TASK[v][1],
-          ])}
-          pick={(v) => void chooseOnTask(a, v)}
-          note={ON_TASK[a.on_task][1] + (a.on_task === a.on_task_own ? " Its default." : "")}
         />
       ) : null}
       {(a.settings || []).length ? (

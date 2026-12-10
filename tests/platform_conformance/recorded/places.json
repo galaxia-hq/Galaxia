@@ -333,124 +333,37 @@
   [
    "POST /api/tasks",
    {
-    "status": 200,
+    "status": 400,
     "type": "application/json",
     "body": {
-     "tasks": {
-      "g": {
-       "tasks": [
-        {
-         "id": 1,
-         "name": ""
-        }
-       ],
-       "tasked": {
-        "c2": 1,
-        "c1": 1
-       }
-      }
-     },
-     "now": "<time>",
-     "task": 1,
-     "attached": {}
+     "error": "an app's agents are the ones it makes: nothing is added to an app or taken from it"
     }
    }
   ],
   [
    "POST /api/tasks",
    {
-    "status": 200,
+    "status": 400,
     "type": "application/json",
     "body": {
-     "tasks": {
-      "g": {
-       "tasks": [
-        {
-         "id": 1,
-         "name": "Trip"
-        }
-       ],
-       "tasked": {
-        "c2": 1,
-        "c1": 1
-       }
-      }
-     },
-     "now": "<time>"
+     "error": "no task None in g"
     }
    }
   ],
   [
    "tree.rename",
    {
-    "value": {
-     "tasks": {
-      "g": {
-       "tasks": [
-        {
-         "id": 1,
-         "name": ""
-        }
-       ],
-       "tasked": {
-        "c2": 1,
-        "c1": 1
-       }
-      }
-     },
-     "now": "<time>",
-     "nodes": [
-      {
-       "id": "folder:1",
-       "kind": "folder",
-       "parent": null,
-       "name": "g",
-       "hidden": "hidden",
-       "closed": null,
-       "group": "g",
-       "pos": 1
-      },
-      {
-       "id": "folder:3",
-       "kind": "folder",
-       "parent": null,
-       "name": "Plots",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "folder:4",
-       "kind": "folder",
-       "parent": null,
-       "name": "Shelf",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "task:1",
-       "kind": "task",
-       "parent": "folder:3",
-       "name": "",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
-      }
-     ],
-     "items": {
-      "c2": "task:1",
-      "c1": "task:1"
-     }
-    }
+    "error": "invalid",
+    "message": "no node \"task:None\": \"folder:<n>\" or \"task:<n>\""
    }
   ],
   [
    "POST /api/tasks",
    {
-    "status": 200,
+    "status": 400,
     "type": "application/json",
     "body": {
-     "tasks": {},
-     "now": "<time>"
+     "error": "an app's agents are the ones it makes: nothing is added to an app or taken from it"
     }
    }
   ],
@@ -499,7 +412,7 @@
       }
      ],
      "items": {
-      "c2": "folder:3",
+      "c2": "folder:1",
       "c1": "folder:3"
      },
      "now": "<time>"
@@ -536,7 +449,7 @@
     "body": {
      "said": [
       "Lab work (g): 2 actors, sharing context with each other only. Each is filed where the user put it:",
-      "- c2 \"/probe-greet Bob\" -- idle, in Plots",
+      "- c2 \"/probe-greet Bob\" -- idle, in g",
       "- c1 \"Spawn one subagent with your agent tool to run `echo hi` and\" -- idle, in Plots",
       "- what starts in the folder g joins it (the folder's group setting)"
      ],
@@ -604,7 +517,7 @@
       }
      ],
      "items": {
-      "c2": "folder:3",
+      "c2": "folder:1",
       "c1": "folder:3"
      },
      "now": "<time>"
@@ -756,7 +669,25 @@
       {
        "name": "g",
        "path": "g",
-       "actors": [],
+       "actors": [
+        {
+         "saved": false,
+         "folder": "g",
+         "id": "c2",
+         "channel": "c2",
+         "link": "ag://actors/c2",
+         "name": null,
+         "status": "idle",
+         "harness": "claude",
+         "cwd": null,
+         "asked": "/probe-greet Bob",
+         "recap": null,
+         "last": "<time>",
+         "you": false,
+         "gatherer_agent": false,
+         "group": "g"
+        }
+       ],
        "closed": 0,
        "folders": [],
        "shut": false
@@ -782,23 +713,6 @@
        "name": "Plots",
        "path": "Plots",
        "actors": [
-        {
-         "saved": false,
-         "folder": "Plots",
-         "id": "c2",
-         "channel": "c2",
-         "link": "ag://actors/c2",
-         "name": null,
-         "status": "idle",
-         "harness": "claude",
-         "cwd": null,
-         "asked": "/probe-greet Bob",
-         "recap": null,
-         "last": "<time>",
-         "you": false,
-         "gatherer_agent": false,
-         "group": "g"
-        },
         {
          "saved": false,
          "folder": "Plots",
@@ -947,7 +861,25 @@
       {
        "name": "g",
        "path": "g",
-       "actors": [],
+       "actors": [
+        {
+         "saved": false,
+         "folder": "g",
+         "id": "c2",
+         "channel": "c2",
+         "link": "ag://actors/c2",
+         "name": null,
+         "status": "idle",
+         "harness": "claude",
+         "cwd": null,
+         "asked": "/probe-greet Bob",
+         "recap": null,
+         "last": "<time>",
+         "you": false,
+         "gatherer_agent": false,
+         "group": "g"
+        }
+       ],
        "closed": 0,
        "folders": [],
        "shut": false
@@ -998,25 +930,7 @@
       {
        "name": "Plots",
        "path": "Plots",
-       "actors": [
-        {
-         "saved": false,
-         "folder": "Plots",
-         "id": "c2",
-         "channel": "c2",
-         "link": "ag://actors/c2",
-         "name": null,
-         "status": "idle",
-         "harness": "claude",
-         "cwd": null,
-         "asked": "/probe-greet Bob",
-         "recap": null,
-         "last": "<time>",
-         "you": false,
-         "gatherer_agent": false,
-         "group": "g"
-        }
-       ],
+       "actors": [],
        "closed": 0,
        "folders": [],
        "shut": false
@@ -1067,7 +981,25 @@
       {
        "name": "g",
        "path": "g",
-       "actors": [],
+       "actors": [
+        {
+         "saved": false,
+         "folder": "g",
+         "id": "c2",
+         "channel": "c2",
+         "link": "ag://actors/c2",
+         "name": null,
+         "status": "idle",
+         "harness": "claude",
+         "cwd": null,
+         "asked": "/probe-greet Bob",
+         "recap": null,
+         "last": "<time>",
+         "you": false,
+         "gatherer_agent": false,
+         "group": "g"
+        }
+       ],
        "closed": 0,
        "folders": [],
        "shut": false
@@ -1110,25 +1042,7 @@
       {
        "name": "Plots",
        "path": "Plots",
-       "actors": [
-        {
-         "saved": false,
-         "folder": "Plots",
-         "id": "c2",
-         "channel": "c2",
-         "link": "ag://actors/c2",
-         "name": null,
-         "status": "idle",
-         "harness": "claude",
-         "cwd": null,
-         "asked": "/probe-greet Bob",
-         "recap": null,
-         "last": "<time>",
-         "you": false,
-         "gatherer_agent": false,
-         "group": "g"
-        }
-       ],
+       "actors": [],
        "closed": 0,
        "folders": [],
        "shut": false
@@ -1187,7 +1101,25 @@
       {
        "name": "g",
        "path": "g",
-       "actors": [],
+       "actors": [
+        {
+         "saved": false,
+         "folder": "g",
+         "id": "c2",
+         "channel": "c2",
+         "link": "ag://actors/c2",
+         "name": null,
+         "status": "idle",
+         "harness": "claude",
+         "cwd": null,
+         "asked": "/probe-greet Bob",
+         "recap": null,
+         "last": "<time>",
+         "you": false,
+         "gatherer_agent": false,
+         "group": "g"
+        }
+       ],
        "closed": 0,
        "folders": [],
        "shut": false
@@ -1230,25 +1162,7 @@
       {
        "name": "Plots",
        "path": "Plots",
-       "actors": [
-        {
-         "saved": false,
-         "folder": "Plots",
-         "id": "c2",
-         "channel": "c2",
-         "link": "ag://actors/c2",
-         "name": null,
-         "status": "idle",
-         "harness": "claude",
-         "cwd": null,
-         "asked": "/probe-greet Bob",
-         "recap": null,
-         "last": "<time>",
-         "you": false,
-         "gatherer_agent": false,
-         "group": "g"
-        }
-       ],
+       "actors": [],
        "closed": 0,
        "folders": [],
        "shut": false
@@ -1298,7 +1212,25 @@
       {
        "name": "g",
        "path": "g",
-       "actors": [],
+       "actors": [
+        {
+         "saved": false,
+         "folder": "g",
+         "id": "c2",
+         "channel": "c2",
+         "link": "ag://actors/c2",
+         "name": null,
+         "status": "idle",
+         "harness": "claude",
+         "cwd": null,
+         "asked": "/probe-greet Bob",
+         "recap": null,
+         "last": "<time>",
+         "you": false,
+         "gatherer_agent": false,
+         "group": "g"
+        }
+       ],
        "closed": 0,
        "folders": [],
        "shut": false
@@ -1341,25 +1273,7 @@
       {
        "name": "Plots",
        "path": "Plots",
-       "actors": [
-        {
-         "saved": false,
-         "folder": "Plots",
-         "id": "c2",
-         "channel": "c2",
-         "link": "ag://actors/c2",
-         "name": null,
-         "status": "idle",
-         "harness": "claude",
-         "cwd": null,
-         "asked": "/probe-greet Bob",
-         "recap": null,
-         "last": "<time>",
-         "you": false,
-         "gatherer_agent": false,
-         "group": "g"
-        }
-       ],
+       "actors": [],
        "closed": 0,
        "folders": [],
        "shut": false
@@ -1514,21 +1428,10 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "c2": "folder:3",
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
+      "c2": "folder:1",
       "c1": "folder:9"
      },
      "now": "<time>"
@@ -1538,121 +1441,8 @@
   [
    "tree.task",
    {
-    "value": {
-     "tasks": {
-      "g": {
-       "tasks": [
-        {
-         "id": 2,
-         "name": ""
-        }
-       ],
-       "tasked": {
-        "<uuid:1>": 2,
-        "app:<id:1>": 2
-       }
-      },
-      "Other": {
-       "tasks": [
-        {
-         "id": 3,
-         "name": "Pair"
-        }
-       ],
-       "tasked": {
-        "c2": 3,
-        "c1": 3
-       }
-      }
-     },
-     "now": "<time>",
-     "task": 3,
-     "attached": {},
-     "nodes": [
-      {
-       "id": "folder:1",
-       "kind": "folder",
-       "parent": null,
-       "name": "g",
-       "hidden": "hidden",
-       "closed": null,
-       "group": "g",
-       "pos": 1
-      },
-      {
-       "id": "folder:8",
-       "kind": "folder",
-       "parent": null,
-       "name": "a",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "folder:9",
-       "kind": "folder",
-       "parent": "folder:8",
-       "name": "b",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "folder:5",
-       "kind": "folder",
-       "parent": null,
-       "name": "Drafts",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "folder:3",
-       "kind": "folder",
-       "parent": null,
-       "name": "Plots",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "folder:4",
-       "kind": "folder",
-       "parent": null,
-       "name": "Shelf",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "folder:7",
-       "kind": "folder",
-       "parent": "folder:5",
-       "name": "Week 2",
-       "hidden": null,
-       "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
-      },
-      {
-       "id": "task:3",
-       "kind": "task",
-       "parent": "folder:3",
-       "name": "Pair",
-       "hidden": null,
-       "closed": null,
-       "group": "Other"
-      }
-     ],
-     "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
-      "c2": "task:3",
-      "c1": "task:3"
-     }
-    }
+    "error": "invalid",
+    "message": "an app's agents are the ones it makes: nothing is added to an app or taken from it"
    }
   ],
   [
@@ -1724,31 +1514,11 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
-      },
-      {
-       "id": "task:3",
-       "kind": "task",
-       "parent": "folder:3",
-       "name": "Pair",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
-      "c2": "task:3",
-      "c1": "task:3"
+      "c2": "folder:1",
+      "c1": "folder:9"
      },
      "now": "<time>"
     }
@@ -1757,30 +1527,10 @@
   [
    "POST /api/tasks",
    {
-    "status": 200,
+    "status": 400,
     "type": "application/json",
     "body": {
-     "tasks": {
-      "g": {
-       "tasks": [
-        {
-         "id": 2,
-         "name": "Pair, moved"
-        },
-        {
-         "id": 3,
-         "name": "Pair"
-        }
-       ],
-       "tasked": {
-        "<uuid:1>": 2,
-        "app:<id:1>": 2,
-        "c2": 3,
-        "c1": 3
-       }
-      }
-     },
-     "now": "<time>"
+     "error": "no task 2 in g"
     }
    }
   ],
@@ -1853,21 +1603,10 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
-      "c1": "folder:3"
+      "c1": "folder:9"
      },
      "now": "<time>"
     }
@@ -1953,21 +1692,10 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
-      "c1": "folder:3"
+      "c1": "folder:9"
      },
      "now": "<time>"
     }
@@ -2050,21 +1778,10 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
-      "c1": "folder:3",
+      "c1": "folder:9",
       "c2": "folder:10"
      },
      "now": "<time>"
@@ -2142,21 +1859,10 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
-      "c1": "folder:3",
+      "c1": "folder:9",
       "c2": "folder:10"
      },
      "now": "<time>"
@@ -2266,21 +1972,10 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
-      "c1": "folder:3",
+      "c1": "folder:9",
       "c2": "folder:10"
      },
      "now": "<time>"
@@ -2384,21 +2079,10 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
-      "c1": "folder:3",
+      "c1": "folder:9",
       "c2": "folder:10"
      },
      "now": "<time>"
@@ -2477,21 +2161,10 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
-      "c1": "folder:3",
+      "c1": "folder:9",
       "c2": "folder:10"
      },
      "now": "<time>"
@@ -2518,24 +2191,10 @@
   [
    "POST /api/tasks",
    {
-    "status": 200,
+    "status": 400,
     "type": "application/json",
     "body": {
-     "tasks": {
-      "g": {
-       "tasks": [
-        {
-         "id": 2,
-         "name": "Pair, moved"
-        }
-       ],
-       "tasked": {
-        "<uuid:1>": 2,
-        "app:<id:1>": 2
-       }
-      }
-     },
-     "now": "<time>"
+     "error": "an app's agents are the ones it makes: nothing is added to an app or taken from it"
     }
    }
   ],
@@ -2617,21 +2276,10 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
-      "c1": "folder:3",
+      "c1": "folder:9",
       "c2": "folder:10"
      },
      "now": "<time>"
@@ -2650,7 +2298,7 @@
       "- Other: 0 actors",
       "- Own: 0 actors",
       "On their own, sharing context with no one:",
-      "- c1 \"Spawn one subagent with your agent tool to run `echo hi` and\", in Plots"
+      "- c1 \"Spawn one subagent with your agent tool to run `echo hi` and\", in a/b"
      ],
      "done": false,
      "groups": [
@@ -2708,7 +2356,7 @@
     "status": 200,
     "type": "application/json",
     "body": {
-     "id": "<id:2>",
+     "id": "<id:1>",
      "app": "notepad",
      "gatherer": "g",
      "folder": "<work>",
@@ -2724,7 +2372,7 @@
     "status": 200,
     "type": "application/json",
     "body": {
-     "id": "<id:2>",
+     "id": "<id:1>",
      "app": "notepad",
      "gatherer": "g",
      "folder": "<work>",
@@ -2740,7 +2388,7 @@
     "status": 200,
     "type": "application/json",
     "body": {
-     "id": "<id:2>",
+     "id": "<id:1>",
      "app": "notepad",
      "gatherer": "g",
      "folder": "<work>",
@@ -2753,9 +2401,11 @@
   [
    "POST /api/apps/attach",
    {
-    "status": 200,
+    "status": 409,
     "type": "application/json",
-    "body": {}
+    "body": {
+     "error": "Notepad's agents are the ones it makes: every agent of the group may use it, and none is added to it or taken from it"
+    }
    }
   ],
   [
@@ -3801,7 +3451,7 @@
        "name": "galaxia",
        "label": "Galaxia",
        "version": "<version>",
-       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, apps and actors, filing and saving actors",
        "instances": "one",
        "access": "all",
        "on_task": "no",
@@ -3878,7 +3528,7 @@
         },
         {
          "name": "apps_mine",
-         "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your task, your group), and who else is in that task.",
+         "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your app, your group), and its other agents.",
          "input_schema": {
           "type": "object"
          },
@@ -3920,13 +3570,13 @@
         },
         {
          "name": "platform_ls",
-         "description": "The platform's folders, tasks, actors and app instances, walked like a directory: what is in a folder or a task, with each actor's status and each app instance's id. Read only.",
+         "description": "The platform's folders, actors and app instances, walked like a directory: what is in a folder, or an app with its own agents, with each actor's status and each app instance's id. Read only.",
          "input_schema": {
           "type": "object",
           "properties": {
            "path": {
             "type": "string",
-            "description": "A folder's path from the list's top (`Work/Plots`; a coordinator agent's over a folder, from its folder down), `task:<id>`, or `/` for the top; none: where you are."
+            "description": "A folder's path from the list's top (`Work/Plots`; a coordinator agent's over a folder, from its folder down), `app:<id>` (an app and its own agents), or `/` for the top; none: where you are."
            }
           }
          },
@@ -5191,7 +4841,7 @@
        "name": "sidebar",
        "label": "Sidebar",
        "version": "<version>",
-       "description": "the list of actors: each group's folders, tasks, actors and apps, or the rail",
+       "description": "the list of actors: each group's folders, apps and actors, or the rail",
        "instances": "one",
        "access": "task",
        "on_task": "join",
@@ -5268,7 +4918,7 @@
      "broken": [],
      "instances": [
       {
-       "id": "<id:1>",
+       "id": "<id:2>",
        "app": "executor",
        "gatherer": "g",
        "folder": "<work>",
@@ -5280,7 +4930,7 @@
        "agent": "<uuid:1>"
       },
       {
-       "id": "<id:2>",
+       "id": "<id:1>",
        "app": "notepad",
        "gatherer": "g",
        "folder": "<work>",
@@ -5290,30 +4940,12 @@
       }
      ],
      "attached": {
-      "<id:1>": [
-       "<uuid:1>"
-      ],
-      "<id:2>": [
-       "c1"
-      ]
+      "<id:2>": [],
+      "<id:1>": []
      },
      "tasks": {
-      "tasks": [
-       {
-        "id": 2,
-        "name": "Pair, moved"
-       },
-       {
-        "id": 4,
-        "name": ""
-       }
-      ],
-      "tasked": {
-       "<uuid:1>": 2,
-       "app:<id:1>": 2,
-       "c1": 4,
-       "app:<id:2>": 4
-      }
+      "tasks": [],
+      "tasked": {}
      },
      "now": "<time>"
     }
@@ -5322,9 +4954,11 @@
   [
    "POST /api/apps/detach",
    {
-    "status": 200,
+    "status": 409,
     "type": "application/json",
-    "body": {}
+    "body": {
+     "error": "Notepad's agents are the ones it makes: every agent of the group may use it, and none is added to it or taken from it"
+    }
    }
   ],
   [
@@ -5408,23 +5042,6 @@
        "shut": false
       },
       {
-       "name": "a",
-       "path": "a",
-       "actors": [],
-       "closed": 0,
-       "folders": [
-        {
-         "name": "b",
-         "path": "a/b",
-         "actors": [],
-         "closed": 0,
-         "folders": [],
-         "shut": false
-        }
-       ],
-       "shut": false
-      },
-      {
        "name": "Drafts",
        "path": "Drafts",
        "actors": [],
@@ -5439,6 +5056,14 @@
          "shut": false
         }
        ],
+       "shut": false
+      },
+      {
+       "name": "Plots",
+       "path": "Plots",
+       "actors": [],
+       "closed": 0,
+       "folders": [],
        "shut": false
       },
       {
@@ -5567,7 +5192,7 @@
      "content": [
       {
        "type": "text",
-       "text": "/\n  g/ -- folder\n  a/ -- folder\n  Drafts/ -- folder\n  Shelf/ -- folder\n  Side/ -- folder · 1 item(s) directly in it\n  task:2 \"Pair, moved\" -- task · 1 actor(s), 1 app(s)\n  task:5 \"\" -- task · 1 actor(s), 1 app(s) · your task\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
+       "text": "/\n  g/ -- folder\n  Drafts/ -- folder\n  Plots/ -- folder\n  Shelf/ -- folder\n  Side/ -- folder · 1 item(s) directly in it\n  actor <uuid:2> (you) -- idle · codex · <work>\n  actor <uuid:1> -- idle · codex · <work>\n  app Executor 'work' (id <id:2>) in <work> -- used by the agents in its task\n  app Executor 'work' (id <id:4>) in <work> -- used by the agents in its task\nA folder: platform_ls <its path>. An app and its agents: platform_ls app:<id>. The top: platform_ls /."
       }
      ],
      "isError": false
@@ -5583,7 +5208,7 @@
      "content": [
       {
        "type": "text",
-       "text": "/\n  g/ -- folder\n  a/ -- folder\n  Drafts/ -- folder\n  Shelf/ -- folder\n  Side/ -- folder · 1 item(s) directly in it\n  task:2 \"Pair, moved\" -- task · 1 actor(s), 1 app(s)\n  task:5 \"\" -- task · 1 actor(s), 1 app(s) · your task\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
+       "text": "/\n  g/ -- folder\n  Drafts/ -- folder\n  Plots/ -- folder\n  Shelf/ -- folder\n  Side/ -- folder · 1 item(s) directly in it\n  actor <uuid:2> (you) -- idle · codex · <work>\n  actor <uuid:1> -- idle · codex · <work>\n  app Executor 'work' (id <id:2>) in <work> -- used by the agents in its task\n  app Executor 'work' (id <id:4>) in <work> -- used by the agents in its task\nA folder: platform_ls <its path>. An app and its agents: platform_ls app:<id>. The top: platform_ls /."
       }
      ],
      "isError": false
@@ -5599,7 +5224,7 @@
      "content": [
       {
        "type": "text",
-       "text": "/Drafts\n  Week 2/ -- folder\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
+       "text": "/Drafts\n  Week 2/ -- folder\nA folder: platform_ls <its path>. An app and its agents: platform_ls app:<id>. The top: platform_ls /."
       }
      ],
      "isError": false
@@ -5615,7 +5240,7 @@
      "content": [
       {
        "type": "text",
-       "text": "/g\n  (nothing here)\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
+       "text": "/g\n  (nothing here)\nA folder: platform_ls <its path>. An app and its agents: platform_ls app:<id>. The top: platform_ls /."
       }
      ],
      "isError": false
@@ -5696,34 +5321,11 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
-      },
-      {
-       "id": "task:5",
-       "kind": "task",
-       "parent": null,
-       "name": "",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
-      "c2": "folder:10",
-      "c1": "folder:3",
-      "app:<id:2>": "folder:3",
-      "<uuid:2>": "task:5",
-      "app:<id:4>": "task:5"
+      "c1": "folder:9",
+      "c2": "folder:10"
      },
      "now": "<time>"
     }
@@ -5809,34 +5411,11 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
-      },
-      {
-       "id": "task:5",
-       "kind": "task",
-       "parent": null,
-       "name": "",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
-      "c2": "folder:10",
-      "c1": "folder:3",
-      "app:<id:2>": "folder:3",
-      "<uuid:2>": "task:5",
-      "app:<id:4>": "task:5"
+      "c1": "folder:9",
+      "c2": "folder:10"
      },
      "now": "<time>"
     }
@@ -5926,34 +5505,11 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
-      },
-      {
-       "id": "task:5",
-       "kind": "task",
-       "parent": null,
-       "name": "",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
-      "c2": "folder:10",
-      "c1": "folder:3",
-      "app:<id:2>": "folder:3",
-      "<uuid:2>": "task:5",
-      "app:<id:4>": "task:5"
+      "c1": "folder:9",
+      "c2": "folder:10"
      },
      "now": "<time>"
     }
@@ -6043,34 +5599,11 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
-      },
-      {
-       "id": "task:5",
-       "kind": "task",
-       "parent": null,
-       "name": "",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
-      "c2": "folder:10",
-      "c1": "folder:3",
-      "app:<id:2>": "folder:3",
-      "<uuid:2>": "task:5",
-      "app:<id:4>": "task:5"
+      "c1": "folder:9",
+      "c2": "folder:10"
      },
      "now": "<time>"
     }
@@ -6159,34 +5692,11 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
-      },
-      {
-       "id": "task:5",
-       "kind": "task",
-       "parent": null,
-       "name": "",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
-      "c2": "folder:10",
-      "c1": "folder:3",
-      "app:<id:2>": "folder:3",
-      "<uuid:2>": "task:5",
-      "app:<id:4>": "task:5"
+      "c1": "folder:9",
+      "c2": "folder:10"
      },
      "now": "<time>"
     }
@@ -6327,34 +5837,11 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
-      },
-      {
-       "id": "task:5",
-       "kind": "task",
-       "parent": null,
-       "name": "",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
-      "c2": "folder:10",
-      "c1": "folder:3",
-      "app:<id:2>": "folder:3",
-      "<uuid:2>": "task:5",
-      "app:<id:4>": "task:5"
+      "c1": "folder:9",
+      "c2": "folder:10"
      },
      "now": "<time>"
     }
@@ -6448,34 +5935,11 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
-      },
-      {
-       "id": "task:5",
-       "kind": "task",
-       "parent": null,
-       "name": "",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
-      "c2": "folder:10",
-      "c1": "folder:3",
-      "app:<id:2>": "folder:3",
-      "<uuid:2>": "task:5",
-      "app:<id:4>": "task:5"
+      "c1": "folder:9",
+      "c2": "folder:10"
      },
      "now": "<time>"
     }
@@ -6575,33 +6039,10 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
-      },
-      {
-       "id": "task:5",
-       "kind": "task",
-       "parent": null,
-       "name": "",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
       "c2": "folder:10",
-      "app:<id:2>": "folder:3",
-      "<uuid:2>": "task:5",
-      "app:<id:4>": "task:5",
       "c1": "folder:12"
      },
      "now": "<time>"
@@ -6727,33 +6168,10 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
-      },
-      {
-       "id": "task:5",
-       "kind": "task",
-       "parent": null,
-       "name": "",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
       "c2": "folder:10",
-      "app:<id:2>": "folder:3",
-      "<uuid:2>": "task:5",
-      "app:<id:4>": "task:5",
       "c1": "folder:12"
      },
      "now": "<time>"
@@ -6896,33 +6314,10 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
-      },
-      {
-       "id": "task:5",
-       "kind": "task",
-       "parent": null,
-       "name": "",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
       "c2": "folder:10",
-      "app:<id:2>": "folder:3",
-      "<uuid:2>": "task:5",
-      "app:<id:4>": "task:5",
       "c1": "folder:12"
      },
      "now": "<time>"
@@ -7037,33 +6432,10 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
-      },
-      {
-       "id": "task:5",
-       "kind": "task",
-       "parent": null,
-       "name": "",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
       "c2": "folder:10",
-      "app:<id:2>": "folder:3",
-      "<uuid:2>": "task:5",
-      "app:<id:4>": "task:5",
       "c1": "folder:12"
      },
      "now": "<time>"
@@ -7173,32 +6545,9 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
-      },
-      {
-       "id": "task:5",
-       "kind": "task",
-       "parent": null,
-       "name": "",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
-      "app:<id:2>": "folder:3",
-      "<uuid:2>": "task:5",
-      "app:<id:4>": "task:5",
       "c1": "folder:12",
       "c2": "folder:13"
      },
@@ -7303,32 +6652,9 @@
        "name": "Week 2",
        "hidden": null,
        "closed": null
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "Pair, moved",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
-      },
-      {
-       "id": "task:5",
-       "kind": "task",
-       "parent": null,
-       "name": "",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
-      "<uuid:1>": "task:2",
-      "app:<id:1>": "task:2",
-      "app:<id:2>": "folder:3",
-      "<uuid:2>": "task:5",
-      "app:<id:4>": "task:5",
       "c1": "folder:12",
       "c2": "folder:13"
      },

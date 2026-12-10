@@ -89,7 +89,9 @@ export function factsOf(t: FactsIn, focus: string | null = null): TaskFacts {
  * -- taken out of it, each a task of its own, shown still; one closed for good, not. A task the home lacks: those items'
  * alone -- or itself, none of them open: never nothing, so a tab of it is never emptied (a home the page reads wrong
  * lacks every task: step 35's untie, a page of before reading the converted list, emptied every task's tab it had
- * shown, and they went). */
+ * shown, and they went). (DESIGN.md step 44) `kept`: the items the platform took out of it as tasks became an app's
+ * record of its own agents (the list's `left`, its tasks_left) -- read as `held` and open, since a page reloaded since
+ * knows neither: a tab of a task gone, or smaller, shows them in its place. */
 export function taskKeysNow(
   k: string,
   n: number,
@@ -97,10 +99,11 @@ export function taskKeysNow(
   held: string[],
   open: ReadonlySet<string>,
   keyOf: (item: string) => string | null,
+  kept: readonly string[] = [],
 ): string[] {
   const left = (now: string[]) =>
-    held
-      .filter((item) => !now.includes(item) && open.has(item))
+    [...held.filter((item) => open.has(item)), ...kept]
+      .filter((item) => !now.includes(item))
       .map(keyOf)
       .filter((x): x is string => !!x);
   if (!tasks.tasks.some((t) => String(t.id) === String(n))) {

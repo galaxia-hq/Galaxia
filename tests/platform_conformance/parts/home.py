@@ -129,7 +129,8 @@ def _now_aside(home: dict) -> dict:
 
 
 def scenario_home_watch_patches_make_the_home(s):
-    """home.watch past its first item: a folder made, an actor saved, a task made, a group hidden, actors looked at
+    """home.watch past its first item: a folder made, an actor saved, another folder made (a task once: DESIGN.md step
+    44, none made by hand now), a group hidden, actors looked at
     (home.seen: not rung, so carried by the next change's read, a title) -- each item's changes from the one sent
     before (`base`, the `v` before it; its own `v` later), which applied to the home sent whole make the home read
     now (`now` aside)."""
@@ -140,7 +141,7 @@ def scenario_home_watch_patches_make_the_home(s):
     other = s.system()
     steps = [[("tree.make", {"name": "Bench"})],
              [("agents.save", {"group": "g", "channel": "c2", "saved": True})],
-             [("tree.task", {"group": "g", "items": ["c1", "c2"], "name": "Pair"})],
+             [("tree.make", {"name": "Pair"})],
              [("tree.hide", {"node": "all", "choice": "hidden"})],
              [("home.seen", {"seen": [["g", "c1", 1700000000.5]]}), ("tree.rename", {"node": "group:g", "name": "Desk"})]]
     for calls in steps:

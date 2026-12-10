@@ -1043,7 +1043,7 @@
        "name": "galaxia",
        "label": "Galaxia",
        "version": "<version>",
-       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, apps and actors, filing and saving actors",
        "instances": "one",
        "access": "all",
        "on_task": "no",
@@ -1120,7 +1120,7 @@
         },
         {
          "name": "apps_mine",
-         "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your task, your group), and who else is in that task.",
+         "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your app, your group), and its other agents.",
          "input_schema": {
           "type": "object"
          },
@@ -1162,13 +1162,13 @@
         },
         {
          "name": "platform_ls",
-         "description": "The platform's folders, tasks, actors and app instances, walked like a directory: what is in a folder or a task, with each actor's status and each app instance's id. Read only.",
+         "description": "The platform's folders, actors and app instances, walked like a directory: what is in a folder, or an app with its own agents, with each actor's status and each app instance's id. Read only.",
          "input_schema": {
           "type": "object",
           "properties": {
            "path": {
             "type": "string",
-            "description": "A folder's path from the list's top (`Work/Plots`; a coordinator agent's over a folder, from its folder down), `task:<id>`, or `/` for the top; none: where you are."
+            "description": "A folder's path from the list's top (`Work/Plots`; a coordinator agent's over a folder, from its folder down), `app:<id>` (an app and its own agents), or `/` for the top; none: where you are."
            }
           }
          },
@@ -2433,7 +2433,7 @@
        "name": "sidebar",
        "label": "Sidebar",
        "version": "<version>",
-       "description": "the list of actors: each group's folders, tasks, actors and apps, or the rail",
+       "description": "the list of actors: each group's folders, apps and actors, or the rail",
        "instances": "one",
        "access": "task",
        "on_task": "join",
@@ -3556,7 +3556,7 @@
        "name": "galaxia",
        "label": "Galaxia",
        "version": "<version>",
-       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, apps and actors, filing and saving actors",
        "instances": "one",
        "access": "all",
        "on_task": "no",
@@ -3633,7 +3633,7 @@
         },
         {
          "name": "apps_mine",
-         "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your task, your group), and who else is in that task.",
+         "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your app, your group), and its other agents.",
          "input_schema": {
           "type": "object"
          },
@@ -3675,13 +3675,13 @@
         },
         {
          "name": "platform_ls",
-         "description": "The platform's folders, tasks, actors and app instances, walked like a directory: what is in a folder or a task, with each actor's status and each app instance's id. Read only.",
+         "description": "The platform's folders, actors and app instances, walked like a directory: what is in a folder, or an app with its own agents, with each actor's status and each app instance's id. Read only.",
          "input_schema": {
           "type": "object",
           "properties": {
            "path": {
             "type": "string",
-            "description": "A folder's path from the list's top (`Work/Plots`; a coordinator agent's over a folder, from its folder down), `task:<id>`, or `/` for the top; none: where you are."
+            "description": "A folder's path from the list's top (`Work/Plots`; a coordinator agent's over a folder, from its folder down), `app:<id>` (an app and its own agents), or `/` for the top; none: where you are."
            }
           }
          },
@@ -4946,7 +4946,7 @@
        "name": "sidebar",
        "label": "Sidebar",
        "version": "<version>",
-       "description": "the list of actors: each group's folders, tasks, actors and apps, or the rail",
+       "description": "the list of actors: each group's folders, apps and actors, or the rail",
        "instances": "one",
        "access": "task",
        "on_task": "join",
@@ -5657,15 +5657,15 @@
      "row_id": 185,
      "type": "app_notified",
      "payload": {
-      "at": "<time>",
       "id": "<hex:2>",
       "key": "k",
+      "title": "Remind me",
+      "text": "milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk…",
       "show": [
        "ag"
       ],
-      "text": "milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk…",
-      "title": "Remind me",
-      "where": null
+      "where": null,
+      "at": "<time>"
      },
      "text": null,
      "at": "<time>",
@@ -5678,13 +5678,13 @@
      "row_id": 186,
      "type": "app_notified",
      "payload": {
-      "at": "<time>",
       "id": "<hex:3>",
       "key": "k",
-      "show": [],
-      "text": "",
       "title": "Again",
-      "where": null
+      "text": "",
+      "show": [],
+      "where": null,
+      "at": "<time>"
      },
      "text": null,
      "at": "<time>",
@@ -5697,10 +5697,10 @@
      "row_id": 188,
      "type": "app_notice_settled",
      "payload": {
-      "at": "<time>",
-      "by": "app",
+      "key": "k",
       "how": "cleared",
-      "key": "k"
+      "by": "app",
+      "at": "<time>"
      },
      "text": null,
      "at": "<time>",
@@ -5713,10 +5713,10 @@
      "row_id": 189,
      "type": "app_notice_settled",
      "payload": {
-      "at": "<time>",
-      "by": "user",
+      "key": "k",
       "how": "dismissed",
-      "key": "k"
+      "by": "user",
+      "at": "<time>"
      },
      "text": null,
      "at": "<time>",
@@ -5783,20 +5783,17 @@
      ],
      "tasked": {
       "<uuid:1>": 2,
-      "app:<id:3>": 2,
-      "app:<id:4>": 2
+      "app:<id:3>": 2
      }
     },
     "attached": {
-     "<id:5>": [],
+     "<id:4>": [],
      "<id:2>": [],
-     "<id:6>": [],
+     "<id:5>": [],
      "<id:3>": [
       "<uuid:1>"
      ],
-     "<id:4>": [
-      "<uuid:1>"
-     ]
+     "<id:6>": []
     }
    }
   ],

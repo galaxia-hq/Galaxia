@@ -11,6 +11,11 @@
 //                       panel answers waits for one of its panels to be open
 //   POST /_test/flush   {} -> {}: the apps' records handed to be written so far, written
 //   POST /_test/backend {app} -> {pid}: the app's backend started, if it was not; its process's id
+//   POST /_test/attach  {gatherer, instance, channel} -> {attached}: agent `channel` put with the instance as an app puts
+//                       its own agent (relationships/' task_links.ts `link`: a task of the two, attached) -- what the
+//                       page's Attach did before DESIGN.md step 44 refused it, kept for a test's caller known by its
+//                       channel alone (apps/' `mayUse`: such a caller uses its own app's instance only); an instance
+//                       of an app every agent of the group uses, or a coordinator agent: not attached (false)
 //   POST /_test/adopt   {rows: [{session_id, gatherer, cwd, role}]} -> {}: actors an older version of an app started --
 //                       the role naming the app and its instance -- attached to their instances, as the platform does
 //                       as it starts with live updates (own_agents.ts's `adoptAll`)
@@ -109,6 +114,17 @@ export function addControlRoutes(routes: Routes, host: Apps, home: Home): void {
     own(async (body) => {
       const got = await host.backend(text(body, "app"));
       return answer({ pid: got.process.pid });
+    }),
+    "apps",
+  );
+  routes.add(
+    "POST",
+    "/_test/attach",
+    own(async (body) => {
+      const [gatherer, instance, channel] = [text(body, "gatherer"), text(body, "instance"), text(body, "channel")];
+      await host.places.find(gatherer, instance); // (404: none open there)
+      await host.places.link(gatherer, instance, channel, true);
+      return answer({ attached: host.places.agentsOf(instance).includes(channel) });
     }),
     "apps",
   );

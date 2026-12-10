@@ -160,7 +160,7 @@ def scenario_what_it_refuses(s):
 
 def scenario_the_tools_for_the_apps_themselves(s):
     """apps_list, apps_help (by name, by label, none such), apps_mine (nothing open; Notepad in its task with another
-    actor), apps_call (its arguments, beside them, an instance not there), platform_ls (its task, none such); a
+    actor), apps_call (its arguments, beside them, an instance not there), platform_ls (its app, task:<n>, none such); a
     group's app opened for its folder on first use; a task's app with none of its; two in its task."""
     c1, c2 = _actor(s), _actor(s)
     here = _made(os.path.join(s.work, "tools"))
@@ -195,7 +195,8 @@ def scenario_the_tools_for_the_apps_themselves(s):
     s.saw("notepad, two of its", _call(s, c1, "notepad_add", {"text": "d"}))
     s.saw("notepad, the one named", _call(s, c1, "notepad_add", {"text": "e", "instance": other.id}))
     s.saw("notepad, one not its", _call(s, c2, "notepad_add", {"text": "f", "instance": other.id}))
-    s.saw("platform_ls its task", _call(s, c1, "platform_ls", {"path": f"task:{_task_of(s, c1)}"}))
+    s.saw("platform_ls its app", _call(s, c1, "platform_ls", {"path": f"app:{other.id}"}))
+    s.saw("platform_ls task:<n>, the older way", _call(s, c1, "platform_ls", {"path": f"task:{_task_of(s, c1)}"}))
     s.saw("platform_ls none such", _call(s, c1, "platform_ls", {"path": "nope/deeper"}))
 
 
@@ -237,7 +238,8 @@ def _quietly(s, method: str, path: str, body: bytes):
 
 
 def scenario_the_galaxia_command_and_agapps(s):
-    """`galaxia apps list|help|mine|call` and `galaxia tasks` in an actor's shell; agapps from its Python."""
+    """`galaxia apps list|help|mine|call` and `galaxia ls` (`galaxia tasks`, its older name) in an actor's shell;
+    agapps from its Python."""
     c1 = _actor(s)
     inst = s.d.open("notepad", "g", _made(os.path.join(s.work, "shell")))
     s.d.in_task(inst, c1)
@@ -250,14 +252,15 @@ def scenario_the_galaxia_command_and_agapps(s):
             "galaxia apps call --instance, not its")
     s.shell(["apps", "call", "scribe_write", "{}"], c1, "galaxia apps call, none of its")
     s.shell(["apps", "mine"], "nobody", "galaxia apps mine, no such actor")
-    task = f"task:{_task_of(s, c1)}"
-    s.shell(["tasks", task], c1, "galaxia tasks <its task>")
-    s.shell(["tasks", "nope"], c1, "galaxia tasks nope")
+    task = f"app:{inst.id}"
+    s.shell(["ls", task], c1, "galaxia ls <its app>")
+    s.shell(["ls", "nope"], c1, "galaxia ls nope")
+    s.shell(["tasks", f"task:{_task_of(s, c1)}"], c1, "galaxia tasks task:<n>, the older names")
     s.shell("import agapps, sys\n"
             "print(agapps.app('notepad').add(text='from python'))\n"
             "print(agapps.call('notepad_add', {'text': 'raw'}, raw=True))\n"
             "print(agapps.mine())\nprint(agapps.installed())\nprint(agapps.about('notepad'))\n"
-            "print(agapps.tasks(sys.argv[1]))\n"
+            "print(agapps.ls(sys.argv[1]))\n"
             "for f in (lambda: agapps.app('scribe').write(text='x'), lambda: agapps.app('notepad').nope()):\n"
             "    try:\n        f()\n    except agapps.AppError as e:\n        print('refused:', e)\n",
             c1, "agapps", script=True, args=[task])

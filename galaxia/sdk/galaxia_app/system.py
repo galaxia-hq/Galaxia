@@ -1130,8 +1130,8 @@ class SystemTree(parts.Part):
 
     def ls(self, call: str, path: Optional[str] = None) -> str:
         """(1.14) one place of the list as the agent of `call` sees it -- a folder by its path from its root,
-        task:<id>, / the top; none, where it is: its folders, tasks, actors and app instances (`galaxia tasks`)
-        (capability `coordinate`)"""
+        app:<id> (an app and its own agents), / the top; none, where it is: its folders, actors and app instances
+        (`galaxia ls`) (capability `coordinate`)"""
         return self._call("tree.ls", {"call": call, "path": path})
 
     def make(self, name: str, parent: Optional[str] = None, kind: Optional[str] = None) -> Dict[str, Any]:

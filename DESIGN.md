@@ -16049,7 +16049,7 @@ manifest's [[agents]], made as an instance opens, and more from its backend -- l
 instance; nobody else puts an agent with an app or an app with an agent.
 
 **Landings:** 44.1 access and the edit guard group-wide, and what agents are told; 44.2 apps' own agents ([[agents]],
-apps protocol 1.16); 44.3 the platform without the user's tasks, and the migration of the home's tasks; 44.4 the list
+apps protocol 1.17); 44.3 the platform without the user's tasks, and the migration of the home's tasks; 44.4 the list
 and the page's layout (the "+" and the drags gone, an app with its agents drawn as a task is now); 44.5 the app guide.
 
 ##### As built (44.1): every agent uses its group's apps
@@ -16078,6 +16078,54 @@ and the page's layout (the "+" and the drags gone, an app with its agents drawn 
 - **Checked live** (a scratch home, Claude Code on Haiku, two agents in two tasks): B used A's task's Notepad by its
   tool's name; B's own write of a .scribe file was refused by the Scribe in A's task, in Scribe's words; with no
   Notepad open, B's call opened one at B's folder.
+
+##### As built (44.2): apps make their own agents
+
+- **The manifest's `[[agents]]`** (apps protocol 1.17; 1.16 was [[messages]]' shared and kept): each entry makes an
+  agent as an instance of the app opens, wherever it opens from -- the page, an agent's call that opens one, a start
+  with an agent of its own -- in the instance's group at its folder (the home folder for one with none, or on another
+  machine), with no message, named at once as the entry says (`{app}`, `{folder}`), the instance's own
+  (apps/own_agents.ts), with its own executor. `[agent]` (offered: "the agent of a new instance", actors_new's `app`)
+  stays as it was.
+- **Closed with its instance**, by the user or an agent: an own agent never messaged is forgotten (discarded), any
+  other closed (stopped); a merge of groups keeps them.
+
+##### As built (44.3): no tasks for the user or the agents
+
+- **An app's own agents.attach and agents.detach** (an app written before step 44 attaches an agent before it messages
+  it: Slack's panel's toAgent): of an agent of the instance's group, answered and nothing recorded -- no task formed,
+  the agent may use every instance of its group already; detach of the app's own agent refused (it goes with the app);
+  either of another group's agent refused. A message call (agents.send, answer, interrupt) to an agent of the instance's
+  group counts as to one attached (dispatch.ts's `checked`), so message_agents covers it. The reader's ways stay
+  refused (POST /api/apps/attach and detach, the page's add and out, tree.task).
+- **What a task is now: an app's record of its own agents**, under its old name inside the platform alone
+  (relationships/tasks.ts, the tree's "task:<n>" nodes, task_links.ts). Kept rather than removed because the list and
+  the page draw a task as one row opening one layout, which is the look the user asked an app with its agents to have,
+  and about 40 page files read it so: removing it would rewrite them all for the same drawing. No word the user or an
+  agent reads says "task".
+- **Only an app forms one**: its own agents put with its instance (task_links.ts's `link`, from own_agents). The
+  reader's ways are refused -- taskChange's `add` and `out` (the list's "+", drags, tree.task, a drag out of one),
+  POST /api/apps/attach and detach, and an app's agents.attach and agents.detach -- and apps.open with a `channel`
+  only opens. Renaming one stays. An agent's own executor (step 25) is in no task: its window's `agent` says whose it
+  is (serving.ts's executor rule), and `follow`, which moved it with its agent between tasks, is gone.
+- **The migration** (task_links.ts's `ownOnly`, tasks.ts's `migrateOwnOnly`): once for a group (`tasks_own_only`), as
+  its records are first read after the update, every item of a task that is not an app and its own agents there is
+  taken out of it, filed where the task was, detached from its apps -- an agent or app the reader put with another,
+  an agent's own executor. A task left with one item is gone; its name stays with an app kept with its agents. On the
+  user's home (read-only listing, 2026-12-10): 320 tasks, 66 kept, 245 dissolved (228 of them an agent with its own
+  executor), 9 mixed (the app and its own agent kept, the rest filed beside them), none unclear.
+- **Screen tabs keep what they showed** (`tasks_left`): each browser keeps its tabs in its own storage, a task by its
+  key ("t<n>"); the page turned a task gone into the items it held only from what it had noted while open, so after
+  a reload a tab of a dissolved task would have shown nothing. The migration writes, once, the items it took out of
+  each task (but executors) in `tasks_left`, read only after; the home and the list's tree carry them as `left`
+  ({task number: items}, said only where there are any); and the page's taskKeysNow (features/layout/facts.ts) reads them as the task's items when its key names a
+  task gone or smaller, so the tab shows those agents and apps. Each page rewrites its tabs to the keys it reads
+  (core/store/layout.ts's `keyed`, persisted), so `tasks_left` can be dropped once every page has been opened since
+  the update -- a release or two on, or at the next change of galaxia.db's version.
+- **Words:** platform_ls (`galaxia ls`, which `galaxia tasks` still runs) lists a folder's apps with their agents
+  ("app:<id> ... -- an app and its agents"), `platform_ls app:<id>` one (`task:<n>` still read); access says "your
+  app" for an app's own agent's instance; Settings' Apps page lost "Added to a task" and its words; the galaxia app's
+  and the CLI's texts say apps and agents.
 
 #### Step 45: Galaxia instances on other machines, the plan
 

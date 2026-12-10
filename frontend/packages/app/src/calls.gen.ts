@@ -690,7 +690,7 @@ export interface SystemTools {
 
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `tree.*`. */
 export interface SystemTree {
-  /** (1.14) one place of the list as the agent of `call` sees it -- a folder by its path from its root, task:<id>, / the top; none, where it is: its folders, tasks, actors and app instances (`galaxia tasks`) (capability `coordinate`) */
+  /** (1.14) one place of the list as the agent of `call` sees it -- a folder by its path from its root, app:<id> (an app and its own agents), / the top; none, where it is: its folders, actors and app instances (`galaxia ls`) (capability `coordinate`) */
   ls(call: string, options?: { path?: string }): Promise<string>;
   /** a new folder named `name` under node `parent` -- a folder ("folder:<n>"); none or "all": at the list's top -- or, `kind` "group", a new group titled `name`, no place in the list (step 35's untie: a group is no node) -> what the change answered, with the list's tree after it: {nodes, items, now}, made: its node (a group's "group:<name>") (capability `organize`) */
   make(name: string, options?: { parent?: string; kind?: string }): Promise<JSONObject>;

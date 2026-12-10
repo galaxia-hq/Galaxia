@@ -73,7 +73,7 @@ RULES.update({
     "galaxia.db": {
         **{t: f"group_name {_IN_G}" for t in ("avatars", "filed", "folders", "folders_changed", "hiding", "saved",
                                                "seen", "tasked", "tasks", "tasks_grouped", "titles", "touched",
-                                               "placed", "gatherers_filed")},
+                                               "placed", "gatherers_filed", "tasks_left", "tasks_own_only")},
         "nodes": f"(grp IS NULL OR grp {_IN_G})", "groups": f"name {_IN_G}",
         **{t: None for t in ("coordinator_over", "gatherer_folders", "grants", "home_instances", "items", "lead_folders",
                              "lead_subagents", "node_numbers", "own_agents", "untie_pending")},

@@ -11,7 +11,7 @@ export interface Relationships {
    * `items`; each coordinator agent's `over`; each group's `changed`) */
   join(home: Row): Row;
   /** the list's tree as the home gives it: {nodes, items} (relationships/tree/nodes.ts's `listOf`) */
-  listTree(): { nodes: Row[]; items: Record<string, string> };
+  listTree(): { nodes: Row[]; items: Record<string, string>; left?: Record<string, string[]> };
   /** how many changes of the folders have begun or ended: a home read whose count moved overlapped one */
   changes(): number;
   /** how many changes of groups the agent layer told of */

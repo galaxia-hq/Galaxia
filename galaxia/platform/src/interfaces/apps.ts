@@ -123,6 +123,8 @@ export interface AppPlaces {
   all(): Instance[];
   /** the channels of the agents attached to instance `id`, sorted */
   agentsOf(id: string): string[];
+  /** (DESIGN.md step 44) the group of agent `channel` (its session's), else null: no session known */
+  groupOf(channel: string): Promise<string | null>;
   /** whether `caller` (an agent of the instance's group) may use it: every way in (access.py's `may_use`) */
   mayUse(instance: Instance, caller: Caller): boolean | Promise<boolean>;
   /** the instances agent `channel` of `gatherer` is attached to */

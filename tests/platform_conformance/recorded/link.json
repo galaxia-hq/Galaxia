@@ -94,33 +94,11 @@
        "closed": null,
        "group": "g",
        "pos": 1
-      },
-      {
-       "id": "task:1",
-       "kind": "task",
-       "parent": null,
-       "name": "",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
-      },
-      {
-       "id": "task:2",
-       "kind": "task",
-       "parent": null,
-       "name": "",
-       "hidden": null,
-       "closed": null,
-       "group": "g"
       }
      ],
      "items": {
       "c2": "folder:1",
-      "c1": "folder:1",
-      "<uuid:1>": "task:1",
-      "app:<id:1>": "task:1",
-      "<uuid:2>": "task:2",
-      "app:<id:2>": "task:2"
+      "c1": "folder:1"
      },
      "now": "<time>"
     }
@@ -258,7 +236,7 @@
      "properties": {
       "app": "notepad",
       "by": "user",
-      "instance": "<id:3>"
+      "instance": "<id:1>"
      }
     }
    ]

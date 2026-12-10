@@ -5,7 +5,7 @@
 // side, its apps above, the chat not minimized. This page's own pane closed by its × (closeHerePane) is not among its
 // actors' panes: its actor, `shut`, is the one it opens with out of sight if none of the others was open. And what the
 // page knows of a task, from that and the home (taskFacts, facts.ts), and the keys a task the store holds reads as now.
-import { listViews } from "@galaxia/ui/home/list";
+import { listViews, type ListHome } from "@galaxia/ui/home/list";
 import { parse as parseKey, taskNumber } from "../../core/model/keys";
 import { instCache, instOf } from "./app-panels";
 import { factsOf, taskKeysNow } from "./facts";
@@ -169,15 +169,22 @@ export function taskFacts(k: string, focus: string | null = null): TaskFacts | n
 }
 
 /** The layout's store's keys now (core/store/layout.ts): keyNow's -- and for a task, itself and the keys now of the items it held
- * when last placed and holds no more whose panels are open (facts.ts's taskKeysNow). */
+ * when last placed and holds no more whose panels are open, and of those the platform took out of it (the list's `left`,
+ * DESIGN.md step 44) (facts.ts's taskKeysNow). */
 export function keysNow(k: string): string[] {
   const { group: g, id } = parseKey(k),
     n = taskNumber(id);
   if (!state.home) return [k];
   if (n === null) return H.isAppItem(id) || taskKey(g, id) ? [keyNow(k)] : []; // (an actor gone: none)
   const tasks = listViews(state.home).tasks;
-  return taskKeysNow(k, n, tasks, (store.layout().items || {})[k] || [], new Set(store.layout().open || []), (item) =>
-    taskKey(g, item),
+  return taskKeysNow(
+    k,
+    n,
+    tasks,
+    (store.layout().items || {})[k] || [],
+    new Set(store.layout().open || []),
+    (item) => taskKey(g, item),
+    (state.home as ListHome).left?.[String(n)] ?? [],
   );
 }
 store.keysWith(keysNow); // (how the layout's store reads a task's key now)

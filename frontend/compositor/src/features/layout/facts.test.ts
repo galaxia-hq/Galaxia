@@ -111,4 +111,19 @@ describe("taskKeysNow", () => {
     expect(taskKeysNow("g\u0000t1", 1, none, ["a", "b"], new Set(), keyOf)).toEqual(["g\u0000t1"]);
     expect(taskKeysNow("g\u0000t1", 1, none, ["a", "b"], new Set(["c"]), keyOf)).toEqual(["g\u0000t1"]);
   });
+  it("(step 44) a task gone after a reload, nothing noted: the items the platform took out of it (its `left`)", () => {
+    const none = { tasks: [], tasked: {} };
+    expect(taskKeysNow("g\u0000t1", 1, none, [], new Set(), keyOf, ["a"])).toEqual(["g\u0000a"]);
+    const unknown = (item: string) => (item === "app:x" ? null : `g\u0000${item}`); // (an app closed since: none)
+    expect(taskKeysNow("g\u0000t1", 1, none, [], new Set(), unknown, ["app:x"])).toEqual(["g\u0000t1"]);
+  });
+  it("(step 44) a task left with an app and its own agent: itself, and the items taken out beside it", () => {
+    const now = { tasks: [{ id: 1 }], tasked: { "app:p": 1, own: 1 } };
+    expect(taskKeysNow("g\u0000t1", 1, now, [], new Set(), keyOf, ["b", "app:q"])).toEqual([
+      "g\u0000t1",
+      "g\u0000b",
+      "g\u0000app:q",
+    ]);
+    expect(taskKeysNow("g\u0000t1", 1, tasks, [], new Set(), keyOf)).toEqual(["g\u0000t1"]); // (none taken out)
+  });
 });

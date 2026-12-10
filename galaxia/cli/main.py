@@ -249,9 +249,9 @@ def run_here(argv: Optional[List[str]] = None) -> int:
         if cmd == "apps":
             from . import apps
             return apps.main(rest)
-        if cmd == "tasks":
+        if cmd in ("ls", "tasks"):
             from . import apps
-            return apps.tasks_main(rest)
+            return apps.ls_main(rest)
         if cmd == "groups":
             from . import groups
             return groups.main(rest)
@@ -265,7 +265,7 @@ def run_here(argv: Optional[List[str]] = None) -> int:
 # ---------------------------------------------------------------- `galaxia`, the one command
 
 PLATFORM_COMMANDS = ("start", "stop", "restart", "status", "home")
-CLIENT_COMMANDS = ("actors", "apps", "tasks", "groups")
+CLIENT_COMMANDS = ("actors", "apps", "ls", "tasks", "groups")
 
 
 def _platform_env() -> None:
@@ -329,8 +329,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 from . import groups
                 return groups.main(args)
             from . import apps
-            if cmd == "tasks":
-                return apps.tasks_main(args)
+            if cmd in ("ls", "tasks"):
+                return apps.ls_main(args)
             if not args:
                 args = ["list", "--all"]
             return apps.main(args)

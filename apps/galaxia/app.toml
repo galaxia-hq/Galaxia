@@ -3,7 +3,7 @@
 # actors_save, actors_unsave, actors_move, actors_folder, actors_alone). Shipped with Galaxia (apps/: the installer's
 # finding.SHIPPED), on every home, never uninstalled.
 #
-# For every agent (access "all", 1.13): its tools given to every agent, whatever its group or task, and ONE instance for
+# For every agent (access "all", 1.13): its tools given to every agent, whatever its group, and ONE instance for
 # the whole Galaxia, the home's own, which every call goes to. Its tools keep the names agents have always called them
 # by (`exact_tool_names`, 1.14: first party only). It decides nothing of who may use or reach what: it asks the
 # platform for the agent whose call it answers (the system capability `coordinate`: each call names the id its tool
@@ -12,7 +12,7 @@
 name = "galaxia"
 label = "Galaxia"
 version = "1"
-description = "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors"
+description = "Galaxia's own tools: the apps you may use, the list of folders, apps and actors, filing and saving actors"
 galaxia = "1.15"
 access = "all"
 exact_tool_names = true
@@ -69,7 +69,7 @@ description = "The app's name, as apps_list gives it."
 
 [[tools]]
 name = "apps_mine"
-description = "The app instances you may use now: each one's app, id, name and folder, why you may use it (your task, your group), and who else is in that task."
+description = "The app instances you may use now: each one's app, id, name and folder, why you may use it (your app, your group), and its other agents."
 
 [tools.input_schema]
 type = "object"
@@ -100,14 +100,14 @@ description = "Which instance, if you may use more than one (its id)."
 
 [[tools]]
 name = "platform_ls"
-description = "The platform's folders, tasks, actors and app instances, walked like a directory: what is in a folder or a task, with each actor's status and each app instance's id. Read only."
+description = "The platform's folders, actors and app instances, walked like a directory: what is in a folder, or an app with its own agents, with each actor's status and each app instance's id. Read only."
 
 [tools.input_schema]
 type = "object"
 
 [tools.input_schema.properties.path]
 type = "string"
-description = "A folder's path from the list's top (`Work/Plots`; a coordinator agent's over a folder, from its folder down), `task:<id>`, or `/` for the top; none: where you are."
+description = "A folder's path from the list's top (`Work/Plots`; a coordinator agent's over a folder, from its folder down), `app:<id>` (an app and its own agents), or `/` for the top; none: where you are."
 
 [[tools]]
 name = "actors_folders"

@@ -9,7 +9,8 @@
 //     agents.state, states       what an agent is doing (AgentAPI's `state`), its name as the home lists it; each
 //                                one's as it changes, looked at every STATES_EVERY seconds
 //     agents.send                to an attached agent, apps/' sendAgent; to any other actor (or by an app asking
-//                                message_actors alone), apps/' Messenger (as Chat sends) -- "gatherer" the group's
+//                                message_actors alone; or, DESIGN.md step 44, to an agent of the instance's group by
+//                                one asking message_agents, the gate's), apps/' Messenger (as Chat sends) -- "gatherer" the group's
 //                                coordinator agent, started if it has none (relationships/'); of an app asking `chat`, the
 //                                user's own (pane.ts)
 //     agents.answer              AgentAPI's `answer` -- Chat's (the reader's own) marking the agent touched (step 26)

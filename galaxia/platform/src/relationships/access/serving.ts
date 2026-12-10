@@ -253,7 +253,7 @@ export class Serving {
     if (window === null) {
       const cwd = typeof row.cwd === "string" && row.cwd ? row.cwd : null;
       if (!apps.has(LOCAL_EXECUTOR) || cwd === null)
-        throw new AppError(`${name}: no executor runs your machine tools (none in your task, and no Local one)`, 404);
+        throw new AppError(`${name}: no executor runs your machine tools (none of your own, and no Local one)`, 404);
       window = await this.p.open(LOCAL_EXECUTOR, group, cwd, {}, String(row.session_id));
     }
     const m = apps.get(window.app);
@@ -275,9 +275,8 @@ export class Serving {
     const folder = where.folder || cwd;
     const agent = typeof row.session_id === "string" ? row.session_id : "";
     if (!group || folder === null || !agent || !this.p.host()?.app(LOCAL_EXECUTOR)?.executor) return null;
-    const window = await this.p.open(LOCAL_EXECUTOR, group, folder, {}, agent, agent, where.machine || null);
-    await this.p.link(group, window.id, agent);
-    return window;
+    // (DESIGN.md step 44) in no task: the window's `agent` says whose it is (the executor rule's `own`)
+    return this.p.open(LOCAL_EXECUTOR, group, folder, {}, agent, agent, where.machine || null);
   }
 
   /** (step 26) A subagent's own executor, where its starter's is: the agent of `row` (its session's row), started by

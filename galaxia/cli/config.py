@@ -89,7 +89,7 @@ ENVIRONMENT = (
     ("GALAXIA_AGENT", "", "set by the platform", "The agent `galaxia actors`, `galaxia apps` and agapps ask as. Where it "
                                              "is unset (a harness the platform did not start), its harness's session "
                                              "(CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID)."),
-    ("GALAXIA_PLATFORM", "", "set by the platform", "The platform `galaxia actors`, `galaxia apps`, `galaxia tasks` and `galaxia groups` "
+    ("GALAXIA_PLATFORM", "", "set by the platform", "The platform `galaxia actors`, `galaxia apps`, `galaxia ls` and `galaxia groups` "
                                                 "ask: the one that runs the actor, else the one serving the home "
                                                 "(<home>/run/address.json)."),
     ("GALAXIA_AGENT_API", "", "socket", "How Python reaching the agent layer through its client does: socket (the "
@@ -145,7 +145,7 @@ def home() -> str:
 
 def platform_file() -> str:
     """Where the platform serving the home names itself: <home>/run/address.json (galaxia/core/home.py's
-    `address_file`), for `galaxia actors`, `apps`, `tasks` and `groups` outside an agent."""
+    `address_file`), for `galaxia actors`, `apps`, `ls` and `groups` outside an agent."""
     return os.path.join(home(), "run", "address.json")
 
 
@@ -173,7 +173,7 @@ def ensure() -> str:
 #: The command's own words: no harness may be named one. `gatherers`, `show`, `new` and `model` are `galaxia config`'s,
 #: given at the top for short by the command of before (`run_here`).
 HOME_SHORTCUTS = ("gatherers", "show", "new", "model")
-RESERVED = ("help", "home", "config", "status", "stop", "actors", "apps", "tasks", "groups") + HOME_SHORTCUTS
+RESERVED = ("help", "home", "config", "status", "stop", "actors", "apps", "ls", "tasks", "groups") + HOME_SHORTCUTS
 
 
 def load() -> Dict[str, Any]:

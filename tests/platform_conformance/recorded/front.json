@@ -224,7 +224,7 @@
        "name": "galaxia",
        "label": "Galaxia",
        "version": "<version>",
-       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, apps and actors, filing and saving actors",
        "mark": false,
        "origin": "galaxia",
        "kind": "",
@@ -618,7 +618,7 @@
        "name": "galaxia",
        "label": "Galaxia",
        "version": "<version>",
-       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, apps and actors, filing and saving actors",
        "mark": false,
        "origin": "galaxia",
        "kind": "",
@@ -2086,7 +2086,7 @@
        "name": "galaxia",
        "label": "Galaxia",
        "version": "<version>",
-       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, apps and actors, filing and saving actors",
        "instances": "one",
        "access": "all",
        "on_task": "no",
@@ -2163,7 +2163,7 @@
         },
         {
          "name": "apps_mine",
-         "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your task, your group), and who else is in that task.",
+         "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your app, your group), and its other agents.",
          "input_schema": {
           "type": "object"
          },
@@ -2205,13 +2205,13 @@
         },
         {
          "name": "platform_ls",
-         "description": "The platform's folders, tasks, actors and app instances, walked like a directory: what is in a folder or a task, with each actor's status and each app instance's id. Read only.",
+         "description": "The platform's folders, actors and app instances, walked like a directory: what is in a folder, or an app with its own agents, with each actor's status and each app instance's id. Read only.",
          "input_schema": {
           "type": "object",
           "properties": {
            "path": {
             "type": "string",
-            "description": "A folder's path from the list's top (`Work/Plots`; a coordinator agent's over a folder, from its folder down), `task:<id>`, or `/` for the top; none: where you are."
+            "description": "A folder's path from the list's top (`Work/Plots`; a coordinator agent's over a folder, from its folder down), `app:<id>` (an app and its own agents), or `/` for the top; none: where you are."
            }
           }
          },
@@ -3476,7 +3476,7 @@
        "name": "sidebar",
        "label": "Sidebar",
        "version": "<version>",
-       "description": "the list of actors: each group's folders, tasks, actors and apps, or the rail",
+       "description": "the list of actors: each group's folders, apps and actors, or the rail",
        "instances": "one",
        "access": "task",
        "on_task": "join",
@@ -4604,7 +4604,7 @@
        "name": "galaxia",
        "label": "Galaxia",
        "version": "<version>",
-       "description": "Galaxia's own tools: the apps you may use, the list of folders, tasks and actors, filing and saving actors",
+       "description": "Galaxia's own tools: the apps you may use, the list of folders, apps and actors, filing and saving actors",
        "instances": "one",
        "access": "all",
        "on_task": "no",
@@ -4681,7 +4681,7 @@
         },
         {
          "name": "apps_mine",
-         "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your task, your group), and who else is in that task.",
+         "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your app, your group), and its other agents.",
          "input_schema": {
           "type": "object"
          },
@@ -4723,13 +4723,13 @@
         },
         {
          "name": "platform_ls",
-         "description": "The platform's folders, tasks, actors and app instances, walked like a directory: what is in a folder or a task, with each actor's status and each app instance's id. Read only.",
+         "description": "The platform's folders, actors and app instances, walked like a directory: what is in a folder, or an app with its own agents, with each actor's status and each app instance's id. Read only.",
          "input_schema": {
           "type": "object",
           "properties": {
            "path": {
             "type": "string",
-            "description": "A folder's path from the list's top (`Work/Plots`; a coordinator agent's over a folder, from its folder down), `task:<id>`, or `/` for the top; none: where you are."
+            "description": "A folder's path from the list's top (`Work/Plots`; a coordinator agent's over a folder, from its folder down), `app:<id>` (an app and its own agents), or `/` for the top; none: where you are."
            }
           }
          },
@@ -5994,7 +5994,7 @@
        "name": "sidebar",
        "label": "Sidebar",
        "version": "<version>",
-       "description": "the list of actors: each group's folders, tasks, actors and apps, or the rail",
+       "description": "the list of actors: each group's folders, apps and actors, or the rail",
        "instances": "one",
        "access": "task",
        "on_task": "join",

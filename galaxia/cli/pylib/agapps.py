@@ -7,7 +7,7 @@ and `galaxia apps call` runs, called from a script, so it can loop over them and
     agapps.about("<app>")                    # an app's instructions and its tools, with what each takes
     app = agapps.app("<app>")                # an app, by its name
     got = app.read(page="To dos")            # its tool `read`: <app>_read, with these arguments as keywords
-    agapps.tasks()                           # the platform's folders, tasks, actors and apps (`galaxia tasks`)
+    agapps.ls()                              # the platform's folders, actors and apps (`galaxia ls`)
     agapps.call("<app>_read", {"page": "To dos"})   # any tool, by its full name
 
 Every call goes to the platform that runs you, which checks it as it checks a tool call: you may use an app's instance
@@ -34,7 +34,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Dict, Optional
 
-__all__ = ["AppError", "Image", "App", "app", "call", "mine", "installed", "about", "tasks"]
+__all__ = ["AppError", "Image", "App", "app", "call", "mine", "installed", "about", "ls", "tasks"]
 
 #: The asker's id: the one the platform started it under, else its harness's session (galaxia/cli/actors.py's).
 ACTOR_VARS = ("GALAXIA_AGENT", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID")
@@ -155,10 +155,13 @@ def about(name: str) -> str:
     return call("apps_help", {"app": name})
 
 
-def tasks(path: str = "") -> str:
-    """The platform's folders, tasks, actors and apps at `path` (none: the top), walked like a directory."""
+def ls(path: str = "") -> str:
+    """The platform's folders, actors and apps at `path` (none: the top), walked like a directory."""
     args = {"path": path} if path else {}
     return call("platform_ls", args)
+
+
+tasks = ls   # (its older name: agents told it before DESIGN.md step 44)
 
 
 def _part(p: Dict[str, Any]) -> Any:

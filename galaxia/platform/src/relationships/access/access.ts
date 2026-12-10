@@ -14,10 +14,9 @@
 // Nothing else gives access: an agent attached to an instance outside its task (what `task_links.link` once made when
 // an agent used an app another task held) is detached when its group is read (task_links.ts's `onLoad`).
 //
-//     why(row, instance)          why the session `row` may use `instance` -- "your task 'Trip plan'", "your group",
+//     why(row, instance)          why the session `row` may use `instance` -- "your app" (an app's own agent's), "your group",
 //                                 "you coordinate this group", "your executor" -- else null
 //     usable(row, app)            the instances it may use now (of `app`), each with why: [[Instance, why]]
-//     taskLabel(gatherer, tid)    what a task is called, for an agent to read: its name, else "task:<id>"
 //
 // What an agent may use is no longer told it as it changes (the "You can now use ...: it is in your task" messages of
 // before, kept as `app_access` records): every instance of its group is its to use, apps_mine its list.
@@ -32,6 +31,9 @@ export const GROUP = "group";
 export const TASK = "task";
 export const LEAD_WHY = "you coordinate this group";
 export const GROUP_WHY = "your group";
+/** (DESIGN.md step 44) Why an app's own agent may use its app's instance: the record of the two (a task, kept for that
+ * alone) holds both. */
+export const OWN_WHY = "your app";
 /** (1.13) Why an agent may use an app for every agent (access "all"): it is one. */
 export const ALL_WHY = "every agent";
 /** Why an agent may use the window that runs its machine tools (serving.ts's executor rule), where nothing else lets
@@ -66,20 +68,6 @@ export class Access {
     return this.host()?.app(app) ?? null;
   }
 
-  /** What task `tid` is called: its name, quoted, else "task:<id>", as platform_ls names it (`known`: the group's
-   * tasks, read already). */
-  taskLabel(gatherer: string, tid: number | null, known?: GroupTasks): string {
-    const got = known ?? this.tasks.of(gatherer);
-    const name = got.tasks.find((t) => t.id === tid)?.name ?? "";
-    return name ? `'${name}'` : `task:${tid === null ? "None" : tid}`;
-  }
-
-  /** "your task 'Trip plan'", or "your task (task:3)" for one with no name. */
-  yourTask(gatherer: string, tid: number | null, known?: GroupTasks): string {
-    const label = this.taskLabel(gatherer, tid, known);
-    return label.startsWith("'") ? `your task ${label}` : `your task (${label})`;
-  }
-
   /** Why the session `row` may use `instance` (module doc), else null. `known`: its group's tasks, read already. */
   why(row: Row, instance: Instance, known?: GroupTasks): string | null {
     const g = row.gatherer as string;
@@ -92,9 +80,15 @@ export class Access {
     const mine = channelsOf(row)
       .map((c) => got.tasked[c])
       .find((t) => t !== undefined);
-    if (mine !== undefined && got.tasked[appItem(instance.id)] === mine) return this.yourTask(g, mine, got);
+    if (mine !== undefined && got.tasked[appItem(instance.id)] === mine) return OWN_WHY; // (its app's own agent)
     if (m.executor) return this.executorOf(row, got)?.id === instance.id ? EXECUTOR_WHY : null; // (another's: never)
     return GROUP_WHY;
+  }
+
+  /** The group of the agent `channel` is (its session's, the one it was started under), else null: no session known. */
+  async groupOf(channel: string): Promise<string | null> {
+    const row = (await this.agents.sessions()).find((r) => channel && channelsOf(r).includes(channel));
+    return row ? String(row.gatherer ?? "") : null;
   }
 
   /** The session a channel is (its own id, or the one it was started under), else one known only by its channel. */

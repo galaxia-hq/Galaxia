@@ -4,7 +4,7 @@ the id each of the platform's answers is asked by: the agent whose call it is, n
 
     apps_list      every app agents are told of: what it is, who may use it, an agent of its own, its tools' names
     apps_help      one app's instructions and each of its tools with what it takes
-    apps_mine      the instances the agent may use now, why, and who else is in each one's task
+    apps_mine      the instances the agent may use now, why, and each one's other agents
     apps_call      a tool of an app called as the agent's own (agents given it by name call it themselves)
     platform_ls    one place of the list as the agent sees it
     actors_*       `galaxia actors`' list operations (LIST_OPS), their answers as JSON, as the command reads them"""

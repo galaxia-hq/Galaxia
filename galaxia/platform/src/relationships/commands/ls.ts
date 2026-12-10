@@ -1,5 +1,6 @@
 // platform_ls (application_layer/server/folders/actors.py's `tree_text`): what is in one place of the list, as text an
-// agent reads -- the gateway's tool (step 15.8), `galaxia tasks` -- and `galaxia actors folders`. Since S2 of step 35's
+// agent reads -- the gateway's tool (step 15.8), `galaxia ls` -- and `galaxia actors folders`. (DESIGN.md step 44) A
+// task -- now only the record of an app and its own agents -- is shown as that: the app, with its agents. Since S2 of step 35's
 // untie the list is one tree, whatever the groups of what is in it: each is walked from the asker's root (a folder's
 // coordinator agent's folder; anyone else's, the list's top), with what the asker reaches of every group.
 import { dumps } from "../../shared/http_answers.ts";
@@ -132,9 +133,10 @@ function nameOf(a: Row | undefined): string | null {
   return (n && typeof n === "object" ? ((n as Row).text as string) : (n as string)) || null;
 }
 
-/** platform_ls (the gateway's tool), `galaxia tasks`: what is in one place of the list, as text an agent reads -- a
- * folder's folders, its tasks, and the actors and app instances in it that are in no task; a task's actors and
- * apps. `where`: a folder's path from the asker's root, `task:<id>`, `/` (the root: a folder's coordinator agent's
+/** platform_ls (the gateway's tool), `galaxia ls`: what is in one place of the list, as text an agent reads -- a
+ * folder's folders, its apps with their own agents, and the actors and app instances in it with none; an app's own
+ * agents. `where`: a folder's path from the asker's root, `app:<id>` (`task:<n>`, the older way, read too), `/` (the
+ * root: a folder's coordinator agent's
  * folder; anyone else's, the list's top), or "" (the asker's own place: a folder's coordinator agent's folder, an
  * actor's folder). Only what `galaxia actors` reaches (the agent layer's `reach`), of every group; app instances of
  * the groups seen. Read only. FolderError for a place not there. */
@@ -184,16 +186,29 @@ export async function treeText(d: Deps, actor: string, at = ""): Promise<string>
   const appLine = (i: AppInstance): string =>
     `app ${i.shown}${i.directory ? " in " + i.directory : ""} -- used by ${i.used_by}`;
 
+  /** an app with its own agents (a task's record): its first app's item, else its first item */
+  const lead = (task: string): string => {
+    const items = taskItems(task);
+    return items.find((x) => insts.has(x)) ?? items[0];
+  };
+  const withAgents = (task: string): string => {
+    const app = insts.get(lead(task));
+    const n = taskItems(task).filter((y) => byItem.has(y)).length;
+    return (
+      (app ? `${APP_ITEM}${app.id} ${app.shown}` : json(taskName(task))) +
+      ` -- an app and its agent${n === 1 ? "" : "s"}`
+    );
+  };
   const rest = trimSlashes(where);
-  if (rest.startsWith("task:")) {
-    if (!/^\s*[+-]?\d+\s*$/.test(rest.slice(5))) throw new FolderError(`${where}: task:<its number>`);
-    const tid = Number(rest.slice(5).trim());
-    const task = taskNode(tid);
-    const items = s.nodes.get(task)?.kind === "task" ? taskItems(task) : [];
-    if (!items.length) throw new FolderError(`${where}: no task ${rest.slice(5)} of yours`);
+  if (rest.startsWith(APP_ITEM) || rest.startsWith("task:")) {
+    const asTask = rest.startsWith("task:");
+    if (asTask && !/^\s*[+-]?\d+\s*$/.test(rest.slice(5))) throw new FolderError(`${where}: app:<its id>`);
+    const task = asTask ? taskNode(Number(rest.slice(5).trim())) : taskOf(rest);
+    const items = task && s.nodes.get(task)?.kind === "task" ? taskItems(task) : [];
+    if (!task || !items.length) throw new FolderError(`${where}: no app with agents of yours there`);
     const out = [
-      `task:${tid} ${json(taskName(task))} (group ${s.nodes.get(task)?.grp ?? "?"}, in /${shown(folderOf(items[0]))})` +
-        (task === myTask ? " -- your task" : ""),
+      `${withAgents(task)} (group ${s.nodes.get(task)?.grp ?? "?"}, in /${shown(folderOf(items[0]))})` +
+        (task === myTask ? " -- you are one of its agents" : ""),
     ];
     for (const x of items) if (byItem.has(x)) out.push("  " + actorLine(byItem.get(x) as Row));
     for (const x of items) if (insts.has(x)) out.push("  " + appLine(insts.get(x) as AppInstance));
@@ -213,15 +228,12 @@ export async function treeText(d: Deps, actor: string, at = ""): Promise<string>
   const tasksHere = [...s.nodes.values()].filter(
     (n) => n.kind === "task" && (n.parent ?? null) === here && taskItems(n.id).length,
   );
-  for (const t of sortedBy(tasksHere, (n) => [numberOf(n.id) ?? 0])) {
-    const items = taskItems(t.id);
-    const nActors = items.filter((y) => byItem.has(y)).length;
+  for (const t of sortedBy(tasksHere, (n) => [numberOf(n.id) ?? 0]))
     out.push(
-      `  task:${numberOf(t.id)} ${json(taskName(t.id))} -- task · ${nActors} actor(s), ${items.length - nActors} app(s)` +
+      `  ${withAgents(t.id)}` +
         (several || t.grp !== sc.g ? ` · group ${t.grp ?? "?"}` : "") +
-        (t.id === myTask ? " · your task" : ""),
+        (t.id === myTask ? " · you are one of its agents" : ""),
     );
-  }
   const listed = new Set<string>();
   let closed = 0;
   for (const a of latestFirst(every)) {
@@ -239,7 +251,7 @@ export async function treeText(d: Deps, actor: string, at = ""): Promise<string>
   if (closed) out.push(`  (${closed} closed actor(s) not listed)`);
   if (out.length === 1) out.push("  (nothing here)");
   out.push(
-    "A folder: platform_ls <its path>. A task: platform_ls task:<id>. " +
+    "A folder: platform_ls <its path>. An app and its agents: platform_ls app:<id>. " +
       (root !== null ? "Your folder: platform_ls /." : "The top: platform_ls /."),
   );
   return out.join("\n");

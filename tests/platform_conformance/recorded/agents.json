@@ -2890,7 +2890,7 @@
         "stop": null,
         "takes_back": true,
         "queue_ends": true,
-        "as_of": 179
+        "as_of": 176
        },
        "turn_over": true,
        "stopped": null,
@@ -3477,7 +3477,7 @@
        "harness": "claude",
        "esc_takes_back": true,
        "queue_ends_with_process": true,
-       "as_of": 179,
+       "as_of": 176,
        "todos": [],
        "todos_at": null
       }
@@ -3681,7 +3681,7 @@
        "cut": []
       },
       {
-       "row": 15,
+       "row": 12,
        "type": "name",
        "at": "<time>",
        "agent": "c2",
@@ -3695,7 +3695,7 @@
        "cut": []
       },
       {
-       "row": 16,
+       "row": 13,
        "type": "name",
        "at": "<time>",
        "agent": "c2",
@@ -3710,7 +3710,7 @@
       }
      ],
      "first": 0,
-     "next": 32,
+     "next": 25,
      "more": false,
      "remade": false,
      "withdrawn": [],
@@ -3845,7 +3845,7 @@
        "cut": []
       },
       {
-       "row": 15,
+       "row": 12,
        "type": "name",
        "at": "<time>",
        "agent": "c2",
@@ -3859,7 +3859,7 @@
        "cut": []
       },
       {
-       "row": 16,
+       "row": 13,
        "type": "name",
        "at": "<time>",
        "agent": "c2",
@@ -3874,7 +3874,7 @@
       }
      ],
      "first": 0,
-     "next": 32,
+     "next": 25,
      "more": false,
      "remade": false,
      "withdrawn": [],
@@ -4060,7 +4060,7 @@
          "cut": []
         },
         {
-         "row": 15,
+         "row": 12,
          "type": "name",
          "at": "<time>",
          "agent": "c2",
@@ -4074,7 +4074,7 @@
          "cut": []
         },
         {
-         "row": 16,
+         "row": 13,
          "type": "name",
          "at": "<time>",
          "agent": "c2",
@@ -4089,7 +4089,7 @@
         }
        ],
        "first": 0,
-       "next": 32,
+       "next": 25,
        "more": false,
        "remade": false,
        "withdrawn": [],
@@ -4145,8 +4145,7 @@
    "its first page",
    {
     "events": [
-     "session_made",
-     "app_attached"
+     "session_made"
     ]
    }
   ],
@@ -5186,33 +5185,14 @@
   [
    "agents.list, one attached",
    {
-    "value": [
-     {
-      "channel": "c2",
-      "name": null,
-      "avatar": "animal/jellyfish-orange",
-      "folder": "<work>",
-      "status": "idle",
-      "hue": "orange",
-      "said": "/probe-greet Bob",
-      "last": "<time>",
-      "harness": "claude",
-      "role": null
-     }
-    ]
+    "value": []
    }
   ],
   [
    "panel agents.state",
    {
-    "value": {
-     "status": "idle",
-     "turn_over": true,
-     "asking": null,
-     "failing": null,
-     "stopped": null,
-     "name": null
-    }
+    "error": "refused",
+    "message": "c2: not an agent attached to this Scribe, and Scribe does not ask for seeing the gatherer's actors as its list shows them: their names, avatars, folders and what they are doing (capabilities.actors)"
    }
   ],
   [
@@ -5232,15 +5212,15 @@
   [
    "nothing to say",
    {
-    "error": "invalid",
-    "message": "send_agent: what to say?"
+    "error": "refused",
+    "message": "c2: not an agent attached to this Scribe, and Scribe does not ask for sending messages to any actor of its gatherer, answering what one asks, starting a new one with a message, and showing one -- as the user, from its panel, as Chat does (capabilities.message_actors)"
    }
   ],
   [
    "to one attached",
    {
-    "error": "not_found",
-    "message": "c2: not a session of a gatherer"
+    "error": "refused",
+    "message": "c2: not an agent attached to this Scribe, and Scribe does not ask for sending messages to any actor of its gatherer, answering what one asks, starting a new one with a message, and showing one -- as the user, from its panel, as Chat does (capabilities.message_actors)"
    }
   ],
   [
@@ -5325,8 +5305,8 @@
   [
    "Esc, not started here",
    {
-    "error": "not_found",
-    "message": "no session c2 started from the platform"
+    "error": "refused",
+    "message": "c2: not an agent attached to this Scribe, and Scribe does not ask for sending messages to any actor of its gatherer, answering what one asks, starting a new one with a message, and showing one -- as the user, from its panel, as Chat does (capabilities.message_actors)"
    }
   ],
   [

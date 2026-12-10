@@ -1422,7 +1422,7 @@
       "returns": "string",
       "capability": "coordinate",
       "stream": false,
-      "doc": "(1.14) one place of the list as the agent of `call` sees it -- a folder by its path from its root, task:<id>, / the top; none, where it is: its folders, tasks, actors and app instances (`galaxia tasks`)"
+      "doc": "(1.14) one place of the list as the agent of `call` sees it -- a folder by its path from its root, app:<id> (an app and its own agents), / the top; none, where it is: its folders, actors and app instances (`galaxia ls`)"
     },
     "actors.list_op": {
       "where": "backend",

@@ -49,10 +49,12 @@ export interface ListViews {
   tasks: Tasks;
   hiding: Record<string, string>;
 }
-/** What a home holds of the tree. */
+/** What a home holds of the tree. `left` (DESIGN.md step 44): {task number: the items the platform took out of it as
+ * tasks became an app's record of its own agents} -- what a screen tab holding that task shows in its place. */
 export interface ListHome {
   nodes?: readonly ListNode[] | null;
   items?: Readonly<Record<string, string>> | null;
+  left?: Readonly<Record<string, readonly string[]>> | null;
 }
 
 /** A name for a person, by name (case aside), then as written. */

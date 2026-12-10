@@ -394,7 +394,7 @@
   padding-top: 14px;
   border-top: 1px solid var(--grid);
 }
-/* how it opens, and what "+" on a task does with it: one under the other, each its label above its buttons */
+/* how it opens, and where its links open: one under the other, each its label above its buttons */
 .ap-opens {
   display: flex;
   flex-direction: column;

@@ -9,7 +9,7 @@
 // apps_version: its panels of an app gone closed, its list drawn again).
 import { create } from "zustand";
 import { galaxia } from "../galaxia";
-import type { AgentRequest, Catalog, CatalogApp, LinksOpen, OnTask, Staged } from "./types";
+import type { AgentRequest, Catalog, CatalogApp, LinksOpen, Staged } from "./types";
 
 /** The app manager's calls. */
 const apps = () => galaxia().system.apps;
@@ -91,7 +91,7 @@ export function select(name: string | null, keep = false): void {
 
 /** The app opened, the way chosen (`withAgent`: started with an agent of its own), where things start -- the group at
  * work last (the home read: Settings itself is the home's own, in no group), at the folder a new actor starts in --
- * then shown as a click on its row shows it (in its task's tab, else one of its own). */
+ * then shown as a click on its row shows it (in the tab showing its agents, else one of its own). */
 export function openApp(a: CatalogApp, withAgent = false): void {
   set({ note: withAgent ? `Opening ${a.label} with an agent…` : `Opening ${a.label}…` });
   void (async () => {
@@ -137,9 +137,6 @@ export const chooseOpens = (a: CatalogApp, agent: boolean): Promise<void> =>
 /** (step 29.4) Where a link to something in it opens, clicked in the page. */
 export const chooseLinks = (a: CatalogApp, v: LinksOpen): Promise<void> =>
   v === a.links_open ? Promise.resolve() : setting(a, { links: v }, (got) => ({ links_open: got.links || v }));
-/** What "+" on an actor or a task does with it. */
-export const chooseOnTask = (a: CatalogApp, v: OnTask): Promise<void> =>
-  v === a.on_task ? Promise.resolve() : setting(a, { on_task: v }, (got) => ({ on_task: got.on_task || v }));
 /** One of its own settings (its manifest's [[settings]]): the app and its open panels told by the server. */
 export function chooseSetting(a: CatalogApp, name: string, value: unknown): Promise<void> {
   const now = (a.settings || []).find((x) => x.name === name);

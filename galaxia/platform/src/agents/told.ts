@@ -34,11 +34,11 @@ export const ABOUT =
   "one is opened for you where none is. For the apps themselves: apps_list (every app installed, and who may use " +
   "it), apps_help (an app's instructions and tools), apps_mine (the instances you may use now, and why), " +
   "apps_call (a tool of an app you were not given by name: one opened after you started) " +
-  "and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness " +
+  "and platform_ls (the platform's folders, actors and apps, walked like a directory). Your harness " +
   "may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list).";
 export const CLI =
   "Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, " +
-  "`galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`.";
+  "`galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia ls [path]`.";
 /** How a harness given no MCP server reaches the apps from its own Python (galaxia/cli/pylib/agapps.py). On PYTHONPATH
  * in the harness's own shell alone (launching.py's `with_pylib`): such a harness has no machine part, so its commands
  * run there even where it is given an executor. A command an executor runs (galaxia.machine.run, Claude Code's or

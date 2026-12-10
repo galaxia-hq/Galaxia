@@ -96,6 +96,8 @@ export interface Instances {
   found(app: string, d: unknown): Promise<Bound>;
   /** the agents attached to an instance */
   agentsOf(instance: Bound): string[];
+  /** (DESIGN.md step 44) the group of agent `channel` (its session's), else null: none known */
+  groupOf?(channel: string): Promise<string | null>;
 }
 
 /** The connections connections/http/ hands the gate (main.ts wires them): the page's own, and a panel's -- an

@@ -6,6 +6,8 @@
 //                 group with a place, a title or a hidden mark (and the top, "all", with a hidden mark), each a node
 //                 with its parent; and the node each coordinator agent is over
 //     items       where each actor and app window is: {item: its node} (none: its group's top)
+//     left        (DESIGN.md step 44) {task number: the items taken out of it as tasks became an app's record of its own
+//                 agents} -- what a screen tab of that task shows in its place (relationships/tasks.ts); none: not said
 //     saved       the actors saved for later (relationships/' marks)
 //     seen        when the reader last looked at each actor (relationships/' marks; null, never kept): what the page shows an actor
 //                 FINISHED by, and an app's instance NOTIFIED

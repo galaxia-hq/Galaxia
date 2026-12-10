@@ -36,7 +36,7 @@ export const connected = (a: CatalogApp): boolean => a.origin === "connected";
 export const windows = (a: CatalogApp): number => Object.values(a.open || {}).reduce((x, y) => x + y, 0);
 /** Which agents may use `a`'s instances, in words. */
 export const whoGets = (a: CatalogApp): string => (a.access === "all" ? "Every agent" : "Every agent of a group");
-/** Which agents may use `a`, in words within a sentence (2026-12-10: a task's app too, every agent of its group). */
+/** Which agents may use `a`, in words within a sentence (2026-12-10, DESIGN.md step 44: every agent of its group). */
 export const who = (a: CatalogApp): string => (a.access === "all" ? "every agent" : "every agent of the group");
 
 /** Its version, where it came from and its commit -- a connected app's, whether it runs -- in one line. */

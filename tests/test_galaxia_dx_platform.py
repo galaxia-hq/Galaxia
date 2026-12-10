@@ -18,6 +18,7 @@ from galaxia.testing import Platform, HomeBase, Panel, until  # noqa: E402
 from galaxia_interface import frames  # noqa: E402
 
 NOTEPAD = os.path.join(ROOT, "tests", "apps", "notepad")
+SCRIBE = os.path.join(ROOT, "tests", "apps", "scribe")
 
 
 class NotepadTest(HomeBase):
@@ -162,3 +163,36 @@ class NotepadOwnTest(HomeBase):
         self.assertEqual(done.returncode, 0, done.stderr[-2000:])
         self.assertIn("OK", done.stderr)
 
+
+class AnAgentOfItsGroupTest(HomeBase):
+    """(DESIGN.md step 44) An app and an agent of its group that is not its own: Slack's panel's toAgent
+    (galaxia-slack, written before step 44) attaches the agent, then sends it a message. Scribe asks for
+    message_agents, as Slack does."""
+
+    def setUp(self):
+        super().setUp()
+        self.d = Platform(apps=[SCRIBE]).within(self)
+        self.work = tempfile.mkdtemp(dir=self.tmp.name)
+        self.agent = self.d.post("/api/sessions", {"gatherer": "g", "cwd": self.work, "harness": "claude"})["session_id"]
+
+    def test_attached_then_messaged_nothing_recorded_no_task(self):
+        """agents.attach answered and nothing recorded, agents.send answered, no task formed, agents.detach answered."""
+        mine = self.d.open("scribe", "g", self.work)
+        with Panel(self.d, "scribe", mine) as p:
+            self.assertEqual(p.call("agents.attach", {"channel": self.agent}), {"value": None})
+            self.assertNotIn(self.agent, self.d.agents_of(mine))                            # nothing recorded
+            sent = p.call("agents.send", {"channel": self.agent, "text": "Write the reply to Ann."})
+            self.assertNotIn("error", sent, sent)
+            tasked = self.d.get("/api/apps?gatherer=g")["tasks"]["tasked"]
+            self.assertEqual([x for x in (self.agent, "app:" + mine.id) if x in tasked], [])   # no task formed
+            self.assertEqual(p.call("agents.detach", {"channel": self.agent}), {"value": None})
+
+    def test_an_instance_of_another_group_is_refused_it(self):
+        """The same agent, to an instance of another group: its attach and its message refused."""
+        theirs = self.d.open("scribe", "h", tempfile.mkdtemp(dir=self.tmp.name))
+        with Panel(self.d, "scribe", theirs) as p:
+            refused = p.call("agents.attach", {"channel": self.agent})
+            self.assertEqual(refused.get("error"), "refused", refused)
+            self.assertIn("another group", refused["message"])
+            refused = p.call("agents.send", {"channel": self.agent, "text": "hi"})
+            self.assertEqual(refused.get("error"), "refused", refused)

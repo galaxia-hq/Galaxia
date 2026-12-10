@@ -173,7 +173,9 @@ export class Relationships implements Offered {
     };
     const hostNow = () => this.instances;
     this.access = new Access(hostNow, this.tasksKept, this.agents, (row, known) => heldExecutor(hostNow(), row, known));
-    this.links = new TaskLinks(hostNow, this.tasksKept, this.access, this.policy, this.agents, ring);
+    this.links = new TaskLinks(hostNow, this.tasksKept, this.access, this.policy, this.agents, ring, (instance) =>
+      this.own.ofInstance(instance),
+    );
     this.treeCalls = new TreeCalls({
       changing: this.changing,
       filing: this.filing,
@@ -246,6 +248,7 @@ export class Relationships implements Offered {
       tasks: this.tasksKept,
       policy: this.policy,
       now: o.now,
+      own: this.own,
     });
     this.serving = new Serving({
       usable: (row, app = null) => this.access.usable(row, app),
@@ -404,7 +407,8 @@ export class Relationships implements Offered {
 
   /** The list's tree as the home gives it: {nodes, items} (tree/nodes.ts's `listOf`). */
   listTree(): ListTree {
-    return listOf(this.kept.nodes.read());
+    const left = this.tasksKept.left(); // (DESIGN.md step 44: none once no task was taken apart -- then not said)
+    return { ...listOf(this.kept.nodes.read()), ...(Object.keys(left).length ? { left } : {}) };
   }
 
   join(home: Row): Row {
@@ -419,13 +423,15 @@ export class Relationships implements Offered {
       });
       nodes.know(members, String(home.start_group || "default"), quiet);
     }
-    return join(home, {
+    const joined = join(home, {
       kept: this.kept,
       titles: () => this.titlesKept.stored(),
       over: this.over,
       leads: () => this.leads.leads(),
       touched: () => this.marks.touched(),
     });
+    const left = this.tasksKept.left(); // (DESIGN.md step 44: the page's screen tabs read it from the home too)
+    return Object.keys(left).length ? { ...joined, left } : joined;
   }
 
   changes(): number {
@@ -514,6 +520,9 @@ export class Relationships implements Offered {
       throw new Mistake("which actors or apps? `items`, a list");
     let got: Row = {};
     const { links, tasksKept } = this;
+    if (doing === "add" || doing === "out")
+      // (DESIGN.md step 44) a task is an app's record of its own agents, which only the app forms
+      throw new Mistake("an app's agents are the ones it makes: nothing is added to an app or taken from it");
     if (doing === "add") {
       const named = (items as unknown[]).map(asText);
       const to = textOf(body.to);

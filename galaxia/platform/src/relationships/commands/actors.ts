@@ -41,7 +41,7 @@
 //
 //     answer(actor, op, body)    the answer to one `galaxia actors <op>` of the list's folders' (the rest is the
 //                                agent layer's: the command asks the agent service itself)
-//     treeText(actor, where)     platform_ls (the gateway's tool), `galaxia tasks`: one place of the list
+//     treeText(actor, where)     platform_ls (the gateway's tool), `galaxia ls`: one place of the list
 import type { Marks, SavedMarks } from "../../interfaces/relationships.ts";
 import { asText, quoted, textOf } from "../../shared/text.ts";
 import { truthy } from "../../shared/arguments.ts";
@@ -516,7 +516,7 @@ export class ActorCalls {
     );
   }
 
-  /** platform_ls (the gateway's tool), `galaxia tasks`: one place of the list (ls.ts). */
+  /** platform_ls (the gateway's tool), `galaxia ls`: one place of the list (ls.ts). */
   treeText(actor: string, at = ""): Promise<string> {
     return treeText(this.d, actor, at);
   }

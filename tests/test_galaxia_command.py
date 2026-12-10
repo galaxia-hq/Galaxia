@@ -2,7 +2,7 @@
 `galaxia home` names the homes; with no platform running, `status` says so, `stop` has none to stop and ag's commands
 are not run; and a real platform on the test's home, started by `galaxia start` (its supervisor, the agent service and
 the web server), is found by `status`, named where ag finds it (<home>/run/address.json), asked through ag's own
-commands (`galaxia apps list`, `galaxia tasks`), and stopped by `galaxia stop`, its files taken back. `galaxia start
+commands (`galaxia apps list`, `galaxia ls`), and stopped by `galaxia stop`, its files taken back. `galaxia start
 [browser | desktop]` shows the platform in the browser (the default) or the desktop app (galaxia/cli/desktop.py: its
 Electron fetched and the app built first where they are not, then run on its own), --no-open nowhere."""
 import io
@@ -43,7 +43,7 @@ class HelpTest(unittest.TestCase):
         got = galaxia("--help")
         self.assertEqual(got.returncode, 0, got.stderr)
         for command in ("galaxia [start]", "galaxia stop", "galaxia restart", "galaxia status", "galaxia apps",
-                        "galaxia actors | tasks | groups", "galaxia home"):
+                        "galaxia actors | ls | groups", "galaxia home"):
             self.assertIn(command, got.stdout)
         self.assertIn("platform", got.stdout)
         self.assertNotIn("dashboard", got.stdout.lower())                 # its name before, never
@@ -225,7 +225,7 @@ class OnAHomeTest(HomeBase):
         got = galaxia("apps", "list")                                             # `galaxia apps list --all`, on this home
         self.assertEqual(got.returncode, 0, got.stderr)
         self.assertIn("Settings", got.stdout)
-        got = galaxia("tasks", "--as", "c1")                       # `galaxia tasks`, as an actor of the home: the platform
+        got = galaxia("ls", "--as", "c1")                          # `galaxia ls`, as an actor of the home: the platform
         self.assertIn("c1 has no run token", got.stdout + got.stderr)    # asked, which answers: a call made as an
         #                                                                  actor with no run token is refused (32.3a)
         got = galaxia("stop")

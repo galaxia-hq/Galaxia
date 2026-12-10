@@ -63,6 +63,7 @@ export const manifest = (name: string, more: Partial<Manifest> = {}) =>
  * records, tells and is told kept. */
 export function appsHost(apps: Manifest[]) {
   const recorded: [string, string, Row, string | null][] = [];
+  const owned = new Map<string, [string, string]>();
   const told: [string, string, boolean][] = [];
   const found = new Map(apps.map((m) => [m.name, { manifest: m, failed: null as string | null }]));
   const host: AppsHost = {
@@ -80,11 +81,16 @@ export function appsHost(apps: Manifest[]) {
     flush: async () => undefined,
     chosen: () => ({}),
     ownAgents: {
-      every: () => new Map(),
-      of: () => null,
-      ofInstance: () => [],
-      put: () => undefined,
-      forget: () => undefined,
+      // (an app's own agents, kept as apps/own_agents.ts keeps them: what a task is now the record of)
+      every: () => new Map(owned),
+      of: (a: string) => owned.get(a) ?? null,
+      ofInstance: (i: string) =>
+        [...owned]
+          .filter(([, [, x]]) => x === i)
+          .map(([a]) => a)
+          .sort(),
+      put: (a: string, app: string, i: string) => void owned.set(a, [app, i]),
+      forget: (a: string) => void owned.delete(a),
     },
   };
   return { host, recorded, told };

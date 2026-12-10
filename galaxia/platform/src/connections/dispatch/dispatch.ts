@@ -121,6 +121,9 @@ export function backendCalls(system: readonly string[] = []): string[] {
   return [...out].sort();
 }
 
+/** The calls that message an agent: one of the instance's group's counts as its own (Dispatch's `checked`). */
+const MESSAGES = new Set(["agents.send", "agents.answer", "agents.interrupt"]);
+
 /** Where no part finds instances yet (before relationships/, step 15.3): a call naming one is told so. */
 export const NO_INSTANCES: Instances = {
   named: () => {
@@ -173,7 +176,7 @@ export class Dispatch {
     // (a call of the definition no part answers: refused before anything of it is looked at)
     if (!got && (call in TYPED.calls || call in TYPED.system))
       throw new AppError(`${call}: ${ownerOf(call) ?? "no part"} answers none here`, 404, "not_found");
-    const inst = this.checked(who, call, args, o.side ?? "backend");
+    const inst = await this.checked(who, call, args, o.side ?? "backend");
     const given = Object.fromEntries(Object.entries(args).filter(([k]) => k !== "instance"));
     if (!got) throw new AppError(`${call}: no such call`, 404);
     const c: CallContext = {
@@ -186,13 +189,15 @@ export class Dispatch {
     return got.answer(c, given);
   }
 
-  /** The call checked as `who` makes it from `side` -> the instance it is bound to. AppError: refused (module doc). */
-  checked(
+  /** The call checked as `who` makes it from `side` -> the instance it is bound to. AppError: refused (module doc). A
+   * message to an agent of the instance's group (MESSAGES) is to one of its own: every agent of its group may use it
+   * (DESIGN.md step 44; an app written before it -- Slack's toAgent -- attached such an agent first). */
+  async checked(
     who: Principal,
     call: string,
     args: Record<string, unknown>,
     side: "backend" | "panel" = "backend",
-  ): Bound | null {
+  ): Promise<Bound | null> {
     if (!(call in TYPED.calls) && !(call in TYPED.system)) throw new AppError(`${call}: no such call`, 404);
     const bound = args.instance;
     let inst: Bound | null;
@@ -205,7 +210,10 @@ export class Dispatch {
       throw new AppError(`${inst.id}: not an instance of ${who.name}`, 403);
     if (who.serves && !who.serves.has(call))
       throw new AppError(`${call}: not a call ${who.manifest.label || who.manifest.name} makes`, 404);
-    const attached = inst ? this.instances.agentsOf(inst) : [];
+    let attached = inst ? this.instances.agentsOf(inst) : [];
+    const ch = args.channel;
+    if (inst && MESSAGES.has(call) && typeof ch === "string" && !attached.includes(ch) && this.instances.groupOf)
+      if ((await this.instances.groupOf(ch)) === inst.gatherer) attached = [...attached, ch];
     try {
       check(who.manifest, call, args, attached, side, who.firstParty);
     } catch (err) {

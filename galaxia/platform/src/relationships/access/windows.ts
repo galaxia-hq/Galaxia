@@ -7,21 +7,21 @@
 //                         instance for the group (and folder, for an app with one per folder or checkout): the open
 //                         one, or a new one -- `reuse`, for an app with any number, one open at that folder and in no
 //                         task, if there is one (`reusable`: an agent's call of a group's app takes the same,
-//                         agents/tools.ts). With `channel`, that agent attached to it when they come to be in one task
-//                         (task_links.ts's `link`) -- unless adding the app to an actor doesn't put it in a task
-//                         (app_policy: "folder", "no"): then only opened -> the instance. `gatherer` "": the home's own.
+//                         agents/tools.ts) -> the instance; with `channel` (an actor's), only opened: no agent is put
+//                         with an app (DESIGN.md step 44). `gatherer` "": the home's own.
 //                         `alone` (step 31, provisional): a new one on its own, in a group of one of its own -- no
 //                         group's, `gatherer` unread (instances.ts's openAlone)
 //     apps.close {group, id}       POST /api/apps/close {gatherer, instance}: closed -- its agents detached, its backend
 //                         told -- and out of its task
 //     apps.rename {group, id, name}   POST /api/apps/rename: named by the user ("" takes the name back) -> it
 //     apps.sleep {group, id}       put to sleep, its task closed: what runs for it let go of, kept open, in its task
-//     POST /api/apps/attach {gatherer, instance, channel}   an agent attached by the reader: put in the app's task, so
-//                         attached to its other apps too (`link`, `move`); refused (409) for an app every agent of the
-//                         group uses
-//     POST /api/apps/detach        an agent detached by the reader: in the app's task, taken out of it (`unlink`)
-//     agents.attached, attach, detach   an instance's own call: its agents; one attached (into its task) or detached;
-//                         refused (409) for an instance of the home's own
+//     POST /api/apps/attach, detach {gatherer, instance, channel}   refused (409, DESIGN.md step 44): an app's agents
+//                         are the ones it makes, and every agent of the group may use it
+//     agents.attached, attach, detach   an instance's own call: its agents (its own). attach {channel} of an agent of the
+//                         instance's group: answered, nothing recorded -- the agent may use every instance of its
+//                         group already, so no task is formed (an app written before step 44, Slack's panel's toAgent,
+//                         attaches before it sends); detach {channel} likewise, but of the app's own agent: refused
+//                         (409), its agents going with it; either of another group's agent: refused (403)
 //     instances.list, close        the app's open instances, in every group; the instance ended by its own app, closed
 //                         as the user closes one
 //
@@ -39,6 +39,10 @@ import type { AppPolicy } from "./placing.ts";
 import { HOME_GROUP as HOME, instanceDict, type AppInstances as Instances } from "../../interfaces/apps.ts";
 import type { TaskLinks } from "./task_links.ts";
 import { appItem, type Tasks } from "../tasks.ts";
+import type { OwnAgents } from "../apps_seen.ts";
+
+/** (DESIGN.md step 44) What a refusal to put an agent with an app, or take one from it, says after its app's name. */
+export const OWN_ONLY = "every agent of the group may use it, and none is added to it or taken from it";
 
 export const PART = "relationships";
 
@@ -49,6 +53,8 @@ export type Deps = {
   tasks: Tasks;
   policy: AppPolicy;
   now: () => number;
+  /** an app's own agents (own_agents): an app's detach of its own refused */
+  own: OwnAgents;
 };
 
 /** The keys a body must give, each a string not empty: AppError "<keys>: required" else (organize.py's `_need`). */
@@ -75,9 +81,7 @@ export class Answers {
     if (truthy(body.alone)) return instanceDict(await this.d.instances.openAlone(name, folder, args, "user", machine));
     let i: Instance | null = body.reuse && folder ? await this.reusable(group, name, folder) : null;
     if (i === null) i = await this.d.instances.open(name, group, folder, args, "user", machine);
-    const m = this.d.instances.app(name);
-    if (body.channel && m && this.d.policy.of(m) === "join") await this.d.links.link(group, i.id, String(body.channel));
-    return instanceDict(i); // in one task with it, attached; else (each in a task of its own already) only opened
+    return instanceDict(i); // (DESIGN.md step 44: opened for an actor, it is only opened -- no agent joins an app)
   }
 
   /** An instance of app `name` -- one with any number (`instances = "many"`) -- open in `group` at `folder` (null: one
@@ -114,19 +118,37 @@ export class Answers {
     await this.d.instances.sleep(group, instance);
   }
 
-  /** The reader's attaching (POST /api/apps/attach), or an app's own (agents.attach): in the app's task. */
-  async attach(group: string, instance: string, channel: string): Promise<void> {
+  /** The reader's attaching (POST /api/apps/attach), or an app's (agents.attach): refused (DESIGN.md step 44) -- an
+   * app's agents are the ones it makes (its [[agents]], agents.start), and every agent of the group may use it. */
+  async attach(group: string, instance: string): Promise<void> {
     const i = await this.d.instances.instance(group, instance);
-    if (!(await this.d.links.taskable(group, appItem(i.id)))) {
-      const label = this.d.instances.app(i.app)?.label ?? i.app;
-      throw new AppError(`every agent of the group can use ${label}: no agent is attached to it`, 409);
-    }
-    await this.d.links.link(group, instance, channel, true); // in the app's task: attached to its apps
+    throw new AppError(
+      `${this.d.instances.app(i.app)?.label ?? i.app}'s agents are the ones it makes: ${OWN_ONLY}`,
+      409,
+    );
   }
 
-  async detach(group: string, instance: string, channel: string): Promise<void> {
-    await this.d.instances.instance(group, instance);
-    await this.d.links.unlink(group, instance, channel);
+  /** The reader's detaching, or an app's (agents.detach): refused as `attach` is -- an app's own agent goes with it. */
+  async detach(group: string, instance: string): Promise<void> {
+    const i = await this.d.instances.instance(group, instance);
+    throw new AppError(
+      `${this.d.instances.app(i.app)?.label ?? i.app}'s agents are the ones it makes: ${OWN_ONLY}`,
+      409,
+    );
+  }
+
+  /** An app's own agents.attach (`detach`: agents.detach) of agent `channel`, for its instance `i` (module doc): of the
+   * instance's group, answered and nothing recorded -- detach of the app's own agent refused as the reader's is; of
+   * another group, refused. */
+  async appAttach(i: Bound, channel: unknown, detach = false): Promise<null> {
+    const ch = textOf(channel).trim();
+    if (!ch) throw new AppError("channel: required");
+    if (i.gatherer === HOME) return null; // (an app every agent uses: nothing to attach, nothing taken)
+    const group = await this.d.access.groupOf(ch);
+    if (group !== null && group !== i.gatherer)
+      throw new AppError(`${ch} is an agent of another group: none of ${i.gatherer}'s apps is its`, 403);
+    if (detach && this.d.own.of(ch)?.[1] === i.id) await this.detach(i.gatherer, i.id); // (refused: its own)
+    return null;
   }
 
   // -- what apps/ asks (AppPlaces) and the gate (Instances)
@@ -164,6 +186,7 @@ export class Answers {
         return this.of(app, d);
       },
       agentsOf: (inst: Bound) => this.d.instances.agentsOf(inst.id),
+      groupOf: (channel: string) => this.d.access.groupOf(channel),
     };
   }
 
@@ -175,6 +198,7 @@ export class Answers {
       find: (group: string, id: string, app?: string) => ins.find(group, id, app),
       all: () => ins.all(),
       agentsOf: (id: string) => ins.agentsOf(id),
+      groupOf: (channel: string) => this.d.access.groupOf(channel),
       mayUse: (instance: Instance, caller: { channel: string | null; gatherer: string | null }) =>
         this.d.access.mayUse(instance, { gatherer: caller.gatherer ?? "", channel: caller.channel }),
       attachedTo: (group: string, channel: string) => ins.attachedTo(group, channel),
@@ -236,16 +260,8 @@ export class Answers {
         return null;
       },
       "agents.attached": (c) => this.d.instances.agentsOf((c.instance as Bound).id),
-      "agents.attach": async (c, a) => {
-        const i = bound(c);
-        await this.attach(i.gatherer, i.id, String(a.channel));
-        return null;
-      },
-      "agents.detach": async (c, a) => {
-        const i = bound(c);
-        await this.d.links.unlink(i.gatherer, i.id, String(a.channel));
-        return null;
-      },
+      "agents.attach": (c, a) => this.appAttach(bound(c), (a as Row | undefined)?.channel),
+      "agents.detach": (c, a) => this.appAttach(bound(c), (a as Row | undefined)?.channel, true),
       "instances.list": (c) =>
         this.d.instances
           .all()
@@ -283,8 +299,8 @@ export class Answers {
       "POST",
       "/api/apps/attach",
       route(async (b) => {
-        const [group, instance, channel] = need(b, "gatherer", "instance", "channel");
-        await this.attach(group, instance, channel);
+        const [group, instance] = need(b, "gatherer", "instance", "channel");
+        await this.attach(group, instance);
         return {};
       }),
       PART,
@@ -293,8 +309,8 @@ export class Answers {
       "POST",
       "/api/apps/detach",
       route(async (b) => {
-        const [group, instance, channel] = need(b, "gatherer", "instance", "channel");
-        await this.detach(group, instance, channel);
+        const [group, instance] = need(b, "gatherer", "instance", "channel");
+        await this.detach(group, instance);
         return {};
       }),
       PART,

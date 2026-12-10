@@ -1,4 +1,4 @@
-# Sidebar: the list of actors -- each group's folders, tasks, actors and apps, as they are now -- or, folded, the rail;
+# Sidebar: the list of actors -- each group's folders, apps and actors, as they are now -- or, folded, the rail;
 # their hover cards, the selection bar, renaming, and dragging rows into folders and groups (DESIGN.md, "The end":
 # Galaxia's first party apps). Shipped with Galaxia (apps/: the installer's finding.SHIPPED), on every home, never
 # uninstalled.
@@ -14,7 +14,7 @@
 name = "sidebar"
 label = "Sidebar"
 version = "1"
-description = "the list of actors: each group's folders, tasks, actors and apps, or the rail"
+description = "the list of actors: each group's folders, apps and actors, or the rail"
 galaxia = "1.4"
 
 [panel]

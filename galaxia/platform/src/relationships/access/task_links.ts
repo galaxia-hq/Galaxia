@@ -4,64 +4,33 @@
 // Each change of the tasks goes through here (`change`), which attaches and detaches what the change asks, and has the
 // page told (`ring`).
 //
-// What else puts an app and an agent together, here too:
+// (DESIGN.md step 44) A TASK IS NOW AN APP'S RECORD OF ITS OWN AGENTS -- kept under its old name, inside the platform
+// alone, so the list and the page draw an app with its agents as they drew a task: what no user and no agent is told
+// of. Only an app forms one: its own agents put with it (`link`, from apps/own_agents.ts); nothing else adds to a task
+// or takes from one (relationships.ts's taskChange, windows.ts's attach and detach refuse). As a group's records are
+// read (`onLoad`), every item of a task that is not an app with its own agents there is taken out of it, filed where
+// the task is (`ownOnly`): the migration of the tasks the reader once made, and the rule kept after. An agent's own
+// executor (step 25) is in no task: its window's `agent` says whose it is.
 //
-//     link(g, instance, channel, move)   an agent to be attached to an app's instance: the app, in no task, put in the
+//     link(g, instance, channel, move)   an app's own agent put with its instance: the app, in no task, put in the
 //                                        agent's -- a task of the two, the agent in none -- else the agent, in none,
 //                                        put in the app's; both in tasks already, the agent moved to the app's only
-//                                        when `move` (the reader's own attaching, from the app's panel), else nothing:
-//                                        an agent is attached only to the apps of its task (access.ts) -> whether the
-//                                        two are in one task now, attached. Its task changed first, so whoever hears
-//                                        of the attaching finds it there
-//     unlink(g, instance, channel)       an agent detached from an app by the reader: in its task, taken out of it (and
-//                                        so detached from every app of it), else only detached
+//                                        when `move`, else nothing -> whether the two are in one task now, attached
 //     closed(g, instance)                an app's instance closed: out of its task
-//     onLoad(g)                          the host's records of a gatherer read: a gatherer agent's attachments dropped
-//                                        (kept before it was attached to none); once, the items sharing an app made
-//                                        one task (tasks.ts's `group`), what was kept before apps were items; and
-//                                        every attachment of an agent to an app outside its task dropped -- what
-//                                        `link` once made of an agent using an app another task held -- the agent
-//                                        told, when it could use it only so (access.ts)
-//
-// Each change of the tasks has what the agents may use through them settled after (access.ts's `settle`): an agent
-// gaining or losing an app's instance is told.
-//
-// AN AGENT'S OWN EXECUTOR GOES WITH IT (step 25: the executor's window opened for one agent alone, its `agent`): after
-// every change of the tasks (`change`), each own executor whose agent or itself changed task is put where its agent
-// is -- in its agent's task; its agent in none, the two a task of their own again, where its agent is filed (as it
-// started) -- but a coordinator agent's, its agent in none, in none (`follow`). So it follows its agent
-// whatever moved it: the list's "+" and drags (relationships.ts's taskChange), an app attaching or detaching it
-// (`link`, `unlink`), a group's items made one task. As its group's records are read (`onLoad`), each one left apart
-// from its agent -- before this rule -- is put back so. And a task of an agent and its own executors alone is as none
-// for `link`: the agent joins the app's task, as one in none does.
+//     onLoad(g)                          the host's records of a gatherer read: a gatherer agent's attachments dropped;
+//                                        once, the items sharing an app made one task (tasks.ts's `group`, what was
+//                                        kept before apps were items); every task an app and its own agents alone
+//                                        (`ownOnly`); every attachment of an agent to an app outside its task dropped
 //
 // An instance of an app every agent of its group may use (its manifest's `access = "group"`) is in no task either
-// (`taskable`): a task would mean nothing for it. One found in a task -- put there before this rule -- is taken out of
-// it as its group is read (`onLoad`).
-//
-// An app the user adds to an actor or a task is put in its task only when that is what adding it does (app_policy:
-// "join"; not "folder", opened at the actor's directory beside the task, nor "no"): the tasks route refuses one that
-// isn't (`keptOut`), and an app opened for an actor is only opened. An app starting its own agent is one task with it
-// (`link`, from apps' own agents) whatever it says.
-//
-// A gatherer's own agent (a coordinator: AgentAPI's COORDINATOR role) is attached to no app (`attachable`, the host's
-// check): it reaches every app without. It may share a task with apps -- shown together, as the reader added them to
-// it -- but never with another agent (relationships.ts's `taskChange` refuses that); in one, it is attached to none of
-// its apps all the same (`sync` passes it by). Not a lead (step 26, leads.ts: an actor made the coordinator agent of
-// its subagents' folder while it ran, its session's row marked so: `coordinatesGroup`), which keeps its task, and its
-// place in the list, as the actor it was.
+// (`taskable`): one found in a task is taken out of it as its group is read. A gatherer's own agent (a coordinator:
+// AgentAPI's COORDINATOR role) is attached to no app (`attachable`, the host's check): it reaches every app without.
 import type { Access } from "./access.ts";
 import { channelsOf, coordinatesGroup, GROUP } from "./access.ts";
 import type { Agents, Row } from "../agent_calls.ts";
 import type { AppPolicy } from "./placing.ts";
 import type { Host } from "../apps_seen.ts";
 import { appItem, appOf, type Tasks } from "../tasks.ts";
-import { textOf } from "../../shared/text.ts";
-
-/** (step 25) An agent's own executor window, as `follow` takes it with its agent: its item ("app:<id>"), its agent's
- * channels (the one it was opened for first, then the other its session is known by), and whether that agent is its
- * group's coordinator agent. */
-type OwnExecutor = { item: string; channels: string[]; coordinator: boolean };
 
 export class TaskLinks {
   private host: () => Host | null;
@@ -70,7 +39,9 @@ export class TaskLinks {
   private policy: AppPolicy;
   private agents: Agents;
   private ring: () => void;
+  private ownOf: (instance: string) => string[];
 
+  /** `ownOf`: the agents an app's instance has as its own (apps/own_agents.ts's table). */
   constructor(
     host: () => Host | null,
     tasks: Tasks,
@@ -78,6 +49,7 @@ export class TaskLinks {
     policy: AppPolicy,
     agents: Agents,
     ring: () => void,
+    ownOf: (instance: string) => string[] = () => [],
   ) {
     this.host = host;
     this.tasks = tasks;
@@ -85,6 +57,7 @@ export class TaskLinks {
     this.policy = policy;
     this.agents = agents;
     this.ring = ring;
+    this.ownOf = ownOf;
   }
 
   private rows(): Promise<Row[]> {
@@ -148,11 +121,9 @@ export class TaskLinks {
    * made]. */
   async change<T>(gatherer: string, fn: () => T): Promise<[T, Record<string, string[]>]> {
     const host = this.host();
-    if (host) await host.instancesOf(gatherer); // its records read first: what its agents may use, noted
-    const owned = await this.ownExecutors(gatherer);
+    if (host) await host.instancesOf(gatherer); // its records read first
     const before = { ...this.tasks.of(gatherer).tasked };
     const got = fn();
-    this.follow(gatherer, owned, before);
     const attached = await this.sync(gatherer, before, { ...this.tasks.of(gatherer).tasked });
     this.ring();
     return [got, attached];
@@ -202,9 +173,8 @@ export class TaskLinks {
       return false;
     const item = appItem(instance);
     const has = this.tasks.of(gatherer).tasked;
-    let mine = await this.taskOf(has, channel);
+    const mine = await this.taskOf(has, channel);
     const its = has[item] ?? null;
-    if (mine !== null && mine !== its && (await this.withOwnAlone(gatherer, has, mine, channel))) mine = null; // none
     if (its !== null && mine === its) {
       await this.host()?.attach(gatherer, instance, channel, "task");
       return true;
@@ -213,65 +183,6 @@ export class TaskLinks {
     else if (mine === null || move) await this.change(gatherer, () => this.tasks.add(gatherer, item, [channel]));
     else return false;
     return true;
-  }
-
-  /** (step 25) The agents' own executor windows held in `gatherer` -- each an [executor] app's instance opened for one
-   * agent, its `agent` -- with its agent's channels and whether it is the group's coordinator agent. One whose agent no
-   * session of the group is (another group's now, or none) is left out: it has no agent here to go with. */
-  private async ownExecutors(gatherer: string): Promise<OwnExecutor[]> {
-    const host = this.host();
-    if (!host) return [];
-    const held = host
-      .heldOf(gatherer)
-      .map(([i]) => i)
-      .filter((i) => !!i.agent && !!host.app(i.app)?.executor);
-    if (!held.length) return [];
-    const rows = await this.rows().catch(() => [] as Row[]);
-    const owned: OwnExecutor[] = [];
-    for (const i of held) {
-      const agent = String(i.agent);
-      const row = rows.find((r) => channelsOf(r).includes(agent));
-      if (row === undefined || textOf(row.gatherer) !== gatherer) continue;
-      const channels = [agent, ...channelsOf(row).filter((c) => c !== agent)];
-      owned.push({ item: appItem(i.id), channels, coordinator: coordinatesGroup(row) });
-    }
-    return owned;
-  }
-
-  /** (step 25) Each agent's own executor of `owned` put where its agent is (module doc): in its agent's task (a
-   * coordinator agent's too, in a task of apps); its agent in none, the two a task of their own again, where its agent
-   * is filed -- a coordinator agent's, in none. Those whose agent or itself changed task since `before` (`change`'s: the tasks before the change just made);
-   * `before` null: every one (`onLoad`'s) -> how many were put. */
-  private follow(gatherer: string, owned: readonly OwnExecutor[], before: Record<string, number> | null): number {
-    const taskOfAgent = (tasked: Record<string, number>, o: OwnExecutor) =>
-      o.channels.map((c) => tasked[c]).find((t) => t !== undefined);
-    let now = this.tasks.of(gatherer).tasked;
-    let put = 0;
-    for (const o of owned) {
-      const its = now[o.item];
-      if (before !== null && before[o.item] === its && taskOfAgent(before, o) === taskOfAgent(now, o)) continue;
-      const lead = o.channels.find((c) => now[c] !== undefined);
-      if (lead !== undefined ? now[lead] === its : o.coordinator && its === undefined) continue; // where it belongs
-      if (lead === undefined && o.coordinator) this.tasks.takeOut(gatherer, [o.item]);
-      else this.tasks.add(gatherer, lead ?? this.tasks.keptAs(o.channels), [o.item]);
-      now = this.tasks.of(gatherer).tasked;
-      put++;
-    }
-    return put;
-  }
-
-  /** (step 25) Whether task `tid` (of `has`, the group's tasks) holds the agent `channel` and its own executors alone
-   * -- the task of the two it started in: as none, for `link`. */
-  private async withOwnAlone(
-    gatherer: string,
-    has: Record<string, number>,
-    tid: number,
-    channel: string,
-  ): Promise<boolean> {
-    const own = (await this.ownExecutors(gatherer)).filter((o) => o.channels.includes(channel));
-    if (!own.length) return false;
-    const its = new Set([...own[0].channels, ...own.map((o) => o.item)]);
-    return Object.entries(has).every(([x, t]) => t !== tid || its.has(x));
   }
 
   /** A channel and the other its session is known by (its own id, the one it was started under). */
@@ -283,17 +194,6 @@ export class TaskLinks {
   private async taskOf(has: Record<string, number>, channel: string): Promise<number | null> {
     for (const c of await this.aliases(channel)) if (c in has) return has[c];
     return null;
-  }
-
-  /** An agent detached from an app by the reader (module doc). */
-  async unlink(gatherer: string, instance: string, channel: string): Promise<void> {
-    const has = this.tasks.of(gatherer).tasked;
-    const tid = has[channel];
-    if (tid !== undefined && has[appItem(instance)] === tid) {
-      await this.change(gatherer, () => this.tasks.takeOut(gatherer, [channel]));
-      return;
-    }
-    await this.host()?.detach(gatherer, instance, channel);
   }
 
   /** An app's instance closed: out of its task (its agents detached already, by the host). */
@@ -335,12 +235,45 @@ export class TaskLinks {
     );
     if (loose.length) await this.change(gatherer, () => this.tasks.takeOut(gatherer, loose)); // a group's app, in a
     //                                                                                          task from before: out
-    const before = { ...this.tasks.of(gatherer).tasked };
-    if (this.follow(gatherer, await this.ownExecutors(gatherer), null) > 0) {
-      await this.sync(gatherer, before, { ...this.tasks.of(gatherer).tasked }); // (an own executor left apart: back)
-      this.ring();
-    }
+    await this.ownOnly(gatherer);
     await this.strays(gatherer);
+  }
+
+  /** (DESIGN.md step 44) Each task holds an app and its own agents alone, what a task is now: the record of them,
+   * which only an app forms (`link`, from its own agents). Once for a group, as its records are read after the change
+   * (tasks.ts's `migrateOwnOnly`): every other item of one taken out of it, filed where the task is, detached from its
+   * apps -- an agent or an app the reader put with another, an agent's own executor (step 25's, in no task now) -- each
+   * kept as left by its task but an executor (tasks.ts's `left`: what a screen tab holding the task shows). Done
+   * already, or nothing to take out: nothing -> the items taken out. */
+  async ownOnly(gatherer: string): Promise<string[]> {
+    if (this.tasks.ownOnly(gatherer)) return [];
+    const byTask = new Map<number, Set<string>>();
+    for (const [item, tid] of Object.entries(this.tasks.of(gatherer).tasked)) {
+      if (!byTask.has(tid)) byTask.set(tid, new Set());
+      (byTask.get(tid) as Set<string>).add(item);
+    }
+    const out: string[] = [];
+    for (const items of byTask.values()) {
+      const keep = new Set<string>();
+      for (const x of items) {
+        const iid = appOf(x);
+        if (iid === null) continue;
+        const own: string[] = [];
+        for (const agent of this.ownOf(iid)) for (const c of await this.aliases(agent)) if (items.has(c)) own.push(c);
+        if (own.length) for (const y of [x, ...own]) keep.add(y);
+      }
+      for (const x of items) if (!keep.has(x)) out.push(x);
+    }
+    const host = this.host();
+    const executor = (x: string): boolean => {
+      const iid = appOf(x);
+      const inst = iid === null ? undefined : host?.held(iid);
+      return !!inst && !!host?.app(inst.app)?.executor;
+    };
+    const note = out.filter((x) => !executor(x));
+    if (out.length) await this.change(gatherer, () => this.tasks.migrateOwnOnly(gatherer, out, note));
+    else this.tasks.migrateOwnOnly(gatherer, [], []); // (marked done alone: nothing changed to tell)
+    return out;
   }
 
   /** Each attachment of an agent to an app's instance outside its task dropped (module doc); the agent told, where it
@@ -368,7 +301,7 @@ export class TaskLinks {
           await host.tellAgent(
             gatherer,
             c,
-            `You can no longer use ${this.access.shown(inst)}: it is not in your task.`,
+            `You can no longer use ${this.access.shown(inst)}: it is not yours to use.`,
             { can: false, group: gatherer, app: inst.app, instance: inst.id },
           );
       }
