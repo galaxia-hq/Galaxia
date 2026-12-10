@@ -218,6 +218,56 @@ class ServerCommandTest(Split):
         self.assertIsNone(sv.running(self.folder))
 
 
+class SeveralInstancesTest(Split):
+    """(step 43, I6) `galaxia server stop` refused while other instances use the server, unless forced; `galaxia
+    server add` makes another instance of it."""
+
+    def test_a_stop_is_refused_while_another_instance_uses_the_server(self):
+        b = {"id": "ib", "name": "b", "home": "/h/b"}
+        said = []
+        with unittest.mock.patch.object(sv, "running", lambda f: 4242 if f == self.folder else None), \
+                unittest.mock.patch.object(server, "serving", lambda folder, but=None: [b]), \
+                unittest.mock.patch.object(server, "stop", lambda folder: said.append("stopped") or True), \
+                unittest.mock.patch.object(server, "say", said.append):
+            self.assertEqual(server.main(["stop", "--home", self.home]), 1)
+            self.assertIn("not stopped: the server at", said[0])
+            self.assertIn("b (at /h/b)", said[0])
+            self.assertNotIn("stopped", said)
+            self.assertEqual(server.main(["stop", "--home", self.home, "--force"]), 0)
+            self.assertIn("stopped", said)
+
+    def test_serving_leaves_out_the_asking_instance_and_is_empty_with_no_router(self):
+        self.assertEqual(server.serving(self.folder), [])                      # (no router there)
+
+        class Client:
+            def __init__(self, *a, **k):
+                pass
+
+            def call(self, op, args, timeout=None):
+                return {"instances": [{"id": "ia", "name": "a", "home": "/h/a", "connected": True},
+                                      {"id": "ib", "name": "b", "home": "/h/b", "connected": True},
+                                      {"id": "ic", "name": "c", "home": "/h/c", "connected": False}]}
+
+            def close(self):
+                pass
+
+        from galaxia.utils import rpc
+        sock = homes.router_socket(self.folder)
+        os.makedirs(os.path.dirname(sock), exist_ok=True)
+        open(sock, "w").close()
+        with unittest.mock.patch.object(rpc, "Client", Client):
+            self.assertEqual([i["name"] for i in server.serving(self.folder, "ia")], ["b"])
+
+    def test_add_makes_another_instance_of_the_server(self):
+        made = server.add(os.path.join(self.tmp, "b"), self.folder, start=False)
+        self.assertTrue(homes.is_instance(made))
+        self.assertEqual(os.path.realpath(homes.data(made)), os.path.realpath(self.folder))
+        with self.assertRaisesRegex(server.ServerError, "not empty"):
+            server.add(self.home, self.folder, start=False)                    # (a home there already)
+        with self.assertRaisesRegex(server.ServerError, "not a server's folder"):
+            server.add(os.path.join(self.tmp, "c"), self.home, start=False)
+
+
 class InstanceTest(Split):
     """The instance's own supervisor beside its server's."""
 

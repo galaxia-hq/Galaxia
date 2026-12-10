@@ -15989,6 +15989,24 @@ through the router -- waits for no-tasks.md's step 3, which reshapes app instanc
   none had a first group other than its own (the coordinator's read-only check). Checked live: on a fresh bed the first
   agent, asked for g1, launched /h/g1 and recorded g1 (it was /h/default before). Test: test_local_api_settings's
   FirstGroupTest (it fails on the old read with ('default', 'g1')).
+- **An update with several instances** (galaxia/cli/update.py). The instances of one server on one machine run from
+  one checkout, so an update changes the code of all of them. Its plan lists the server's other instances here (its
+  agents.db's `instances`, this host's: `instances_plan`), each with where its supervisor runs from. The server's
+  services (log, db-watch, router) restart once, by the updating instance, then its own; then each other instance from
+  this checkout restarts the same, less the server's (`galaxia --home <it> restart ...`), started and not waited for,
+  as this machine's clients are. In a full restart (the supervisor's code) every instance here from this checkout is
+  stopped first, then this one, then the server (`server stop --force`); then the server and this one start, then each
+  other where it listened -- and the plan the user sees before it names each instance whose agents will end (its
+  `full.closes`, its `full.instances`; the update card lists them). One running from another checkout is named and
+  never restarted (its own update's); in a full restart the plan says its server stops and starts again with this one.
+  A failure before anything restarted starts them all again on the code put back.
+- **`galaxia server stop` while other instances use the server** (connected to its router: `serving`) is refused,
+  naming them, unless --force -- their data and router would go from under them. (`galaxia stop --all` on an instance
+  leaves the server running, as before.)
+- **`galaxia server add <folder> [--port P] [--no-start]`:** another instance of the server -- a new folder whose
+  data.json names it, started on P (else the first free port from 4200); its settings come from the server at its first
+  start (I4), its harness ports the first free ones, as hook servers already take them. The Settings button for it is
+  later (the coordinator's).
 
 #### Step 44: no tasks -- every agent uses its group's apps, and apps make their own agents (the plan)
 

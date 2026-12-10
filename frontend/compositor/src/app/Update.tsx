@@ -179,6 +179,27 @@ function ClientsSaid({ plan }: { plan: Plan }) {
   );
 }
 
+/** (step 43, I6) The other instances of this server here: each restarted as this one is (in a full restart, stopped
+ * and started again, its agents ending), else said why not -- another checkout's (its own update's), or not running. */
+function InstancesSaid({ plan }: { plan: Plan }) {
+  return (
+    <>
+      {(plan.instances ?? []).map((i) => (
+        <li key={i.id} data-instance={i.name} title={i.home}>
+          <b>The instance {i.name} here.</b>{" "}
+          {!i.running
+            ? "Not running: nothing to restart."
+            : !i.same
+              ? `It runs from ${i.checkout}: not restarted (its own update's)${plan.full ? "; its server stops and starts again with this restart" : ""}.`
+              : plan.full
+                ? "Stopped and started again too: every agent of it ends."
+                : "Restarted the same, after this one."}
+        </li>
+      ))}
+    </>
+  );
+}
+
 /** What each state of a run on the old rule means (step 32.3a), for the user to act on. */
 const OLD_RULE_SAID: Record<string, string> = {
   waiting: "starts again with a run token once its turn is over, its conversation kept",
@@ -272,9 +293,10 @@ function Closes({ plan }: { plan: Plan }) {
               {plural(plan.agents.length, "agent")} end: {named(plan.agents)}.
             </div>
           ) : null}
-          {plan.clients?.length ? (
+          {plan.clients?.length || plan.instances?.length ? (
             <ul className="upd-ends">
               <ClientsSaid plan={plan} />
+              <InstancesSaid plan={plan} />
             </ul>
           ) : null}
           {plan.desktop ? (
@@ -291,6 +313,7 @@ function Closes({ plan }: { plan: Plan }) {
             <BackendsSaid plan={plan} />
             {plan.restarts.filter((r) => r.name === "hooks").map(said)}
             <ClientsSaid plan={plan} />
+            <InstancesSaid plan={plan} />
             {plan.desktop ? (
               <li data-restart="desktop">
                 <DesktopSaid desktop={plan.desktop} />

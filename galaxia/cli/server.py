@@ -26,6 +26,13 @@ default), and `join` makes it whole again -- while what runs there goes on (spli
                             (supervised.py's `restart`)
     lines(folder)           what runs there, for a terminal: `galaxia server status`, and `galaxia status` on an
                             instance
+    serving(folder, but)    (step 43, I6) the Galaxia instances connected to the server's router now, but `but` (an
+                            instance's id): [{id, name, home}] -- what `stop` will not leave without their data
+                            unless forced; [] where no router answers
+    add(folder, server, port, start)   (step 43, I6) another instance of the server: a new folder whose data.json names
+                            it, started (`galaxia --home <it> start`) where `start`, on `port` (else the first free
+                            from 4200); its settings come from the server at its first start (I4), its harness ports
+                            the first free ones -> its folder
     Live                    what `galaxia server split | join` (split.py, step 42's part D: its Live) asks of what runs,
                             through the supervisors: runs(home), stop_data(folder), start_data(folder),
                             restart_instance(home)
@@ -237,15 +244,74 @@ class Live:
             raise ServerError(f"{', '.join(what)}: not every one started again (said above)")
 
 
+def serving(folder: str, but: Optional[str] = None) -> List[Dict[str, str]]:
+    """(module doc) The instances connected to the server's router now, `but` left out."""
+    from galaxia.core.router import server as router
+    from galaxia.utils import rpc
+    sock = homes.router_socket(folder)
+    if not os.path.exists(sock):
+        return []
+    try:
+        client = rpc.Client(sock, interface=router.interface(), timeout=5, reconnect=False, name="server-stop")
+        try:
+            got = client.call("instances", {}, timeout=5)
+        finally:
+            client.close()
+    except rpc.Error:
+        return []
+    return [{"id": str(i.get("id")), "name": str(i.get("name") or i.get("id")), "home": str(i.get("home") or "")}
+            for i in got.get("instances") or [] if i.get("connected") and str(i.get("id")) != (but or "")]
+
+
+def _free_port(start: int = 4200, end: int = 4300) -> int:
+    import socket
+    for port in range(start, end):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+            return port
+    raise ServerError(f"no free port from {start} to {end - 1}: give one (--port)")
+
+
+def add(folder: str, server: str, port: Optional[int] = None, start: bool = True) -> str:
+    """(module doc) -> the new instance's folder."""
+    import subprocess
+    folder = os.path.abspath(os.path.expanduser(folder))
+    if os.path.exists(folder) and os.listdir(folder):
+        raise ServerError(f"{folder} is there already and not empty: give a new folder for the instance")
+    if not homes.is_server(server):
+        raise ServerError(f"{server} is not a server's folder")
+    os.makedirs(folder, exist_ok=True)
+    homes.point_data(folder, server)
+    say(f"made the instance {os.path.basename(folder)} of {server} at {folder}")
+    if not start:
+        say(f"start it with: galaxia --home {folder} start")
+        return folder
+    port = port or _free_port()
+    argv = [sys.executable, "-m", "galaxia.cli", "--home", folder, "start", "--port", str(port), "--no-open"]
+    env = {k: v for k, v in os.environ.items() if k != "GALAXIA_HOME"}
+    if subprocess.run(argv, env={**env, "GALAXIA_HOME": folder}).returncode != 0:
+        raise ServerError(f"the instance at {folder} did not start: `galaxia --home {folder} start` says why")
+    return folder
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(
         prog="galaxia server", description="A split home's server: the folder holding the home's data, run by a "
         "supervisor of its own with the log service (and the database service in it) and db-watch alone (DESIGN.md, "
         "step 42). Its instance -- the home -- runs the rest: `galaxia start` starts its server first.")
-    ap.add_argument("what", choices=("start", "stop", "status", "split", "join"),
+    ap.add_argument("what", choices=("start", "stop", "status", "split", "join", "add"),
                     help="start: its supervisor and services, each unless it runs; stop: them ended (the instance's "
-                         "agents go on); status: what runs there; split: a whole home's data moved to a server's "
-                         "folder beside it, the home its instance; join: the data moved back, the home whole again")
+                         "agents go on; refused while other instances use it, unless --force); status: what runs "
+                         "there; split: a whole home's data moved to a server's folder beside it, the home its "
+                         "instance; join: the data moved back, the home whole again; add: another instance of the "
+                         "server, in a new folder (the path), started")
+    ap.add_argument("path", nargs="?", help="add: the new instance's folder")
+    ap.add_argument("--port", type=int, help="add: where its platform listens (default: the first free from 4200)")
+    ap.add_argument("--no-start", action="store_true", help="add: made, not started")
+    ap.add_argument("--force", action="store_true", help="stop: even while other instances use the server")
     ap.add_argument("--to", help="split: the server's folder (default: <home>-server; new or empty, on the home's disk)")
     ap.add_argument("--folder", help="the server's folder (default: the home's data folder, where the home is an "
                                      "instance)")
@@ -264,6 +330,12 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 1
     try:
         folder = folder_of(home, args.folder)
+        if args.what == "add":
+            if not args.path:
+                say("add: give the new instance's folder (galaxia server add <folder>)")
+                return 2
+            add(args.path, folder, args.port, start=not args.no_start)
+            return 0
         if args.what == "status":
             print("\n".join(lines(folder)))
             return 0 if runs(folder) else 1
@@ -280,6 +352,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         if pid is None:
             say(f"no server runs at {folder}")
             return 0
+        own = homes.home_id(home) if homes.is_instance(home) else None
+        others = serving(folder, own)
+        if others and not args.force:              # (I6: their data and router would go from under them)
+            say(f"not stopped: the server at {folder} serves other Galaxia instances now -- "
+                + ", ".join(f"{i['name']} (at {i['home']})" for i in others)
+                + ". Stop them first (galaxia --home <it> stop --all), or give --force")
+            return 1
         if not stop(folder):
             say(f"the server's supervisor (pid {pid}) did not end in {STOP_WAIT:g} s")
             return 1

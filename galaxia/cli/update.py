@@ -98,6 +98,8 @@ LOCKFILE = "pnpm-lock.yaml"
 HOOKS = "hooks"
 #: (32.2c) the clients on this machine restarted, as the hook servers are: not waited for (`_clients`)
 CLIENTS = "clients"
+#: (step 43, I6) the other instances of the home's server on this machine, restarted after this one (`_instances`)
+INSTANCES = "instances"
 #: an update's own folder where this machine has no home: in the clients' folder (`own_folder`)
 CLIENTS_OWN = ".update"
 NODE_LEAST = (22, 13)
@@ -348,6 +350,14 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
         if not r["full"] and not out["homeless"]:        # (a full restart: every backend starts again)
             _backends_into(out, home, repo, out["live"]["commit"], sha, parts)
         out["clients"] = clients_plan(repo, sha, parts)
+        if not out["homeless"]:
+            out[INSTANCES] = instances_plan(home, repo)
+            ending = [i["name"] for i in out[INSTANCES] if i["same"] and i["running"]]
+            if out.get("full") and ending:               # (every agent of those ends too: said before it starts)
+                out["full"] = {**out["full"], "instances": ending,
+                               "closes": f"{out['full']['closes']} -- and on {', '.join(ending)} too, the other "
+                                         "Galaxia instance" + ("s" if len(ending) > 1 else "") + " of this server here, "
+                                         "which run from this checkout"}
         out["install"] = {"python": any(f in INSTALLED for f in files),
                           "packages": LOCKFILE in files or not os.path.isdir(os.path.join(repo, "node_modules"))}
         node, new_enough = node_version()
@@ -382,6 +392,59 @@ def clients_plan(repo: str, target: str, parts: Optional[Parts]) -> List[Dict[st
         if got:
             out.append(got)
     return out
+
+
+def instances_plan(home: str, repo: str) -> List[Dict[str, Any]]:
+    """(step 43, I6) The other Galaxia instances of the home's server on this machine (its agents.db's `instances`, this
+    host's), each {id, name, home, running, checkout, same}: `same`, running from checkout `repo` -- whose code the
+    update changes, so they restart as this one does; one running from another checkout is named, never restarted (its
+    own update's); one not running has nothing to restart. [] for a whole home, or none other here."""
+    if not server_of(home):
+        return []
+    import socket
+    from galaxia.core.machines.client import checkout_of
+    me, here, code = os.path.realpath(home), socket.gethostname(), os.path.realpath(repo)
+    try:
+        rows = kept_instances(home)
+    except Exception:  # noqa: BLE001 - the server's database not read now: none listed (each restarts by itself)
+        return []
+    out: List[Dict[str, Any]] = []
+    for r in rows:
+        there = os.path.realpath(str(r.get("home") or ""))
+        if not there or there == me or str(r.get("machine") or "") != here or not os.path.isdir(there):
+            continue
+        checkout = checkout_of(there)
+        out.append({"id": str(r["id"]), "name": str(r.get("name") or os.path.basename(there)), "home": there,
+                    "running": checkout is not None, "checkout": checkout, "same": checkout == code})
+    return out
+
+
+def kept_instances(home: str) -> List[Dict[str, Any]]:
+    """The instances `home`'s server keeps (its agents.db's `instances`, step 43's I1), read through its database
+    service: [{id, name, home, machine}]; [] before there is one."""
+    from galaxia.core import home as homes
+    from galaxia.core.db import client as dbc
+    path = homes.agents_db(home)
+    if not os.path.exists(path):
+        return []
+    conn = dbc.connect(path, read_only=True, home=home, name="agents.db")
+    try:
+        if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'instances'").fetchone():
+            return []
+        return [{"id": r[0], "name": r[1], "home": r[2], "machine": r[3]}
+                for r in conn.execute("SELECT id, name, home, machine FROM instances ORDER BY first_seen, id")]
+    finally:
+        conn.close()
+
+
+def _instances_here(p: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The plan's other instances the update restarts: running, from this checkout."""
+    return [i for i in p.get(INSTANCES) or [] if i.get("same") and i.get("running")]
+
+
+def instance_restarts(p: Dict[str, Any]) -> List[str]:
+    """What restarts in each other instance: this one's restarts, less the server's (restarted once, by this one)."""
+    return [r["name"] for r in p.get("restarts") or [] if r.get("name") not in ON_SERVER]
 
 
 def _parts(repo: str, rev: str) -> Optional[Parts]:
@@ -514,7 +577,8 @@ def steps_of(p: Dict[str, Any], force: bool, apps: List[str]) -> List[Dict[str, 
         if not force:
             out.append(("check", "Running the tests these changes can affect"))
         if full:
-            out.append(("stop", "Stopping everything: every agent ends"))
+            out.append(("stop", "Stopping everything: every agent ends" + (
+                f" (on {', '.join(i['name'] for i in _instances_here(p))} too)" if _instances_here(p) else "")))
         out.append(("code", f"Updating the code to {p['target']['short']}"))
         out.append(("build", "Building the page and the platform"))
         if full:
@@ -528,6 +592,10 @@ def steps_of(p: Dict[str, Any], force: bool, apps: List[str]) -> List[Dict[str, 
         out.append(("hooks", f"Restarting {hooks['label']}: the replies streaming through them finish first"))
     if p.get("clients"):
         out.append((CLIENTS, clients_said(p)))
+    others = [i["name"] for i in _instances_here(p)]
+    if not p.get("up_to_date") and not full and others and instance_restarts(p):
+        out.append((INSTANCES, f"Restarting the same in the other instance{'s' if len(others) > 1 else ''} here: "
+                               + ", ".join(others)))
     if not p.get("up_to_date") and p.get("desktop"):
         out.append(("desktop", "Building the desktop app (it relaunches)"))
     if apps:
@@ -700,7 +768,8 @@ def _work(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool, apps
             return rc
     hooks = _hooks(run, p)               # (its replies' wait the update's own: neither its end nor the page waits)
     clients = _clients(run, p)           # (the same: their links' reconnecting the update's own)
-    going = [name for name, proc in ((HOOKS, hooks), (CLIENTS, clients)) if proc is not None]
+    others = _instances(run, p) if not p.get("up_to_date") and not p.get("full") else None   # (I6: the same)
+    going = [name for name, proc in ((HOOKS, hooks), (CLIENTS, clients), (INSTANCES, others)) if proc is not None]
     try:
         if not p.get("up_to_date") and p.get("desktop"):
             _desktop(run)                # (after the backends: the page the restart reloaded waits for none of it)
@@ -723,6 +792,42 @@ def _work(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool, apps
             _hooks_ended(run, hooks)
         if clients is not None:
             _clients_ended(run, clients)
+        if others is not None:
+            _instances_ended(run, others)
+
+
+def _instances(run: Run, p: Dict[str, Any]) -> Optional[List[subprocess.Popen]]:
+    """(step 43, I6) The other instances of the server here, running from this checkout, restarted as this one was --
+    its restarts less the server's (`instance_restarts`), `galaxia --home <it> restart`, on the code now on disk --
+    started and not waited for, as the clients' restart is; its step said once they end. None: none to restart."""
+    names, others = instance_restarts(p), _instances_here(p)
+    if not names or not others:
+        return None
+    run.prog.step(INSTANCES, "running")
+    procs = []
+    for i in others:
+        argv = [*run.galaxia, "--home", i["home"], "restart", *[f"--{n}" for n in names]]
+        print("$ " + " ".join(argv), flush=True)
+        procs.append(subprocess.Popen(argv, cwd=run.repo, env=clean_env(i["home"]), stdin=subprocess.DEVNULL,
+                                      stdout=sys.stdout, stderr=subprocess.STDOUT))
+    return procs
+
+
+def _instances_ended(run: Run, procs: List[subprocess.Popen]) -> None:
+    """The other instances' restarts waited for -- after the update's end, where they ran on -- and their step said."""
+    failed = [p for p in procs if p.wait() != 0]
+    if failed:
+        run.prog.step(INSTANCES, "failed", "an instance didn't restart: the log says which (`galaxia --home <it> "
+                      "restart` tries again)")
+    else:
+        run.prog.step(INSTANCES, "done")
+
+
+def _start_others(run: Run, others: List[Dict[str, Any]]) -> List[str]:
+    """(I6) In a full restart, each other instance here started again, where it listened -> those that did not."""
+    return [i["name"] for i in others
+            if run.cmd([*run.galaxia, "--home", i["home"], "start", *start_options(i.get("labels") or {})],
+                       cwd=run.repo) != 0]
 
 
 def _hooks(run: Run, p: Dict[str, Any]) -> Optional[subprocess.Popen]:
@@ -805,28 +910,39 @@ def _galaxia(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool) -
             prog.end("failed", f"{why}: nothing changed")
             return 1
         prog.step("check", "done", "passed")
+    others = [{**i, "labels": web_labels(i["home"])} for i in _instances_here(p)] if full else []
     if full:
         prog.step("stop", "running")                 # (an instance's server after it: A HOME SPLIT, module doc)
-        if run.gx("stop", "--all") != 0 or (server_of(run.home) and run.gx("server", "stop") != 0):
+        stopped = [i for i in others                 # (I6: the other instances here first -- they run this code too)
+                   if run.cmd([*run.galaxia, "--home", i["home"], "stop", "--all"], cwd=run.repo) == 0]
+        if len(stopped) != len(others):
+            _start_others(run, stopped)
+            prog.step("stop", "failed", "another instance here didn't stop")
+            prog.end("failed", "Galaxia didn't stop: nothing changed")
+            return 1
+        # (the server stopped even while an instance of another checkout uses it: the plan named that one -- it is
+        # not restarted, its server away while this one's restarts)
+        if run.gx("stop", "--all") != 0 or (server_of(run.home) and run.gx("server", "stop", "--force") != 0):
+            _start_others(run, others)
             prog.step("stop", "failed")
             prog.end("failed", "Galaxia didn't stop: nothing changed")
             return 1
         prog.step("stop", "done")
     prog.step("code", "running")
     if run.cmd(["git", "-C", run.repo, "merge", "-q", "--ff-only", sha]) != 0:
-        return _failed_before_restart(run, frm, full, labels, "code", "the fast-forward failed")
+        return _failed_before_restart(run, frm, full, labels, "code", "the fast-forward failed", others)
     changed = set(git(run.repo, "diff", "--name-only", frm, sha).splitlines())
     if changed & set(INSTALLED):
         if run.cmd([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "-e", run.repo],
                    cwd=os.path.expanduser("~")) != 0:
-            return _failed_before_restart(run, frm, full, labels, "code", "installing Galaxia again failed")
+            return _failed_before_restart(run, frm, full, labels, "code", "installing Galaxia again failed", others)
     if LOCKFILE in changed or not os.path.isdir(os.path.join(run.repo, "node_modules")):
         if run.cmd(["corepack", "pnpm", "install", "--frozen-lockfile"]) != 0:
-            return _failed_before_restart(run, frm, full, labels, "code", "pnpm install failed")
+            return _failed_before_restart(run, frm, full, labels, "code", "pnpm install failed", others)
     prog.step("code", "done")
     prog.step("build", "running")
     if run.cmd(["node", "build.mjs"]) != 0:
-        return _failed_before_restart(run, frm, full, labels, "build", "the build failed")
+        return _failed_before_restart(run, frm, full, labels, "build", "the build failed", others)
     prog.step("build", "done")
     if p.get("homeless"):
         return 0                                         # (no home here: its clients alone restart, after)
@@ -836,6 +952,12 @@ def _galaxia(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool) -
             prog.step("start", "failed")
             prog.end("failed", f"Galaxia's code is at {sha[:8]}, but it didn't start again: `galaxia start` in a "
                      "terminal says why")
+            return 1
+        not_started = _start_others(run, others)     # (I6: then the other instances here, each where it listened)
+        if not_started:
+            prog.step("start", "failed", "not started again: " + ", ".join(not_started))
+            prog.end("failed", f"Galaxia's code is at {sha[:8]}, but {', '.join(not_started)} didn't start again: "
+                     "`galaxia --home <it> start` in a terminal says why")
             return 1
         prog.step("start", "done")
     else:
@@ -858,7 +980,8 @@ def _desktop(run: "Run") -> None:
         run.prog.step("desktop", "done", "built: it relaunches")
 
 
-def _failed_before_restart(run: Run, frm: str, full: bool, labels: Dict[str, Any], step: str, why: str) -> int:
+def _failed_before_restart(run: Run, frm: str, full: bool, labels: Dict[str, Any], step: str, why: str,
+                           others: Optional[List[Dict[str, Any]]] = None) -> int:
     """A failure before anything restarted: the code put back at `frm` and built again -- and, in a full restart, where
     everything stopped, Galaxia started again on it."""
     run.prog.step(step, "failed", why)
@@ -870,6 +993,7 @@ def _failed_before_restart(run: Run, frm: str, full: bool, labels: Dict[str, Any
         back = f"the code is back at {frm[:8]}, but its build failed"
     if full:
         run.gx("start", *start_options(labels))
+        _start_others(run, others or [])
     run.prog.end("failed", f"{why}: " + (back or f"the code is back at {frm[:8]}"
                                          + (", and Galaxia started again on it" if full else "; nothing restarted")))
     return 1
@@ -903,6 +1027,7 @@ def said(p: Dict[str, Any]) -> str:
     if hooks:
         out.append(f"  {hooks['label']}, last: {hooks['closes']}")
     out += _clients_lines(p)
+    out += _instances_lines(p)
     if p.get("desktop"):
         out.append(f"  {p['desktop']['label']} is built again ({p['desktop']['why']}): {p['desktop']['closes']}")
     if p["install"]["python"]:
@@ -922,6 +1047,22 @@ def said(p: Dict[str, Any]) -> str:
 def _backends_lines(p: Dict[str, Any]) -> List[str]:
     return ([f"  {backend_of(b['label'])} restarts ({b['why']}): {b['closes']}" for b in p.get("backends") or []]
             + [f"  {backend_of(b['label'])} stops: {b['closes']}" for b in p.get("stops") or []])
+
+
+def _instances_lines(p: Dict[str, Any]) -> List[str]:
+    """(I6) The other instances of the server here, for a terminal."""
+    out = []
+    for i in p.get(INSTANCES) or []:
+        if not i.get("running"):
+            out.append(f"  the instance {i['name']} here ({i['home']}): not running, nothing to restart")
+        elif not i.get("same"):
+            out.append(f"  the instance {i['name']} here runs from {i['checkout']}: not restarted (its own update's)"
+                       + ("; its server stops and starts again with this restart" if p.get("full") else ""))
+        elif p.get("full"):
+            out.append(f"  the instance {i['name']} here: stopped and started again too -- every agent of it ends")
+        elif instance_restarts(p):
+            out.append(f"  the instance {i['name']} here: restarted the same, after this one")
+    return out
 
 
 def _clients_lines(p: Dict[str, Any]) -> List[str]:

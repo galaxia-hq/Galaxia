@@ -74,6 +74,17 @@ export interface PlanClient {
   why: string;
   closes: string;
 }
+/** (step 43, I6) another Galaxia instance of this home's server on this machine (galaxia/cli/update.py's
+ * `instances_plan`): one running from this checkout (`same`) is restarted as this one is -- stopped and started again
+ * too in a full restart, its agents ending; one from another checkout is named, never restarted (its own update's) */
+export interface PlanInstance {
+  id: string;
+  name: string;
+  home: string;
+  running: boolean;
+  checkout: string | null;
+  same: boolean;
+}
 /** (step 32.3a) a run still on the old rule -- answered as it says with no run token -- or not started again with one
  * (AgentAPI's `old_rule`, named by the platform) */
 export interface OldRuleRun {
@@ -109,6 +120,8 @@ export interface Plan {
   /** (32.2c) each client on this machine whose own processes run older code: restarted after the hook servers (none:
    * an older platform's plan) */
   clients?: PlanClient[];
+  /** (step 43, I6) the other instances of this home's server here (none: a whole home, or an older platform's plan) */
+  instances?: PlanInstance[];
   /** no home on this machine: its clients alone restart (a plan read through a client's window is its server's) */
   homeless?: boolean;
   /** (step 32.3a) the runs still on the old rule, or not started again with a run token (none: an older platform's) */

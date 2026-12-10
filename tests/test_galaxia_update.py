@@ -122,6 +122,23 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(p["full"]["why"], "galaxia/core/supervisor/supervisor.py")
         self.assertIn("Every agent ends", p["full"]["closes"])
 
+    def test_a_full_restart_names_every_other_instance_here_whose_agents_end(self):
+        """(step 43, I6) A full restart on an instance: the other instances of its server here, running from this
+        checkout, are named in what it closes -- their agents end too; one of another checkout is listed, not ended."""
+        self.r.write("galaxia/core/supervisor/supervisor.py", "# 2\n")
+        self.r.commit("supervisor")
+        homes.point_data(self.home, os.path.join(os.path.dirname(self.home), "home-server"))
+        listed = [{"id": "b", "name": "b", "home": "/h/b", "running": True, "checkout": self.r.checkout, "same": True},
+                  {"id": "c", "name": "c", "home": "/h/c", "running": True, "checkout": "/other", "same": False}]
+        with unittest.mock.patch.object(update, "instances_plan", lambda home, repo: listed):
+            p = self.plan()
+        self.assertTrue(p["can"], p["why_not"])
+        self.assertEqual(p["full"]["instances"], ["b"])
+        self.assertIn("and on b too, the other Galaxia instance of this server here", p["full"]["closes"])
+        said = update.said(p)
+        self.assertIn("the instance b here: stopped and started again too -- every agent of it ends", said)
+        self.assertIn("the instance c here runs from /other: not restarted (its own update's); its server stops", said)
+
     def test_an_instances_log_service_and_db_watch_restart_on_its_server(self):
         """(DESIGN.md, step 42) On an instance, the restarts of its server's services name the server's folder; a
         whole home's name none."""
@@ -559,6 +576,105 @@ class ProgressTest(unittest.TestCase):
     def test_galaxia_up_to_date_its_apps_alone(self):
         p = {"target": {"short": "x"}, "up_to_date": True, "full": None, "restarts": []}
         self.assertEqual([s["name"] for s in update.steps_of(p, False, ["notes"])], ["apps"])
+
+
+class InstancesTest(unittest.TestCase):
+    """(step 43, I6) `galaxia update` with several instances of one server on this machine: the others found (its
+    agents.db's instances, this host's, their supervisors' checkout), restarted after this one as it was, less the
+    server's -- stopped and started again with it in a full restart -- one of another checkout named, never restarted."""
+
+    def test_the_other_instances_here_and_where_each_runs_from(self):
+        import socket
+        with tempfile.TemporaryDirectory() as tmp:
+            me, b, c, d = (os.path.join(tmp, n) for n in ("a", "b", "c", "d"))
+            for h in (me, b, c, d):
+                os.makedirs(h)
+            homes.point_data(me, os.path.join(tmp, "srv"))
+            rows = [{"id": "ia", "name": "a", "home": me, "machine": socket.gethostname()},
+                    {"id": "ib", "name": "b", "home": b, "machine": socket.gethostname()},
+                    {"id": "ic", "name": "c", "home": c, "machine": socket.gethostname()},
+                    {"id": "id", "name": "d", "home": d, "machine": socket.gethostname()},
+                    {"id": "ie", "name": "e", "home": "/elsewhere", "machine": "another-host"}]
+            code = {os.path.realpath(b): "/repo", os.path.realpath(c): "/other", os.path.realpath(d): None}
+            from galaxia.core.machines import client
+            with unittest.mock.patch.object(update, "kept_instances", lambda home: rows), \
+                    unittest.mock.patch.object(client, "checkout_of", lambda h: code[os.path.realpath(h)]
+                                               if os.path.realpath(h) in code else None):
+                got = update.instances_plan(me, "/repo")
+            self.assertEqual([(i["name"], i["running"], i["same"]) for i in got],
+                             [("b", True, True), ("c", True, False), ("d", False, False)])
+            self.assertEqual(update.instances_plan(b, "/repo"), [])             # (a whole home: none)
+
+    def plan(self, full=None):
+        return {"target": {"commit": "b" * 40, "short": "bbbb"}, "live": {"commit": "a" * 40}, "full": full,
+                "up_to_date": False,
+                "restarts": [{"name": n, "label": n} for n in ("log", "router", "agents", "web", "hooks")],
+                "instances": [{"id": "ib", "name": "b", "home": "/h/b", "running": True, "checkout": "/repo",
+                               "same": True},
+                              {"id": "ic", "name": "c", "home": "/h/c", "running": True, "checkout": "/other",
+                               "same": False}]}
+
+    def test_the_others_restart_the_same_less_the_servers_after_this_one_not_waited_for(self):
+        p = self.plan()
+        self.assertEqual(update.instance_restarts(p), ["agents", "web", "hooks"])
+        steps = [s["name"] for s in update.steps_of(p, True, [])]
+        self.assertEqual(steps[-2:], ["hooks", "instances"])
+        self.assertIn("Restarting the same in the other instance here: b",
+                      next(s["label"] for s in update.steps_of(p, True, []) if s["name"] == "instances"))
+        started = []
+
+        class Popen:
+            def __init__(self, argv, **kw):
+                started.append(argv)
+
+        class Prog:
+            def step(self, *a):
+                pass
+
+        run = type("Run", (), {"prog": Prog(), "galaxia": ["galaxia"], "repo": "/repo"})()
+        with unittest.mock.patch.object(update.subprocess, "Popen", Popen):
+            procs = update._instances(run, p)
+        self.assertEqual(len(procs), 1)                                          # (c: another checkout's, not)
+        self.assertEqual(started, [["galaxia", "--home", "/h/b", "restart", "--agents", "--web", "--hooks"]])
+
+    def test_a_full_restart_stops_them_first_and_starts_them_after(self):
+        class Prog:
+            def step(self, *a):
+                pass
+
+            def end(self, *a, **k):
+                pass
+
+        class FakeRun:
+            def __init__(self, home):
+                self.home, self.repo, self.prog, self.galaxia, self.calls = home, "/repo", Prog(), ["galaxia"], []
+
+            def say(self, text):
+                pass
+
+            def cmd(self, argv, cwd=None):
+                self.calls.append(tuple(argv[1:] if argv[0] == "galaxia" else argv[:2]))
+                return 1 if argv[:2] == ["git", "-C"] and "merge" in argv else 0
+
+            def gx(self, *args):
+                self.calls.append(("this", *args))
+                return 0
+
+        p = self.plan({"why": "s", "closes": "Every agent ends"})
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.join(tmp, "a")
+            os.makedirs(home)
+            homes.point_data(home, os.path.join(tmp, "srv"))
+            run = FakeRun(home)
+            with unittest.mock.patch.object(update, "web_labels", lambda h: {"port": 4962} if h == "/h/b" else {}):
+                self.assertEqual(update._galaxia(run, p, {"port": 4961}, True), 1)     # (its fast-forward fails)
+        self.assertEqual(run.calls, [
+            ("--home", "/h/b", "stop", "--all"),                                 # the other instance first
+            ("this", "stop", "--all"), ("this", "server", "stop", "--force"),    # then this one, then the server
+            ("git", "-C"),                                                       # the fast-forward (failed: put back)
+            ("git", "-C"), ("node", "build.mjs"),
+            ("this", "start", "--no-open", "--port", "4961"),                   # started again: this one, then b
+            ("--home", "/h/b", "start", "--no-open", "--port", "4962")])
 
 
 class WorkTest(unittest.TestCase):
