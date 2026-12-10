@@ -25,6 +25,7 @@ import {
   InstallError,
   installedCode,
   Installing,
+  LOG,
   SOURCE,
 } from "../src/installer/installing.ts";
 import { Requests } from "../src/installer/requests.ts";
@@ -121,13 +122,15 @@ describe("the installer's writing", () => {
     assert.deepEqual(finding.refind(), { added: ["pad"], gone: [], changed: [] });
     assert.equal(finding.version(), 1);
     fs.writeFileSync(path.join(installing.dataFolder("pad"), "notes.txt"), "mine");
-    // installed twice: refused; as an update, in its place, its data kept
+    fs.writeFileSync(path.join(home, "apps", "pad", LOG), "its backend's lines\n");
+    // installed twice: refused; as an update, in its place, its data kept, and its backend's log
     fs.appendFileSync(path.join(src, "app.toml"), '\n[[tools]]\nname = "ring"\ndescription = "Ring."\n');
     const again = await installing.stage(src);
     await assert.rejects(installing.install(again.id), { message: "pad is installed already: update it instead" });
     await installing.install(again.id, true);
     assert.deepEqual(finding.refind(), { added: [], gone: [], changed: ["pad"] });
     assert.equal(fs.readFileSync(path.join(home, "apps", "pad", "data", "notes.txt"), "utf8"), "mine");
+    assert.equal(fs.readFileSync(path.join(home, "apps", "pad", LOG), "utf8"), "its backend's lines\n");
     assert.deepEqual(changes(st.manifest, finding.found().apps.get("pad")!), {
       version: ["1", "1"],
       tools_added: ["pad_ring"],
@@ -146,7 +149,7 @@ describe("the installer's writing", () => {
     assert.notEqual(installedCode(path.join(home, "apps", "pad")), code);
     assert.deepEqual(finding.refind(), { added: [], gone: [], changed: ["pad"] });
     await assert.rejects(installing.install(again.id), { message: /no such staged app \(it was installed/ });
-    // uninstalled: its folder but data/; then all of it
+    // uninstalled: its folder but data/ (its backend's log too); then all of it
     assert.equal(installing.uninstall("pad", path.join(home, "apps", "pad"), "home"), "home");
     assert.deepEqual(fs.readdirSync(path.join(home, "apps", "pad")), ["data"]);
     assert.deepEqual(finding.refind(), { added: [], gone: ["pad"], changed: [] });

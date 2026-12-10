@@ -204,9 +204,14 @@ describe("an installed app's backend", () => {
       await f.install("kept", "v1");
       f.start();
       const first = await f.who();
+      const log = path.join(f.home, "apps", "kept", "log");
+      const starts = () => (fs.readFileSync(log, "utf8").match(/started by the supervisor/g) || []).length;
+      assert.equal(starts(), 1);
       await f.install("kept", "v2", "kept, updated", true);
       await until(async () => (await f.running()) !== first.pid, "the backend stopped");
       assert.equal((await f.who()).code, "v2");
+      // its log kept by the update: its lines from before it, and the start after, in the one file
+      assert.equal(starts(), 2, fs.readFileSync(log, "utf8"));
     } finally {
       await f.close();
     }

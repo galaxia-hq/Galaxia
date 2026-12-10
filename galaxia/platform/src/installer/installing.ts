@@ -10,7 +10,7 @@
 //   install(id, update)       a staged app moved to <home>/apps/<name>/ (beside the data/ it may have there from
 //                             before), with where it came from (SOURCE), and -- one with dependencies -- its own Python
 //                             environment made there (the Python SDK's command: environment.ts) -> its Manifest;
-//                             `update`: in place of the one there, its data/ kept
+//                             `update`: in place of the one there, its data/ kept, and its backend's log (LOG)
 //   discard(id)               a staged app removed, not installed
 //   uninstall(name, folder, data)   an app found in `folder` uninstalled: one installed in the home, its folder
 //                             removed but its data/ (`data`: that too); one of GALAXIA_APPS_PATH's or Galaxia's own:
@@ -53,6 +53,10 @@ import { dumps } from "../shared/http_answers.ts";
 export const INCOMING = ".incoming"; // <home>/apps/.incoming/<id>: staged apps, waiting to be installed
 export const SOURCE = ".ag-installed.json"; // in an installed app's folder: where it came from, and when
 export const KEEP = "data"; // an app's own files, in its folder: kept when it is uninstalled or updated
+/** Its backend's log, in its folder (apps/hosted.ts's; the supervisor appends to it, and the platform its own lines):
+ * kept when it is updated -- one file of its lines before, during and after, an update stopping its backend. (Cleared
+ * with the rest, it was removed at every update, and the backend stopped wrote on to the file removed: 2026-12-09.) */
+export const LOG = "log";
 export const VENV = ".venv"; // an app's own Python environment, in its folder (the Python SDK's)
 /** What a folder installed from is copied without, at every depth (shutil.ignore_patterns): its data (the app's own,
  * kept), what git and Python keep, and its node_modules -- a TypeScript app's backend runs as one built file. */
@@ -323,14 +327,14 @@ export class Installing {
     if (there && !update) throw new InstallError(`${name} is installed already: update it instead`);
     if (update && !there) throw new InstallError(`${name} isn't installed, so there's nothing to update`);
     fs.mkdirSync(target, { recursive: true });
-    if (there) clear(target);
+    if (there) clear(target, [KEEP, LOG]);
     for (const entry of fs.readdirSync(st.folder))
       if (entry !== KEEP) move(path.join(st.folder, entry), path.join(target, entry));
     removeTree(st.folder);
     try {
       await this.makeEnvironment(target);
     } catch (err) {
-      clear(target); // not installed after all: nothing it needs is there
+      clear(target, [KEEP, LOG]); // not installed after all: nothing it needs is there
       throw new InstallError(`${name} wasn't installed: ${(err as Error).message}`);
     }
     return loadManifest(target);
@@ -448,11 +452,11 @@ function str(v: unknown): string {
   return typeof v === "string" ? v : pyRepr(v, "bigint");
 }
 
-/** Everything in an app's folder removed but its data/. */
-export function clear(folder: string): void {
+/** Everything in an app's folder removed but its data/ -- and what else `keep` names. */
+export function clear(folder: string, keep: readonly string[] = [KEEP]): void {
   if (!isDir(folder)) return;
   for (const entry of fs.readdirSync(folder)) {
-    if (entry === KEEP) continue;
+    if (keep.includes(entry)) continue;
     const p = path.join(folder, entry);
     const st = fs.lstatSync(p);
     if (st.isDirectory()) removeTree(p);
