@@ -63,10 +63,43 @@ export const ROLE_FILE = "role.json";
 export const SERVER_ROLE = "server";
 
 /** The home's folder: `given` (--home), else GALAXIA_HOME, else ~/.galaxia -- absolute, as the agent layer's `where`
- * has it. */
+ * has it. Under tests (GX_TESTING=1: galaxia/core/home.py's UNDER TESTS), one of the user's own Galaxia folders, or a
+ * folder in one, is refused, said with its path (`refusedHome`), before anything there is opened. */
 export function homeFolder(given?: string, env: NodeJS.ProcessEnv = process.env): string {
-  const said = given || env.GALAXIA_HOME || path.join(os.homedir(), ".galaxia");
-  return path.resolve(said.startsWith("~") ? path.join(os.homedir(), said.slice(1)) : said);
+  const user = env.HOME || os.homedir(); // (the environment's: os.homedir() reads this process's)
+  const said = given || env.GALAXIA_HOME || path.join(user, ".galaxia");
+  const folder = path.resolve(said.startsWith("~") ? path.join(user, said.slice(1)) : said);
+  const why = refusedHome(folder, env);
+  if (why) throw new Error(why);
+  return folder;
+}
+
+/** The user's own Galaxia folders, in their home (core/home.py's OWN_FOLDERS). */
+export const OWN_FOLDERS = [".galaxia", ".galaxia-server", ".galaxia-clients"];
+
+/** Why `folder` is refused as a home -- under tests (GX_TESTING=1), one of the user's own Galaxia folders (under $HOME or
+ * the account's own home), or in one, unless the test means it (GX_TESTING_DEFAULT_HOME=1) -- or null: it isn't. */
+export function refusedHome(folder: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  if (env.GX_TESTING !== "1" || env.GX_TESTING_DEFAULT_HOME === "1") return null;
+  const real = (p: string): string => {
+    try {
+      return fs.realpathSync(p);
+    } catch {
+      return path.resolve(p);
+    }
+  };
+  const tops = new Set([env.HOME || os.homedir(), os.userInfo().homedir]);
+  const at = real(folder);
+  for (const top of tops)
+    for (const name of OWN_FOLDERS) {
+      const own = real(path.join(top, name));
+      if (at === own || at.startsWith(own + path.sep))
+        return (
+          `${folder} is the user's own Galaxia folder, and this runs under tests (GX_TESTING=1): refused -- give it a ` +
+          `home of the test's own (GALAXIA_HOME, --home), or set GX_TESTING_DEFAULT_HOME=1 where a test means the user's own`
+        );
+    }
+  return null;
 }
 
 /** The home's files, by what they hold. */

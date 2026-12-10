@@ -63,7 +63,7 @@ import time
 import urllib.parse
 from typing import Any, Dict, List, Optional, Tuple
 
-from galaxia.core import app_backends as A, restarts as R
+from galaxia.core import app_backends as A, home as homes, restarts as R
 from galaxia.utils import rpc
 
 from . import client, copying, kinds as K, runner as run
@@ -259,6 +259,18 @@ def path_of(home: str) -> str:
     return os.path.join(home, FILE)
 
 
+def _home_there(home: Optional[str]) -> str:
+    """Galaxia's home on a machine as said, DEFAULT_HOME where none is -- under tests, one that is the user's own as it
+    reads here refused (core/home.py's `refused`; rpc.Invalid, said): a test's machines are this one, reached as another
+    is, so their ~/.galaxia is the user's."""
+    home = (home or "").strip() or DEFAULT_HOME
+    try:
+        homes.refused(os.path.expanduser(home))
+    except homes.UsersHome as exc:
+        raise rpc.Invalid(str(exc)) from None
+    return home
+
+
 def _version(text: str) -> Tuple[int, ...]:
     try:
         return tuple(int(x) for x in text.strip().split(".")[:3])
@@ -436,7 +448,7 @@ class Servers:
         transport = self._transport(name)
         if not transport.words:
             raise rpc.Invalid(f"{name} is this machine: its home is the one running here")
-        home = (home or "").strip() or DEFAULT_HOME
+        home = _home_there(home)
         if not (home.startswith("/") or home.startswith("~")):
             raise rpc.Invalid(f"Galaxia's home there: a full path (or one under ~), not {home!r}")
         port = DEFAULT_PORT if port in (None, 0) else port
@@ -586,7 +598,7 @@ class Servers:
         transport = self._transport(name)
         if not transport.words:
             raise rpc.Invalid(f"{name} is this machine: a client joins a home on another")
-        home = (home or "").strip() or DEFAULT_HOME
+        home = _home_there(home)
         code = (code or "").strip()
         for what, path in (("its home", home), ("its code", code)):
             if path and not (path.startswith("/") or path.startswith("~")):

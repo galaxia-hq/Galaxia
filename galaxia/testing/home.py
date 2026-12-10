@@ -21,6 +21,9 @@ test's while it runs.
                                       a Platform's `within`, anything (`before_home_goes`) -- before removing it
     SPLIT_ENV, split_by_default()     GALAXIA_TESTS_SPLIT=1: every HomeBase test's home split unless its class says
                                       (SPLIT), and serve.py's -- the suites run on split homes; unset, whole, as before
+    TESTING_ENV                       GX_TESTING=1, set while a HomeBase test runs (and by serve.py): under it the
+                                      user's own home is refused wherever a command or service picks one
+                                      (galaxia/core/home.py's UNDER TESTS)
     conn(group)                       the context side's database, the log attached, open (sqlite3): what a test reads
 
 What builds it is ag's own code (its hooks' server calls), the same a platform reads; the clock held at AT while it
@@ -61,6 +64,8 @@ ACTORS: Tuple[Actor, ...] = (
 TEST_ACTORS: Tuple[Actor, ...] = (("c1", "codex", "0.164.0", None, None), ("c2", "claude", "2.1.314", None, None))
 #: (step 42) "1": the test homes split by default (HomeBase's SPLIT, serve.py's) -- a run of the suites on split homes.
 SPLIT_ENV = "GALAXIA_TESTS_SPLIT"
+#: "1": under tests -- the user's own home refused wherever a command or a service picks one (core/home.py's).
+TESTING_ENV = "GX_TESTING"
 
 
 def split_by_default() -> bool:
@@ -343,7 +348,7 @@ class HomeBase(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = paths.TRACE_DIR, paths.HOME, where.home()
         home = os.path.join(self.tmp.name, "home")
-        self.env = unittest.mock.patch.dict(os.environ, {"GALAXIA_HOME": home})
+        self.env = unittest.mock.patch.dict(os.environ, {"GALAXIA_HOME": home, TESTING_ENV: "1"})
         self.env.start()
         for name in ("GALAXIA_AGENT", "GALAXIA_PLATFORM"):      # never the session's own the tests run in
             os.environ.pop(name, None)
@@ -387,5 +392,5 @@ class HomeBase(unittest.TestCase):
         return conn(group or self.GROUP)
 
 
-__all__ = ["AT", "NOW", "GATHERER", "CWD", "NO_MODEL_CLI", "ACTORS", "TEST_ACTORS", "SPLIT_ENV", "build", "make_split",
+__all__ = ["AT", "NOW", "GATHERER", "CWD", "NO_MODEL_CLI", "ACTORS", "TEST_ACTORS", "SPLIT_ENV", "TESTING_ENV", "build", "make_split",
            "add_group", "point_at", "conn", "HomeBase"]

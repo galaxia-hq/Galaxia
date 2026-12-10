@@ -146,6 +146,7 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
     for name in ("ANTHROPIC_BASE_URL", "GALAXIA_AGENT", "GALAXIA_PLATFORM"):     # never the session's own it was started in
         os.environ.pop(name, None)
     os.environ.setdefault(STUB_ENV, "1")                         # its agents the stub: no real harness, no real session
+    os.environ[homes.TESTING_ENV] = "1"                          # under tests (core/home.py's UNDER TESTS)
     tmp = tempfile.mkdtemp(prefix="galaxia-test-home-")
     os.environ["GALAXIA_APPS_PATH"] = os.pathsep.join(
         p for p in (installed(apps, os.path.join(tmp, "apps")), os.environ.get("GALAXIA_APPS_PATH", "")) if p)

@@ -9,6 +9,7 @@ import sys
 from typing import Dict, List, Optional
 
 from galaxia.agents.execution.harnesses import launching, registry
+from galaxia.core import home as homes
 from galaxia.agents.execution.harnesses.launching import LaunchError, Run
 
 from . import __doc__ as USAGE
@@ -287,6 +288,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     home, rest, wrong = platform._home_first(argv)
     if wrong:
         return platform._error(wrong)
+    if rest and rest[0] not in ("-h", "--help", "help"):     # (under tests, the user's own home refused before any
+        try:                                                  # command reads or reaches it: core/home.py's `refused`)
+            homes.refused(os.path.abspath(os.path.expanduser(home)) if home else homes.galaxia_home())
+        except homes.UsersHome as exc:
+            print(f"galaxia: {exc}", file=sys.stderr)
+            return 1
     if home:
         # `--home DIR` decided here, once, before any command reads a home: for what this process starts and reads
         # GALAXIA_HOME as it goes, and for the agent layer, whose home core's home.py read as this module was imported
@@ -349,7 +356,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             agent = attach.start(cmd, args, None if group == PER_SESSION else group, os.getcwd())
             print(f"galaxia: {cmd} started: {agent}, in group {group}", file=sys.stderr)
             return attach.attach(agent, settings["defaults"]["detach_key"])
-    except (AgError, config.ConfigError) as exc:
+    except (AgError, config.ConfigError, homes.UsersHome) as exc:
         print(f"galaxia: {exc}", file=sys.stderr)
         return 1
     return platform._error(f"no command {cmd!r} (galaxia --help)")

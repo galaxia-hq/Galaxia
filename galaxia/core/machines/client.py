@@ -59,7 +59,8 @@ PLATFORM = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.
 
 
 def root() -> str:
-    return os.path.abspath(os.path.expanduser(os.environ.get(ENV) or DEFAULT_ROOT))
+    """(under tests, the user's own refused: home.py's `refused`)"""
+    return homes.refused(os.path.abspath(os.path.expanduser(os.environ.get(ENV) or DEFAULT_ROOT)))
 
 
 def folder_of(server: str, under: Optional[str] = None) -> str:

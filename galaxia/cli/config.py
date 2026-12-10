@@ -137,8 +137,10 @@ def template() -> str:
 
 
 def home() -> str:
-    """The context manager's home: GALAXIA_HOME, or ~/.galaxia."""
-    return os.path.abspath(os.path.expanduser(os.environ.get("GALAXIA_HOME") or "~/.galaxia"))
+    """The context manager's home: GALAXIA_HOME, or ~/.galaxia (under tests, the user's own refused: core/home.py's
+    `refused`)."""
+    from galaxia.core import home as homes
+    return homes.refused(os.path.abspath(os.path.expanduser(os.environ.get("GALAXIA_HOME") or "~/.galaxia")))
 
 
 def platform_file() -> str:

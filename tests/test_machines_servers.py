@@ -21,6 +21,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
+from galaxia.core import home as homes  # noqa: E402
 from galaxia.core.machines import machines_client, servers  # noqa: E402
 from galaxia.core.machines.jobs import Jobs  # noqa: E402
 from galaxia.core.machines.made import Made  # noqa: E402
@@ -83,6 +84,11 @@ def machine(node="22.22.2", python="3.11.2", install=0, build=0, start=0, there=
 
 class Case(unittest.TestCase):
     def setUp(self):
+        # (the machine played: its commands recorded, never run -- its home, where none is said, the default there,
+        # ~/.galaxia, meant: a word sent to it, never a folder here; core/home.py's UNDER TESTS)
+        meant = unittest.mock.patch.dict(os.environ, {homes.DEFAULT_HOME_ENV: "1"})
+        meant.start()
+        self.addCleanup(meant.stop)
         self.home = tempfile.mkdtemp(prefix="gx-srv-")
         self.addCleanup(shutil.rmtree, self.home, True)
         self.source = tempfile.mkdtemp(prefix="gx-src-")

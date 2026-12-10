@@ -41,6 +41,9 @@ UNSET = ("PYTHONPATH", "GALAXIA_HOME", "GALAXIA_LOG_SOCKET", "GALAXIA_DB_SOCKET"
          "GALAXIA_PLATFORM_PYTHON")
 
 
+#: Under tests: what a run's processes are marked by (galaxia/core/home.py's TESTING_ENV; the suite's guard's TESTING).
+TESTING = "GX_TESTING"
+
 #: The example app laid out as an app's own repository is (galaxia/testing/README.md): its browser tests, the app-e2e
 #: suite, run from its folder on the Playwright the workspace installs for it (pnpm-workspace.yaml).
 NOTEPAD = os.path.join(ROOT, "tests", "apps", "notepad")
@@ -56,11 +59,14 @@ def free_port() -> int:
 
 def clean_env(**extra: str) -> Dict[str, str]:
     """This environment without the live home's variables: PYTHONPATH this checkout, GALAXIA_HOME a fresh temporary
-    folder (what the suite's own guard keeps as it is) -- so nothing a run starts can reach the user's own home."""
+    folder (what the suite's own guard keeps as it is) -- so nothing a run starts can reach the user's own home -- and
+    marked as tests (GX_TESTING=1: whatever falls back to the user's own home refused, galaxia/core/home.py's UNDER
+    TESTS: the browser tests' and the platform's suites too, which the suite's guard never runs in)."""
     import tempfile
     env = {k: v for k, v in os.environ.items() if k not in UNSET}
     env["PYTHONPATH"] = ROOT
     env["GALAXIA_HOME"] = tempfile.mkdtemp(prefix="galaxia-run-")
+    env[TESTING] = "1"
     env.update(extra)
     return env
 

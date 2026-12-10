@@ -55,8 +55,10 @@ def at(root: str):
 
 
 def home() -> str:
-    """The home the groups' folder is in (a test that points TRACE_DIR elsewhere gets its files there too)."""
-    return os.path.dirname(TRACE_DIR)
+    """The home the groups' folder is in (a test that points TRACE_DIR elsewhere gets its files there too); under tests,
+    the user's own refused (core/home.py's `refused`: HOME read as this module was imported, GALAXIA_HOME not set)."""
+    from galaxia.core import home as homes
+    return homes.refused(os.path.dirname(TRACE_DIR))
 
 
 def group_key(group: str) -> str:

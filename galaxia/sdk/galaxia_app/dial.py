@@ -3,7 +3,10 @@ finds a Galaxia, connects to it and runs -- the same `galaxia` object, the same 
 connects again with its handlers kept.
 
     address(url)            where Galaxia is: `url`, else GALAXIA_URL, else `url` in $GALAXIA_HOME/run/address.json
-                            (GALAXIA_HOME set: that home's alone), else in ~/.galaxia/run/address.json; None: none
+                            (GALAXIA_HOME set: that home's alone), else in ~/.galaxia/run/address.json; None: none.
+                            Under tests (GX_TESTING=1, galaxia/core/home.py's UNDER TESTS), the user's own home --
+                            ~/.galaxia, or a folder in it -- never read: UsersHome, said (GX_TESTING_DEFAULT_HOME=1: a
+                            test that means it); the dialer then dials no more
     manifest_data(given)    the app's app.toml's data, as its hello carries it: `given` (a dict, an app.toml's path or
                             its folder), else GALAXIA_MANIFEST's, else ./app.toml
     manifest_folder(given)  the folder that app.toml is in (`given` a dict: the current one)
@@ -37,6 +40,7 @@ from galaxia_interface.errors import GalaxiaError
 PATH = "/apps/connect"
 URL_ENV = "GALAXIA_URL"
 HOME_ENV = "GALAXIA_HOME"
+TESTING_ENV, DEFAULT_HOME_ENV = "GX_TESTING", "GX_TESTING_DEFAULT_HOME"    # (galaxia/core/home.py's: under tests)
 MANIFEST_ENV = "GALAXIA_MANIFEST"
 #: seconds before connecting again, its connection lost: the first, the most
 AGAIN = (1.0, 30.0)
@@ -47,13 +51,38 @@ TEXT, BINARY, CLOSE, PING, PONG, CONTINUATION = 0x1, 0x2, 0x8, 0x9, 0xA, 0x0
 _GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 
+class UsersHome(RuntimeError):
+    """(under tests) The user's own home, refused (module doc's `address`)."""
+
+
+def _users_own(home: str) -> bool:
+    """Whether `home` is the user's own Galaxia home, ~/.galaxia -- under $HOME, or the account's own home -- or in it,
+    under tests and not meant (galaxia/core/home.py's `refused`)."""
+    if os.environ.get(TESTING_ENV) != "1" or os.environ.get(DEFAULT_HOME_ENV) == "1":
+        return False
+    tops = {os.path.expanduser("~")}
+    try:
+        import pwd
+        tops.add(pwd.getpwuid(os.getuid()).pw_dir)
+    except (ImportError, KeyError, AttributeError):
+        pass
+    real = os.path.realpath(home)
+    return any(real == own or real.startswith(own + os.sep)
+               for own in (os.path.realpath(os.path.join(top, ".galaxia")) for top in tops))
+
+
 def address(url: Optional[str] = None) -> Optional[str]:
-    """Where Galaxia is (module doc): its http address; None, none found. GALAXIA_HOME set, that home's alone."""
+    """Where Galaxia is (module doc): its http address; None, none found. GALAXIA_HOME set, that home's alone. Under
+    tests, the user's own home refused (UsersHome)."""
     if url:
         return url.rstrip("/")
     if os.environ.get(URL_ENV):
         return os.environ[URL_ENV].rstrip("/")
     home = os.environ.get(HOME_ENV) or os.path.join(os.path.expanduser("~"), ".galaxia")
+    if _users_own(home):
+        raise UsersHome(f"{home} is the user's own Galaxia home, and this runs under tests ({TESTING_ENV}=1): not "
+                        f"dialed -- give it a home of the test's own (GALAXIA_HOME, GALAXIA_URL), or set "
+                        f"{DEFAULT_HOME_ENV}=1 where a test means the user's own")
     try:
         with open(os.path.join(home, "run", "address.json"), encoding="utf-8") as fh:
             said = json.load(fh)
@@ -325,7 +354,12 @@ class Dialer:
 
     def dial(self) -> bool:
         """One connection made, if Galaxia can be reached now -> whether it was."""
-        where = address(self.url)
+        try:
+            where = address(self.url)
+        except UsersHome as exc:
+            self._say(str(exc))
+            self.stopped.set()                         # (under tests, the user's own: dialing again changes nothing)
+            return False
         if where is None:
             self._say("no Galaxia found (no run/address.json in $GALAXIA_HOME or ~/.galaxia, no GALAXIA_URL): "
                       "running without it, looking again")

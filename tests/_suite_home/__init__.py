@@ -20,6 +20,12 @@ import, before anything reads a home.)
 folder -- for a test of the guard, which runs tests on a stand-in for the user's home and checks it is left as it
 was.
 
+The clients' folder (GALAXIA_CLIENTS, else ~/.galaxia-clients: galaxia/core/machines/client.py) is moved the same way.
+And the suite is marked as tests (TESTING, GX_TESTING=1, for this process and every one it starts -- a name the tests'
+stripping of GALAXIA_* and AG_* leaves): under it, wherever a command or a service picks its home, the user's own --
+~/.galaxia, its server's folder, the clients' -- is refused, said, rather than used (galaxia/core/home.py's UNDER TESTS;
+GX_TESTING_DEFAULT_HOME=1 a test that means it).
+
 A process that is not in a test run already (the selection's `run` makes one for all it starts) makes its own run
 folder first (tests/selection/runfolder.py): its temporary folder -- every home, socket and file its tests make there,
 and every process they start -- ended with it, whatever its tests leave; one a killed process left is swept by the
@@ -33,6 +39,8 @@ import tempfile
 
 NOT_TEMPORARY = "GALAXIA_TESTS_NOT_TEMPORARY"
 GALAXIA = "GALAXIA_HOME"
+CLIENTS = "GALAXIA_CLIENTS"
+TESTING = "GX_TESTING"                  # (galaxia/core/home.py's TESTING_ENV)
 #: The modules that read a home as they are imported: imported before the guard, they would keep the home it moves the
 #: suite off.
 READ_AS_IMPORTED = ("galaxia.core.home", "galaxia.agents.context.store.paths")
@@ -67,18 +75,23 @@ def _run_folder() -> None:
 
 
 def _guard() -> None:
-    said = {name: os.environ.get(name) or "" for name in (GALAXIA,)}
+    os.environ[TESTING] = "1"
+    said = {name: os.environ.get(name) or "" for name in (GALAXIA, CLIENTS)}
     moved = [name for name, was in said.items() if not (was and temporary(was))]
     if not moved:
         return
     early = [m for m in READ_AS_IMPORTED if m in sys.modules]
-    if early:
+    if early and GALAXIA in moved:
         raise RuntimeError(f"tests: {', '.join(early)} read a home before the suite's guard ran (tests/_suite_home)")
     if GALAXIA in moved:
         home = tempfile.mkdtemp(prefix="galaxia-tests-home-")
         atexit.register(shutil.rmtree, home, True)
         os.environ[GALAXIA] = home
-    for name in moved:
+    if CLIENTS in moved:
+        clients = tempfile.mkdtemp(prefix="galaxia-tests-clients-")
+        atexit.register(shutil.rmtree, clients, True)
+        os.environ[CLIENTS] = clients
+    for name in (n for n in moved if n == GALAXIA):    # (the clients' folder moved without a word)
         was = said[name]
         why = f"{name} ({was}) is not a temporary folder" if was else f"{name} is not set"
         sys.stderr.write(f"tests: {why}: the suite runs on a home of its own, {os.environ[name]}\n")

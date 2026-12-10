@@ -67,6 +67,18 @@ what the platform keeps in the home is its own (galaxia/platform/src/shared/home
     is_copy(home)           whether the home is marked as a copy of another (COPY_MARK): no real harness starts there
     galaxia_home(env)       Galaxia's home as a process's environment names it: GALAXIA_HOME, else ~/.galaxia
     logs(home)              <home>/logs: the supervisor's and its processes' logs
+
+    UNDER TESTS (TESTING_ENV, GX_TESTING=1: set by the suite's guard, tests/_suite_home; the selection's runs,
+    tests/selection; galaxia/testing's harness -- a name the tests' stripping of GALAXIA_* and AG_* leaves): a home
+    that is one of the user's own Galaxia folders -- ~/.galaxia, its server's folder, the clients' (OWN_FOLDERS, under
+    $HOME or the account's own home), or a folder in one -- is refused, said with its path (UsersHome), wherever a
+    command or a service picks its home: galaxia_home, point_at, the home kept to (galaxia(), the agent layer's
+    folder), the context side's (paths.py), the CLI's, the clients' folder, a machine's home that defaults to it, the
+    SDK's dial, the platform's (home_folder.ts) -- before anything there is opened or reached. A test that means it
+    says so: DEFAULT_HOME_ENV=1. (What is read as the module is imported is never refused there: where it is used.)
+
+    users_own(folder)       whether `folder` is one of the user's own Galaxia folders, or in one
+    refused(home)           `home`, or UsersHome where it is the user's own under tests
 """
 
 import hashlib
@@ -74,7 +86,7 @@ import json
 import os
 import re
 import tempfile
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 
 from galaxia.utils.processes import recorded, running
 
@@ -414,8 +426,47 @@ def is_copy(home: Optional[str]) -> bool:
 def galaxia_home(env: Optional[Mapping[str, str]] = None) -> str:
     env = os.environ if env is None else env
     if env.get("GALAXIA_HOME"):
-        return os.path.abspath(os.path.expanduser(env["GALAXIA_HOME"]))
-    return os.path.abspath(os.path.expanduser("~/.galaxia"))
+        return refused(os.path.abspath(os.path.expanduser(env["GALAXIA_HOME"])))
+    return refused(os.path.abspath(os.path.expanduser("~/.galaxia")))
+
+
+TESTING_ENV = "GX_TESTING"                      # "1": under tests (module doc, UNDER TESTS)
+DEFAULT_HOME_ENV = "GX_TESTING_DEFAULT_HOME"    # "1": a test that means the user's own home (the default's own test)
+OWN_FOLDERS = (".galaxia", ".galaxia-server", ".galaxia-clients")   # the user's own Galaxia folders, in their home
+_own_seen: Dict[Tuple[str, str], bool] = {}     # (a folder, $HOME) -> whether it is the user's own
+
+
+class UsersHome(RuntimeError):
+    """A home refused under tests: one of the user's own Galaxia folders (module doc, UNDER TESTS)."""
+
+
+def _own_folders() -> Set[str]:
+    tops = {os.path.expanduser("~")}
+    try:
+        import pwd
+        tops.add(pwd.getpwuid(os.getuid()).pw_dir)          # (the account's own, whatever $HOME says)
+    except (ImportError, KeyError, AttributeError):
+        pass
+    return {os.path.realpath(os.path.join(top, name)) for top in tops for name in OWN_FOLDERS}
+
+
+def users_own(folder: str) -> bool:
+    key = (folder, os.environ.get("HOME", ""))
+    got = _own_seen.get(key)
+    if got is None:
+        real = os.path.realpath(os.path.expanduser(folder))
+        got = _own_seen[key] = any(real == own or real.startswith(own + os.sep) for own in _own_folders())
+    return got
+
+
+def refused(home: str) -> str:
+    """`home` -- or, under tests (TESTING_ENV), UsersHome where it is one of the user's own Galaxia folders, or in one,
+    unless the test means it (DEFAULT_HOME_ENV): said with its path, before anything there is opened or reached."""
+    if os.environ.get(TESTING_ENV) != "1" or os.environ.get(DEFAULT_HOME_ENV) == "1" or not users_own(home):
+        return home
+    raise UsersHome(f"{home} is the user's own Galaxia folder, and this runs under tests ({TESTING_ENV}=1): refused -- "
+                    f"give it a home of the test's own (GALAXIA_HOME, --home), or set {DEFAULT_HOME_ENV}=1 where a "
+                    f"test means the user's own")
 
 
 def logs(home: str) -> str:
@@ -441,20 +492,22 @@ HOME = GALAXIA
 
 
 def point_at(galaxia: str) -> str:
-    """Galaxia's home `galaxia` kept to from now on in this process -> the Galaxia home before."""
+    """Galaxia's home `galaxia` kept to from now on in this process -> the Galaxia home before. (Under tests, the
+    user's own refused: UsersHome, the home kept to left as it was.)"""
     global GALAXIA, HOME
     before = GALAXIA
-    GALAXIA = HOME = os.path.abspath(os.path.expanduser(galaxia))
+    GALAXIA = HOME = refused(os.path.abspath(os.path.expanduser(galaxia)))
     return before
 
 
 def galaxia() -> str:
-    """Galaxia's home, as HOME names it (a test may point HOME alone elsewhere)."""
-    return HOME
+    """Galaxia's home, as HOME names it (a test may point HOME alone elsewhere); under tests, the user's own refused
+    (the default read as this module was imported, GALAXIA_HOME not set)."""
+    return refused(HOME)
 
 
 def groups_dir() -> str:
-    return os.path.join(HOME, GROUPS)
+    return os.path.join(galaxia(), GROUPS)
 
 
 def group_key(group: str) -> str:
@@ -572,11 +625,11 @@ AGENT_BIN = "bin"
 
 def agent_folder(root: Optional[str] = None) -> str:
     """The agent layer's own folder of Galaxia's home `root` (None: the one it keeps to: GALAXIA)."""
-    return os.path.join(root or GALAXIA, AGENT_FOLDER)
+    return os.path.join(root or refused(GALAXIA), AGENT_FOLDER)
 
 
 def agent_database() -> str:
-    return agents_db(GALAXIA)
+    return agents_db(refused(GALAXIA))
 
 
 def coordinator_instructions_file() -> str:

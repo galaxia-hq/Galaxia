@@ -577,10 +577,11 @@ class WorkTest(unittest.TestCase):
             r.write("galaxia/core/machines/service.py", "# 2\n")
             second = r.commit("a broken build")
             log = os.path.join(base, "update.log")
-            with open(log, "w") as out:
+            with open(log, "w") as out:                  # (its clients' folder the test's: never the user's own)
                 rc = subprocess.run([sys.executable, "-m", "galaxia.cli.update", "--work", "--home", home, "--repo",
                                      r.checkout, "--to", second, "--log", log, "--force"],
-                                    env={**ENV, "PYTHONPATH": REPO}, stdout=out, stderr=subprocess.STDOUT).returncode
+                                    env={**ENV, "PYTHONPATH": REPO, "GALAXIA_CLIENTS": os.path.join(base, "clients")},
+                                    stdout=out, stderr=subprocess.STDOUT).returncode
             with open(log) as fh:
                 said = fh.read()
             self.assertEqual(rc, 1, said)
@@ -602,7 +603,8 @@ class CommandTest(unittest.TestCase):
             r.clone()
             out = subprocess.run([sys.executable, "-m", "galaxia.cli", "--home", os.path.join(base, "home"), "update",
                                   "--plan", "--json", "--repo", r.checkout, "--no-fetch"],
-                                 env={**ENV, "PYTHONPATH": REPO}, capture_output=True, text=True)
+                                 env={**ENV, "PYTHONPATH": REPO, "GALAXIA_CLIENTS": os.path.join(base, "clients")},
+                                 capture_output=True, text=True)
             self.assertEqual(out.returncode, 0, out.stderr)
             self.assertTrue(json.loads(out.stdout)["up_to_date"])
 
