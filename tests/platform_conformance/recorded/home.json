@@ -1694,7 +1694,7 @@
         },
         {
          "name": "grep",
-         "description": "Lines matching a regular expression in the files under `path` (whose names match `glob`): {matches: [{path, line, text}]}, or the files alone (`files`).",
+         "description": "Lines matching a regular expression in the files under `path` (whose names match `glob`, and of `type`), in path order: {matches: [{path, line, text, before?, after?}], cut?} -- the lines around each with `context` (or `before`, `after`); or the files alone (`files`), or how many matching lines each has (`count`: {counts: [{path, count}]}). `skip` the first so many, then at most `max`: `cut`, how many more.",
          "input_schema": {
           "type": "object",
           "required": [
@@ -1718,6 +1718,38 @@
            },
            "max": {
             "type": "integer"
+           },
+           "type": {
+            "type": "string",
+            "description": "a kind of file: py, js, ts, json, md, html, css, sh, yaml, toml, rust, go, java, c, cpp, tex, txt, sql, ruby, swift, kotlin"
+           },
+           "context": {
+            "type": "integer",
+            "description": "lines before and after each match"
+           },
+           "before": {
+            "type": "integer",
+            "description": "lines before each match"
+           },
+           "after": {
+            "type": "integer",
+            "description": "lines after each match"
+           },
+           "count": {
+            "type": "boolean",
+            "description": "how many matching lines each file has, instead of the lines"
+           },
+           "multiline": {
+            "type": "boolean",
+            "description": "a match may span lines"
+           },
+           "hidden": {
+            "type": "boolean",
+            "description": "hidden files and folders searched too (never .git)"
+           },
+           "skip": {
+            "type": "integer",
+            "description": "pass over the first so many (paging)"
            },
            "at": {
             "type": "string",
@@ -4776,7 +4808,7 @@
         },
         {
          "name": "grep",
-         "description": "Lines matching a regular expression in the files under `path` (whose names match `glob`): {matches: [{path, line, text}]}, or the files alone (`files`).",
+         "description": "Lines matching a regular expression in the files under `path` (whose names match `glob`, and of `type`), in path order: {matches: [{path, line, text, before?, after?}], cut?} -- the lines around each with `context` (or `before`, `after`); or the files alone (`files`), or how many matching lines each has (`count`: {counts: [{path, count}]}). `skip` the first so many, then at most `max`: `cut`, how many more.",
          "input_schema": {
           "type": "object",
           "required": [
@@ -4800,6 +4832,38 @@
            },
            "max": {
             "type": "integer"
+           },
+           "type": {
+            "type": "string",
+            "description": "a kind of file: py, js, ts, json, md, html, css, sh, yaml, toml, rust, go, java, c, cpp, tex, txt, sql, ruby, swift, kotlin"
+           },
+           "context": {
+            "type": "integer",
+            "description": "lines before and after each match"
+           },
+           "before": {
+            "type": "integer",
+            "description": "lines before each match"
+           },
+           "after": {
+            "type": "integer",
+            "description": "lines after each match"
+           },
+           "count": {
+            "type": "boolean",
+            "description": "how many matching lines each file has, instead of the lines"
+           },
+           "multiline": {
+            "type": "boolean",
+            "description": "a match may span lines"
+           },
+           "hidden": {
+            "type": "boolean",
+            "description": "hidden files and folders searched too (never .git)"
+           },
+           "skip": {
+            "type": "integer",
+            "description": "pass over the first so many (paging)"
            },
            "at": {
             "type": "string",

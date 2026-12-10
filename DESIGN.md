@@ -9624,6 +9624,7 @@ its own: started `client: true`, its token in its environment) and `context` (it
 | `edit {path, edits, if_sha256?}` | several, in order (each `[old, new]` or `{old, new, all}`, on the text the ones before it left), all or none -- one that cannot be made refused, saying which, nothing written: one round trip, one change recorded (2026-12-09: programs wrote their own read-replace-write, 1,573 a day, 2 of them checking the file had not changed) |
 | `list`, `stat`, `remove`, `move`, `mkdir` | the file system |
 | `grep {pattern, path, glob?, ...}`, `glob {pattern, path}` | ripgrep where installed, else Python's |
+| `grep`'s `type`, `context`/`before`/`after`, `count`, `multiline`, `hidden`, `skip` | a kind of file (TYPES), the lines around each match (in the match), matching lines a file, a match across lines, hidden files too (never .git), paging -- the same answers from ripgrep and Python's, in path order (ripgrep run from the search's folder, so a glob with a `/` is from there) (2026-12-09) |
 | `port {port}` | a port on its machine, reachable from the home (through `machines/`) |
 
 - **Its folders**: an instance is a folder: its commands run there by default, and a relative path starts there. A path

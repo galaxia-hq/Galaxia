@@ -543,6 +543,47 @@ class SearchTest(Case):
                          ["src/b.py", "src/bin.dat", "src/c.txt"])
         with self.assertRaises(Invalid):
             self.call("grep", {"pattern": ""})
+        self.check_search_options()
+
+    def check_search_options(self):
+        f = self.folder
+        rel = lambda got: [(os.path.relpath(m["path"], f), m["line"], m["text"], m.get("before"), m.get("after"))
+                           for m in got["matches"]]
+        with open(os.path.join(f, "src", "e.py"), "w") as fh:
+            fh.write("one\ntwo alpha\nthree\nfour\nfive alpha\nsix\n")
+        # lines around each match: `context` both, `before` and `after` each
+        got = self.call("grep", {"pattern": "alpha", "path": "src/e.py", "context": 1})
+        self.assertEqual(rel(got), [("src/e.py", 2, "two alpha", ["one"], ["three"]),
+                                    ("src/e.py", 5, "five alpha", ["four"], ["six"])])
+        got = self.call("grep", {"pattern": "alpha", "path": "src/e.py", "before": 2, "after": 0})
+        self.assertEqual(rel(got)[0], ("src/e.py", 2, "two alpha", ["one"], None))
+        self.assertEqual(rel(got)[1][3], ["three", "four"])
+        # how many matching lines each file has, in path order
+        got = self.call("grep", {"pattern": "alpha", "count": True, "ignore_case": True})
+        self.assertEqual([(os.path.relpath(c["path"], f), c["count"]) for c in got["counts"]],
+                         [("a.py", 1), ("src/b.py", 1), ("src/c.txt", 1), ("src/e.py", 2)])
+        # a kind of file; hidden files searched too (never .git)
+        os.makedirs(os.path.join(f, ".git"), exist_ok=True)
+        with open(os.path.join(f, ".git", "x.py"), "w") as fh:
+            fh.write("alpha in git\n")
+        got = self.call("grep", {"pattern": "alpha", "type": "python", "files": True})
+        self.assertEqual([os.path.relpath(p, f) for p in got["files"]], ["a.py", "src/e.py"])
+        got = self.call("grep", {"pattern": "alpha", "type": "py", "hidden": True, "files": True})
+        self.assertEqual([os.path.relpath(p, f) for p in got["files"]], [".hidden/d.py", "a.py", "src/e.py"])
+        got = self.call("grep", {"pattern": "alpha", "type": "py", "glob": "src/**", "files": True})
+        self.assertEqual([os.path.relpath(p, f) for p in got["files"]], ["src/e.py"])
+        # paging: skip the first, then at most max
+        got = self.call("grep", {"pattern": "alpha", "path": "src", "skip": 1, "max": 1})
+        self.assertEqual((rel(got), got["cut"]), ([("src/e.py", 2, "two alpha", None, None)], 1))
+        # a match across lines
+        got = self.call("grep", {"pattern": "two alpha\nthree", "path": "src/e.py", "multiline": True, "after": 1})
+        self.assertEqual(rel(got), [("src/e.py", 2, "two alpha\nthree", None, ["four"])])
+        for args, said in (({"files": True, "count": True}, "not both"), ({"type": "cobol"}, "type: one of"),
+                           ({"pattern": "a\nb"}, "give multiline: true"), ({"pattern": "a\\nb"}, "give multiline"),
+                           ({"context": -1}, "context: how many lines"), ({"skip": "a"}, "skip:")):
+            with self.assertRaises(Invalid) as ctx:
+                self.call("grep", {"pattern": "a", **args})
+            self.assertIn(said, str(ctx.exception))
 
     def test_python_s(self):
         with mock.patch.object(search, "RG", None):
