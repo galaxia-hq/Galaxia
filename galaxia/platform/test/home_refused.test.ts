@@ -43,8 +43,8 @@ describe("a home's data, under tests", () => {
   fs.mkdirSync(copy, { recursive: true });
   fs.writeFileSync(path.join(copy, "data.json"), JSON.stringify({ folder: server }));
   // (the suite's own database service, named by GALAXIA_DB_SOCKET for every other test: not this one's)
-  const { GALAXIA_DB_SOCKET: _suites, ...rest } = process.env;
-  const testing = { ...rest, HOME: user, GX_TESTING: "1" } as NodeJS.ProcessEnv;
+  const testing = { ...process.env, HOME: user, GX_TESTING: "1" } as NodeJS.ProcessEnv;
+  delete testing.GALAXIA_DB_SOCKET;
   const was = {
     HOME: process.env.HOME,
     GX_TESTING: process.env.GX_TESTING,
