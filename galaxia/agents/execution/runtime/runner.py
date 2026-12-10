@@ -391,9 +391,11 @@ class Runner:
                 self._changed(s.group)         # it waits: shown as waiting
             return self.listed()
 
-    def stop(self) -> Listed:
+    def stop(self, gone: bool = False) -> Listed:
         """The registry's `stop`: its terminal hung up, its end recorded before this returns; its agent's stdin closed,
-        a turn of it cut off; one kept, or that ran, with no process, closed now."""
+        a turn of it cut off; one kept, or that ran, with no process, closed now. `gone` (step 45): its Galaxia instance
+        removed from the server -- with no process of it here, closed now whatever it was left as (a terminal's row, no
+        turn counted), no other process asked: none of it runs where this server reaches."""
         sid = self.session_id
         with self.lock:
             s = self.row()
@@ -404,6 +406,10 @@ class Runner:
                 self._retire()                   # (closed as asked, its token retired first -- before its end is
                 t.hang_up()                      # recorded, rung, or the platform told: never proven again meanwhile)
             a = self.agent
+            if t is None and gone and (a is None or not a.running()):
+                self._retire()
+                self._set(kept=0, ended=s.kept or time.time())   # (step 45: its instance removed) closed now
+                return self.listed()
             if t is None and s.kept and (a is None or not a.running()):
                 self._retire()
                 self._set(kept=0, ended=s.kept)   # kept, with no process: closed now, as asked

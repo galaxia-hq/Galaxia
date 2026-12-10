@@ -16534,7 +16534,8 @@ shared_settings). Now (galaxia/core/db/scope.py's RULES; tests/test_db_copy_othe
   back to its one instance follows nothing again (I5b-1: only while there are several). What it leaves in the list is
   said -- its agents and its app windows still open -- and from then on any instance may close or discard them, nothing
   else (agents.py's `gone`, instances.py's `listed`: its row gone, not merely down; the agent service answers `stop`
-  and `discard` of such an agent here, its registry making a runner for that alone, and refuses anything else of it
+  and `discard` of such an agent here, its registry making a runner for that alone -- its close recording its end
+  whatever its row was left as, a terminal's with no turn counted too -- and refuses anything else of it
   plainly -- instances.py's REMOVED; galaxias.ts's `removed`: such an app window closed here as a record, no backend
   asked). While an instance is merely down, its agents and windows are refused as before. The server's recording of
   changes -- `_db_changes`, `_db_changes_pruned` and each table's triggers, in all four databases -- is taken away by

@@ -149,6 +149,20 @@ class TwoInstancesTest(unittest.TestCase):
         self.assertNotIn("error", bed.call("a", "agents.close", {"channel": channel}))
         ended = bed.db("agents").execute("SELECT ended FROM sessions WHERE session_id = ?", (channel,)).fetchone()
         self.assertTrue(ended and ended[0] > 0, ended)
+        # one whose instance stopped with it in a terminal: its row left "terminal", no turn counted (the user's VM
+        # agent, 2026-12-10) -- closed all the same
+        other = self.made[("b", "g2")]
+        from galaxia.core import home as homes
+        from galaxia.core.db import client as dbc
+        w = dbc.connect(homes.agents_db(bed.server), home=bed.server, isolation_level=None)
+        try:
+            w.execute("UPDATE sessions SET status = 'terminal', turns = 0, kept = 0, ended = 0 WHERE session_id = ?",
+                      (other,))
+        finally:
+            w.close()
+        self.assertNotIn("error", bed.call("a", "agents.close", {"channel": other}))
+        ended = bed.db("agents").execute("SELECT ended FROM sessions WHERE session_id = ?", (other,)).fetchone()
+        self.assertTrue(ended and ended[0] > 0, ended)
         self.assertNotIn("error", bed.call("a", "agents.discard", {"channel": fresh}))
         self.assertIsNone(bed.db("agents").execute("SELECT 1 FROM sessions WHERE session_id = ?", (fresh,)).fetchone())
 

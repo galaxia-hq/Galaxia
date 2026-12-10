@@ -390,7 +390,7 @@ class Sessions:
         runner = self._runner_of(session_id, removed=True)   # (step 45: a removed instance's agent, closed here)
         if runner is None:
             raise SessionError(f"no session {session_id} started from the platform")
-        got = runner.call(runner.stop)
+        got = runner.call(runner.stop, not agents.mine(session_id) and agents.gone(session_id))
         if self.on_closed is not None:
             try:
                 self.on_closed(got.agent.group, session_id)
