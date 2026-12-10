@@ -215,7 +215,6 @@ test.beforeAll(async () => {
     "h = home(); h.ensure()",
     "p = os.path.join(h.root, 'config.toml'); s = open(p).read()",
     "open(p, 'w').write(s.replace('model = \"\"', 'model = \"claude-code/haiku\"', 1) + '\\n[platform]\\nchat = \"headless\"\\n')",
-    "home().manager('g').init('g')",
   ].join("\n")], { cwd: REPO, env: { ...env(), GALAXIA_HOME: home } });
   for (const [name, text] of [["index.html", SHOP], ["login.html", LOGIN], ["popup.html", POPUP], ["dialogs.html", DIALOGS],
     ["red.html", RED], ["notes.txt", "the notes\n"]])
@@ -240,6 +239,12 @@ test.beforeAll(async () => {
   platform = spawn(PYTHON, ["-m", "galaxia.testing.serve", "--home", home, "--as-is", "--port", String(port)], { cwd: REPO, env: stubbed,
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
   await until(async () => (await ask("/api/home").catch((): Record<string, unknown> => ({}))).home === home);
+  // gatherer g's database, made once the home's database service runs -- the platform's supervisor's: since step 38.4
+  // the context side's connections go through it, so a fresh home has none to make it before the platform starts
+  execFileSync(PYTHON, ["-c", "from galaxia.agents.context.building import home\nhome().manager('g').init('g')"], {
+    cwd: REPO,
+    env: { ...env(), GALAXIA_HOME: home },
+  });
   const made = systemCall(PYTHON, REPO, stubbed, port, "apps.start", { app: "browser", group: "g", cwd: root, harness: "claude" });
   key = String((made.instance as { id: string }).id);
   agent = String((made.session as { session_id: string }).session_id);

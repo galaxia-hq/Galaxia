@@ -106,7 +106,6 @@ test.beforeAll(async () => {
     "h = home(); h.ensure()",
     "p = os.path.join(h.root, 'config.toml'); s = open(p).read()",
     "open(p, 'w').write(s.replace('model = \"\"', 'model = \"claude-code/haiku\"', 1) + '\\n[platform]\\nchat = \"headless\"\\n')",
-    "home().manager('g').init('g')",
   ].join("\n")], { cwd: REPO, env: { ...env(), GALAXIA_HOME: home } });
   siteServer = http.createServer((req, res) => {
     const name = (req.url || "/").replace(/\W/g, "") || "index";
@@ -121,6 +120,12 @@ test.beforeAll(async () => {
   platform = spawn(PYTHON, ["-m", "galaxia.testing.serve", "--home", home, "--as-is", "--port", String(port)], { cwd: REPO, env: stubbed,
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
   await until(async () => (await ask("/api/home").catch((): Record<string, unknown> => ({}))).home === home);
+  // gatherer g's database, made once the home's database service runs -- the platform's supervisor's: since step 38.4
+  // the context side's connections go through it, so a fresh home has none to make it before the platform starts
+  execFileSync(PYTHON, ["-c", "from galaxia.agents.context.building import home\nhome().manager('g').init('g')"], {
+    cwd: REPO,
+    env: { ...env(), GALAXIA_HOME: home },
+  });
   // an actor with no Browser (its agent not started: the home's chat is headless)
   agent = String((await ask("/api/sessions", { gatherer: "g", cwd: root, harness: "claude" })).session_id);
 });
