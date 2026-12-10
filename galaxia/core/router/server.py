@@ -175,7 +175,7 @@ class Router:
             self.lock.notify_all()
 
     def instances(self) -> Dict[str, Any]:
-        return {"instances": self._listed()}
+        return {"instances": self._listed(), "settled": time.time() - self.started >= self.grace}
 
 
 def main(argv: Optional[List[str]] = None) -> int:

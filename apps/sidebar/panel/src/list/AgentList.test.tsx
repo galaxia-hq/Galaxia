@@ -159,6 +159,26 @@ describe("the list in React", () => {
     expect(parts("h/h1")).toEqual(["row-on: on mac-client"]);
   });
 
+  it("(step 43, I3) says the other Galaxia instance of this server an agent runs on, and that it isn't running", () => {
+    const on = (a: Actor, up: boolean | null) => ({ ...a, instance: { name: "b", home: "/h/b", up } }) as Actor;
+    const gs = home.gatherers.map((g) =>
+      g.name === "g"
+        ? {
+            ...g,
+            agents: g.agents.map((a) => (a.channel === "a2" ? on(a, true) : a.channel === "a1" ? on(a, false) : a)),
+          }
+        : g,
+    );
+    const aside = draw({ ...home, gatherers: gs }, hostOf());
+    const tag = (k: string) => aside.querySelector<HTMLElement>(`[data-key="${k}"] .row-peer`);
+    expect(tag("g/a2")?.textContent).toBe("on b");
+    expect(tag("g/a2")?.title).toBe("It runs on b, another Galaxia of this server: only b drives it");
+    expect(tag("g/a1")?.textContent).toBe("on b · not running");
+    expect(tag("g/a1")?.className).toBe("row-on row-peer down");
+    expect(tag("g/a1")?.title).toContain("b isn't running, so neither is it");
+    expect(aside.querySelectorAll(".row-peer").length).toBe(2); // (this instance's own: none)
+  });
+
   it("offers in a task's menu what apps offer at the point `task`, for that task", () => {
     const tasked = { ...home, tasks: { tasks: [{ id: 3, name: "Pair" }], tasked: { a1: 3, a2: 3 } } };
     expect(draw(tasked, hostOf()).querySelector('[data-key="g/task:3"] .row-more')).toBeNull(); // none offered

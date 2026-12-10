@@ -11,6 +11,13 @@ that holds, drives and starts it again (registry.py's `_runner`).
     get(instance)           its row: {id, name, home, machine, first_seen, started_at}; None: no such instance
     every()                 every instance, the first first
     refusal(agent, instance)  why this instance does not hold or drive the agent, in plain words: another runs it
+    told_by(seen)           (step 43, I3) where whether each instance is up is read: the agent service's link to the
+                            server's router (`seen`: ({instance id: up}, settled) -- the router's grace in it; settled,
+                            one it lists not is down -- or None, not answered); none told, none known
+    seen_again()            the router's word read again now (the agent service's watch: a change rings the list)
+    places()                every agent of another instance than this one: {agent: {name, home, up}} -- `up` False
+                            only where the router says that instance is down (None: not known) -- {} in a whole home,
+                            or before an instance is registered
 
 An instance is a Galaxia of the server (step 42's split: a home whose data.json names the server's folder); a whole home
 is its own server's only instance. The first instance -- the one registered first, `first_seen` -- is the one whose
@@ -19,7 +26,7 @@ agents were there before instances were kept: the user's own home, where it was 
 import os
 import socket
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from galaxia.agents import db
 
@@ -36,6 +43,10 @@ db.table(TABLE, """CREATE TABLE IF NOT EXISTS instances (
 
 COLUMNS = ("id", "name", "home", "machine", "first_seen", "started_at")
 taken = 0           # how many agents of no instance the last `register` took as the first instance's
+UP_KEPT = 2.0       # how long the router's word of which instances are up is kept between reads (the home's reads)
+Seen = Optional[Tuple[Dict[str, bool], bool]]
+_up: Optional[Callable[[], Seen]] = None
+_up_seen: Tuple[float, Seen] = (0.0, None)
 
 #: Why an instance does not drive another's agent (`refusal`), for whoever reads it -- most often the user, on the page.
 NOT_MINE = ("{agent} runs on another Galaxia instance of this server -- {name}, at {home} -- not on this one: only the "
@@ -81,6 +92,62 @@ def every() -> List[Dict[str, Any]]:
         if conn is None or not db.has(conn, TABLE):
             return []
         return [dict(r) for r in conn.execute(f"SELECT {', '.join(COLUMNS)} FROM instances ORDER BY first_seen, id")]
+
+
+def told_by(seen: Optional[Callable[[], Seen]]) -> None:
+    """(module doc) Where whether each instance is up is read from now on: the agent service's router link's `seen`."""
+    global _up, _up_seen
+    _up, _up_seen = seen, (0.0, None)
+
+
+def _seen_now() -> Seen:
+    global _up_seen
+    if _up is None:
+        return None
+    at, seen = _up_seen
+    if at and time.monotonic() - at < UP_KEPT:
+        return seen
+    try:
+        got = _up()
+        seen = (dict(got[0]), bool(got[1])) if got is not None else None   # (a copy: the link's goes on changing)
+    except Exception:  # noqa: BLE001 - not known: no instance said down
+        seen = None
+    _up_seen = (time.monotonic(), seen)
+    return seen
+
+
+def seen_again() -> Seen:
+    """(I3) The router's word read again now, whatever was kept (the agent service's watch, every UP_WATCH s)."""
+    global _up_seen
+    _up_seen = (0.0, None)
+    return _seen_now()
+
+
+def _up_of(seen: Seen, instance: str) -> Optional[bool]:
+    """Whether `instance` is up as the router said: its word where it lists it; else down once it has run past its grace
+    (settled), not known before then -- or where it did not answer."""
+    if seen is None:
+        return None
+    up, settled = seen
+    if instance in up:
+        return up[instance]
+    return False if settled else None
+
+
+def places() -> Dict[str, Dict[str, Any]]:
+    """(module doc) Every agent of another instance than this one, with where it runs and whether that is up."""
+    from galaxia.agents.execution.runtime import agents
+    owners = agents.others()
+    if not owners:
+        return {}
+    rows = {r["id"]: r for r in every()}
+    seen = _seen_now()
+    out: Dict[str, Dict[str, Any]] = {}
+    for agent, owner in owners.items():
+        row = rows.get(owner) or {}
+        out[agent] = {"name": str(row.get("name") or owner[:8]), "home": str(row.get("home") or ""),
+                      "up": _up_of(seen, owner)}
+    return out
 
 
 def refusal(agent: str, instance: Optional[str]) -> str:

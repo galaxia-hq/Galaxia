@@ -12,6 +12,7 @@ import type { ListHost } from "./host";
 import { PageMenu } from "./Menus";
 import { Badges, offeredButton, taskOfferedButton } from "./Offered";
 import { bgLines } from "./bg";
+import { peerSaid, type Peer } from "./peer";
 import { Face, NameBox, RowButton, TabMark } from "./Parts";
 import type { ActorRow, AppRow, TaskRow } from "./rows";
 import type { Actor, Gatherer } from "./types";
@@ -190,7 +191,9 @@ export function ActorRowView({ host, r }: { host: ListHost; r: ActorRow }) {
             {r.label.text}
           </div>
         )}
-        {r.groupSaid || r.onInstance ? <RowSub group={r.groupSaid} on={r.onInstance} host={host} /> : null}
+        {r.groupSaid || r.onInstance || r.peer ? (
+          <RowSub group={r.groupSaid} on={r.onInstance} peer={r.peer} host={host} />
+        ) : null}
         {bgLines(bg).map((l) => (
           <div
             key={l.left ? "left" : "bg"}
@@ -462,9 +465,15 @@ export function AppRowView({ host, r }: { host: ListHost; r: AppRow }) {
 /** (Step 35) A row's muted line under its name: (step 34c) first the Galaxia instance it runs on, where it is not this
  * one ("on mac-client": model.ts's onInstance); then its group -- the group icon, its title -- where it differs from
  * what starts in the folder it is drawn in (model.ts's groupSaid). */
-function RowSub({ group, on, host }: { group?: string; on?: string; host: Pick<ListHost, "icon"> }) {
+function RowSub({ group, on, peer, host }: { group?: string; on?: string; peer?: Peer; host: Pick<ListHost, "icon"> }) {
+  const said = peer ? peerSaid(peer) : null;
   return (
     <div className="row-sub">
+      {said ? (
+        <span className={"row-on row-peer" + (peer!.down ? " down" : "")} title={said.title}>
+          {said.text}
+        </span>
+      ) : null}
       {on ? (
         <span className="row-on" title={`It runs on ${on}, a client of this Galaxia`}>
           on {on}

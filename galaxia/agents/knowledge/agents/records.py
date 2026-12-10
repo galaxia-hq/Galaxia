@@ -51,6 +51,9 @@ class Entry:
     chattable: bool = False
     stated: bool = False                         # its status fields set (`with_state`): on the wire from then on
     said: Optional[AgentState] = None            # its state as `with_state` read it (step.py's `as_read`)
+    #: (step 43, I3) the Galaxia instance it runs on, where another of the server's than this one: {name, home, up};
+    #: None (most, and always in a whole home): this one -- never on the wire then
+    instance: Optional[Dict[str, Any]] = None
 
     @property
     def channel(self) -> str:
@@ -116,6 +119,8 @@ def wire(e: Entry) -> Dict[str, Any]:
         out["taken_back"] = e.taken_back
         out["chattable"] = e.chattable
         out["user_turn_last"] = e.user_turn_last
+    if e.instance is not None:
+        out["instance"] = e.instance
     return out
 
 

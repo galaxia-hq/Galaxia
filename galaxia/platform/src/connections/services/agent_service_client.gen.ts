@@ -1,11 +1,11 @@
-// agent_api 11.0's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 11.1's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "11.0";
+export const VERSION = "11.1";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -882,6 +882,24 @@ export interface AgentRecord {
 	 * or an app opened and the user said nothing in is not the user's to read
 	 */
 	user_turn_last: number | null;
+	/** (11.1, step 43 I3) the Galaxia instance of the server it runs on, where another than the one asked: absent for one
+	 * of the instance asked, and always in a whole home
+	 */
+	instance?: AgentInstance;
+}
+
+/** (11.1, step 43 I3) Where an agent of another Galaxia instance of the server runs: only that instance holds and drives
+ * it (agents.db's sessions.instance, the instances table).
+ */
+export interface AgentInstance {
+	/** the instance's name */
+	name: string;
+	/** its folder */
+	home: string;
+	/** false: the server's router says it is not running (past its grace), and the agent is listed idle; true: it is; null:
+	 * not known
+	 */
+	up: boolean | null;
 }
 
 /** A group and its agents, as the home lists it: newest created first; when it was made (its first event, else its

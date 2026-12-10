@@ -72,10 +72,12 @@ class Given:
     log), and the user's titles of groups, {group: title} (the application's side's `group_titles`: a coordinator agent
     over a group named after its title), and each coordinator agent's name after its scope, {agent id: its name}, of the
     agents started here and those titles (organization's scopes.py `names`, handed in by the agent service: knowledge
-    reads no scope)."""
+    reads no scope). And (step 43, I3) where each agent another Galaxia instance of the server runs is, and whether
+    that instance is up (execution's instances.py `places`: {agent: {name, home, up}}; none in a whole home)."""
     follower: Any = None
     titles: Callable[[], Dict[str, str]] = dict
     coordinator_names: Callable[[List[Agent], Dict[str, str]], Dict[str, str]] = _no_names
+    places: Callable[[], Dict[str, Dict[str, Any]]] = dict
 
 
 NOTHING = Given()                       # a read given nothing: no follower, no titles, no scope's names (a test)
@@ -434,12 +436,30 @@ def with_started(groups: List[Dict[str, Any]], started: List[Listed], now: Optio
             a.read.holder.platform = True          # the platform's own agent or terminal (or a process under it)
         a.read.created = min((x for x in (a.read.created, agent_log.seconds(s.created_at)) if x), default=None)
     view_status.with_states(groups, now, reading.follower, {listed.agent.id: listed for listed in started})
+    with_instances(groups, reading.places())
     for g in groups:                  # newest created first, as `_agents` has them
         for a in g["agents"]:
             a.chattable = view_status.chattable(a)
             g["last"] = max(g["last"] or 0, a.read.last or 0) or None
         listed_agents: List[Entry] = g["agents"]
         listed_agents.sort(key=lambda a: a.read.created or 0, reverse=True)
+
+
+def with_instances(groups: List[Dict[str, Any]], places: Dict[str, Dict[str, Any]]) -> None:
+    """(step 43, I3) Each agent another Galaxia instance of the server runs, said so (Entry's `instance`: its name, its
+    folder, whether it is up). One whose instance is down -- the router says so, past its grace -- is no longer running,
+    whatever its last state said: nothing of it runs while its instance is stopped (its status the idle one's, nothing
+    asked, nothing in the background). A whole home's agents are its own: nothing changes."""
+    if not places:
+        return
+    for g in groups:
+        for e in g["agents"]:
+            place = places.get(e.read.channel)
+            if place is None:
+                continue
+            e.instance = place
+            if place["up"] is False and e.stated:
+                e.status, e.running, e.asking, e.background, e.turn_over = "idle", False, None, [], True
 
 
 def snapshot(started: List[Listed], given: Given = NOTHING) -> Dict[str, Any]:

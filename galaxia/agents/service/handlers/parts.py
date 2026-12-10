@@ -55,10 +55,11 @@ class AgentParts:
     def given(self) -> "Given":
         """What a read of the home is given of the other parts now (knowledge/agents/home.py's Given): the state
         follower, once watching; the application's titles of groups; and each coordinator agent's name after its scope
-        (organization's `scope_names`)."""
+        (organization's `scope_names`); (step 43, I3) where other instances' agents run, and whether those are up."""
+        from galaxia.agents.execution.runtime import instances
         from galaxia.agents.knowledge.agents.home import Given
         return Given(follower=self.follower, titles=self.application.group_titles,
-                     coordinator_names=self.organization.scope_names)
+                     coordinator_names=self.organization.scope_names, places=instances.places)
 
     @property
     def execution(self) -> Execution:

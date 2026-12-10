@@ -1,4 +1,4 @@
-// agent_api 11.0's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 11.1's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -878,6 +878,24 @@ export interface AgentRecord {
    * news or an app opened and the user said nothing in is not the user's to read
    */
   user_turn_last: number | null;
+  /** (11.1, step 43 I3) the Galaxia instance of the server it runs on, where another than the one asked: absent for one
+   * of the instance asked, and always in a whole home
+   */
+  instance?: AgentInstance;
+}
+
+/** (11.1, step 43 I3) Where an agent of another Galaxia instance of the server runs: only that instance holds and drives
+ * it (agents.db's sessions.instance, the instances table).
+ */
+export interface AgentInstance {
+  /** the instance's name */
+  name: string;
+  /** its folder */
+  home: string;
+  /** false: the server's router says it is not running (past its grace), and the agent is listed idle; true: it is;
+   * null: not known
+   */
+  up: boolean | null;
 }
 
 /** A group and its agents, as the home lists it: newest created first; when it was made (its first event, else its

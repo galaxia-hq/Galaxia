@@ -1,4 +1,4 @@
-"""agent_api 11.0's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 11.1's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "11.0"
+VERSION = "11.1"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -945,6 +945,18 @@ class SessionRow(TypedDict):
     sent: NotRequired[List[SentShown]]
 
 
+class AgentInstance(TypedDict):
+    """(11.1, step 43 I3) Where an agent of another Galaxia instance of the server runs: only that instance holds and
+    drives it (agents.db's sessions.instance, the instances table)."""
+    name: str
+    """the instance's name"""
+    home: str
+    """its folder"""
+    up: Optional[bool]
+    """false: the server's router says it is not running (past its grace), and the agent is listed idle; true: it is;
+    null: not known"""
+
+
 class AgentRecord(TypedDict):
     """An agent as the home lists it (knowledge's home.py: agents.py's `agents_of`, or the home's index, with the
     sessions started here and every agent's status): its events and model calls and their sizes, its process, its name,
@@ -1013,6 +1025,9 @@ class AgentRecord(TypedDict):
     """its latest activity in its newest turn with a message of the user's own in it (the state's `user_turn_last`;
     null: none ever was): what the list's Finished is measured by -- a turn another agent, a coordinator agent, a
     watch's news or an app opened and the user said nothing in is not the user's to read"""
+    instance: NotRequired[AgentInstance]
+    """(11.1, step 43 I3) the Galaxia instance of the server it runs on, where another than the one asked: absent for
+    one of the instance asked, and always in a whole home"""
 
 
 class GroupRecord(TypedDict):

@@ -80,6 +80,7 @@ LOG = "agents.log"          # in the home's logs/
 START_WAIT = 60.0           # how long `ensure` waits for one it started to answer (it builds the agent side first)
 STOP_WAIT = 30.0            # how long the supervisor gives it to let go of its agents
 DRAIN_WAIT = 8.0            # (37.3a) how long a stop lets the calls already read finish (`_stop`): within STOP_WAIT
+UP_WATCH = 3.0              # (step 43, I3) how often which instances are up is read again from the router (`_watch_instances`)
 LOCK_WAIT = 2.0             # how long a starting daemon tries for the home's lock (another may only be looking at it)
 STOPS_WITH_PLATFORM = "GALAXIA_DAEMON_STOPS_WITH_PLATFORM"   # the tests': "1", stopped with its last platform
 ALONE_GRACE = 5.0           # how long such a daemon waits for a platform to connect again before it stops
@@ -519,6 +520,23 @@ class Daemon:
         row = instances.get(agents.own_instance) or {}
         self.router = RouterLink(homes.router_socket(self.home), agents.own_instance, str(row.get("name") or ""), self.home,
                                  self._routed, said=say).start()
+        instances.told_by(self.router.seen)         # (I3) which instances are up: the router's word
+        threading.Thread(target=self._watch_instances, name="instances-up", daemon=True).start()
+
+    def _watch_instances(self) -> None:
+        """(step 43, I3) Which instances are up, read again from the router every UP_WATCH s: where it changed -- one
+        joined, stopped, or gone past the router's grace -- the list is rung, so each page reads its home again and shows
+        another instance's agents running or not. Nothing is written: an instance's going leaves no event."""
+        from galaxia.agents.execution.runtime import instances
+        last = instances.seen_again()
+        while not self.stopping.wait(UP_WATCH):
+            now = instances.seen_again()
+            if now != last:
+                last = now
+                try:
+                    self._api().parts.hub.ring(None, what="list")
+                except Exception as exc:  # noqa: BLE001 - not served yet: the next read has it
+                    say(f"which instances are up changed; the list not rung: {exc}")
 
     def _routed(self, frm: str, op: str, args: Dict[str, Any]) -> Any:
         """(step 43, I2) What the instance `frm` asks of one of this instance's agents, through the router: answered as

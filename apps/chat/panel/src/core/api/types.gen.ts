@@ -895,6 +895,8 @@ export interface components {
       avatar_hello: string | null;
       /** @description a coordinator agent's node of the list (folders/tree.py): "all", "groups:<id>", "folder:<id>"; none, its group's */
       over?: string;
+      /** @description (AgentAPI 11.1, step 43 I3) the Galaxia instance of the server it runs on, where another than this one: absent for this one's, and always in a whole home */
+      instance?: components["schemas"]["AgentInstance"];
     };
     /**
      * AgentDetail
@@ -917,6 +919,19 @@ export interface components {
       llm: components["schemas"]["Llm"];
       usage: components["schemas"]["Usage"];
       llm_attributed_by_time: number;
+    };
+    /**
+     * AgentInstance
+     * @description (AgentAPI 11.1, step 43 I3) Where an agent of another Galaxia instance of the server runs: only that instance
+     *     holds and drives it.
+     */
+    AgentInstance: {
+      /** @description the instance's name */
+      name: string;
+      /** @description its folder */
+      home: string;
+      /** @description false: the server's router says it is not running (past its grace), and the agent is listed idle; true: it is; null: not known */
+      up?: boolean | null;
     };
     /**
      * AgentHistory

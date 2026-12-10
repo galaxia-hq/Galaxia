@@ -15788,3 +15788,36 @@ shared server, adding an instance, a two-instance test harness.
   just started waiting for an instance to join again; the router restarted -- a call in flight refused plainly within a
   second, the links joined again by themselves, the next call answered; a call while the router is away waiting for
   it, refused after the grace, answered once it is back.
+
+##### As built (I3): states and the list by instance
+
+- **Where an agent runs, on its record** (AgentAPI 11.1, a minor: AgentRecord's optional `instance`, the type
+  AgentInstance {name, home, up}): the home's read says, for each agent another Galaxia instance of the server started
+  (agents.db's sessions.instance; runtime's agents.py `others`, one read), that instance's name and folder and whether it
+  is up -- handed to knowledge as the read's Given `places` (execution's instances.py `places`), so knowledge reads no
+  runtime. Absent for the instance's own agents, and always in a whole home: its records, the conformance recordings and
+  the page's drawing are as before (conformance unchanged without --record; a whole home's Sidebar list, card and Chat's
+  agent section drawn by main's code and by I3's compared byte for byte, equal).
+- **Live state stays the owner's:** an agent's state is written by its own instance alone (I1: only it holds the agent;
+  knowledge/state and the hook untouched). Another instance reads that state from the shared log as before -- except
+  where the router says its instance is down: then the agent is listed not running (status idle, nothing asked, nothing
+  in the background, its turn over), whatever its last state said, since nothing of it runs while its instance is
+  stopped. Nothing is written for it: an instance's going leaves no event.
+- **Whether an instance is up is the router's word** (router 1.1's `instances` with `settled`; the link's `seen`): up
+  while connected or gone less than the grace (so a short reconnect, or the router's own restart, never shows it down);
+  down once it left (its stop says so: at once) or past the grace; one the router has not seen is down only once the
+  router has run past its grace (before then it may be joining again after the router's restart: not known); the router
+  not answering is not known, never down. Kept 2 s between reads (UP_KEPT). The agent service reads it again every 3 s
+  (UP_WATCH) and rings the list where it changed, so each page reads its home again.
+- **The page:** the Sidebar's row says "on b" under the name (its own module, list/peer.ts, and a row field `peer`),
+  "on b · not running" while b is down, the title saying only b drives it; its card's executor row begins "Runs on b";
+  Chat's Details says "Runs on b" with "not running" beside it. The step 34c "on <client>" of a client's run is as
+  before. Alerts come from the agent's own instance alone (the plan's I5).
+- **Checked live** (the two-instance bed, stub harness): A listed B's agent "on b", up, and B A's; B stopped -- A listed
+  B's agent down by its next read (B's `leave`), no event written; B started again -- up again within 0.1 s of its page
+  answering; the router restarted -- 98 reads of both lists over 20 s, never shown down.
+- tests/test_instances.py: other instances' agents with where they run; up as the router says it, kept between reads,
+  not known when it does not answer; one never seen down only past the router's grace; a whole home and a lone
+  instance with none; the home's read listing another's agent with its instance, not running where that is down, and
+  its own unchanged. tests/test_router.py: `settled`. The Sidebar's AgentList and Chat's Details tests: the tag, its
+  title, "not running".

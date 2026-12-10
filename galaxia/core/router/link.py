@@ -19,7 +19,7 @@ every agent there is its own."""
 import os
 import threading
 import time
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, Optional, Tuple
 
 from galaxia.core.router import server as router
 from galaxia.utils import rpc
@@ -138,3 +138,12 @@ class RouterLink:
         except rpc.Error:
             return {}
         return {i["id"]: bool(i["up"]) for i in got.get("instances", [])}
+
+    def seen(self) -> Optional[Tuple[Dict[str, bool], bool]]:
+        """(I3) Which instances the router says are up, and whether it has run past its grace (`settled`: one it lists
+        not is down) -- None where it did not answer (not known)."""
+        try:
+            got = self._client().call("instances", {}, timeout=10)
+        except rpc.Error:
+            return None
+        return {i["id"]: bool(i["up"]) for i in got.get("instances", [])}, bool(got.get("settled"))

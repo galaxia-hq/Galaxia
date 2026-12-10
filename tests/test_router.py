@@ -116,6 +116,14 @@ class RouterTest(unittest.TestCase):
         self.assertTrue(until(lambda: self.links["b"].connected))
         self.assertEqual(self.links["a"].call("id-b", "send")["by"], "b")
 
+    def test_whether_the_router_has_run_past_its_grace_said_with_the_instances(self):
+        """(1.1, I3) `settled`: an instance it lists not is down once the router has run past its grace."""
+        self.assertEqual(self.links["a"].seen(), ({"id-a": True, "id-b": True}, False))   # (just started)
+        self.router.started -= GRACE
+        self.assertEqual(self.links["a"].seen(), ({"id-a": True, "id-b": True}, True))
+        self.server.stop(0.2)                                                # not answered: not known
+        self.assertIsNone(self.links["a"].seen())
+
     def test_a_router_just_started_waits_for_an_instance_to_join_again(self):
         self.drop("b")
         self.server.stop(0.2)

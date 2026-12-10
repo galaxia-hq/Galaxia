@@ -144,6 +144,8 @@ export function AgentSection({ feed, host }: { feed: DetailsFeed; host: DetailsH
   // (32.3d1) the machine its runs run on: a client of the home's, else this one (its row's `machine` none)
   const runsOn = info.session?.machine || LOCAL;
   const machines = { machines: own?.machines };
+  // (step 43, I3) another Galaxia instance of this server runs it: only that one drives it
+  const peer = info.instance || null;
   return (
     <section className="agent-own" aria-label="Agent">
       <h4>
@@ -156,21 +158,33 @@ export function AgentSection({ feed, host }: { feed: DetailsFeed; host: DetailsH
           <span className="nm">{harness}</span>
         </div>
       ) : null}
-      <div
-        className="own-row runs-on"
-        data-machine={runsOn}
-        title={
-          runsOn === LOCAL
-            ? "Its harness runs on this Galaxia"
-            : `Its harness, its terminal and its relay run on ${runsOn}, a client of this Galaxia: it stays there`
-        }
-      >
-        <span className="lbl">Runs on</span>
-        <span className="nm">{instanceName(runsOn)}</span>
-        {runsOn !== LOCAL && machineTrouble(machines, runsOn, ago) ? (
-          <span className="trouble">{machineTrouble(machines, runsOn, ago)}</span>
-        ) : null}
-      </div>
+      {peer ? (
+        <div
+          className="own-row runs-on peer"
+          data-instance={peer.name}
+          title={`Its harness, its terminal and its relay run on ${peer.name}, another Galaxia of this server (${peer.home}): only ${peer.name} drives it`}
+        >
+          <span className="lbl">Runs on</span>
+          <span className="nm">{peer.name}</span>
+          {peer.up === false ? <span className="trouble">not running</span> : null}
+        </div>
+      ) : (
+        <div
+          className="own-row runs-on"
+          data-machine={runsOn}
+          title={
+            runsOn === LOCAL
+              ? "Its harness runs on this Galaxia"
+              : `Its harness, its terminal and its relay run on ${runsOn}, a client of this Galaxia: it stays there`
+          }
+        >
+          <span className="lbl">Runs on</span>
+          <span className="nm">{instanceName(runsOn)}</span>
+          {runsOn !== LOCAL && machineTrouble(machines, runsOn, ago) ? (
+            <span className="trouble">{machineTrouble(machines, runsOn, ago)}</span>
+          ) : null}
+        </div>
+      )}
       {own ? <ExecutorRow feed={feed} host={host} own={own} /> : null}
       {info.role === "coordinator" || feed.snapshot ? null : (
         <GroupRow feed={feed} host={host} name={info.name?.text || "this agent"} />

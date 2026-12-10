@@ -159,6 +159,18 @@ def own(instance: Optional[str]) -> None:
     own_instance = instance
 
 
+def others() -> Dict[str, str]:
+    """(step 43, I3) Every agent another instance started: {agent: that instance} -- one read; {} where no instance is
+    registered here, or none but this one has an agent (a whole home's, always)."""
+    if own_instance is None:
+        return {}
+    with db.reading() as conn:
+        if conn is None or not db.has(conn, TABLE) or "instance" not in db.columns(conn, TABLE):
+            return {}
+        return {r[0]: r[1] for r in conn.execute(
+            "SELECT session_id, instance FROM sessions WHERE instance IS NOT NULL AND instance != ?", (own_instance,))}
+
+
 def own_unowned(conn: sqlite3.Connection, instance: str) -> int:
     """(step 43) In `conn`'s transaction: the agents kept with no instance -- those of before instances were kept --
     taken as `instance`'s (instances.py's `register`: the first instance's) -> how many."""

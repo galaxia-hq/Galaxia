@@ -2,8 +2,9 @@
 each instance kept, by its home's id; every agent kept with the instance that started it, those of before taken as the
 first instance's; only an agent's own instance holds and drives it -- another's registry refuses it, naming the
 instance that runs it, and never makes a runner (so never a process) for it; what a process from before left running is
-stopped at a start only where it was this instance's. Every test on a server's folder and two instance homes of its own
-(core's home.py `point_at`), never the user's."""
+stopped at a start only where it was this instance's. (I3) The home's read says where another instance's agent runs,
+and lists it not running while the server's router says that instance is down; a whole home's say nothing new. Every
+test on a server's folder and two instance homes of its own (core's home.py `point_at`), never the user's."""
 
 import os
 import sys
@@ -45,7 +46,7 @@ class Split(unittest.TestCase):
         self.saved = homes.point_at(self.a)
         self.addCleanup(homes.point_at, self.saved)
         was = agents.own_instance
-        self.addCleanup(setattr, agents, "OWN", was)
+        self.addCleanup(setattr, agents, "own_instance", was)
         agents.own_instance = None
 
     def at(self, home):
@@ -130,6 +131,100 @@ class HoldTest(Split):
         self.assertEqual(stopped, ["of-b"])
         self.assertEqual(agents.get("of-a").status, RunPhase.TERMINAL)             # A's: A's to say
         self.assertEqual(known, {"of-a", "of-b"})
+
+
+class PlacesTest(Split):
+    """(I3) Where each agent of another instance runs, and whether that instance is up: the router's word."""
+
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(instances.told_by, None)
+        instances.told_by(None)
+
+    def test_another_instances_agents_named_with_where_they_run(self):
+        ia = self.at(self.a)
+        agents.add(agent("of-a"))
+        self.at(self.b)
+        agents.add(agent("of-b"))
+        self.assertEqual(agents.others(), {"of-a": ia})
+        self.assertEqual(instances.places(), {"of-a": {"name": "a", "home": self.a, "up": None}})   # (no router told)
+
+    def test_up_as_the_router_says_it(self):
+        ia = self.at(self.a)
+        agents.add(agent("of-a"))
+        ib = self.at(self.b)
+        said = {ia: False, ib: True}
+        instances.told_by(lambda: (said, True))
+        self.assertIs(instances.places()["of-a"]["up"], False)
+        said[ia] = True                                     # kept UP_KEPT s between reads (the home's reads)
+        self.assertIs(instances.places()["of-a"]["up"], False)
+        instances.told_by(lambda: (said, True))
+        self.assertIs(instances.places()["of-a"]["up"], True)
+        instances.told_by(lambda: None)                     # the router did not answer: not known, never down
+        self.assertIsNone(instances.places()["of-a"]["up"])
+        instances.told_by(lambda: {}.__getitem__("nothing"))   # the link failed: the same
+        self.assertIsNone(instances.places()["of-a"]["up"])
+
+    def test_one_the_router_never_saw_is_down_once_it_has_run_past_its_grace(self):
+        self.at(self.a)
+        agents.add(agent("of-a"))
+        ib = self.at(self.b)
+        instances.told_by(lambda: ({ib: True}, False))      # a router just started: A may be joining again
+        self.assertIsNone(instances.places()["of-a"]["up"])
+        instances.told_by(lambda: ({ib: True}, True))       # past its grace: A is not running
+        self.assertIs(instances.places()["of-a"]["up"], False)
+
+    def test_a_whole_home_and_an_instance_alone_have_none(self):
+        self.at(self.a)
+        agents.add(agent("of-a"))
+        self.assertEqual(instances.places(), {})                     # only its own
+        whole = os.path.join(self.tmp.name, "w")
+        os.makedirs(whole)
+        homes.point_at(whole)
+        agents.own_instance = None
+        agents.add(agent("w-1"))
+        self.assertEqual(agents.others(), {})                        # (none registered yet)
+        instances.register(whole)
+        self.assertEqual(instances.places(), {})
+
+
+class ListedTest(unittest.TestCase):
+    """(I3) The home's read (knowledge's home.py `with_instances`, records.py `wire`): another instance's agent said so,
+    and not running where its instance is down; one of this instance's -- a whole home's always -- as before."""
+
+    def entry(self, channel, status="running"):
+        from galaxia.agents.knowledge.agents.home_reads import AgentRead
+        from galaxia.agents.knowledge.agents.records import Entry
+        e = Entry(read=AgentRead(channel=channel, harness="claude", cwd="/w"))
+        e.status, e.running, e.turn_over, e.stated = status, status == "running", status != "running", True
+        e.asking = {"question": "?"} if status == "asking" else None
+        e.background = [{"task": "t"}]
+        return e
+
+    def test_another_instances_agent_said_so_and_not_running_when_its_instance_is_down(self):
+        from galaxia.agents.knowledge.agents.home import with_instances
+        from galaxia.agents.knowledge.agents.records import wire
+        mine, up, down = self.entry("mine"), self.entry("up"), self.entry("down", "asking")
+        before = wire(mine)
+        with_instances([{"agents": [mine, up, down]}], {
+            "up": {"name": "b", "home": "/h/b", "up": True},
+            "down": {"name": "b", "home": "/h/b", "up": False}})
+        self.assertEqual(wire(mine), before)                         # its own: as before, no `instance`
+        self.assertNotIn("instance", wire(mine))
+        self.assertEqual(wire(up)["instance"], {"name": "b", "home": "/h/b", "up": True})
+        self.assertEqual((up.status, up.running), ("running", True))  # up: its state as its instance wrote it
+        got = wire(down)
+        self.assertEqual(got["instance"]["up"], False)
+        self.assertEqual((got["status"], got["running"], got["asking"], got["background"], got["turn_over"]),
+                         ("idle", False, None, [], True))
+
+    def test_nothing_changes_with_no_places(self):
+        from galaxia.agents.knowledge.agents.home import with_instances
+        from galaxia.agents.knowledge.agents.records import wire
+        e = self.entry("w")
+        before = wire(e)
+        with_instances([{"agents": [e]}], {})
+        self.assertEqual(wire(e), before)
 
 
 if __name__ == "__main__":

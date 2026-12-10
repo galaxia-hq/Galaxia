@@ -296,6 +296,29 @@ describe("the agent's own section (step 25.4)", () => {
     expect(far.querySelector(".trouble")!.textContent).toMatch(/^unreachable since/); // (as the executor row says it)
   });
 
+  it("(step 43, I3) says the other Galaxia instance of this server an agent runs on, and that it isn't running", () => {
+    const drawnOn = (up: boolean | null) => {
+      const f = ownFeed(own());
+      const g = { ...f, info: { ...f.info, instance: { name: "b", home: "/h/b", up } } };
+      detailsShown([g.key]);
+      const node = drawDetails(g, { showView: vi.fn() });
+      document.body.append(node);
+      return node;
+    };
+    const node = drawnOn(true);
+    const row = section(node).querySelector<HTMLElement>(".own-row.runs-on")!;
+    expect(row.className).toBe("own-row runs-on peer");
+    expect(row.querySelector(".nm")!.textContent).toBe("b");
+    expect(row.dataset.instance).toBe("b");
+    expect(row.getAttribute("title")).toBe(
+      "Its harness, its terminal and its relay run on b, another Galaxia of this server (/h/b): only b drives it",
+    );
+    expect(row.querySelector(".trouble")).toBeNull();
+    node.remove();
+    const down = section(drawnOn(false)).querySelector<HTMLElement>(".own-row.runs-on")!;
+    expect(down.querySelector(".trouble")!.textContent).toBe("not running");
+  });
+
   it("Change... opens the picker: a move asked of the host, the picker shut once it is made", async () => {
     let moved: (v?: unknown) => void = () => {};
     const moveExecutor = vi.fn(() => new Promise((ok) => (moved = ok)));

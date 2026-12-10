@@ -6,6 +6,7 @@ import type { TreeFolder } from "@galaxia/ui/home/list";
 import type { Actor, AppItem, AppNotices, Gatherer, Status, Task } from "./types";
 import type { Totals } from "./groups";
 import type { Tally } from "./tree";
+import type { Peer } from "./peer";
 /** The group a coordinator agent's row is listed under (its row's data-group). */
 export const CREW_GROUP = "Coordinator agent";
 /** The folds of a box, each open or not by the box's key (foldKey): kept in this browser. */
@@ -107,6 +108,8 @@ export interface ActorRow {
   groupSaid?: string;
   /** (step 34c) the Galaxia instance its run is on, where it is not this one (a client's name) */
   onInstance?: string;
+  /** (step 43, I3) another Galaxia instance of this server that runs it, and whether that is down (peer.ts) */
+  peer?: Peer;
 }
 export interface TaskRow {
   kind: "task";

@@ -151,7 +151,9 @@ export function ExecutorRow({ host, g, a, under = false }: { host: CardHost; g: 
   const trouble = machineTrouble(host.ctx.home, runsOn ?? x.machine, host.ago);
   const folder = x.folder ? (x.machine === LOCAL ? host.tilde(x.folder) : x.folder) : "";
   // (a long folder cut at its start, where one folder is told from another: shorter on a line under an agent's row)
+  const peer = a.instance?.name; // (step 43, I3) another Galaxia instance of this server runs it
   const head = [
+    ...(peer ? [`Runs on ${peer}${a.instance?.up === false ? " (not running)" : ""}`] : []),
     ...(runsOn ? [`Runs on ${instanceName(runsOn)}`] : []),
     ...(runsOn && x.machine === runsOn ? [] : [`Its commands on ${instanceName(x.machine)}`]),
   ];
