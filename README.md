@@ -41,14 +41,17 @@ context and can use every app through one interface.</em></p>
 
 ## Install
 
-<sub>Requires macOS or Linux, Python 3.11+, [Node.js](https://nodejs.org) 22.13+ (the platform runs on it), git, and a
-coding agent you are signed in to: Claude Code, Codex, Antigravity (with `GEMINI_API_KEY` set), OpenCode or Pi.</sub>
+<sub>Requires Python 3.11+ and [Node.js](https://nodejs.org) 22.13+.</sub>
 
 ```bash
+brew install python node                                 # the requirements, on macOS with Homebrew
 git clone https://github.com/galaxia-hq/Galaxia && cd Galaxia
 python3 -m venv .venv && .venv/bin/pip install -e .      # installs Galaxia
 source .venv/bin/activate                                # puts `galaxia` on your PATH
 ```
+
+<sub>On Linux, install `python3`, `python3-venv` and `git` with your package manager, and Node.js 22 from
+[nodejs.org](https://nodejs.org/en/download): most distributions ship an older one.</sub>
 
 ### Set the Gatherer's model
 
