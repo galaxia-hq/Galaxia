@@ -72,6 +72,16 @@ describe("what wants the reader", () => {
     ]);
   });
 
+  it("(step 43, I5a) an actor another Galaxia instance runs: that instance's to say, not this page's", () => {
+    const h = home();
+    const there = { name: "b", home: "/h/b", up: true };
+    h.gatherers[0].agents = h.gatherers[0].agents.map((a) => (a.channel === "c1" ? { ...a, instance: there } : a));
+    expect([...wanting(h).keys()].map((k) => k.split("\u0000")[0] + ":" + k.split("\u0000")[2])).toEqual([
+      "error:c2",
+      "notice:i1",
+    ]);
+  });
+
   it("is new only after the first home, and not in front of the reader, nor an actor's with actors' pop-ups off", () => {
     const now = wanting(home());
     expect(freshOf(now, null, true, () => false)).toEqual([]);

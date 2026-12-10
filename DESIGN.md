@@ -15940,6 +15940,40 @@ shared server, adding an instance, a two-instance test harness.
   the other's; a file mid-edit not given; a template made after the switch taking the server's; a whole home's files
   alone. tests/context/test_claims_across_instances.py: a build and a check raced from two instances, taken once.
 
+##### As built (I5a): the galaxia app's watches, grants, alerts and start steps with several instances
+
+(I5b -- app instances recorded with the instance that opened them, another instance's panel and calls passed to it
+through the router -- waits for no-tasks.md's step 3, which reshapes app instances: so they are not rewritten twice.)
+
+- **Watches, told once, by the watcher's instance**, by construction: the galaxia app's keeper keeps each watch in its
+  own folder (apps/galaxia/agent_tools/store.py: <home>/apps/galaxia/data/coordination.db, the instance's), and an
+  agent's actors_when reaches its own instance's platform alone -- so only the watcher's instance ever looks at a watch
+  or tells it. While that instance is down nothing of it runs -- its agent neither (another instance's page lists it
+  not running: I3) -- and nothing piles up anywhere else: once it is back its keeper looks within LOOK (3 s) and tells
+  each watch that came due meanwhile (a target of another instance that ended meanwhile is read from the shared log,
+  found over). A watched agent whose instance the router says is down is listed not running (I3), so its watcher is
+  told so plainly -- "its Galaxia instance b stopped, so it is not running: its turn was cut off, not over" -- never
+  that its turn is over (watches.py `_tell`; listing.py's `as_home_agents`: HomeAgent's `stopped_with`).
+- **Grants used once across instances:** each instance's platform claims a grant on the server's one galaxia.db
+  through its database service (grants.ts's `claim`: a conditional UPDATE), so of several platforms claiming one at
+  once, one uses it -- tested with six processes at once (galaxia/platform/test/grants_instances.test.ts).
+- **Alerts from the agent's own instance alone** (the user's, 2026-12-09): the Notifications panel (want.ts's
+  `wanting`) leaves out an agent another instance runs (its record's `instance`); every page still shows its state. A
+  whole home's agents carry none: its alerts, worked out by main's want.ts and by this one on the panel's fixtures,
+  compared key for key, are the same.
+- **Start steps on galaxia.db once:** two instances of a fresh server started at once, an agent made on each at once
+  (galaxia.db made by the first write), then both platforms restarted at once (store.upgrade, the untie and the
+  coordinator scopes, the own agents' adoption) -- twice over: no error in either platform's log, no row made twice
+  (each agent its own task node: two agents, two). Nothing to change.
+- **Checked live** (the two-instance bed, a real Claude Code agent on Haiku in each, both in one group): B's agent ran
+  `sleep 150`; A's agent set actors_when on it; B stopped mid-command -- 2.9 s later A's agent was told "its Galaxia
+  instance b stopped, so it is not running: its turn was cut off, not over", with what it was asked and its note.
+- tests/test_watches_instances.py; galaxia/platform/test/grants_instances.test.ts; the Notifications panel's
+  notify.test.ts (another instance's agent left out).
+- **Not yet:** an app's [[schedules]] run by each instance whose platform hosts the app (app_schedules.json is the
+  instance's): with an app instance open on two instances' pages its schedule would run twice -- I5b, with app
+  instances by instance.
+
 #### Step 44: no tasks -- every agent uses its group's apps, and apps make their own agents (the plan)
 
 **Why** (the user's, 2026-12-10, in this order): "let's just remove the task-based rules. So long as an agent is

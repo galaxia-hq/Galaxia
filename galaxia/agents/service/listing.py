@@ -283,5 +283,13 @@ def as_home_agents(records: List[Dict[str, Any]], rows: List[Listed], group: Opt
                              asked=a.get("last_user_message"), asked_by=by.get(a["channel"]),
                              recap=recap.get("text") if is_object(recap) else None,
                              last=a.get("last"), role=a.get("role"), group=a.get("group"),
-                             started_by=a.get("started_by") or None))
+                             started_by=a.get("started_by") or None, stopped_with=_stopped_with(a.get("instance"))))
     return out
+
+
+def _stopped_with(instance: Any) -> Optional[str]:
+    """(step 43, I5a) The name of the Galaxia instance an agent runs on, where the router says it is down (AgentRecord's
+    `instance`, I3's); None else."""
+    if not is_object(instance) or instance.get("up") is not False:
+        return None
+    return str(instance.get("name") or "") or "its instance"
