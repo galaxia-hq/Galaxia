@@ -19,6 +19,7 @@ import { dropEcho, repeated } from "./echo.ts";
 import { Kind, Shape, type Obj, type Part, type Sender } from "./types.ts";
 import { ok, summary, type Act } from "./work.ts";
 import { ARTIFACT, keep } from "./artifacts.ts";
+import { Ending } from "./ends.ts";
 import { appNoteSender, callView, COMMAND_OUTPUT, note, view } from "./parts.ts";
 
 export const HELD_SECONDS = 30;
@@ -287,6 +288,7 @@ export function pass(
   // before the pass's first turn: an earlier one's, kept)
   const sends = [...ctx.sent].sort((a, b) => a[0] - b[0]);
   let sk = 0;
+  const ending = new Ending(); // (its messages its answers ended with, marked `ends_turn`: ends.ts)
   const sentUpTo = (row: number) => {
     for (; sk < sends.length && sends[sk][0] < row; sk++)
       if (cur) (cur.head.replies as Obj[]).push({ kind: SENT, sent: sends[sk][1], _o: order.length });
@@ -295,6 +297,7 @@ export function pass(
     const e = evs[i];
     if (typeof e.row === "number") sentUpTo(e.row);
     cur = begins.get(i) || cur;
+    if (begins.has(i)) ending.drop(); // (a turn's last message: drawn whole as its last, whether read on or fresh)
     const given = rows.get(i);
     if ((joined.has(e.row) || given) && cur) {
       cur.head.stopped = null; // it went on, with a message written as it ran or one not the user's after it
@@ -317,6 +320,7 @@ export function pass(
         _o: order.length,
       });
     e.parts.forEach((p, k) => {
+      ending.next(p);
       if (p.kind === "call") {
         order.push([cur, { part: p, at: e.at }]);
         if (p.id && view(p).shape === Shape.SKILL) skills[p.id] = p.input ?? null;
@@ -374,7 +378,9 @@ export function pass(
         // (a typed message said by no call of its own -- a script's, a program's -- and then by the agent's own
         // chat_say: shown once, the first)
         if (!(p.message_type && p.id && repeated(head.replies as Obj[], p.text || "")))
-          (head.replies as Obj[]).push({ kind: "text", text: p.text, ...typed, _o: order.length, _byCall: !!p.id });
+          (head.replies as Obj[]).push(
+            ending.said(e.type, p, { kind: "text", text: p.text, ...typed, _o: order.length, _byCall: !!p.id }),
+          );
         head.now = head.last = null;
         // a visualization it drew live in this reply: the turn's (shown where it is, no card of its own)
         if (p.artifacts?.length) keep(head, p.artifacts, order.length, e.at, e.row);

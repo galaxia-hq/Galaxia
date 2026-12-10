@@ -2,8 +2,11 @@
 // of its messages (galaxia/agents/model/message_types.py's `kept`). Every persistent message the agent gave (its
 // `message_type`, knowledge's parts.py: persistent_message -- what the user needs even if they didn't care how it did
 // its work; a chat_say call's, or a marker's of old) is shown whole where it came, while its turn is, and so is its last
-// message where that gave no type: its reply, which is persistent. Its progress updates, any other message that gave no
-// type (an agent that wrote it plain, or one started before chat_say), thoughts and commands fold between them; a turn
+// message where that gave no type: its reply, which is persistent -- and so is every other message that gave no type and
+// that an answer of its ended with (`ends_turn`, @galaxia/turns' heads.ts: its reply then, before a message not the
+// user's started it working again in the same turn -- another agent's, a notice, a watch's news). Its progress updates,
+// any other message that gave no type (an agent that wrote it plain, or one started before chat_say), thoughts and
+// commands fold between them; a turn
 // whose last message is a progress update (a chat_say call with no reply after it) folds that too. Only the turn's end
 // keeps its latest few steps shown outside the + -- those before its last message shown whole, or those after it (still
 // at work, or a progress update last); the steps before any earlier persistent message all fold behind its +. A turn
@@ -35,12 +38,14 @@ export interface Laid {
 const isText = (x: Step): boolean => "r" in x && x.r.kind === "text";
 /** The type a message gave itself; null: none. */
 const typeOf = (x: Step): string | null => ("r" in x ? x.r.message_type || null : null);
+/** Whether an answer of the agent's ended with a message: its reply, then (heads.ts's `ends_turn`). */
+const endsTurn = (x: Step): boolean => "r" in x && x.r.ends_turn === true;
 
 export function laid(steps: Step[]): Laid {
   const texts = steps.flatMap((x, k) => (isText(x) ? [k] : []));
   const last = texts.length ? texts[texts.length - 1] : -1;
   const mains = texts.filter(
-    (k) => typeOf(steps[k]) === PERSISTENT_MESSAGE || (k === last && typeOf(steps[k]) === null),
+    (k) => typeOf(steps[k]) === PERSISTENT_MESSAGE || (typeOf(steps[k]) === null && (k === last || endsTurn(steps[k]))),
   );
   const kept = mains.some((k) => typeOf(steps[k]) === PERSISTENT_MESSAGE);
   if (!mains.length)

@@ -65,6 +65,21 @@ describe("a turn laid out by its messages' types", () => {
     expect(laid(steps(replyOf({ kind: "thinking", texts: ["hm"] }))).runs.map((r) => r.main)).toEqual([null]);
     expect(laid([])).toEqual({ runs: [], after: [], kept: false });
   });
+  it("shows whole each message with no type an answer ended with, the turn going on after it; a typed one by its type", () => {
+    const ended = (text: string) => replyOf({ kind: "text", text, ends_turn: true });
+    const endedUpdate = (text: string) =>
+      replyOf({ kind: "text", text, message_type: "progress_update", ends_turn: true });
+    const got = laid(steps(plain("a"), ended("Reported."), plain("b"), endedUpdate("c"), plain("Done.")));
+    expect(got.kept).toBe(false);
+    expect(
+      got.runs.map((r) => [r.minor.map((s) => ("r" in s ? s.r.text : "")), "r" in r.main! ? r.main.r.text : ""]),
+    ).toEqual([
+      [["a"], "Reported."],
+      [["b", "c"], "Done."],
+    ]);
+    expect(got.after).toEqual([]);
+    expect(got.runs.map((r) => r.shown)).toEqual([0, LATEST_SHOWN]);
+  });
   it("shows a reply with no type whole after the persistent messages; a message before it with none folds", () => {
     const got = laid(steps(plain("a"), kept("X"), update("b"), plain("c"), plain("Done.")));
     expect(got.kept).toBe(true);

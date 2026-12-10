@@ -73,14 +73,15 @@ def mini_steps(replies):
 
 
 def drawn_steps(replies, kinds):
-    """The replies the panel's laid.ts draws outside the + -- each persistent message, the last message where it gave
-    no type, and the latest LATEST_SHOWN (2) steps at the turn's end -- of the steps of `kinds` (None: every kind)."""
+    """The replies the panel's laid.ts draws outside the + -- each persistent message, the last message and each one an
+    answer ended with (`ends_turn`) where it gave no type, and the latest LATEST_SHOWN (2) steps at the turn's end -- of
+    the steps of `kinds` (None: every kind)."""
     steps = [k for k, r in enumerate(replies) if (kinds is None or r.get("kind") in kinds)
              and not (r.get("kind") == "thinking" and not "".join(r.get("texts") or [r.get("text") or ""]).strip())]
     texts = [k for k in steps if replies[k].get("kind") == "text"]
     last = texts[-1] if texts else None
     mains = [k for k in texts if replies[k].get("message_type") == "persistent_message"
-             or (k == last and not replies[k].get("message_type"))]
+             or ((k == last or replies[k].get("ends_turn")) and not replies[k].get("message_type"))]
     if not mains:
         return set(steps[-2:])
     after = [k for k in steps if k > mains[-1]]
@@ -413,6 +414,81 @@ class LaterRecords(SessionsBase):
             o = got["outline"]
             told = [p for e in o["events"] for p in e[4] if isinstance(p.get("sender"), int)]
             self.assertEqual([o["senders"][p["sender"]]["from"] for p in told], ["schedule"])   # (outlined, its sender)
+        finally:
+            conn.close()
+
+
+def called(n, cid, name="Bash"):
+    return {"type": "tool_call", "id": f"tool_call:{n}", "payload": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": cid, "name": name, "input": {"command": "ls"}}]}, "text": f"{name}(ls)"}
+
+
+def came_back(n, cid):
+    return {"type": "tool_output", "id": f"tool_output:{n}", "payload": {"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": cid, "content": "ok"}]}, "text": "ok"}
+
+
+class AnswerEnds(unittest.TestCase):
+    """The messages an answer of the agent's ended with (`answer_ends`: @galaxia/turns' heads.ts's `ends_turn`, the same
+    rule): an agent_message's words followed by anything but a call of that answer -- read alike of the events and of
+    their outlines."""
+
+    def test_a_message_followed_by_no_call_of_its_answer(self):
+        reply = lambda t: {"kind": "text", "role": "assistant", "text": t}            # noqa: E731
+        told = lambda t, s=None: {"kind": "text", "role": "user", "text": t, **({"sender": s} if s else {})}  # noqa: E731
+        call = lambda cid: {"kind": "call", "id": cid, "name": "Bash", "input": {"command": "ls"}}  # noqa: E731
+        result = lambda cid: {"kind": "result", "id": cid, "text": "ok"}            # noqa: E731
+        say = {"kind": "text", "role": "assistant", "id": "c2", "text": "Pushing (2).", "message_type": "progress_update"}
+        program = {"kind": "text", "role": "assistant", "text": "Found 3.", "message_type": "progress_update"}
+        actor = {"from": "actor", "id": "a-1", "name": "A", "text": "done"}
+        lines = [("user_message", [told("Run (1) and (2).")]),
+                 ("agent_message", [reply("Starting both.")]),               # 1: a call after it
+                 ("tool_call", [call("c1")]), ("tool_output", [result("c1")]),
+                 ("agent_message", [reply("Both started.")]),                # 4: another's message after it
+                 ("user_message", [told("wrapped", actor)]),
+                 ("agent_reasoning", [{"kind": "thinking", "text": "Now (2)."}]),
+                 ("agent_message", [reply("(1) is done.")]),                 # 7: a thought, then chat_say
+                 ("agent_reasoning", [{"kind": "thinking", "text": "push"}]),
+                 ("tool_call", [say]), ("tool_call", [call("c3")]),
+                 ("tool_output", [program, result("c3")]),                   # 11: a program's, never
+                 ("user_message", [told("wrapped", actor)]),
+                 ("agent_message", [reply("Both done.")])]                   # 13: nothing after it yet
+        events_ = [{"row": i + 1, "type": t, "at": float(i), "parts": ps} for i, (t, ps) in enumerate(lines)]
+        self.assertEqual(drawn.answer_ends(events_), {4})
+        self.assertEqual(drawn.answer_ends([drawn.outlined(e) for e in events_]), {4})
+
+
+class AnswerEndsInTail(SessionsBase):
+    """A turn's reply before a message not the user's started it working again: drawn whole wherever it came."""
+
+    def setUp(self):
+        super().setUp()
+        self.keeps_log("g")
+        drawn.forget()
+
+    def tearDown(self):
+        drawn.forget()
+        super().tearDown()
+
+    def insert(self, rows):
+        writer.insert(platform_home.galaxia(), "g", rows, {"channel": "b1"})
+
+    def test_a_reply_before_a_wake_is_read_whole_however_short_the_tail(self):
+        now = time.time()
+        steps = [x for k in range(15) for x in (said(20 + 3 * k, f"Checking {k}."), called(21 + 3 * k, f"t{k}"),
+                                                 came_back(22 + 3 * k, f"t{k}"))]
+        self.insert([user(1, "Watch the run"), said(2, "Started: 12 tests so far, none failed."), user(3, "Continue"),
+                     *steps, said(90, "All 40 passed.")])
+        self.insert([{"type": "delivered", "id": "delivered:9", "payload": {
+            "text": "Continue", "sender": model_sender.scheduled("e4bd6ede", "Continue"), "at": now}}])
+        conn = store.group_db("g")
+        try:
+            self.assertEqual(len(drawn.starts(conn, "b1")), 1)          # (the prompt it scheduled: a row, no turn)
+            row = conn.execute("SELECT row_id FROM events WHERE event_id = 'agent_message:2'").fetchone()[0]
+            page = drawn.tail(conn, "b1", steps=1)
+            self.assertIn(row, [e["row"] for e in page["events"]])     # (its reply then: whole)
+            checking = conn.execute("SELECT row_id FROM events WHERE event_id = 'agent_message:20'").fetchone()[0]
+            self.assertNotIn(checking, [e["row"] for e in page["events"]])   # (one its call went on from: outlined)
         finally:
             conn.close()
 

@@ -679,7 +679,7 @@ class FilesTest(unittest.TestCase):
                 "</cross-session-message>\n\nThis came from another Claude session \u2014 not typed by your user ...")
         self.add(asked("Build the hamster."), said("Building it."), note(peer), said("The other session is right."))
         replies = chat_backend.files("g", "c1", cwd="/w")["turns"][-1]["replies"]
-        self.assertEqual(words(replies), [{"kind": "text", "text": "Building it."},
+        self.assertEqual(words(replies), [{"kind": "text", "text": "Building it.", "ends_turn": True},  # (its reply then)
                                    {"kind": "peer", "name": "ucbepic-actor-gatherer-6c", "text": "Your branch predates #108.\n\nMerge main."},
                                    {"kind": "text", "text": "The other session is right."}])
 

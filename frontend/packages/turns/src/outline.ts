@@ -112,10 +112,14 @@ export function foldOutlined(replies: Obj[]): Obj[] {
   if (first < 0) return replies;
   const last = marked.lastIndexOf(true);
   // between the first made of an outlined event and the last, every reply but what is drawn wherever it is (a
-  // persistent message, a page it made: laid.ts, heads.ts's ARTIFACT) -- the agent's messages to other actors kept whole
-  // among them (its records', read whole) folded with them, as far behind the turn's end
+  // persistent message, a message an answer of its ended with -- read whole, drawn.py's `answer_ends` -- a page it made:
+  // laid.ts, heads.ts's ARTIFACT) -- the agent's messages to other actors kept whole among them (its records', read
+  // whole) folded with them, as far behind the turn's end
   const folds = (r: Obj, k: number) =>
-    k >= first && k <= last && r.kind !== "artifact" && !(r.kind === "text" && r.message_type === PERSISTENT);
+    k >= first &&
+    k <= last &&
+    r.kind !== "artifact" &&
+    !(r.kind === "text" && (r.message_type === PERSISTENT || (r.ends_turn === true && !marked[k])));
   const out: Obj[] = [];
   let run: { after: unknown; n: number; steps: Map<string, [Obj, number]> } | null = null;
   const end = () => {

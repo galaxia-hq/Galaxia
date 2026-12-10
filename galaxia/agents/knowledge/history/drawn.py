@@ -14,8 +14,11 @@ whole and the rest as an outline. AgentAPI's events page asks for these (`openin
                                          digest (the agent's own messages before the latest turn too)
     tail(conn, channel, steps, ...)      a page of the latest turn (or the one a row is in) as Chat draws it: its start,
                                          its newest `steps` conversation events, every result's call among them, its
-                                         persistent messages and its last message, whole (`events`) -- the rest of it
-                                         an outline (`outline`: `outlined`, compact: `_compact`)
+                                         persistent messages, the messages its answers ended with (`answer_ends`) and
+                                         its last message, whole (`events`) -- the rest of it an outline (`outline`:
+                                         `outlined`, compact: `_compact`)
+    answer_ends(lines)                   of a turn's events, those holding a message an answer of the agent's ended
+                                         with: its reply then, which Chat shows whole though the turn went on
     outlined(event)                      an event's outline: its parts as the passes read them, each text a digest
                                          (`digest`) -- what a turn's replies are, their kinds, types, places and calls,
                                          without their words
@@ -453,6 +456,7 @@ def tail(conn: sqlite3.Connection, channel: str, steps: int = TAIL, before: Opti
     if not rows:
         return out
     keep, cut = _kept_whole(rows, marks, first, steps)
+    keep.update(answer_ends(lines))                        # (its replies before it went on: drawn where they came)
     gone = {w["row"] for w in out["withdrawn"]}
     keep.update(i for i, r in enumerate(rows) if r in gone)  # (a message taken back: its words read for what it was)
     whole = ev.span(conn, channel, first, upper, SKIP, preview, uncut, rows=[rows[i] for i in sorted(keep)])
@@ -555,6 +559,41 @@ def _kept_whole(rows: List[int], marks: List[Marks], first: int, steps: int) -> 
     if texts:
         keep.add(texts[-1])                                # (its last message)
     return keep, cut
+
+
+def answer_ends(lines: Sequence[Dict[str, Any]]) -> Set[int]:
+    """Of a turn's events -- their outlines, or the events: their parts are read alike -- the indexes of those holding a
+    message an answer of the agent's ended with, no call of that answer after it: its reply then, which Chat shows whole
+    where it came though a message not the user's started it working again in the same turn (@galaxia/turns' ends.ts's
+    `endsAnswer` and `answerGoesOn`, Chat's laid.ts). Such a message is the agent's own words in an agent_message event
+    (none a call's: chat_say's; none a script's or a program's, in their call's events); what comes next tells -- a call
+    (chat_say's too, a text of the call's id) or a call's result, its answer went on; anything else (a message to the
+    agent, a notice, a note, its next message), it ended there; a thought or a message with no words, nothing. A model
+    ends its turn with an answer that calls no tool, whatever its harness. The latest such message, nothing after it
+    yet, is none of them: its answer may go on. Read of one turn (a tail's): heads.ts marks none before the user's next
+    turn, a turn's last message drawn whole as its last."""
+    out: Set[int] = set()
+    ending: Optional[int] = None
+    for i, e in enumerate(lines):
+        for p in _parts(e):
+            if ending is not None:
+                goes_on = _goes_on(p)
+                if goes_on is not None:
+                    if not goes_on:
+                        out.add(ending)
+                    ending = None
+            if e.get("type") == "agent_message" and _said(p) and not p.get("id"):
+                ending = i
+    return out
+
+
+def _goes_on(part: Dict[str, Any]) -> Optional[bool]:
+    """What a part after a message of the agent's says of the answer it was in (`answer_ends`): True, it went on; False,
+    it ended; None, nothing."""
+    kind, mine = part.get("kind"), part.get("kind") == "text" and part.get("role") == "assistant"
+    if kind == "thinking" or (mine and not part.get("id") and not _said(part)):
+        return None
+    return kind in ("call", "result") or (mine and bool(part.get("id")))
 
 
 def _compact(lines: List[Dict[str, Any]]) -> Dict[str, Any]:

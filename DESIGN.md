@@ -14389,7 +14389,10 @@ agent of the copy; (B) Chat's backend's view from them (FORMAT 12, the old views
   `opening_list`: each start's row, time, its words (whole since (B), which draws a turn held by its message from them), their kind, and its sender where it has one. `tail(n)`: the latest
   turn, its start and its n newest conversation events whole -- reaching back to the LATEST (12) newest steps Chat may
   draw at a turn's end (a message, a thought with words, another's message: laid.ts draws the latest 2, a minimized
-  pane's card the latest 10), with every result's call among them, each persistent message and its last message -- and
+  pane's card the latest 10), with every result's call among them, each persistent message, each message an answer of
+  the agent's ended with (`answer_ends`, 2026-12-09: its reply then, before a message not the user's -- another agent's,
+  a notice, a watch's news -- started it working again in the same turn; heads.ts marks it `ends_turn`, by the same rule,
+  and laid.ts draws it whole where it came) and its last message -- and
   the rest outlined: each event its row, type, time, the properties the passes read and its parts as they tell steps
   apart, every text a digest (SHA-1 of the stripped text: two texts the passes take for one have one digest), each
   sender said once (`senders`). @galaxia/turns' outline.ts puts a page's events and outline back into one list.

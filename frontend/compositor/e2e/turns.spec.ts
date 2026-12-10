@@ -1,5 +1,6 @@
 // The Chat view's turns (page.html's filesTalk; apps/chat's chat/ since A5): an earlier turn's replies folded and shown, its
-// earlier messages behind a +, the latest reply folded, the earlier turns pulled in as the reader scrolls up past the
+// replies before each notice that woke the agent again shown whole (its earlier messages behind a +: chat-artifacts.spec),
+// the latest reply folded, the earlier turns pulled in as the reader scrolls up past the
 // top, a turn's notes and its latest call, and the folds kept across views and started over for another actor.
 import type { Locator, Page } from "@playwright/test";
 import { chat, chatAs, expect, galaxiaAs, galaxiaDropped, galaxiaHeld, oneProcess, PASS, test } from "./test";
@@ -138,7 +139,9 @@ test("shows an earlier turn's replies by a click on its message, and its files a
   await expect(t).toHaveClass("fl-turn shown");
 });
 
-test("shows a turn's earlier messages behind its +, and folds them again by its −", async ({ page }) => {
+test("shows whole each reply the agent gave before a notice woke it again in its turn, none behind a +", async ({
+  page,
+}) => {
   await openActor(page, CLAUDE);
   await pull(page);
   await expect(chat(page).locator("#main .fl-earlier")).toHaveText("6 earlier turns · scroll up for more");
@@ -147,24 +150,18 @@ test("shows a turn's earlier messages behind its +, and folds them again by its 
   // not the conversation's end followed as it grows (it fitted its box), the message moved up from under the pointer
   const y = (await t.boundingBox())!.y;
   await filesOf(t);
-  const more = t.locator("button.fl-more");
-  await expect(more).toHaveText("+2 earlier messages");
+  const said = t.locator("details.fl-reply.main > .md");
+  await expect(said).toHaveCount(5);
   await frames(t);
   expect((await t.boundingBox())!.y).toBeCloseTo(y, 0);
   await chat(page).locator("#main .fl-side .fl-h .fold").click(); // the files closed
-  await expect(more).toHaveAttribute("aria-expanded", "false");
-  await expect(t.locator(".fl-minor > details.fl-reply")).toHaveCount(2);
-  const at = (await more.boundingBox())!.y;
-  await more.click();
-  await expect(more).toHaveText("−2 earlier messages");
-  await frames(t);
-  expect((await more.boundingBox())!.y).toBeCloseTo(at, 0); // the − where the + was, under the pointer
-  await expect(t.locator(".fl-minor > details.fl-reply")).toHaveCount(4);
-  await expect(t.locator("#fl-r-7-0 > summary .first")).toHaveText("watching");
-  await expect(chat(page).locator("#main")).toHaveScreenshot("turns-more.png", { mask: masks(page) });
-  await more.click();
-  await expect(more).toHaveText("+2 earlier messages");
-  await expect(t.locator(".fl-minor > details.fl-reply")).toHaveCount(2);
+  // its reply as it watched, then one after each line the Monitor told it of (Claude Code's notice, a row of the turn:
+  // its answer ended, @galaxia/turns' ends_turn), then its last: each drawn whole where it came
+  await expect(said.first()).toHaveText("watching");
+  await expect(said.nth(1)).toContainText("line 1");
+  await expect(said.nth(3)).toContainText("line 3");
+  await expect(said.last()).toContainText("The monitor has ended.");
+  await expect(t.locator("button.fl-more")).toHaveCount(0);
 });
 
 test("folds the latest reply to its first line, and keeps it so across views; another actor's pick starts over", async ({

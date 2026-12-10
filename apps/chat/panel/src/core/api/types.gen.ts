@@ -2174,6 +2174,9 @@ export interface components {
       /** @description an agent's message's (kind "text"): the type it gave it -- persistent_message (always shown) or
        *     progress_update (folded once past); none where it gave none (message_types.py) */
       message_type?: string | null;
+      /** @description an agent's message's (kind "text") that an answer of its ended with, no tool called after it: its reply then,
+       *     shown whole where it came though the turn went on (@galaxia/turns' heads.ts) */
+      ends_turn?: boolean;
       /** @description a message not the user's (`received`) that started the agent working again after the turn, not written as it ran */
       anew?: boolean;
       /** @description a message the agent sent another actor (kind "sent"), where it sent it */
