@@ -933,7 +933,8 @@ class Facts:
                            None: none, or not known yet): it no longer waits on it
         turn_stopped       how ("over", "interrupted": Esc; "error": it gave up on a model call), error, status (the
                            error's HTTP status), turn
-        task_started       task, kind ("agent", "command", "monitor", "workflow"), label, output (the file it writes
+        task_started       task, kind ("agent", "command", "monitor", "workflow"; "call": a tool call the harness moved
+                           to the background itself, Claude Code's of an MCP tool), label, output (the file it writes
                            to), how ("started", "resumed"), call (the tool call that started it), waited_on (only where
                            the call said: True, the agent waits on its result to go on with its work -- tests, a build;
                            False, it is left running once its work is done -- a server, a preview, a watcher): a
@@ -994,6 +995,9 @@ class Fact:
     key: str
     at: Optional[float]
     data: Dict[str, Any] = field(default_factory=dict)
+    #: (2026-12-10) its key the same wherever it is read -- a task's end by its notice's words -- not its record's line:
+    #: stored under the id a derived fact of that key has (records.py's `fact`), so the two are one event
+    shared: bool = False
 
 
 class Follower:

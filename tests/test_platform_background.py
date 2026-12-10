@@ -92,6 +92,13 @@ def workflow(cid, task_id, transcripts, summary="Two agents count to 20"):
                         "Script file: /x/count.js\nRun ID: wf_1")]
 
 
+def moved(cid, task_id, says="the export to finish"):
+    """A Browser call Claude Code moved to the background itself (2.1.341), for a message sent while it ran."""
+    return [call(cid, "mcp__ag-apps__browser_wait", {"until": [{"js": "false"}], "seconds": 150, "says": says}),
+            result(cid, f'MCP tool "ag-apps/browser_wait" was moved to the background as task {task_id} so that a message '
+                        "that arrived while it was running can reach you; it was not interrupted and keeps running.")]
+
+
 class BackgroundTest(unittest.TestCase):
     """A gatherer database of the test's own, its events written as Claude Code's reach ag."""
 
@@ -177,6 +184,17 @@ class BackgroundTest(unittest.TestCase):
         (task,) = a["background"]
         self.assertEqual((task["id"], task["kind"], task["label"], task["output"]), ("b1", "command", "Run the server", out))
         self.add([notice("b1", "completed"), said("It finished.")])
+        a = self.actor([self.session()])
+        self.assertEqual((a["status"], a["background"]), (status_words.IDLE, []))
+
+    def test_a_call_claude_code_moved_to_the_background_runs_until_its_notification(self):
+        self.add(moved("t1", "kq3m8x1zt") + [said("It still waits; I answered.")])
+        a = self.actor([self.session()])
+        self.assertEqual(a["status"], status_words.BACKGROUND)
+        (task,) = a["background"]
+        self.assertEqual((task["id"], task["kind"], task["label"]),
+                         ("kq3m8x1zt", "call", "browser_wait: the export to finish"))
+        self.add([notice("kq3m8x1zt", "completed"), said("It was met.")])
         a = self.actor([self.session()])
         self.assertEqual((a["status"], a["background"]), (status_words.IDLE, []))
 

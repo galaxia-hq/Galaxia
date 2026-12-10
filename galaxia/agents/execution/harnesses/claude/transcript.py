@@ -210,11 +210,16 @@ READ_LINE = re.compile(r"^\s*(\d+)(?:\t|→)(.*)$")
 
 # ---------------------------------------------------------------- background tasks, as its tools' results say
 
-#: A background task's start, as its tool's result begins: its kind, and its id.
+#: A background task's start, as its tool's result begins: its kind, and its id. A call of an MCP tool that Claude Code
+#: moved to the background itself (2.1.341's words) -- still running after its auto-background delay ("is still running
+#: after 120s. It was moved"), or at once so that a message sent while it ran reaches the model ("was moved ... so that")
+#: -- is a task of kind "call": its result comes later, in a <task-notification> naming the task.
 STARTS = ((re.compile(r"Command running in background with ID: ([\w-]+)"), "command"),
           (re.compile(r"Async agent launched successfully\.[\s\S]*?\bagentId: ([\w-]+)"), "agent"),
           (re.compile(r"Monitor started \(task ([\w-]+)"), "monitor"),
-          (re.compile(r"Workflow launched in background\. Task ID: ([\w-]+)"), "workflow"))
+          (re.compile(r"Workflow launched in background\. Task ID: ([\w-]+)"), "workflow"),
+          (re.compile(r'MCP tool "[^"\n]{1,300}" (?:is still running after [\d.]+ ?m?s\. It was moved|was moved) to the '
+                      r"background as task ([\w-]+)"), "call"))
 
 
 SUMMARY = re.compile(r"^Summary: (.+)$", re.M)        # a workflow's: what it is for (its call has no description)
@@ -507,9 +512,12 @@ def is_compacted_summary(item) -> bool:
     return text.startswith(COMPACTED)
 
 
-def notices(text: str) -> List[dict]:
+def notices(text: str, keyed: bool = False) -> List[dict]:
     """The task notifications in a text, each {id, status, event, ended, waiting}: `ended` when it says the task
-    ended (a status; a monitor's expiry), `waiting` when an agent stopped while background work of its own runs."""
+    ended (a status; a monitor's expiry), `waiting` when an agent stopped while background work of its own runs.
+    `keyed`: each with its `crc` too, of its words -- what its facts are keyed by (with its task's id), so one notice,
+    however many times it is written (Claude Code's record has it up to three times: queued, taken off its queue,
+    delivered: record.py's `_ended`) and carried (`derived`), is one fact."""
     out = []
     for note in NOTIFICATION.finditer(text or ""):
         body = note.group(1)
@@ -517,7 +525,8 @@ def notices(text: str) -> List[dict]:
         waiting = bool(WAITING.search(body))
         out.append({"id": found.group(1) if found else None, "status": status.group(1) if status else None,
                     "event": event.group(1) if event else None, "waiting": waiting,
-                    "ended": not waiting and bool(status or (event and MONITOR_END.match(event.group(1))))})
+                    "ended": not waiting and bool(status or (event and MONITOR_END.match(event.group(1)))),
+                    **({"crc": f"{zlib.crc32(body.encode()):08x}"} if keyed else {})})
     return out
 
 
@@ -882,10 +891,21 @@ def label_of(call: Optional[ToolCall]) -> Optional[str]:
     if call is None:
         return None
     given = call.input if isinstance(call.input, dict) else {}
-    for k in ("description", "summary", "command", "prompt", "message"):
+    for k in ("description", "summary", "says", "command", "prompt", "message"):
         if isinstance(given.get(k), str) and given[k].strip():
             return " ".join(given[k].split())[:160]
     return call.name
+
+
+def call_label(call: Optional[ToolCall]) -> Optional[str]:
+    """What a call Claude Code moved to the background (a task of kind "call") is, as its row shows it: its tool's name
+    without its server's ("browser_wait"), and what the call said it was for, if it did ("browser_wait: the export
+    to finish")."""
+    if call is None:
+        return None
+    tool = call.name.split("__", 2)[-1] if call.name.startswith("mcp__") else call.name
+    said = label_of(call)
+    return f"{tool}: {said}"[:160] if said and said != call.name else tool
 
 
 def waited_on_of(call: Optional[ToolCall]) -> Optional[bool]:
@@ -983,16 +1003,17 @@ class ClaudeTranscript(TranscriptBase):
                                     {"task": task["id"], "kind": None, "status": "stopped"}))
                 elif task and task.get("id"):
                     started = {"task": task["id"], "kind": task.get("kind"), "how": task.get("how"),
-                               "label": task.get("label") or label_of(calls.get(r.call_id)), "output": task.get("output"),
+                               "label": task.get("label") or (call_label if task.get("kind") == "call" else label_of)(
+                                   calls.get(r.call_id)), "output": task.get("output"),
                                "call": r.call_id}
                     waited = waited_on_of(calls.get(r.call_id))
                     if waited is not None:
                         started["waited_on"] = waited
                     out.append(Fact(Facts.TASK_STARTED, f"{task['id']}.{r.call_id}", at, started))
-            for n in p.detail.get("notices") or []:
+            for n in (notices(p.text, keyed=True) if p.detail.get("notices") else []):
                 if not n.get("id"):
                     continue
-                key = f"{n['id']}.{zlib.crc32(json.dumps(n, sort_keys=True).encode()):08x}"
+                key = f"{n['id']}.{n['crc']}"                  # (as the record's: `notices`)
                 if n.get("ended"):
                     out.append(Fact(Facts.TASK_ENDED, key, at, {"task": n["id"], "kind": None, "status": n.get("status")}))
                 else:

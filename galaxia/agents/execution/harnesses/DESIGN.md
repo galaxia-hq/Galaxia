@@ -245,8 +245,8 @@ each by the harness's own ids (`<type>:<key>`):
 |---|---|---|
 | `asked` | the asking call's id | an answer ends with a call of ASKS (Claude Code's AskUserQuestion, ExitPlanMode); a plan's text read from the plan file the session wrote (`plan_text`) |
 | `ask_settled` | the asking call's id | a call carries its result: `dismissed` when it is an error and the interrupt note comes with it (Esc rejects the call), else `answered` -- a plan sent back with what to change is an error too, with no note, and its turn goes on. The session-file watcher records it as well (above): this one is the sooner once a call goes out, the watcher's the one for Esc, which makes no call |
-| `task_started` | `<task>.<call>` | a tool's result says a background task started or resumed (`task_of`), labelled by its call (`label_of`) |
-| `task_ended` | `<task>.<call>`; `<task>.<crc of the notice>` | a task stopped (TaskStop); a notice that it ended; an agent's report handed back |
+| `task_started` | `<task>.<call>` | a tool's result says a background task started or resumed (`task_of`), labelled by its call (`label_of`); Claude Code's words for an MCP call it moved to the background itself (past 120 s, or for a message sent while it ran) start one of kind `call`, labelled by its tool and what it said it was for (`call_label`) |
+| `task_ended` | `<task>.<call>`; `<task>.<crc of the notice's words>` | a task stopped (TaskStop); a notice that it ended -- the same key as the record's end of that notice (record.py's `_ended`), which Claude Code writes up to three times: one fact; an agent's report handed back |
 | `task_activity` | `<task>.<crc of the notice>` | a monitor's event; an agent waiting on its own background work |
 
 An answer's are read once it is whole; a call's from its last answer on (the results and notices that came after),

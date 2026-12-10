@@ -115,7 +115,10 @@ def session_file(harness: str, path: str) -> dict:
 
 
 def fact(f: Fact, path: str) -> dict:
-    """A fact the harness's record at `path` says, the same each time the record is read: by its line's place there."""
+    """A fact the harness's record at `path` says, the same each time the record is read: by its line's place there
+    -- or, `shared`, by its key alone, as `derived` stores the same fact."""
+    if f.shared:
+        return derived(f)
     return {"type": f.type, "id": f"{f.type}:{os.path.basename(path)}:{f.key}", "payload": {"at": f.at, **f.data}}
 
 

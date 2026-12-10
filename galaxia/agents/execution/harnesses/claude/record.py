@@ -228,7 +228,7 @@ class Record(Follower):
         if not isinstance(m, dict):
             return []
         key, when = str(at), seconds(m.get("timestamp"))
-        out = self._ended(m, key, when) if b"<task-notification>" in line else []
+        out = self._ended(m, when) if b"<task-notification>" in line else []
         if m.get("type") == "queue-operation":
             return out + self._queued(m, key, when)
         if m.get("type") == "ai-title":
@@ -365,18 +365,21 @@ class Record(Follower):
         return [Fact(Facts.DELIVERED, key, when, {"text": text, "sender": sender})]
 
     @staticmethod
-    def _ended(m: dict, key: str, when: Optional[float]) -> List[Fact]:
+    def _ended(m: dict, when: Optional[float]) -> List[Fact]:
         """The background tasks a line's notifications say ended (`notices`) -- whether or not a call has carried them;
-        not a line of what it sent the model (`api-request`, its blobs), which holds a notification again."""
+        not a line of what it sent the model (`api-request`, its blobs), which holds a notification again. Each keyed by
+        its task and its notice's words (`notices`' crc), not by the line: Claude Code writes one notice three times
+        (queued, taken off its queue, delivered as a queued_command attachment), and the call that carries it is
+        recorded too (transcript.py's `derived`, the same key) -- one end, not four."""
         if when is None or str(m.get("type") or "").startswith("api-request"):   # when, unknown: perhaps before an
             return []                                                          # agent was resumed
         out, seen = [], set()
         for text in _strings(m):
-            for n in notices(text):
+            for n in notices(text, keyed=True):
                 if n["ended"] and n["id"] and n["id"] not in seen:
                     seen.add(n["id"])
-                    out.append(Fact(Facts.TASK_ENDED, f"{key}.{n['id']}", when, {"task": n["id"], "kind": None,
-                                                                                  "status": n["status"]}))
+                    out.append(Fact(Facts.TASK_ENDED, f"{n['id']}.{n['crc']}", when,
+                                    {"task": n["id"], "kind": None, "status": n["status"]}, shared=True))
         return out
 
 

@@ -1,6 +1,7 @@
 """harness_kit: each harness's rules, apart from ag -- what its calls are, what each piece of its conversation is,
 what its tools do."""
 import ast
+import json
 import os
 import sys
 import tempfile
@@ -373,6 +374,64 @@ class DerivedTest(unittest.TestCase):
         self.assertEqual([(d["task"], d["event"]) for t, _, d in got if t == "task_activity"], [("m1", "line 4 matched")])
         self.assertEqual(self.facts(calls, results), got)                      # read again: the same facts, the same keys
         self.assertEqual(CODEX.derived(CODEX.read([item("assistant", "hi")]), 1.0), [])   # codex's are in its record
+
+    def test_a_call_claude_code_moved_to_the_background_is_a_task_of_its_own(self):
+        """(2.1.341) An MCP call Claude Code moved to the background itself -- at once, for a message sent while it ran,
+        or once it ran 120 s -- is a background task of kind "call", named by its tool and what it said it was for;
+        words that only quote such a result start nothing."""
+        calls = {"role": "assistant", "content": [
+            {"type": "tool_use", "id": "c1", "name": "mcp__ag-apps__browser_wait", "input": {
+                "until": [{"js": "!document.body.innerText.includes('Exporting')"}], "seconds": 150,
+                "says": "the export to finish"}},
+            {"type": "tool_use", "id": "c2", "name": "mcp__ag-apps__galaxia_exec", "input": {
+                "code": "print(1)", "description": "Run the tests"}},
+            {"type": "tool_use", "id": "c3", "name": "mcp__ag-apps__browser_snapshot", "input": {}},
+            {"type": "tool_use", "id": "c4", "name": "Bash", "input": {"command": "grep moved log"}}]}
+        results = {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "c1", "content": [{"type": "text", "text":
+                'MCP tool "ag-apps/browser_wait" was moved to the background as task kq3m8x1zt so that a message that '
+                "arrived while it was running can reach you; it was not interrupted and keeps running; you'll receive a "
+                'notification with the result when it completes. To stop it, use TaskStop with task_id "kq3m8x1zt".'}]},
+            {"type": "tool_result", "tool_use_id": "c2", "content":
+                'MCP tool "ag-apps/galaxia_exec" is still running after 120s. It was moved to the background as task '
+                "kd7w2p5re and keeps running; you'll receive a notification with the result when it completes."},
+            {"type": "tool_result", "tool_use_id": "c3", "content":
+                'MCP tool "ag-apps/browser_snapshot" is still running after 120s. It was moved to the background as task '
+                "q1 and keeps running."},
+            {"type": "tool_result", "tool_use_id": "c4", "content":
+                'log: MCP tool "ag-apps/browser_wait" was moved to the background as task q2'}]}
+        got = [(k, d["task"], d["kind"], d["label"]) for t, k, d in self.facts(calls, results) if t == "task_started"]
+        self.assertEqual(got, [("kq3m8x1zt.c1", "kq3m8x1zt", "call", "browser_wait: the export to finish"),
+                               ("kd7w2p5re.c2", "kd7w2p5re", "call", "galaxia_exec: Run the tests"),
+                               ("q1.c3", "q1", "call", "browser_snapshot")])
+
+    def test_one_notice_is_one_end_however_often_claude_code_writes_it(self):
+        """Claude Code writes a task's notice three times in its record -- queued, taken off its queue, delivered as a
+        queued_command -- and a call carries it once more: each keyed by the task and the notice's words, so the log
+        keeps one end (four task_ended for one end, before)."""
+        from galaxia.agents.execution.harnesses.claude import record as claude_record
+        note = ("<task-notification>\n<task-id>kq3m8x1zt</task-id>\n<status>completed</status>\n<summary>MCP task "
+                "kq3m8x1zt (ag-apps/browser_wait) completed.</summary>\n<result>\nMet after 41.0 s.\n</result>\n"
+                "</task-notification>")
+        stamp = "2026-12-10T17:45:20.563Z"
+        lines = [{"type": "queue-operation", "operation": "enqueue", "timestamp": stamp, "sessionId": "s", "content": note},
+                 {"type": "queue-operation", "operation": "remove", "timestamp": stamp, "sessionId": "s", "content": note},
+                 {"type": "attachment", "timestamp": stamp, "uuid": "u1", "parentUuid": "u0", "isSidechain": False,
+                  "attachment": {"type": "queued_command", "prompt": note}}]
+        from galaxia.agents.execution.harnesses import records
+        record = claude_record.Record("s")
+        ends = [f for n, line in enumerate(lines) for f in record.take(json.dumps(line).encode(), f"s.jsonl:{n * 100}")
+                if f.type == "task_ended"]
+        carried = {"role": "user", "content": [{"type": "text", "text": "[SYSTEM NOTIFICATION - NOT USER INPUT]\n" + note}]}
+        made = CLAUDE.derived(CLAUDE.read(CLAUDE.items([{"role": "assistant", "content": "ok"}, carried])), 100.0)
+        derived = [records.derived(f)["id"] for f in made if f.type == "task_ended"]
+        stored = [records.fact(f, "/x/projects/-w/s.jsonl")["id"] for f in ends]     # as the log keeps each: one id
+        self.assertEqual(len(stored), 3)
+        self.assertEqual(set(stored) | set(derived), {stored[0]})
+        keys = [f.key for f in ends]
+        other = note.replace("Met after 41.0 s.", "Met after 3.0 s.")              # another end of it: another fact
+        [again] = [f.key for f in record.take(json.dumps(dict(lines[0], content=other)).encode(), "s.jsonl:900")]
+        self.assertNotEqual(again, keys[0])
 
     def test_a_stand_in_s_background_command_says_whether_it_is_waited_on(self):
         """The stand-in Bash's own field, `waited_on` (machine.py's WAITED_ON), on the task's start as its call gave it --

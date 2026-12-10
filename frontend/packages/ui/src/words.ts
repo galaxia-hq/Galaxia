@@ -17,6 +17,7 @@ export const TASK_KINDS: Record<string, string> = {
   agent: "Agent",
   monitor: "Monitor",
   workflow: "Workflow",
+  call: "Tool call",
 };
 
 /** What a permission is for, after "asks to", by the call's shape. */
