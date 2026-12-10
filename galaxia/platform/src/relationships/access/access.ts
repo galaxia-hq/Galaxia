@@ -104,14 +104,18 @@ export class Access {
   }
 
   /** Whether the agent calling ({gatherer, channel}) may use `instance` (at every call): a session the platform knows,
-   * as `why` says; one known only by its channel (no session of the platform's), an instance of its own task alone --
-   * so a channel no agent is (an app's events asked for "nobody") may use none, every instance of a group being its
-   * agents' (2026-12-10). */
+   * as `why` says; one known only by its channel (no session of the platform's) as before 2026-12-10 -- an instance
+   * of its own task, the one instance of an app for every agent, and an instance of an app every agent of its group
+   * uses (access "group": an app's own test calls it as such a channel) -- never a "task" app's instance outside its
+   * task, nor an executor's window, so a channel no agent is (an app's events asked for "nobody") reads no task app's. */
   async mayUse(instance: Instance, caller: { gatherer: string; channel: string | null }): Promise<boolean> {
     const channel = caller.channel;
     if (!channel) return false;
     const row = (await this.agents.sessions()).find((r) => channelsOf(r).includes(channel));
     if (row !== undefined) return this.why(row, instance) !== null;
+    const m = this.manifest(instance.app);
+    if (m !== null && m.access === ALL && instance.gatherer === HOME) return true;
+    if (m !== null && m.access === GROUP && !m.executor && instance.gatherer === caller.gatherer) return true;
     const known = this.tasks.of(caller.gatherer);
     const tid = known.tasked[channel];
     return instance.gatherer === caller.gatherer && tid !== undefined && known.tasked[appItem(instance.id)] === tid;

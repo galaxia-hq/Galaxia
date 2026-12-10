@@ -353,7 +353,8 @@ test("an app with an agent of its own started from the Sidebar's +: its box in t
     above = (await panel.boundingBox())!;
   expect(above.y + above.height).toBeLessThanOrEqual(below.y);
 
-  // the home as it was, for the tests after: its app closed, its actor (never started) forgotten
+  // the home as it was, for the tests after: its app closed -- and with it its actor, never started, forgotten (an
+  // instance closed takes its own agents: apps protocol 1.17, DESIGN.md step 44.2)
   const src = new URL((await panel.locator("iframe").getAttribute("src")) || "");
   expect(
     (
@@ -362,8 +363,9 @@ test("an app with an agent of its own started from the Sidebar's +: its box in t
       })
     ).ok(),
   ).toBe(true);
-  const discarded = await request.post("/api/discard", { data: { session_id: sid } });
-  expect(discarded.ok(), await discarded.text()).toBe(true);
+  await expect
+    .poll(async () => JSON.stringify(await (await request.get("/api/home")).json()).includes(sid), { timeout: 15000 })
+    .toBe(false);
 });
 
 test("an actor's + in the Sidebar starts a new agent in its directory, put in a task with it, shown", async ({
