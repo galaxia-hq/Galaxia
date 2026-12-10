@@ -139,8 +139,9 @@ def connect(server: str, reach: List[str], as_name: Optional[str], home: Optiona
             say(str(exc))
             return 1
     had = C.mark(folder)
-    if os.path.isfile(os.path.join(folder, "log.db")):
-        say(f"{folder} is a home, not a client's folder")
+    a_home = C.a_home(folder)                           # (a home, whole or split, or a split home's data folder)
+    if a_home:
+        say(f"{folder} is {a_home}, not a client's folder")
         return 1
     os.makedirs(folder, mode=0o700, exist_ok=True)
     named: str = as_name or str((had or {}).get("as") or "") or servers.own_name(folder)

@@ -5,14 +5,22 @@ actors -- a Claude Code one and a Codex one, each the longest conversation of a 
 attach, message and read, as the platform's own tests have. Never the user's own: GALAXIA_HOME and GALAXIA_HOME are the
 test's while it runs.
 
-    build(home, group, actors, cwd)   that home, made at `home` (a folder that does not exist yet) ->
-                                      home
+    build(home, group, actors, cwd, split=False)
+                                      that home, made at `home` (a folder that does not exist yet) -> home;
+                                      `split`: a split home (DESIGN.md, step 42) -- its data in a server's folder beside
+                                      it, <home>-server (make_split), made too: every database built there, none in
+                                      the home
+    make_split(home)                  home `home` (made, empty) made a split one: its server's folder made beside it
+                                      (core/home.py's server_folder), marked a server's (role.json), the home's
+                                      data.json naming it -> that folder
     add_group(group, actors, cwd)     another group in the home built (pointed at), its actors stored as build stores
                                       its own
     HomeBase                          unittest.TestCase: setUp makes one in a temporary folder (group "g", actors "c1",
-                                      "c2"; `self.home` Galaxia's home, `self.ag_home` ag's in it), tearDown stops what
-                                      serves on it -- a Platform's `within`, anything (`before_home_goes`) -- before
-                                      removing it
+                                      "c2"; `self.home` Galaxia's home, `self.ag_home` ag's in it, `self.data` the
+                                      folder its data is in; SPLIT: a split home), tearDown stops what serves on it --
+                                      a Platform's `within`, anything (`before_home_goes`) -- before removing it
+    SPLIT_ENV, split_by_default()     GALAXIA_TESTS_SPLIT=1: every HomeBase test's home split unless its class says
+                                      (SPLIT), and serve.py's -- the suites run on split homes; unset, whole, as before
     conn(group)                       the context side's database, the log attached, open (sqlite3): what a test reads
 
 What builds it is ag's own code (its hooks' server calls), the same a platform reads; the clock held at AT while it
@@ -51,6 +59,12 @@ ACTORS: Tuple[Actor, ...] = (
 )
 #: A Python test's actors (HomeBase): c1 on Codex, c2 on Claude Code.
 TEST_ACTORS: Tuple[Actor, ...] = (("c1", "codex", "0.164.0", None, None), ("c2", "claude", "2.1.314", None, None))
+#: (step 42) "1": the test homes split by default (HomeBase's SPLIT, serve.py's) -- a run of the suites on split homes.
+SPLIT_ENV = "GALAXIA_TESTS_SPLIT"
+
+
+def split_by_default() -> bool:
+    return os.environ.get(SPLIT_ENV) == "1"
 
 
 def _adaptor(harness: str):
@@ -81,11 +95,16 @@ def point_at(home: str) -> None:
     ag_home._HOMES.clear()
 
 
-def build(home: str, group: str = GATHERER, actors: Sequence[Actor] = ACTORS, cwd: str = CWD) -> str:
-    """The home (module doc), made at `home`, the platform's and the agent layer's paths pointed at it."""
+def build(home: str, group: str = GATHERER, actors: Sequence[Actor] = ACTORS, cwd: str = CWD,
+          split: bool = False) -> str:
+    """The home (module doc), made at `home`, the platform's and the agent layer's paths pointed at it. `split`: its
+    data in a server's folder of its own, <home>-server, made beside it (a folder that does not exist yet either) and
+    marked so, the home's data.json naming it -- before anything is built, so every database is made there."""
     from galaxia.agents.context.store import paths
 
     os.makedirs(home)
+    if split:
+        make_split(home)
     point_at(home)
     _store(group, actors, cwd)
     # A model set, as `ag model` sets it (else the page opens its settings by itself, to ask for one) -- its CLIs never
@@ -95,6 +114,18 @@ def build(home: str, group: str = GATHERER, actors: Sequence[Actor] = ACTORS, cw
         "model": "claude-code/sonnet", "claude_command": NO_MODEL_CLI, "codex_command": NO_MODEL_CLI})
     _avatars()
     return home
+
+
+def make_split(home: str) -> str:
+    """Home `home` -- made, nothing built in it yet -- made a split one (DESIGN.md, step 42): its server's folder made
+    beside it, <home>-server (a folder that does not exist yet), marked a server's, the home's data.json naming it ->
+    that folder: where every database of the home is made from now on."""
+    from galaxia.core import home as homes
+    server = homes.server_folder(home)
+    os.makedirs(server)
+    homes.mark_server(server)
+    homes.point_data(home, server)
+    return server
 
 
 def add_group(group: str, actors: Sequence[Actor], cwd: str) -> None:
@@ -156,7 +187,8 @@ def _store(group: str, actors: Sequence[Actor], cwd: str) -> None:
 def _database_service():
     """The home's database service while the home is built: the context side's sessions are its (step 38.4). The one
     named (GALAXIA_DB_SOCKET: a test suite's) or answering at the home's socket, else one in this process for the
-    while -- a home built before Galaxia runs on it (the browser tests' server: galaxia/testing/serve.py)."""
+    while -- a home built before Galaxia runs on it (the browser tests' server: galaxia/testing/serve.py) -- serving
+    the home's data folder (a split home's: its server's), as its log service's would."""
     import socket
 
     from galaxia.core import home as homes
@@ -177,7 +209,7 @@ def _database_service():
     if answers:
         yield
         return
-    running = db_server.start(homes.galaxia(), path=path)
+    running = db_server.start(homes.data(homes.galaxia()), path=path)
     try:
         yield
     finally:
@@ -240,11 +272,12 @@ def _pictures() -> dict:
 
 def _avatars() -> None:
     """Each actor of the home pointed at given its avatar now, and the line it says, as the platform gives them (its
-    agents/avatars.ts's `assign`, written to galaxia.db's `avatars`) -- the line by a fixed seed, so every run's home
-    draws the same; the platform keeps what it finds there, choosing nothing anew. No pictures built: none given (the
-    platform draws each actor's harness's mark)."""
+    agents/avatars.ts's `assign`, written to galaxia.db's `avatars`, in the home's data folder) -- the line by a fixed
+    seed, so every run's home draws the same; the platform keeps what it finds there, choosing nothing anew. No
+    pictures built: none given (the platform draws each actor's harness's mark)."""
     import hashlib
     from galaxia.agents.service import handlers as local, where
+    from galaxia.core import home as homes
     pool = _pictures()
     if not pool:
         return
@@ -252,7 +285,7 @@ def _avatars() -> None:
     home = local.alone().home_agents()
     actors = sorted(((g, a) for g in home["gatherers"] for a in g["agents"] if not a.get("role")),
                     key=lambda ga: ga[1].get("created") or ga[1].get("last") or 0, reverse=True)
-    conn = sqlite3.connect(os.path.join(where.home(), "galaxia.db"), isolation_level=None)
+    conn = sqlite3.connect(os.path.join(homes.data(where.home()), "galaxia.db"), isolation_level=None)
     try:
         if conn.execute("PRAGMA user_version").fetchone()[0] < 1:
             conn.execute("PRAGMA user_version = 1")          # the platform's SCHEMA_VERSION (shared/store.ts)
@@ -296,10 +329,13 @@ def conn(group: str) -> sqlite3.Connection:
 
 class HomeBase(unittest.TestCase):
     """A test with a home of its own (module doc): group `g`, actors c1 (Codex) and c2 (Claude Code). `self.home` its
-    folder, Galaxia's home; `self.ag_home` ag's in it; what serves on it stopped before it goes (`before_home_goes`)."""
+    folder, Galaxia's home; `self.ag_home` ag's in it; `self.data` the folder its data is in -- the home itself, or,
+    SPLIT, its server's folder beside it (build's `split`); what serves on it stopped before it goes
+    (`before_home_goes`)."""
 
     GROUP = "g"
     ACTORS: Sequence[Actor] = TEST_ACTORS
+    SPLIT = split_by_default()                           # (step 42) a split home: its data in <home>-server
 
     def setUp(self):
         from galaxia.agents.context.store import paths
@@ -312,8 +348,10 @@ class HomeBase(unittest.TestCase):
         for name in ("GALAXIA_AGENT", "GALAXIA_PLATFORM"):      # never the session's own the tests run in
             os.environ.pop(name, None)
         with contextlib.redirect_stderr(io.StringIO()):  # (ag's word on each event it stores)
-            self.home = build(home, self.GROUP, self.ACTORS, cwd=self.tmp.name)
+            self.home = build(home, self.GROUP, self.ACTORS, cwd=self.tmp.name, split=self.SPLIT)
         self.ag_home = self.home                         # (ag's home was its ag/ until step 21: Galaxia's since)
+        from galaxia.core import home as homes
+        self.data = homes.data(self.home)
         self.stops = []                                  # what a test serves on the home: stopped in tearDown
 
     def tearDown(self):
@@ -349,5 +387,5 @@ class HomeBase(unittest.TestCase):
         return conn(group or self.GROUP)
 
 
-__all__ = ["AT", "NOW", "GATHERER", "CWD", "NO_MODEL_CLI", "ACTORS", "TEST_ACTORS", "build", "add_group", "point_at",
-           "conn", "HomeBase"]
+__all__ = ["AT", "NOW", "GATHERER", "CWD", "NO_MODEL_CLI", "ACTORS", "TEST_ACTORS", "SPLIT_ENV", "build", "make_split",
+           "add_group", "point_at", "conn", "HomeBase"]

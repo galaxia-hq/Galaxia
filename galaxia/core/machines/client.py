@@ -24,6 +24,9 @@ and restarts one; the desktop app finds them here. Standard library and galaxia.
                                   (32.2a) the server's services at endpoints here (galaxia/core/machines/endpoints.py),
                                   a process of the client's supervisor that may connect -- on unless the user said
                                   off (`--no-endpoints`, kept in its mark: `carries`), the link trusted (32.3c2)
+    held(folder) / a_home(folder) (step 34) what Galaxia folder `folder` is already, in words -- a home (whole, or split:
+                                  step 42), a home's data folder (its server's), a client, a node -- or None: none;
+                                  a_home: a home's folders alone
     checkout_of(folder)           (32.2c) the checkout its supervisor runs from (its pid file's script), or None
     stale(folder, repo, target, parts)
                                   (32.2c) what an update of checkout `repo` to `target` restarts in it, by the same map
@@ -63,10 +66,24 @@ def folder_of(server: str, under: Optional[str] = None) -> str:
     return os.path.join(under or root(), server)
 
 
-def held(folder: str) -> Optional[str]:
-    """(step 34) What Galaxia folder `folder` holds already, in words (a home, a client, a node); None: none."""
-    if os.path.isfile(os.path.join(folder, "galaxia.db")) or os.path.isfile(os.path.join(folder, "log.db")):
+def a_home(folder: str) -> Optional[str]:
+    """(step 34; 42) Which of a Galaxia home's folders `folder` is, in words: a home -- its databases in it, or, split, its
+    data.json naming its server's folder -- or a home's data folder (its server's: role.json, the databases in it);
+    None: neither."""
+    if homes.is_server(folder):
+        return "a Galaxia home's data folder (its server's)"
+    if homes.is_instance(folder) or os.path.isfile(os.path.join(folder, "galaxia.db")) \
+            or os.path.isfile(os.path.join(folder, "log.db")):
         return "a Galaxia home"
+    return None
+
+
+def held(folder: str) -> Optional[str]:
+    """(step 34) What Galaxia folder `folder` holds already, in words (a home or its data folder, a client, a node);
+    None: none."""
+    what = a_home(folder)
+    if what:
+        return what
     marked = mark(folder)
     if marked is not None:
         return f"the client of {marked.get('server')}"

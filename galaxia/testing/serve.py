@@ -18,7 +18,9 @@ the same clock (`python -m galaxia.agents.service --clock-behind`), its agents' 
 server. Its apps' processes keep that clock too (GALAXIA_CLOCK_BEHIND in their environment: galaxia_app's
 held_clock). `--home DIR`: build it there instead (kept after); `--empty`: a home
 as a first run finds it, no group and no model set; `--as-is` (with `--home`): that home served as it is -- not
-built, on the computer's clock, its streams live -- as the desktop app's tests serve the homes they make.
+built, on the computer's clock, its streams live -- as the desktop app's tests serve the homes they make; `--split`
+(or GALAXIA_TESTS_SPLIT=1: home.py's SPLIT_ENV): the home built, or made empty, split (DESIGN.md, step 42) -- its data
+in its server's folder beside it, <home>-server, removed with it (kept with a --home).
 
 GALAXIA_SERVE_SAY_LOGS=1 (Galaxia's own browser tests set it; off by default): as it ends a home of its own, the end of
 each of that home's logs -- its services', its apps' backends' -- said on its output first, where the test's runner
@@ -132,13 +134,15 @@ def _ready(file: Optional[str], url: str) -> None:
 
 def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
           before: Optional[Callable[[], None]] = None, empty: bool = False, as_is: bool = False,
-          ready_file: Optional[str] = None, watch_stdin: bool = False) -> None:
+          ready_file: Optional[str] = None, watch_stdin: bool = False, split: Optional[bool] = None) -> None:
     """The home (module doc) and the platform on it at `port` (0: any free one), until stopped -- Ctrl-C, SIGTERM or
     SIGHUP, or the platform's own end. `before`: run once the home is built, before the platform starts (what a caller
     fakes: an app's outside service, in the environment the platform is started with). `empty`: a home as a first run
     finds it -- no group, no actor, no config.toml (no model set) -- in place of the test home. `as_is`: `home` served
     as it is, on the computer's clock. `ready_file`: the platform's address written there once its page answers;
-    `watch_stdin`: stopped once this process's standard input closes."""
+    `watch_stdin`: stopped once this process's standard input closes. `split`: the home split (module doc; None: as
+    SPLIT_ENV says)."""
+    split = homes.split_by_default() if split is None else split
     for name in ("ANTHROPIC_BASE_URL", "GALAXIA_AGENT", "GALAXIA_PLATFORM"):     # never the session's own it was started in
         os.environ.pop(name, None)
     os.environ.setdefault(STUB_ENV, "1")                         # its agents the stub: no real harness, no real session
@@ -162,9 +166,11 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
                 raise SystemExit(f"serve: --as-is serves a home that is there already: {home!r}")
         elif empty:
             os.makedirs(where, exist_ok=True)
+            if split:
+                homes.make_split(where)
             os.environ.pop("GALAXIA_LLM_MODEL", None)                 # (no model set: nor for this platform)
         else:
-            homes.build(where)
+            homes.build(where, split=split)
         os.environ["GALAXIA_HOME"] = where              # the platform's home, and ag's in it: the test's alone
         if before is not None:
             before()
@@ -226,13 +232,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     "computer's clock (the desktop app's tests')")
     ap.add_argument("--ready-file", metavar="FILE", help="the platform's address written there once its page answers")
     ap.add_argument("--watch-stdin", action="store_true", help="stopped once this process's standard input closes")
+    ap.add_argument("--split", action="store_true", default=None, help="the home split: its data in its server's "
+                    "folder beside it, <home>-server (step 42; GALAXIA_TESTS_SPLIT=1 the same)")
     a = ap.parse_args(argv)
     if a.port is None:
         ap.error("--port N")
     if a.as_is and not a.home:
         ap.error("--as-is serves the --home given")
     serve(a.port, [os.path.abspath(p) for p in a.app], os.path.abspath(a.home) if a.home else None, empty=a.empty,
-          as_is=a.as_is, ready_file=os.path.abspath(a.ready_file) if a.ready_file else None, watch_stdin=a.watch_stdin)
+          as_is=a.as_is, ready_file=os.path.abspath(a.ready_file) if a.ready_file else None, watch_stdin=a.watch_stdin,
+          split=a.split)
     return 0
 
 

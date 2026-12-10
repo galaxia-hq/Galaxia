@@ -132,6 +132,8 @@ export interface FoundOne {
   /** a server's address there, while it runs, and the port it last ran on */
   address?: string | null;
   port?: number | null;
+  /** (a server's, step 42) the folder a split home's data is in, as its data.json says: its server's; none: whole */
+  data?: string | null;
   /** a client's server, as the client names it, the name it is listed by there, its page here while it runs, and its
    * server's id and home there where its join said them */
   server?: string | null;

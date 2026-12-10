@@ -4,7 +4,8 @@
 // only), with the clients found whose server it is (a full client's join, a node's node.json naming it); then those
 // found whose server wasn't. A node from before node.json is a backend-only client whose server isn't known: never
 // guessed. A node that is only a server's link there (node.json: no client) is no instance. Each instance said in one
-// line -- "on MACHINE · home path: PATH · state" -- and what runs on it (this one's clients: their agents and apps).
+// line -- "on MACHINE · home path: PATH · state"; a split home's (step 42) "· its data: FOLDER" too, its server's
+// folder, which is no instance of its own -- and what runs on it (this one's clients: their agents and apps).
 import { actorTitle } from "@galaxia/ui/home/tasks";
 import type { Actor } from "@galaxia/ui/home/types";
 import { homeMachine, nameOf, stateOf } from "./model";
@@ -102,8 +103,10 @@ export function hereSaid(h: Here | undefined): string[] {
   return out.length ? out : ["No agent or app runs here"];
 }
 
-const line = (machine: string, path: string | null | undefined, state: string): string =>
-  [`on ${machine}`, path ? `home path: ${path}` : "", state].filter(Boolean).join(" · ");
+const line = (machine: string, path: string | null | undefined, state: string, data?: string | null): string =>
+  [`on ${machine}`, path ? `home path: ${path}` : "", data ? `its data: ${data}` : "", state]
+    .filter(Boolean)
+    .join(" · ");
 
 /** The machine a found instance is on, by name: this one's as the page calls it, another's host (else its name). */
 function machineOf(f: Found, all: Machine[]): string {
@@ -174,7 +177,7 @@ export function cards(all: Machine[], found: Found[] | null, here: Record<string
             key: `${f.machine}:${s.path}`,
             name: `Server on ${f.machine === LOCAL ? nameOf(local ?? { name: LOCAL }) : f.machine}`,
             kind: "a server",
-            where: line(machineOf(f, all), s.path, s.running ? "running" : "stopped"),
+            where: line(machineOf(f, all), s.path, s.running ? "running" : "stopped", s.data),
             running: s.running,
             page: s.running && f.machine === LOCAL ? s.address : null, // (an address there: reached only there)
             lines: [],

@@ -15,7 +15,8 @@
                                     a client -- the only thing written there; looking never writes
 
 A Found: {machine, folders, host, user, found, said, error, followed?} (machines.json's). Looking only reads
-(probe.py)."""
+(probe.py). A split home (step 42) is found as the server it is, at its home (this one's too: `this`), its data folder
+-- its server's -- in its `data`, never an instance of its own."""
 
 import json
 import os

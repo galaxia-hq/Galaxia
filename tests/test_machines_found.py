@@ -2,8 +2,12 @@
 galaxia/core/machines/probe.py, found.py, store.py): a machine listed before 1.7 is a client, and a reader before 1.7
 reads a 1.7 file as it did; looking through a machine's Galaxia folders finds each kind of instance, says what it
 couldn't read, and only reads; adding a machine makes no instance (the user's, 2026-12-07) -- its folder there marked
-as this home's and no client -- and `use` / `unuse` mark it so."""
+as this home's and no client -- and `use` / `unuse` mark it so. A split home (step 42) is found as the server it is, at
+its home, its data folder (its server's) no instance of its own; a folder holding either is refused as one holding a
+home."""
 
+import contextlib
+import io
 import json
 import os
 import queue
@@ -91,6 +95,18 @@ class StoreTest(unittest.TestCase):
         self.assertTrue(store.used(store.load(self.home)[0]))
 
 
+def _tree(folder):
+    """What is in `folder`, each file and folder's time, size and mode: changed if anything in it is."""
+    out = {}
+    for top, dirs, files in os.walk(folder):
+        for n in dirs + files:
+            p = os.path.join(top, n)
+            st = os.lstat(p)
+            out[p] = (st.st_mtime_ns, st.st_size, st.st_mode)
+    out[folder] = os.lstat(folder).st_mtime_ns
+    return out
+
+
 class ProbeTest(unittest.TestCase):
     """A machine's Galaxia folders as probe.py finds them: each kind, what it couldn't read, and nothing changed."""
 
@@ -130,14 +146,7 @@ class ProbeTest(unittest.TestCase):
         shutil.rmtree(self.tmp, True)
 
     def _tree(self):
-        out = {}
-        for top, dirs, files in os.walk(self.tmp):
-            for n in dirs + files:
-                p = os.path.join(top, n)
-                st = os.lstat(p)
-                out[p] = (st.st_mtime_ns, st.st_size, st.st_mode)
-        out[self.tmp] = os.lstat(self.tmp).st_mtime_ns
-        return out
+        return _tree(self.tmp)
 
     def test_each_kind_found_and_what_it_couldn_t_read_said(self):
         got = probe.look(self.folders)
@@ -174,6 +183,75 @@ class ProbeTest(unittest.TestCase):
         self.assertEqual(got.returncode, 0, got.stderr)
         said = json.loads(got.stdout)
         self.assertEqual(sorted(f["kind"] for f in said["found"]), ["client", "node", "node", "node", "server"])
+
+
+def _split(top, name="split", data=None):
+    """A split home at top/NAME (step 42): its data.json naming its server's folder -- top/NAME-server, marked by
+    role.json, the databases in it and its supervisor's pid and socket files -- or `data` (a folder, as said). Its page
+    runs: this test's process."""
+    home, server = os.path.join(top, name), os.path.join(top, f"{name}-server")
+    homes.mark_server(server)
+    for n in ("galaxia.db", "log.db", os.path.join("run", "supervisor.sock")):
+        os.makedirs(os.path.dirname(os.path.join(server, n)), exist_ok=True)
+        open(os.path.join(server, n), "w").close()
+    _write(os.path.join(server, "run", "supervisor.pid"), {"pid": os.getpid()})
+    _write(os.path.join(home, "data.json"), {"folder": server if data is None else data})
+    _write(os.path.join(home, "id.json"), {"id": f"{name}-id"})
+    _write(os.path.join(home, "run", "address.json"), {"url": "http://127.0.0.1:4998", "pid": os.getpid()})
+    return home, server
+
+
+class SplitHomeProbeTest(unittest.TestCase):
+    """(step 42) A split home as probe.py finds it: its home the server it is, `data` its server's folder; that folder
+    no instance -- said where it is looked at alone, nothing where its home is found too; and a data.json that names no
+    folder there, or none at all, said."""
+
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="gx-sp-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.home, self.server = _split(self.tmp)
+
+    def test_its_home_found_as_the_server_it_is_and_its_data_folder_on_its_card(self):
+        got = probe.look([os.path.join(self.tmp, "split*")])
+        (one,) = got["found"]
+        self.assertEqual((one["kind"], one["path"], one["id"], one["running"], one["port"], one["data"]),
+                         ("server", self.home, "split-id", True, 4998, self.server))
+        self.assertEqual(got["said"], [], "its data folder on its home's card: nothing more said of it")
+
+    def test_its_data_folder_looked_at_alone_is_no_instance_said_so(self):
+        got = probe.look([self.server])
+        self.assertEqual(got["found"], [], "no server, and no node for its supervisor's files")
+        self.assertEqual(got["said"], [{"folder": self.server, "why": probe.DATA_SAID}])
+
+    def test_a_whole_home_has_no_data_folder(self):
+        os.makedirs(os.path.join(self.tmp, "whole"))
+        open(os.path.join(self.tmp, "whole", "log.db"), "w").close()
+        (one,) = probe.look([os.path.join(self.tmp, "whole")])["found"]
+        self.assertEqual((one["kind"], one["data"]), ("server", None))
+
+    def test_a_data_json_relative_to_its_home_and_one_that_names_no_folder_there(self):
+        rel, _ = _split(self.tmp, "rel", data="../rel-server")
+        gone, _ = _split(self.tmp, "gone", data=os.path.join(self.tmp, "nowhere"))
+        bad, _ = _split(self.tmp, "bad")
+        with open(os.path.join(bad, "data.json"), "w") as fh:
+            fh.write("{not json")
+        got = probe.look([rel, gone, bad])
+        self.assertEqual({os.path.basename(f["path"]): (f["kind"], f["data"]) for f in got["found"]},
+                         {"rel": ("server", os.path.join(self.tmp, "rel-server")),
+                          "gone": ("server", os.path.join(self.tmp, "nowhere")), "bad": ("server", None)})
+        said = {os.path.basename(s["folder"]): s["why"] for s in got["said"]}
+        self.assertEqual(said["gone"], f"its data folder, {os.path.join(self.tmp, 'nowhere')}, is not there")
+        self.assertTrue(said["bad"].startswith("couldn't read its data.json"), said)
+
+    def test_it_runs_on_a_machine_with_python_alone_and_only_reads(self):
+        with open(probe.__file__, encoding="utf-8") as fh:
+            source = fh.read()
+        before = _tree(self.tmp)
+        got = subprocess.run([PY, "-I", "-c", source, json.dumps({"folders": [os.path.join(self.tmp, "split*")]})],
+                             capture_output=True, text=True, timeout=60, cwd="/", env={"PATH": "/usr/bin:/bin"})
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assertEqual([(f["kind"], f["data"]) for f in json.loads(got.stdout)["found"]], [("server", self.server)])
+        self.assertEqual(_tree(self.tmp), before)
 
 
 class FoundTest(Home):
@@ -255,6 +333,22 @@ class FoundTest(Home):
         self.assertNotIn(far, here["folders"], "the machine's own folders as said: the followed one apart")
         # (its server found, nothing more to follow: one look)
         self.assertEqual(found.followed([here], found.home_id(self.home)), [])
+
+    def test_a_split_home_found_here_and_followed_from_its_client_s_join(self):
+        """(step 42) Through the service: a split home in a folder looked through, the server it is, with its data
+        folder; one only a client's join names, found by following it all the same."""
+        split, server = _split(self.tmp, "sp")
+        far, far_server = _split(os.path.join(self.tmp, "far"), "fh")
+        joined = os.path.join(self.tmp, "c", "fhsrv")
+        _write(os.path.join(joined, "client.json"), {"server": "fhsrv", "as": "mac"})
+        _write(os.path.join(joined, "servers.json"), {"servers": {"fhsrv": {"home": far, "id": "fh-id", "joined": True}}})
+        store.set_folders(self.home, store.LOCAL, [os.path.join(self.tmp, "sp*")])
+        here = next(f for f in self.machines.instances() if f["machine"] == store.LOCAL)
+        servers = {o["path"]: o for o in here["found"] if o["kind"] == "server"}
+        self.assertEqual((servers[split]["data"], servers[split]["id"]), (server, "sp-id"))
+        self.assertEqual((servers[far]["data"], servers[far]["followed"]), (far_server, True))
+        self.assertNotIn(server, servers, "its data folder no server of its own")
+        self.assertEqual([s for s in here["said"] if s["folder"] in (server, far_server)], [])
 
     def test_one_not_reachable_says_so(self):
         self.machines.add("down", [PY, "-c", "import sys; sys.exit(3)"], os.path.join(self.tmp, "d"), used=False)
@@ -382,6 +476,31 @@ class StartsTest(unittest.TestCase):
         with self.assertRaises(ValueError) as said:
             C.placed("other", node, root)
         self.assertIn("holds a Galaxia node", str(said.exception))
+
+    def test_a_split_home_s_folders_refused_as_a_home_s(self):
+        """(step 42) Its home -- data.json, no database of its own -- and its data folder -- role.json, the databases
+        -- each refused as holding a home, by a new server's start, a client's, `--folder` and `galaxia client connect`."""
+        from galaxia.cli import client as cli
+        from galaxia.core.machines import client as C
+        from galaxia.core.machines import starts
+        split, server = _split(self.tmp)
+        root = os.path.join(self.tmp, "root")
+        for folder, what in ((split, "a Galaxia home"), (server, "a Galaxia home's data folder (its server's)")):
+            self.assertEqual(C.held(folder), what)
+            for refused in (lambda: starts.server_here(folder, self.free_port()),
+                            lambda: starts.client_here("gcpt", ["ssh", "vm", "python3"], "~/.galaxia", folder),
+                            lambda: C.placed("gcpt", folder, root)):
+                with self.assertRaises(ValueError) as said:
+                    refused()
+                self.assertIn(f"holds {what} already", str(said.exception))
+        os.makedirs(root)
+        for name, folder in (("srv1", split), ("srv2", server)):
+            os.symlink(folder, os.path.join(root, name))
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(cli.connect(name, ["python3"], None, None, None, None, under=root), 1)
+            self.assertIn("not a client's folder", err.getvalue())
+        self.assertFalse(os.path.exists(os.path.join(split, "client.json")), "nothing written in it")
 
     def test_client_connect_takes_folder_as_its_own_not_the_reach_s(self):
         from galaxia.cli import client as cli

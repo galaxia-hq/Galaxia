@@ -138,6 +138,32 @@ describe("the rules", () => {
     ]);
   });
 
+  it("a split home (step 42) is the server it is, its data folder said on its card and no card of its own", () => {
+    const found: Found[] = [
+      FOUND[0],
+      {
+        ...FOUND[1],
+        found: [
+          {
+            kind: "server",
+            path: "/home/u/.galaxia",
+            running: true,
+            id: "vmhome",
+            address: "http://127.0.0.1:4200",
+            data: "/home/u/.galaxia-server",
+          },
+        ],
+      },
+    ];
+    const got = cards(machinesOf(LISTED, DETAILS), found, {});
+    const vm = got.find((c) => c.head.name === "Server on vm");
+    expect(vm?.head.where).toBe(
+      "on instance-1 · home path: /home/u/.galaxia · its data: /home/u/.galaxia-server · running",
+    );
+    expect(vm?.clients.map((r) => r.name)).toEqual(["mac-client"]); // (its clients, by its id, as a whole home's)
+    expect(got.filter((c) => c.head.path === "/home/u/.galaxia-server")).toEqual([]);
+  });
+
   it("a client of a server with no id (before step 34) under the server its join names: machine and folder, both", () => {
     const found: Found[] = [
       {

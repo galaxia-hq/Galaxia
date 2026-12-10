@@ -279,10 +279,18 @@ FAKE_SSH = "#!/bin/sh\nshift\nexec /bin/sh -c \"$*\"\n"
 
 class EndToEndTest(Home):
     """A home here (the server: its supervisor, its machines service started by the `galaxia machines` it is told
-    through) and a client of it, its link to the server's "machine" through FAKE_SSH -- no window (no platform)."""
+    through) and a client of it, its link to the server's "machine" through FAKE_SSH -- no window (no platform). Each
+    `galaxia client` call names the test's own home and clients' folder; and the user's home (HOME) is a folder of the
+    test's own, checked untouched as it ends: a home some process falls back to (`~/.galaxia` there: the join's, where
+    none is said; `~/.galaxia-clients`) is never the user's own."""
 
     def setUp(self):
         super().setUp()
+        self.user = os.path.join(self.tmp, "user")          # (HOME, for this process and every one it starts)
+        os.makedirs(self.user)
+        home_patched = unittest.mock.patch.dict(os.environ, {"HOME": self.user})
+        home_patched.start()
+        self.addCleanup(home_patched.stop)
         bin_ = os.path.join(self.tmp, "bin")
         os.makedirs(bin_)
         self.ssh = os.path.join(bin_, "ssh")
@@ -302,6 +310,13 @@ class EndToEndTest(Home):
         patched.start()
         self.addCleanup(patched.stop)
         self.closing.append(self.stop_all)
+
+    def tearDown(self):
+        # (before what runs stops: no Galaxia folder in it, whatever ran -- the system's own, Library/, may be)
+        fell_back = sorted(n for n in os.listdir(self.user) if n.startswith(".galaxia"))
+        super().tearDown()
+        self.assertEqual(fell_back, [], "a process of the test fell back to a home under HOME (~/.galaxia, "
+                         "~/.galaxia-clients): it would have been the user's own")
 
     def code_there(self) -> str:
         """The server's Galaxia, as the join finds it from its home's agents/bin/galaxia (<code>/.venv/bin/python,

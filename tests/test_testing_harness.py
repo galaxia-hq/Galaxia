@@ -38,6 +38,8 @@ def shipped() -> list:
 
 
 class HomeTest(HomeBase):
+    SPLIT = False                                       # (a whole home, whatever GALAXIA_TESTS_SPLIT says)
+
     def test_its_home_holds_a_group_with_two_actors_on_two_harnesses(self):
         from galaxia.agents.knowledge.agents import home as view_home
         (g,) = view_home.home([])["gatherers"]
@@ -46,11 +48,46 @@ class HomeTest(HomeBase):
         self.assertTrue(os.environ["GALAXIA_HOME"].startswith(self.tmp.name))
         kinds = self.conn().execute("SELECT count(*) FROM events").fetchone()[0]
         self.assertGreater(kinds, 10)
+        self.assertEqual(self.data, self.home, "a whole home: its data in itself")
+        self.assertEqual(sorted(n for n in os.listdir(self.tmp.name) if n.startswith("home")), ["home"])
+        self.assertTrue(os.path.isfile(os.path.join(self.home, "log.db")))
 
     def test_apps_installed_are_found_by_their_names(self):
         where = installed([NOTEPAD, os.path.join(APPS, "scribe")])
         self.assertEqual(sorted(os.listdir(where)), ["notepad", "scribe"])
         self.assertEqual(os.path.realpath(os.path.join(where, "notepad")), os.path.realpath(NOTEPAD))
+
+
+#: A database's files: the file, and SQLite's beside it.
+DB_FILES = (".db", ".db-wal", ".db-shm", ".db-journal")
+
+
+class SplitHomeTest(HomeBase):
+    """(DESIGN.md, step 42) A split home built (HomeBase's SPLIT): its data in its server's folder beside it -- every
+    database built there, none in the home -- and its agents read back as a whole home's are."""
+
+    SPLIT = True
+
+    def test_every_database_in_its_server_s_folder_and_its_agents_read_back(self):
+        from galaxia.agents.knowledge.agents import home as view_home
+        from galaxia.core import home as core_home
+        server = os.path.join(self.tmp.name, "home-server")
+        self.assertEqual(self.data, server)
+        self.assertTrue(core_home.is_instance(self.home))
+        self.assertTrue(core_home.is_server(server))
+        (g,) = view_home.home([])["gatherers"]
+        self.assertEqual(g["name"], "g")
+        self.assertEqual({a["channel"]: a["harness"] for a in g["agents"]}, {"c1": "codex", "c2": "claude"})
+        self.assertGreater(self.conn().execute("SELECT count(*) FROM events").fetchone()[0], 10)
+        made = ["log.db", os.path.join("agents", "context.db")]
+        if os.path.isdir(homes.AVATARS):                    # (the actors' pictures built: their avatars given)
+            made.append("galaxia.db")
+        for name in made:
+            self.assertTrue(os.path.isfile(os.path.join(server, name)), f"{name} not in the server's folder")
+        in_home = sorted(os.path.relpath(os.path.join(top, n), self.home) for top, _, files in os.walk(self.home)
+                         for n in files if n.endswith(DB_FILES))
+        self.assertEqual(in_home, [], "a database in the home: its data is its server's")
+        self.assertTrue(os.path.isfile(os.path.join(self.home, "config.toml")), "its settings stay in the home")
 
 
 class NoAppsTest(HomeBase):
