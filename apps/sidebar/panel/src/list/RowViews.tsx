@@ -226,18 +226,50 @@ export function ActorRowView({ host, r }: { host: ListHost; r: ActorRow }) {
   );
 }
 
-/** A task's row: as an actor's -- its lead's state at its left, its name -- its actors' faces and its apps' marks at
- * its right, its "+" over them hovered. Pressed: opened. Dragged: all in it; an item dropped on it, put in it. */
+/** A task's actors' faces, where it shows no app (three at most, then how many more). */
+function TaskFaces({ host, r }: { host: ListHost; r: TaskRow }) {
+  return (
+    <span className="t-faces">
+      <TabMark at={r.tab} />
+      {r.faces.map(({ a, status }) => {
+        const src = host.avatarSrc(a);
+        const said =
+          (a.name && a.name.text) || (a.last_user_message ? firstLine(a.last_user_message, 120) : "No message yet");
+        return src ? (
+          <img
+            key={a.channel}
+            className={"t-face" + (frameOf(a) === "hexagon" ? " hexa" : "")}
+            src={src}
+            alt=""
+            title={`${said} · ${status[1]}`}
+            draggable="false"
+          />
+        ) : (
+          <span key={a.channel} className="t-face none" title={said}>
+            <Html node={host.harnessLogo(a.harness)} />
+          </span>
+        );
+      })}
+      {r.more ? <span className="t-more">{`+${r.more}`}</span> : null}
+    </span>
+  );
+}
+
+/** A task's row -- an app with its own agents (DESIGN.md step 44) -- as an app's: its lead's state at its left, its
+ * name, its app's face at its right (one icon, its agents' faces not drawn); a task with no app shown (its app has no
+ * panel), its actors' faces. No bookmark: its agents go with its app -- one saved before, its filled bookmark, to unsave
+ * it. Pressed: opened. Dragged: all in it. */
 export function TaskRowView({ host, r }: { host: ListHost; r: TaskRow }) {
   const { g, t, name, first, naming } = r,
     [cls, label] = r.status;
   const k = `task:${t.id}`,
     snap = host.snapshot;
   const save =
-    r.members.length > 0 &&
-    saveButton(host, r.saved, ["", "Save the task for later"], ["Unsave the task", "Save the task for later"], () =>
-      host.saveTask(g.name, t.id, !r.saved),
+    r.saved &&
+    saveButton(host, true, ["", "Save the task for later"], ["Unsave the task", "Save the task for later"], () =>
+      host.saveTask(g.name, t.id, false),
     );
+  const app = r.apps[0];
   const close =
     r.closable &&
     closeButton(host, "Close the task · it reopens as it was", "Close the task", () => host.closeTask(g.name, t.id));
@@ -254,36 +286,14 @@ export function TaskRowView({ host, r }: { host: ListHost; r: TaskRow }) {
         )}
         {r.groupSaid ? <RowSub group={r.groupSaid} host={host} /> : null}
       </div>
-      <span className="t-faces">
-        <TabMark at={r.tab} />
-        {r.faces.map(({ a, status }) => {
-          const src = host.avatarSrc(a);
-          const said =
-            (a.name && a.name.text) || (a.last_user_message ? firstLine(a.last_user_message, 120) : "No message yet");
-          return src ? (
-            <img
-              key={a.channel}
-              className={"t-face" + (frameOf(a) === "hexagon" ? " hexa" : "")}
-              src={src}
-              alt=""
-              title={`${said} · ${status[1]}`}
-              draggable="false"
-            />
-          ) : (
-            <span key={a.channel} className="t-face none" title={said}>
-              <Html node={host.harnessLogo(a.harness)} />
-            </span>
-          );
-        })}
-        {r.more ? <span className="t-more">{`+${r.more}`}</span> : null}
-        {r.apps.length ? (
-          <span className="t-apps">
-            {r.apps.slice(0, 3).map((o) => (
-              <Html key={o.id} node={host.appMark(o)} />
-            ))}
-          </span>
-        ) : null}
-      </span>
+      {app ? (
+        <span className="a-face">
+          <TabMark at={r.tab} />
+          <Html node={host.appFace(app)} />
+        </span>
+      ) : (
+        <TaskFaces host={host} r={r} />
+      )}
     </>
   );
   const box = {

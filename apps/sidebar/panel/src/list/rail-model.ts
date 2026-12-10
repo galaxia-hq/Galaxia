@@ -331,11 +331,10 @@ class RailBuilder {
       t,
       name: taskName(ctx, g, t),
       status,
-      face: who,
-      faceApp: who ? null : apps[0] || null,
+      face: apps.length ? null : who,
+      faceApp: apps[0] || null,
       n: all.length + apps.length,
       dot: !!lead || status[0] === "notified",
-      apps: all.length ? apps : [],
       current,
       open: !current && (all.some((a) => this.inPane(g, a)) || apps.some((o) => view.appPanels.has(o.id))),
       what: [all.length ? plural(all.length, "actor") : null, apps.length ? plural(apps.length, "app") : null]

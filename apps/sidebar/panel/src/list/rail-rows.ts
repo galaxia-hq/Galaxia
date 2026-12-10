@@ -57,15 +57,13 @@ export interface RTask {
   t: Task;
   name: string;
   status: Status;
-  /** its lead's face, else its first app's mark */
+  /** its first app's face, the one icon of an app with its own agents; no app shown (its app has no panel), its lead's */
   face: Actor | null;
   faceApp: AppItem | null;
   /** how many actors and apps it holds */
   n: number;
   /** its state's dot shown: it has a lead, or an app notified */
   dot: boolean;
-  /** its apps' mark beside its face: it has actors too */
-  apps: AppItem[];
   current: boolean;
   open: boolean;
   what: string;

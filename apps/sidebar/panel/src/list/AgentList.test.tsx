@@ -189,6 +189,24 @@ describe("the list in React", () => {
     expect(more?.getAttribute("aria-label")).toBe("Apps' commands");
   });
 
+  it("draws an app with its own agents as its app's face alone, no bookmark -- a saved one's, filled, to unsave it", () => {
+    const tasked = { ...home, tasks: { tasks: [{ id: 3, name: "Mail" }], tasked: { a1: 3, a2: 3, "app:i1": 3 } } };
+    const row = draw(tasked, hostOf()).querySelector('[data-key="g/task:3"]')!;
+    expect(row.querySelectorAll(".a-face > .app-face")).toHaveLength(1); // one icon: its app's
+    expect(row.querySelectorAll(".t-face, .t-faces, .t-app")).toHaveLength(0); // no agent's face, no small mark
+    expect(row.querySelector(".save-btn")).toBeNull();
+    const host = hostOf();
+    const saved = draw({ ...tasked, saved: { g: { a1: "2026-01-01", a2: "2026-01-01" } } }, host);
+    const mark = saved.querySelector('[data-key="g/task:3"] > .a-acts > .save-btn.on')!;
+    expect(mark.getAttribute("aria-label")).toBe("Unsave the task");
+    fireEvent.click(mark);
+    expect(calls(host).saveTask).toHaveBeenCalledWith("g", 3, false);
+    const bare = { ...home, tasks: { tasks: [{ id: 3, name: "Pair" }], tasked: { a1: 3, a2: 3 } } };
+    const faces = draw(bare, hostOf()).querySelector('[data-key="g/task:3"]')!; // no app shown: its agents' faces
+    expect(faces.querySelectorAll(".t-faces .t-face")).toHaveLength(2);
+    expect(faces.querySelector(".app-face")).toBeNull();
+  });
+
   it("calls the page for a press: a row shows its actor, its bookmark saves it, a folder's caret folds it", () => {
     const host = hostOf();
     const aside = draw(home, host);

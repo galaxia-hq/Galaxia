@@ -1,8 +1,9 @@
-// A TASK SAVED AND CLOSED (apps/sidebar/panel/src/list/RowViews.tsx's taskSaveButton, taskCloseButton): its bookmark saves every actor in it; its
-// × closes them and puts its apps to sleep (kept, in the task: app_host.py's `sleep_instance`), opened again as it was --
-// from its row in the list, or its tile in the folded rail; in its card, each actor's and each app's own close (an app's
-// closing it for good: closeApp) -- nothing taken out of it (DESIGN.md step 44). An app on its own: closed from its card
-// or its tile.
+// A TASK CLOSED (apps/sidebar/panel/src/list/RowViews.tsx's TaskRowView): an app with its own agents -- no bookmark, its
+// agents going with their app (one saved before: its filled bookmark, to unsave it); its × closes them and puts its apps
+// to sleep (kept, in the task: app_host.py's `sleep_instance`), opened again as it was -- from its row in the list, or
+// its tile in the folded rail; in its card, each actor's and each app's own close (an app's closing it for good:
+// closeApp), no bookmark -- nothing taken out of it (DESIGN.md step 44). An app on its own: closed from its card or its
+// tile.
 import type { Page } from "@playwright/test";
 import { listViews } from "@galaxia/ui/home/list";
 import { expect, oneProcess, test } from "./test";
@@ -37,7 +38,7 @@ async function closings(page: Page) {
   return asked;
 }
 
-test("a task's bookmark saves every actor in it; its × closes them and puts its apps to sleep, their panels closed", async ({
+test("a task has no bookmark -- one saved before, its filled one unsaves it; its × closes its actors and puts its apps to sleep", async ({
   page,
 }) => {
   await taskHome(page, true, true);
@@ -50,17 +51,21 @@ test("a task's bookmark saves every actor in it; its × closes them and puts its
   const home = await (await page.request.get("/api/home")).json();
   const channels: string[] = Object.keys(listViews(home).tasks.tasked).filter((k) => !k.startsWith("app:"));
   expect(channels).toHaveLength(2);
+  const saved = async () =>
+    Object.keys((await (await page.request.get("/api/home")).json()).saved?.[GATHERER] || {}).sort();
   try {
     await page.mouse.move(0, 0);
     await row.hover();
     const save = row.locator(".a-acts .save-btn");
-    await save.click(); // every actor in it saved
+    await expect(row.locator(".a-acts .close-btn")).toBeVisible();
+    await expect(save).toHaveCount(0); // its agents go with its app: nothing to save
+    for (const channel of channels)
+      // saved before (an older Galaxia's bookmark): filled, to unsave them
+      await page.request.post("/api/saved", { data: { gatherer: GATHERER, channel, saved: true } });
     await expect(save).toHaveClass(/\bon\b/);
-    await expect
-      .poll(async () =>
-        Object.keys((await (await page.request.get("/api/home")).json()).saved?.[GATHERER] || {}).sort(),
-      )
-      .toEqual([...channels].sort());
+    await save.click(); // unsaved: every actor in it, and the bookmark gone
+    await expect.poll(saved).toEqual([]);
+    await expect(save).toHaveCount(0);
     await row.locator(".a-acts .close-btn").click(); // closed: its actors' processes, its app asleep, its panel gone
     await expect.poll(() => [...asked].sort()).toEqual(["sleep", ...channels.map((c) => `stop ${c}`)].sort());
     await expect(notes).toHaveCount(0);
@@ -73,7 +78,7 @@ test("a task's bookmark saves every actor in it; its × closes them and puts its
   }
 });
 
-test("in a task's card each actor has its own bookmark and close, and nothing to take it out", async ({ page }) => {
+test("in a task's card each actor has its own close, no bookmark, and nothing to take it out", async ({ page }) => {
   await taskHome(page, true, true);
   const asked = await closings(page);
   await open(page);
@@ -81,7 +86,7 @@ test("in a task's card each actor has its own bookmark and close, and nothing to
   const actors = card.locator(".c-task-row:not(.c-app-row)");
   await expect(actors).toHaveCount(2);
   for (const r of await actors.all()) {
-    await expect(r.locator(".save-btn")).toHaveCount(1);
+    await expect(r.locator(".save-btn")).toHaveCount(0); // (it goes with its app)
     await expect(r.locator(".close-btn")).toHaveCount(1);
     await expect(r.locator(".take-out")).toHaveCount(0); // (nothing taken out of a task: DESIGN.md step 44)
   }
@@ -93,7 +98,7 @@ test("in a task's card each actor has its own bookmark and close, and nothing to
   expect(channel).toBeTruthy();
 });
 
-test("in the folded rail, a task's tile has its row's bookmark and ×, left of its faces", async ({ page }) => {
+test("in the folded rail, a task's tile has its row's ×, left of its app's face, and no bookmark", async ({ page }) => {
   await taskHome(page, true, true);
   const asked = await closings(page);
   await open(page);
@@ -107,25 +112,11 @@ test("in the folded rail, a task's tile has its row's bookmark and ×, left of i
   try {
     await page.mouse.move(0, 0);
     await tile.hover();
-    const save = tile.locator(".save-btn"),
-      close = tile.locator(".close-btn");
-    await expect(save).toHaveCSS("opacity", "1");
+    const close = tile.locator(".close-btn");
     await expect(close).toHaveCSS("opacity", "1");
-    const [faces, s, c] = [
-      await tile.locator(".r-group").boundingBox(),
-      await save.boundingBox(),
-      await close.boundingBox(),
-    ];
-    expect(s!.x + s!.width).toBeLessThanOrEqual(faces!.x); // left of its faces, the bookmark over the ×
-    expect(c!.x + c!.width).toBeLessThanOrEqual(faces!.x);
-    expect(s!.y).toBeLessThan(c!.y);
-    await save.click(); // every actor in it saved
-    await expect(save).toHaveClass(/\bon\b/);
-    await expect
-      .poll(async () =>
-        Object.keys((await (await page.request.get("/api/home")).json()).saved?.[GATHERER] || {}).sort(),
-      )
-      .toEqual([...channels].sort());
+    await expect(tile.locator(".save-btn")).toHaveCount(0); // its agents go with its app: nothing to save
+    const [face, c] = [await tile.locator(".r-pic > .app-face").boundingBox(), await close.boundingBox()];
+    expect(c!.x + c!.width).toBeLessThanOrEqual(face!.x); // left of its face
     await close.click(); // closed: its actors' processes, its app asleep, its panel gone
     await expect.poll(() => [...asked].sort()).toEqual(["sleep", ...channels.map((c) => `stop ${c}`)].sort());
     await expect(notepad(page)).toHaveCount(0);
@@ -153,7 +144,7 @@ test("in a task's card an app has its own close: the app closed for good, gone f
   await expect.poll(() => instances(page)).toBe(1); // (the Pair the task is, left: no panel of its own)
   await expect(card.locator(".c-app-row")).toHaveCount(0);
   await expect(side(page).locator("#agents .agent.app-row")).toHaveCount(0); // closed: not a row of its own either
-  await expect(row.locator(".t-faces .t-app")).toHaveCount(0);
+  await expect(row.locator(".app-face")).toHaveCount(0); // (no app shown: its actors' faces)
 });
 
 test("an app on its own is closed from its card's × or its tile's × in the folded rail", async ({ page }) => {

@@ -86,7 +86,7 @@ test("an app's own agent and its window, one task, its group's only one of the a
   const task = side(page).locator(`#agents .agent.task[data-key="${GATHERER}/task:1"]`);
   await expect(kidsOf(folderLine(page, GATHERER)).locator(".agent.task")).toHaveCount(1); // in demo's folder
   await expect(task).toContainText(CLAUDE);
-  await expect(task.locator(".t-app")).toHaveCount(1); // its window in it
+  await expect(task.locator(".app-face")).toHaveCount(1); // its window in it: its face the task's
   await expect(side(page).locator("#agents .agent.app-row")).toHaveCount(0); // not a row of its own
   await drag(page, task, side(page).locator("#agents .aside-head h2")); // at once, nothing asked
   await expect.poll(() => asked.length).toBe(1);
@@ -100,7 +100,7 @@ test("an app's own agent and its window, one task, its group's only one of the a
   await expect(question(page)).toHaveCount(0);
   await expect(kidsOf(folderLine(page, GATHERER)).locator(".agent.task")).toHaveCount(0); // out of it
   const top = side(page).locator(`#agents > .agent.task[data-key="${GATHERER}/task:1"]`); // at the list's top: demo's
-  await expect(top.locator(".t-app")).toHaveCount(1); // with its window
+  await expect(top.locator(".app-face")).toHaveCount(1); // with its window
   await expect(top.locator(".row-sub .row-group")).toHaveText(GATHERER); // the top starts things in "default"
   await expect(side(page).locator("#agents .agent.app-row")).toHaveCount(0);
 });

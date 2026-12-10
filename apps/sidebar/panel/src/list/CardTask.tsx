@@ -1,8 +1,8 @@
-// A TASK'S AND AN APP'S HOVER CARD (Card.tsx), live in the list and the rail: a task's name, what it holds, "+" and its
-// pencil, its items -- its actors, the lead first, each shown by a click, its executor on a small line under it (a click
-// the picker of where it runs, as its own card's: CardParts' ExecutorRow); its apps, each selected by one -- each with
-// its own bookmark or close and a mark taking it out of the task; an app's own, its pencil and ×; their notifications,
-// each opening its app where it says.
+// A TASK'S AND AN APP'S HOVER CARD (Card.tsx), live in the list and the rail: a task's (an app with its own agents)
+// app's face, as its row's, its name, what it holds and its pencil, its items -- its actors, the lead first, each shown
+// by a click, its executor on a small line under it (a click the picker of where it runs, as its own card's: CardParts'
+// ExecutorRow); its apps, each selected by one -- each with its own close (an actor no bookmark: it goes with its app);
+// an app's own, its pencil and ×; their notifications, each opening its app where it says.
 import { Fragment } from "react";
 import { plural } from "@galaxia/ui/format";
 import { LOCAL } from "@galaxia/ui/home/executors";
@@ -27,11 +27,10 @@ import { appKey, appNotices, closeHow, groupOf, LEAD_RANK, savedAs, statusOf } f
 import { actorTitle, appShown, appTaskOf, appTitle, taskActors, taskApps, taskMembers, taskName } from "./tasks";
 import type { Actor, AppItem, Gatherer, Task } from "./types";
 
-/** A task's actors' faces, those not closed (three at most, then how many more), and its apps' marks. */
+/** A task's actors' faces, those not closed (three at most, then how many more): a task showing no app. */
 function TaskFaces({ host, g, t }: { host: CardHost; g: Gatherer; t: Task }) {
   const { ctx } = host;
   const list = taskActors(ctx, g, t.id),
-    apps = taskApps(ctx, g, t.id),
     more = Math.max(0, list.length - 3);
   return (
     <span className="t-faces">
@@ -53,20 +52,14 @@ function TaskFaces({ host, g, t }: { host: CardHost; g: Gatherer; t: Task }) {
         );
       })}
       {more ? <span className="t-more">{`+${more}`}</span> : null}
-      {apps.length ? (
-        <span className="t-apps">
-          {apps.slice(0, 3).map((o) => (
-            <Html key={o.id} node={host.appMark(o)} />
-          ))}
-        </span>
-      ) : null}
     </span>
   );
 }
 
-/** A task's card -- an app with its own agents (DESIGN.md step 44): its name, its gatherer and what it holds, its pencil
- * (its name box under it while it is named), then its items -- its actors, the lead first, each shown by a click; its
- * apps, each selected by one -- each with its own bookmark or close; its apps' notifications. */
+/** A task's card -- an app with its own agents (DESIGN.md step 44): its app's face (none shown: its actors'), its name,
+ * its gatherer and what it holds, its pencil (its name box under it while it is named), then its items -- its actors,
+ * the lead first, each shown by a click; its apps, each selected by one -- each with its own close; its apps'
+ * notifications. */
 export function TaskCard({ host, g, t, edit }: { host: CardHost; g: Gatherer; t: Task; edit: CardEdit | null }) {
   const { ctx } = host;
   const rank = (a: Actor) => LEAD_RANK[groupOf(ctx, g, a)] ?? 9;
@@ -78,7 +71,7 @@ export function TaskCard({ host, g, t, edit }: { host: CardHost; g: Gatherer; t:
   return (
     <>
       <div className="c-who">
-        <TaskFaces host={host} g={g} t={t} />
+        {apps.length ? <Html node={host.appFace(apps[0])} /> : <TaskFaces host={host} g={g} t={t} />}
         <div className="tx">
           <div className="c-nm">{taskName(ctx, g, t)}</div>
           <div className="c-sub">{`${titleOf(g)} · ${what || "nothing"}`}</div>
@@ -115,8 +108,8 @@ export function TaskCard({ host, g, t, edit }: { host: CardHost; g: Gatherer; t:
                   <span className="nm">{actorTitle(a)}</span>
                   <RowStatus cls={cls} label={label} />
                 </button>
-                {/* its own bookmark and close, as its row's; then out of the task (its own mark: not a close) */}
-                {actorSave(host, g, a, !!savedAs(ctx, g.name, a))}
+                {/* its own close; no bookmark (it goes with its app) -- one saved before, its filled one, to unsave it */}
+                {savedAs(ctx, g.name, a) ? actorSave(host, g, a, true) : null}
                 {how
                   ? closeButton(
                       host,

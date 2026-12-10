@@ -16260,6 +16260,12 @@ and the page's layout (the "+" and the drags gone, an app with its agents drawn 
   no "take out" there, nothing dropped on a row (drag.ts's join, @galaxia/ui's `canJoin`, gone): a row is dragged into a
   folder alone. A task's row and card are an app with its own agents, drawn as a task was. The folder's "+" stays: it
   starts an agent, or opens an app -- one with [[agents]] making its own as it opens.
+- **An app with its own agents drawn as its app** (the user's, 2026-12-10: "just have a single icon, so no avatars for
+  apps in the left panel", and "remove the save button on the agent that's associated to an app"): its row, its tile in
+  the folded rail and its card's head show its first app's face alone, at an app's row's size (24px in the list, 30px
+  in the rail) -- no agent's face, no small mark, no count. A task showing no app (its app has no panel) keeps its
+  actors' faces. No bookmark on its row, its tile or its agents in its card: they go with their app. An agent saved
+  before keeps its filled bookmark, so it can be unsaved.
 - **Moving an item of a task** (tree.move with items, the platform's): its whole task goes with it (an app and its own
   agents together), never taken out of it.
 - **The browser tests** make a task as the Python harness's `in_task` does: task-home.ts's `withAgents` opens a Notepad

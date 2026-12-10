@@ -50,10 +50,10 @@ test("an app opened, renamed, given an agent and closed elsewhere is in the list
   await expect(side(page).locator("#agents .agent.app-row", { hasText: "Named elsewhere" })).toHaveCount(1); // renamed
   await request.post("/_test/attach", { data: { gatherer: GATHERER, instance: id, channel: claude } }); // (as an app puts its own)
   const task = side(page).locator("#agents .agent.task", { hasText: CLAUDE });
-  await expect(task.locator(".t-faces .t-app")).toHaveCount(1); // attached: in Claude's task, its mark among its faces
+  await expect(task.locator(".a-face > .app-face")).toHaveCount(1); // attached: in Claude's task, its face the task's
   await expect(side(page).locator("#agents .agent.app-row")).toHaveCount(0); // not a row of its own
   await request.post("/api/apps/close", { data: { gatherer: GATHERER, instance: id } });
-  await expect(side(page).locator("#agents .agent.task .t-app")).toHaveCount(0); // closed: gone
+  await expect(side(page).locator("#agents .agent.task .app-face")).toHaveCount(0); // closed: gone
   await expect(side(page).locator("#agents .agent", { hasText: "Named elsewhere" })).toHaveCount(0);
 
   expect(asked.sidebar.slice(before.sidebar)).toEqual([]); // (the home's, each time)

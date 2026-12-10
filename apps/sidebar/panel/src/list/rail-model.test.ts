@@ -92,6 +92,19 @@ describe("the rail", () => {
     expect(buildRail(ctx, viewOf(), railOf()).nodes.map(outline)).toEqual(["a:g/solo", "t:g/9"]);
   });
 
+  it("draws an app with its own agents as its app's face alone: no agent's face, no count of what it holds", () => {
+    const mail = app("g", "m1", { title: "Inbox" });
+    const ctx = ctxOf(
+      {
+        gatherers: [gatherer("g", [t1, t2])],
+        tasks: { tasks: [{ id: 9, name: null }], tasked: { t1: 9, t2: 9, "app:m1": 9 } },
+      },
+      { apps: { g: [mail] } },
+    );
+    const tile = buildRail(ctx, viewOf(), railOf()).nodes.find((n) => n.kind === "task");
+    expect(tile).toMatchObject({ face: null, faceApp: { id: "m1" }, n: 3, dot: true });
+  });
+
   it("shows every folder, and its saved and closed lines, as its foot says; a busy folder folded by the reader", () => {
     const show = { folders: true, saved: true, closed: true };
     const m = buildRail(ctxOf(home, { apps }), viewOf(), railOf({ show, busyFolded: new Set(["1", "2"]) }));

@@ -1,6 +1,6 @@
 // TASKS (apps/sidebar/panel/src/list/list.ts, tasks.py): an app and its own agents kept together as one task (DESIGN.md
 // step 44: only the app makes one; task-home.ts's helpers make one as the harness's in_task does) -- one row in the list,
-// its actors' faces and its app's mark at its right, opened as one layout (its app above, its actors side by side), its
+// its app's face at its right (one icon; with no app shown, its actors' faces), opened as one layout (its app above, its actors side by side), its
 // card listing them -- and an app in no task a row of its own. Nothing is added to a task or taken from one in the list:
 // no "+" on a row, no "take out" in a card, nothing dropped on a row (app-own-agents.spec.ts: an app making its own).
 import type { Page } from "@playwright/test";
@@ -60,13 +60,15 @@ test("a task's card lists its actors and its app; the app closed from there, its
   const row = taskRow(page);
   await addNotepad(page, row);
   await expect(page.locator("#top-row > .app-pane[data-app=notepad]")).toHaveCount(1);
-  await expect(row.locator(".t-faces .t-app")).toHaveCount(1); // the app's mark among its faces
+  await expect(row.locator(".a-face > .app-face")).toHaveCount(1); // the app's face: one icon, its actors' not drawn
+  await expect(row.locator(".t-face")).toHaveCount(0);
   await expect(row.locator(".t-caret")).toHaveCount(0); // a group, not a folder: nothing opened in the list
   const card = await cardOf(page, row);
   await expect(card.locator(".c-task-row:not(.c-app-row)")).toHaveCount(2); // its actors
   await expect(card.locator(".c-app-row", { hasText: "Notepad" })).toHaveCount(1); // and its app
-  await card.locator(".c-app-row .close-btn").click(); // closed from its card: its mark gone, and its panel
-  await expect(row.locator(".t-faces .t-app")).toHaveCount(0);
+  await card.locator(".c-app-row .close-btn").click(); // closed from its card: its face gone, its actors' back, its panel gone
+  await expect(row.locator(".app-face")).toHaveCount(0);
+  await expect(row.locator(".t-faces .t-face")).toHaveCount(2);
   await expect(page.locator("#top-row > .app-pane[data-app=notepad]")).toHaveCount(0);
   await expect(side(page).locator("#agents .agent.app-row")).toHaveCount(0); // (no row of its own: closed)
 });
@@ -117,7 +119,9 @@ test("in the folded rail, a task is one tile: its lead's face, and how many it h
   await expect(page.locator("#panes > .pane")).toHaveCount(2);
 });
 
-test("an actor with an app of its own is one task: its card lists both, its rail tile has both", async ({ page }) => {
+test("an actor with an app of its own is one task: its card lists both, its row and rail tile the app's face alone", async ({
+  page,
+}) => {
   await taskHome(page, false);
   await open(page);
   const claude = side(page).locator("#agents .agent:not(.task)", { hasText: CLAUDE });
@@ -128,29 +132,30 @@ test("an actor with an app of its own is one task: its card lists both, its rail
   const row = taskRow(page);
   await expect(row).toHaveCount(1);
   await expect(row.locator(".name")).toHaveText(CLAUDE); // named by its actor
-  await expect(row.locator(".t-faces .t-face")).toHaveCount(1);
-  await expect(row.locator(".t-faces .t-app")).toHaveCount(1);
-  const card = await cardOf(page, row); // its card: Claude, and Notepad
+  await expect(row.locator(".a-face > .app-face")).toHaveCount(1); // one icon, the app's: no avatar
+  await expect(row.locator(".t-face")).toHaveCount(0);
+  const [face, name] = [await row.locator(".app-face").boundingBox(), await row.locator(".name").boundingBox()];
+  expect(Math.round(face!.width)).toBe(24); // an actor's face's size, as an app's own row has it
+  expect(face!.x).toBeGreaterThan(name!.x); // at its right
+  const card = await cardOf(page, row); // its card: Claude, and Notepad -- headed by the app's face
   await expect(card.locator(".c-task-row:not(.c-app-row)", { hasText: CLAUDE })).toHaveCount(1);
   await expect(card.locator(".c-app-row", { hasText: "Notepad" })).toHaveCount(1);
+  await expect(card.locator(".c-who > .app-face")).toHaveCount(1);
+  await expect(card.locator(".c-who .t-face")).toHaveCount(0);
   await page.mouse.move(0, 0);
   await closePanel(page, notes); // its panel closed: the app still in it
   await expect(notes).toHaveCount(0);
-  await expect(row.locator(".t-faces .t-app")).toHaveCount(1);
+  await expect(row.locator(".a-face > .app-face")).toHaveCount(1);
   await (await cardOf(page, row)).locator(".c-app-row .c-row").click(); // selected from its card: its panel back
   await expect(notes).toHaveCount(1);
   await expect(notes).toHaveClass(/focused/);
 
-  await side(page).locator("#agents .lb-fold").click(); // in the rail: one tile, Claude's face and the app's mark beside it
+  await side(page).locator("#agents .lb-fold").click(); // in the rail: one tile, the app's face alone, as an app's tile
   const tile = side(page).locator("#rail .r-task");
   await expect(tile).toHaveCount(1);
-  await expect(tile.locator(".r-apps .t-app")).toHaveCount(1);
-  const [face, mark] = [
-    await tile.locator(".r-pic > .logo").boundingBox(),
-    await tile.locator(".r-apps .t-app").boundingBox(),
-  ];
-  expect(mark!.width).toBeLessThan(face!.width / 2);
-  expect(mark!.x + mark!.width).toBeGreaterThan(face!.x + face!.width); // outside it, at its right
+  await expect(tile.locator(".r-pic > .app-face")).toHaveCount(1);
+  await expect(tile.locator(".r-group, .r-many, .t-app")).toHaveCount(0); // no avatar, no count, no small mark
+  expect(Math.round((await tile.locator(".r-pic > .app-face").boundingBox())!.width)).toBe(30); // an avatar's room
 });
 
 test("an app picked in a task's card is shown, however late the card's word reaches the list: the card put away after", async ({
@@ -221,7 +226,7 @@ async function fakeApps(page: Page, instances: { id: string; title: string }[]) 
   }));
 }
 
-test("several apps' marks in a task are stacked over one another, as its faces are", async ({ page }) => {
+test("a task with several apps shows one icon, its first app's face", async ({ page }) => {
   await taskHome(page, false);
   const home = await (await page.request.get("/api/home")).json();
   const claude = home.gatherers[0].agents.find((a: { harness?: string }) => a.harness === "claude").channel;
@@ -230,11 +235,10 @@ test("several apps' marks in a task are stacked over one another, as its faces a
     expect(r.ok(), await r.text()).toBe(true); // (each put with Claude, as an app puts its own: its task)
   }
   await open(page);
-  const marks = taskRow(page).locator(".t-faces .t-apps .t-app");
-  await expect(marks).toHaveCount(2);
-  const [a, b] = [(await marks.nth(0).boundingBox())!, (await marks.nth(1).boundingBox())!];
-  expect(b.x).toBeLessThan(a.x + a.width); // over the first, not beside it
-  expect(b.x).toBeGreaterThan(a.x);
+  const row = taskRow(page);
+  await expect(row.locator(".a-face > .app-face")).toHaveCount(1);
+  await expect(row.locator(".t-face, .t-app")).toHaveCount(0);
+  await expect((await cardOf(page, row)).locator(".c-app-row")).toHaveCount(2); // both, in its card
 });
 
 test("an app in no task is a row of its own, its face lined up with the actors'; dropped on an actor, nothing", async ({

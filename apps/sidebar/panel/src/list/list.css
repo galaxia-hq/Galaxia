@@ -201,8 +201,8 @@ button.agent-group.fold-more { text-transform: none; letter-spacing: 0; font-wei
 .pick-bar .pb.x { border: 0; background: none; padding: 3px 6px; }
 .drag-ghost { position: fixed; top: -100px; left: -100px; padding: 4px 10px; border-radius: 999px; background: var(--pick); color: #fff;
   font-size: var(--fs-meta); font-weight: 600; }
-/* a TASK's row (features/list/RowViews.tsx's taskRow): as an actor's, its actors' faces and their apps' marks at its right; and
-   "+" (an agent or an app added), on its row and an actor's, shown as their bookmark is (hovered, in focus, the one shown) */
+/* a TASK's row (features/list/RowViews.tsx's taskRow): an app with its own agents, its app's face at its right as an app's
+   row has it (.a-face); one showing no app, its actors' faces (.t-faces) */
 .agent.task > .a-main { grid-template-columns: 10px minmax(0, 1fr) auto; }
 .agent .meta .says { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t-faces { display: flex; align-items: center; align-self: start; margin-top: 3px; }
@@ -214,7 +214,6 @@ button.agent-group.fold-more { text-transform: none; letter-spacing: 0; font-wei
 .t-faces .t-face.none { display: grid; place-items: center; background: var(--surface); }
 .t-faces .t-face.none .logo { width: 14px; height: 14px; }
 .t-faces .t-more { font-size: var(--fs-label); color: var(--muted); margin-left: 4px; font-variant-numeric: tabular-nums; }
-.t-faces .t-app { width: 16px; height: 16px; border-radius: 4px; flex: none; display: block; }
 /* its card (features/list/CardTask.tsx's taskCard): its actors, each a row showing it */
 .actor-card .c-who .t-faces { margin-top: 0; }
 .actor-card .c-task-row { display: flex; align-items: center; gap: 2px; }
@@ -239,24 +238,18 @@ button.agent-group.fold-more { text-transform: none; letter-spacing: 0; font-wei
 .agent > .a-main { grid-template-columns: 10px minmax(0, 1fr) auto; }
 .t-app { width: 14px; height: 14px; border-radius: 4px; flex: none; display: block; }
 .t-app.none { display: grid; place-items: center; color: var(--muted); }
-/* a task in the rail (features/list/RailTiles.tsx's railTask): its lead's face in the room of one avatar, and how many actors and apps
-   it holds on a badge at its top left (the status dot is at its bottom right, its apps' mark at its top right) */
+/* a task in the rail (features/list/RailTiles.tsx's railTask): an app with its own agents, its app's face as an app's tile;
+   one showing no app, its lead's face in the room of one avatar, and how many actors it holds on a badge at its top left (the
+   status dot is at its bottom right) */
 .rail .r-task .r-group { position: relative; width: 30px; height: 30px; border-radius: 50%; background: var(--wash); display: block; }
-.rail .r-task .r-group > .logo, .rail .r-task .r-group > .app-face { position: absolute; inset: 0; width: 30px; height: 30px; }
+.rail .r-task .r-group > .logo { position: absolute; inset: 0; width: 30px; height: 30px; }
 .rail .r-task .r-group > .logo img { width: 100%; height: 100%; display: block; }
 .rail .r-many { position: absolute; left: 0; top: -5px; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box;
   border-radius: 8px; background: var(--ink); color: var(--side); font-size: 9.5px; font-weight: 700; line-height: 15px;
   text-align: center; box-shadow: 0 0 0 2px var(--side); pointer-events: none; font-variant-numeric: tabular-nums; }
 /* no badge on it: the room its mask keeps for one (features/page/layout.css's .agent .avatar img) not cut out */
 .agent .a-face .avatar img { -webkit-mask-image: none; mask-image: none; }
-/* an app's marks in the rail (features/list/RailTiles.tsx's railApps): small, at the avatar's top right corner, outside it */
-.rail .r-apps { position: absolute; right: -9px; top: -3px; display: flex; flex-direction: column; gap: 1px; pointer-events: none; }
-.rail .r-apps .t-app { width: 13px; height: 13px; border-radius: 3px; }
 .actor-card .c-app-row .t-app { width: 18px; height: 18px; }
-/* several apps' marks (features/list/RowViews.tsx's appStack): stacked over one another, as a task's faces are, each ringed */
-.t-apps { display: flex; align-items: center; flex: none; }
-.t-apps .t-app + .t-app { margin-left: -5px; }
-.t-faces .t-apps { margin-left: 4px; }
 /* a × alone in a small button: no padding (a button's own would squeeze it to nothing), the icon at its size */
 .actor-card .take-out { padding: 0; }
 .actor-card .take-out svg { flex: none; }
@@ -274,15 +267,14 @@ button.agent-group.fold-more { text-transform: none; letter-spacing: 0; font-wei
 .agent .a-face .logo { width: 24px; height: 24px; margin-top: 0; }
 .agent:not(.task) > .a-main { grid-template-columns: 10px minmax(0, 1fr) 24px; }   /* its face alone at its right */
 .agent .a-face { justify-self: end; }
-/* An app in no task (appRow, railApp): its mark where an actor's face is, on a soft tile; no state at its left */
+/* An app's row and tile, and an app's with its own agents (appRow, taskRow, railApp, railTask): its mark where an actor's
+   face is, on a soft tile; an app in no task no state at its left */
 .a-main > .dot-none { width: 10px; }
-.agent .a-face .app-face, .rail .r-pic > .app-face, .r-group > .app-face { display: grid; place-items: center; border-radius: 7px;
+.agent .a-face .app-face, .rail .r-pic > .app-face { display: grid; place-items: center; border-radius: 7px;
   background: color-mix(in srgb, var(--s1) 10%, transparent); }
 .agent .a-face .app-face img { width: 18px; height: 18px; }
-.rail .r-app .r-pic > .app-face { width: 30px; height: 30px; border-radius: 8px; }
-.rail .r-app .r-pic > .app-face img { width: 22px; height: 22px; }
-.rail .r-task .r-group > .app-face { border-radius: 5px; }
-.r-group > .app-face img { width: 72%; height: 72%; }
+.rail :is(.r-app, .r-task) .r-pic > .app-face { width: 30px; height: 30px; border-radius: 8px; }
+.rail :is(.r-app, .r-task) .r-pic > .app-face img { width: 22px; height: 22px; }
 /* an item's row, something dragged over it to be put in its task */
 .aside-head { position: relative; }
 .agent.drop-on, .rail .r-actor.drop-on { background: color-mix(in srgb, var(--s1) 14%, transparent);
