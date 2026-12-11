@@ -171,6 +171,14 @@ class Gate:
         self.require_copy(copy_id, os.path.realpath(self.home))
         return self._positions()
 
+    def return_copies(self, copy_id: str, move: str) -> dict[str, Any]:
+        """Other copies whose routes must be staged before a return."""
+        with self.condition:
+            if self.phase != "open" or self.move != move:
+                raise rpc.Refused("the source is not open for the previous move")
+            self.require_copy(copy_id, os.path.realpath(self.home))
+            return {key: entry for key, entry in changes.copies(self.home).items() if key != copy_id}
+
     def _positions(self) -> dict[str, Any]:
         targets: dict[str, Any] = {}
         for rel in changes.FILES:
@@ -214,6 +222,13 @@ class Gate:
             if self.phase != "paused" or self.move != move or self.active:
                 raise rpc.Refused("the matching move must be paused and drained before fencing")
             self.require_copy(destination, os.path.realpath(self.home))
+            from galaxia.core.machines import endpoints
+
+            route = endpoints.return_route(self.home)
+            if route and route["source"] == self.home and route["move"] == move:
+                others = changes.copies(self.home).keys() - {destination}
+                if others:
+                    raise rpc.Refused("replicas still need a return route: " + ", ".join(sorted(others)))
             if self.checkpoints(move) != positions:
                 raise rpc.Refused("the source positions changed since the copy was verified")
             self._change("fenced", move, destination)
@@ -285,6 +300,9 @@ class Control:
     def replica_positions(self, copy: str) -> dict[str, Any]:
         return self.gate.replica_positions(copy)
 
+    def return_copies(self, copy: str, move: str) -> dict[str, Any]:
+        return self.gate.return_copies(copy, move)
+
     def target(self, move: str) -> str:
         return self.gate.target(move)
 
@@ -327,6 +345,8 @@ def serve(gate: Gate, *, export: bool = False) -> rpc.Server:
         "resume": {"params": [move]},
         "require_copy": {"params": [{"name": "copy", "type": "string"}, {"name": "folder", "type": "string"}]},
         "replica_positions": {"params": [{"name": "copy", "type": "string"}], "returns": "object"},
+        "return_copies": {"params": [{"name": "copy", "type": "string"},
+                                     {"name": "move", "type": "string"}], "returns": "object"},
         "target": {"params": [move], "returns": "string"},
         "fence": {"params": [move, {"name": "positions", "type": "object"},
                              {"name": "destination", "type": "string"}]},

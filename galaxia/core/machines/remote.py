@@ -255,6 +255,30 @@ if not server.ensure(folder):
 ' "$2" "$3" "$4" "$5"
 """
 
+RETURN_SOURCE = r"""set -eu
+cd "$1"
+env GALAXIA_HOME="$2" .venv/bin/python -c '
+import json, sys
+from galaxia.cli import server
+from galaxia.core.db import write_gate
+from galaxia.core.machines import endpoints
+folder, action, text = sys.argv[1:]
+route = json.loads(text)
+if action == "stage":
+    old = endpoints.return_route(folder)
+    if old is not None and old != route:
+        raise ValueError("a different return route is already staged")
+    phase, move = write_gate.read_state(folder)
+    if (phase, move) != ("open", route["prior"]) and (phase, move) not in (
+            ("paused", route["move"]), ("fenced", route["move"])):
+        raise ValueError("the server is held by another move")
+    endpoints.save_return_route(folder, route)
+else:
+    server.finish_return_source(folder, route)
+' "$3" "$4" "$5"
+"""
+
+
 #: Python run there: the first port free from $1 on 127.0.0.1 -> it
 PORT = r"""import socket, sys
 first = int(sys.argv[1])
@@ -1126,6 +1150,13 @@ class Remote:
         if not ran.ok:
             raise RemoteError(f"the replacement's services did not start: {servers._said(ran)}")
 
+    def return_source(self, record: Dict[str, Any], route: Dict[str, str], action: str) -> None:
+        transport = K.transport_of(record["reach"])
+        ran = self._script(transport, RETURN_SOURCE,
+                           [record["code"], record["home"], route["source"], action, json.dumps(route)],
+                           servers.START_WAIT)
+        if not ran.ok:
+            raise RemoteError(f"the VM return could not {action}: {servers._said(ran)}")
 
     def _forget(self, instance: str) -> Optional[Dict[str, Any]]:
         """Its row in the server's instances dropped (`instances`: Instances) -> the row, None where there was none or it

@@ -16769,4 +16769,19 @@ with `galaxia server stage-replicas <standby>`.
 From the former server's machine, `galaxia server status` shows the replacement,
 the state of the link, and the local and remote replication positions. `galaxia server start`
 can restart the verified replacement and its local replica after an outage.
-The switch starts from a split local server. Moving back through Settings and the CLI is pending.
+A fresh local setup starts the instance and its data server under separate supervisors.
+Existing combined setups can adopt the split explicitly. On Linux, a service manager can
+run the data supervisor with \`galaxia server run --folder <data folder>\`.
+
+After a move, Settings on the former source offers **This client** in the same destination
+picker. The CLI selects it with \`galaxia server switch this-client\`. The switch reuses the
+client's full replica and verifies all four frozen positions. The machine receiving
+authority opens the outgoing link, which carries data and router sockets back to the
+former authority. Both client supervisors stay separate from their data supervisors,
+so they can keep their runs and reconnect through the same local sockets. The old
+authority stays fenced when it comes back as a replica. If finalizing the move is
+interrupted, retry the same switch.
+
+Returning currently requires the former source's full replica and blocks if the
+authority has other remote replicas. Their routes to the former source are not staged
+by the return path yet.

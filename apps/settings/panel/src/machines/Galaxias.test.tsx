@@ -340,6 +340,29 @@ describe("the page", () => {
     expect(fake.made("machines.start")).toHaveLength(3);
   });
 
+  it("switches to the existing copy on this client", async () => {
+    const fake = page({
+      "machines.starting": (args: { path?: string }) => ({
+        available: true,
+        standbys: [{ name: "this-client", machine: "This client", folder: "/local/data" }],
+        ready: args.path === "this-client",
+        why: "",
+      }),
+      "machines.start": () => ({}),
+    });
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Move server…" }));
+    await settle();
+    const move = screen.getByRole("group", { name: "Move server" });
+    expect(within(move).getByRole("option", { name: /This client/ })).toBeTruthy();
+    expect(within(move).getByRole("status").textContent).toContain("promotes this client’s existing copy");
+    expect(within(move).queryByRole("button", { name: "Prepare" })).toBeNull();
+    fireEvent.click(within(move).getByRole("button", { name: "Switch now" }));
+    await settle();
+    expect(fake.made("machines.start")).toHaveLength(1);
+    expect(fake.made("machines.start")[0]).toMatchObject({ what: "switch-move", path: "this-client" });
+  });
+
   it("offers no Open on a client whose server was found stopped: its server is started first (the user's)", async () => {
     const found = FOUND.map((f) =>
       f.machine === "vm"

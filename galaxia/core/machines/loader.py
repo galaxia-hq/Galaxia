@@ -104,7 +104,8 @@ def _galaxia_loader():
         attach.serve(home, token=asked.get("token"), leftover=bytes(buf), version=version,
                      **({"instance": True, "server": asked.get("server"), "route": asked.get("route"),
                          "stage": asked.get("stage") is True} if asked.get("instance") is True
-                        else {"connect_only": True} if asked.get("connect_only") is True else {}))
+                        else {"connect_only": True, "return_link": asked.get("return_link") is True}
+                        if asked.get("connect_only") is True else {}))
     except Exception as exc:  # noqa: BLE001
         say({"error": "%s: %s" % (type(exc).__name__, exc)})
     os._exit(0)

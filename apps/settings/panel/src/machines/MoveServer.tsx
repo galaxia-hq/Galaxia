@@ -96,7 +96,7 @@ export function MoveServer({ all }: { all: Machine[] }) {
                 setStandby(e.currentTarget.value);
               }}
             >
-              <option value="">Choose a standby</option>
+              <option value="">Choose a destination</option>
               {status.standbys.map((s) => (
                 <option key={s.name} value={s.name}>
                   {s.machine} · {s.folder}
@@ -110,7 +110,9 @@ export function MoveServer({ all }: { all: Machine[] }) {
                 ? "Source writes are paused. Resume them here or retry the switch when the standby is ready."
                 : status.why ||
                   (status.ready
-                    ? "Switching pauses writes from every instance. Agents and terminals stay open."
+                    ? standby === "this-client"
+                      ? "Switching promotes this client’s existing copy. Agents and terminals stay open."
+                      : "Switching pauses writes from every instance. Agents and terminals stay open."
                     : "Copying the server…")}
             </span>
           ) : null}

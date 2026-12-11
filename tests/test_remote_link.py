@@ -421,7 +421,7 @@ class PreparedStandbyLink(Remote):
                 say.assert_called_once_with("the VM is offline")
         self.assertEqual(write_gate.read_state(self.srv), ("fenced", "standby1"))
         self.assertEqual(server.main(start), 0)
-        self.assertTrue(server.moved_status(self.srv)[0])
+        self.assertTrue(until(lambda: server.moved_status(self.srv)[0], 15), server.moved_status(self.srv)[1])
         self.assertEqual(write_gate.read_state(self.srv), ("fenced", "standby1"))
         self.assertTrue(until(lambda: local.connected and replica_router.connected, 15))
 
@@ -445,30 +445,62 @@ class PreparedStandbyLink(Remote):
         store.add(self.srv, "vm", [PY, "-"], self.inst, instance=True)
         self.assertTrue(server.ensure(self.srv))
         self.closing.append(lambda: stop_supervisor(self.data))
+        vm_home = instance_home(self.tmp, "vm-client", self.data)
+        vm_client = sv.start(vm_home, watch_stdin=True, env=ENV)
+        self.closing.append(lambda: stop_supervisor(vm_home))
         server.start_standby(self.inst)
         self.assertTrue(until(lambda: all(copy.standby_positions(self.inst).values()), 20))
         homes.point_data(self.tmp, self.srv)
         local = self.router_link(homes.router_socket(self.tmp), "old-side", [])
         server.switch_standby(self.srv, "standby")
         self.assertTrue(until(lambda: local.connected and server.moved_status(self.srv)[0], 15))
+        vm = self.router_link(homes.router_socket(vm_home), "vm-client", [])
+        vm_data_pid = sv.running(self.data)
+        self.assertNotEqual(vm_data_pid, vm_client.pid)
         local_path = os.path.join(self.srv, "galaxia.db")
         with db_client.connect(local_path, home=self.tmp, isolation_level=None) as writer:
             writer.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'after forward move')")
-        returned = "return1"
-        with write_gate.connect(self.srv, socket=endpoints.data_socket_paths(self.srv)["control"]) as current:
-            server_move.fence_source(current, "former-standby1", self.data, returned,
-                                     lambda: copy.standby_positions(self.srv))
-        self.assertEqual(server.promote_standby(self.srv, returned, "former-return1", self.data,
-                                                export_socket=write_gate.export_socket(self.data)), self.srv)
-        self.assertTrue(server.ensure(self.srv))
+        settings = service.Machines(self.tmp)
+        self.addCleanup(settings.close)
+        ready = settings.starting("move-status", store.LOCAL, path="this-client")
+        self.assertTrue(ready["ready"], ready)
+        self.assertEqual(ready["standbys"][0]["folder"], self.srv)
+        switch = ["switch", "this-client", "--home", self.tmp]
+        remote_return = remote.Remote.return_source
+
+        def interrupt_conversion(operation, record, route, action):
+            if action == "finish":
+                with patch.object(server_move, "reuse_as_copy", side_effect=server.ServerError("interrupted")):
+                    server.finish_return_source(route["source"], route)
+            else:
+                remote_return(operation, record, route, action)
+
+        with patch.object(remote.Remote, "return_source", interrupt_conversion):
+            self.assertEqual(server.main(switch), 1)
+        self.assertTrue(settings.starting("move-status", store.LOCAL, path="this-client")["ready"])
+        self.assertEqual(server.main(switch), 0)
+        route = endpoints.return_route(self.srv)
+        self.assertIsNotNone(route)
+        returned = route["move"]
         self.assertEqual(write_gate.read_state(self.srv), ("open", returned))
         self.assertEqual(write_gate.read_state(self.data), ("fenced", returned))
+        self.assertEqual(copy.role(self.data)["server"], self.srv)
         self.assertFalse(os.path.islink(homes.router_socket(self.srv)))
-        self.assertTrue(until(lambda: local.connected, 15))
-        with db_client.connect(local_path, home=self.tmp, isolation_level=None) as writer:
+        self.assertEqual(sv.running(vm_home), vm_client.pid)
+        self.assertEqual(sv.running(self.data), vm_data_pid)
+        stop_supervisor(self.data)
+        self.assertIsNone(sv.running(self.data))
+        self.assertEqual(server.main(["start", "--home", vm_home]), 0)
+        self.assertNotEqual(sv.running(self.data), vm_data_pid)
+        self.assertEqual(sv.running(vm_home), vm_client.pid)
+        self.assertTrue(until(lambda: local.connected and vm.connected, 20))
+        self.assertEqual(vm.call("old-side", "probe", {"side": "vm"}).get("by"), "old-side")
+        with db_client.connect(os.path.join(self.data, "galaxia.db"), socket=homes.db_socket(vm_home),
+                               isolation_level=None) as writer:
             writer.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'after return')")
             self.assertEqual(writer.execute("SELECT name FROM folders ORDER BY id DESC LIMIT 2").fetchall(),
                              [("after return",), ("after forward move",)])
+
 
 class OutgoingServerLink(Remote):
     def test_instance_dials_server_and_stages_its_endpoints(self):
@@ -594,6 +626,7 @@ class LinkTest(Remote):
         sock, _connecting = self.vm.back({"server": "db"})
         sock.close()
         other = types.SimpleNamespace(instance=False, name="box", stopped=threading.Event(), owner=self.machines)
+        other.return_link = lambda: False
         other.to_server = lambda name: service.Machine.to_server(other, name)
         with self.assertRaises(OSError) as caught:
             service.Machine.back(other, {"server": "db"})

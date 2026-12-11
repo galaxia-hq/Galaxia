@@ -134,10 +134,14 @@ def start(folder: str) -> List[Any]:
 
 def _start_services(folder: str, client: Any, env: Dict[str, str]) -> List[Any]:
     from galaxia.core import services
-    from galaxia.core.machines import service as machines
+    from galaxia.core.machines import endpoints, service as machines
     from . import supervised
 
     listed = supervised.declared(folder)
+    returned = endpoints.return_route(folder)
+    if homes.is_server(folder) and returned is not None and returned["destination"] == folder:
+        if not any(item.name == machines.SERVER_NAME for item in listed):
+            listed.append(machines.server_declared())
     got = services.start_all(listed, folder, client, env, folder)
     if machines.SERVER_NAME not in {s.name for s in listed} \
             and any(p["name"] == machines.SERVER_NAME and p["state"] != "exited" for p in client.list()):
@@ -509,7 +513,8 @@ def start_standby(home: str) -> None:
             raise ServerError(started.said)
 
 
-def promote_standby(home: str, move: str, copy_id: str, former_home: str, *, export_socket: str = "") -> str:
+def promote_standby(home: str, move: str, copy_id: str, former_home: str, *, export_socket: str = "",
+                    returning: bool = False) -> str:
     """Make a caught-up standby writable using the fenced source's export socket."""
     from galaxia.core.clients import supervisor as sv
     from galaxia.core.db import copy, server_move, write_gate
@@ -517,7 +522,10 @@ def promote_standby(home: str, move: str, copy_id: str, former_home: str, *, exp
 
     data = homes.data(home)
     if write_gate.read_state(data) == ("open", move) and homes.is_server(data):
-        endpoints.release_copy_router(data)
+        if returning:
+            endpoints.release_outgoing_data(data)
+        else:
+            endpoints.release_copy_router(data)
         return data
     with write_gate.connect(home, socket=export_socket or write_gate.upstream_export_socket(home)) as source:
         destination = source.call("target", {"move": move})
@@ -528,7 +536,7 @@ def promote_standby(home: str, move: str, copy_id: str, former_home: str, *, exp
             raise ServerError("the destination does not have all four frozen source positions")
         # A prepared standby has its own replication supervisor. A former
         # server already has a running replica on the data supervisor.
-        reusing = moved_source(data)
+        reusing = returning or moved_source(data)
         owner = data if reusing else home
         service_name = copy.NAME if reusing else STANDBY_SERVICE
         if sv.running(owner) is not None:
@@ -539,7 +547,10 @@ def promote_standby(home: str, move: str, copy_id: str, former_home: str, *, exp
                     if client.wait(service_name, 20.0) is None:
                         raise ServerError("standby replication did not stop")
         result = server_move.promote(source, home, move, former=(copy_id, former_home))
-        endpoints.release_copy_router(data)
+        if returning:
+            endpoints.release_outgoing_data(data)
+        else:
+            endpoints.release_copy_router(data)
         return result
 
 
@@ -552,12 +563,27 @@ def stage_source_route(folder: str, machine: str, sockets: Dict[str, str]) -> No
         _ensure_source_route(folder, client, env)
 
 
+def returned_source(folder: str) -> bool:
+    """This fenced replica receives its authority's connection from the other machine."""
+    from galaxia.core.db import copy, write_gate
+    from galaxia.core.machines import endpoints
+
+    role = copy.role(folder)
+    if role is None:
+        return False
+    route = endpoints.return_route(folder)
+    return bool(route and route["source"] == folder
+                and (role["server"], role["copy"]) == (route["destination"], route["copy"])
+                and write_gate.read_state(folder) == ("fenced", route["move"]))
+
+
 def moved_source(folder: str) -> bool:
     """This local replica's log and database run in its own data supervisor."""
     from galaxia.core.db import copy
     from galaxia.core.machines import endpoints
 
-    return os.path.isfile(os.path.join(folder, endpoints.DATA_ROUTE)) and copy.role(folder) is not None
+    return returned_source(folder) or (os.path.isfile(os.path.join(folder, endpoints.DATA_ROUTE))
+                                       and copy.role(folder) is not None)
 
 
 def moved_status(folder: str) -> Tuple[bool, List[str]]:
@@ -617,6 +643,8 @@ def start_moved_server(folder: str) -> bool:
     from galaxia.core.machines import remote as remotes
 
     with _switch_lock(folder):
+        if returned_source(folder):
+            return ensure_moved_source(folder)
         role = copy.role(folder)
         phase, move = write_gate.read_state(folder)
         record = next((row for row in remotes.kept(folder).values() if row.get("copy") == move), None)
@@ -660,7 +688,8 @@ def ensure_moved_source(folder: str, restart: bool = False) -> bool:
 
     try:
         with _data_supervisor(folder) as (client, env):
-            _ensure_source_route(folder, client, env)
+            if not returned_source(folder):
+                _ensure_source_route(folder, client, env)
             endpoints.activate_data(folder)
             service = services.restart if restart else services.ensure
             ready = service(copy.declared(), folder, client, env, folder, wait=write_gate.HOLD)
@@ -703,6 +732,172 @@ def reconnect_source(folder: str, destination: str, copy_id: str, move: str, pos
             ready = services.ensure(copy.declared(), folder, client, env, folder, wait=write_gate.HOLD)
             if not ready.answers:
                 raise ServerError(ready.said)
+
+
+RETURN_DESTINATION = "this-client"
+
+
+def return_status(folder: str) -> Dict[str, Any]:
+    """Whether a former source has a full replica and a live route for returning authority."""
+    from galaxia.core.db import changes, copy, write_gate
+    from galaxia.core.machines import endpoints
+    from galaxia.utils import rpc
+
+    ready: Dict[str, Any] = {"ready": False, "can_resume": False, "why": ""}
+    plan = endpoints.return_route(folder)
+    try:
+        if plan is not None:
+            phase, move = write_gate.read_state(folder)
+            if (phase, move) in (("open", plan["move"]), ("staged", plan["move"])):
+                return dict(ready, ready=not plan.get("complete"),
+                            why="This client already hosts the data server." if plan.get("complete") else "")
+        if not moved_source(folder) or returned_source(folder):
+            return dict(ready, why="This client has no prepared route for a server move.")
+        role = copy.role(folder)
+        assert role is not None
+        with write_gate.connect(folder, socket=endpoints.data_socket_paths(folder)["control"]) as source:
+            state = source.call("status")
+            if state["phase"] in ("paused", "fenced"):
+                matching = plan is not None and state["move"] == plan["move"]
+                return dict(ready, ready=matching, can_resume=matching and state["phase"] == "paused",
+                            why="" if matching else "The data server is held by another move.")
+            copies = source.call("return_copies", {"copy": role["copy"], "move": state["move"]})
+            if copies:
+                return dict(ready, why="Replicas still need a route to this client: " + ", ".join(sorted(copies)))
+            positions = source.call("replica_positions", {"copy": role["copy"]})
+        if positions.keys() != set(changes.FILES) or not all(copy.standby_positions(folder).values()):
+            return dict(ready, why="The local replica is still copying.")
+        return dict(ready, ready=True)
+    except (OSError, ValueError, rpc.Error) as exc:
+        return dict(ready, why=str(exc))
+
+
+def switch_to_local(folder: str) -> None:
+    """Promote the existing local whole copy, then reconnect the former authority."""
+    import uuid
+
+    from galaxia.core import services
+    from galaxia.core.clients import supervisor as sv
+    from galaxia.core.db import copy, server_move, write_gate
+    from galaxia.core.machines import endpoints, remote as remotes, service
+
+    with _switch_lock(folder):
+        plan = endpoints.return_route(folder)
+        if returned_source(folder):
+            raise ServerError("this client has no prepared route for a server move")
+        if plan is not None and plan.get("complete") and homes.is_server(folder):
+            return
+        if plan is None and not moved_source(folder):
+            raise ServerError("this client has no former server replica to promote")
+        role = copy.role(folder)
+        prior = plan["prior"] if plan is not None else write_gate.read_state(folder)[1]
+        operation = remotes.Remote(folder)
+        record = next((row for row in remotes.kept(folder).values() if row.get("copy") == prior), None)
+        outgoing = endpoints.data_route(folder)
+        if record is None or outgoing is None:
+            raise ServerError("the VM's machine route is missing")
+        with _data_supervisor(folder) as (supervisor, env):
+            _ensure_source_route(folder, supervisor, env)
+            paths = endpoints.data_socket_paths(folder)
+            # This return uses the already configured, outgoing VM link.
+            export = homes.socket_path(folder, "return-connection.sock")
+            if plan is None:
+                assert role is not None
+                with write_gate.connect(folder, socket=paths["control"]) as source:
+                    state = source.call("status")
+                    if (state["phase"], state["move"]) != ("open", prior):
+                        raise ServerError("the VM is not authoritative for the expected move")
+                    source.call("require_copy", {"copy": role["copy"], "folder": role["server"]})
+                    copies = source.call("return_copies", {"copy": role["copy"], "move": prior})
+                    if copies:
+                        raise ServerError("these replicas need a route to the Mac before returning: "
+                                          + ", ".join(sorted(copies)))
+                plan = {"prior": prior, "move": uuid.uuid4().hex, "link": outgoing["machine"],
+                        "copy": str(record["copy"]), "source": str(role["server"]), "destination": folder}
+                endpoints.save_return_route(folder, plan)
+            move = plan["move"]
+            if write_gate.read_state(folder) != ("open", move):
+                operation.return_source(record, plan, "stage")
+                if write_gate.read_state(folder) != ("staged", move):
+                    assert role is not None
+                    with write_gate.connect(folder, socket=paths["control"]) as source:
+                        server_move.fence_source(source, role["copy"], plan["source"], move,
+                                                 lambda: copy.standby_positions(folder))
+                with open(os.path.join(folder, sv.RUN, sv.TOKEN), encoding="utf-8") as token_file:
+                    token = token_file.read().strip()
+                machine = homes.machine_socket(folder, plan["link"])
+                listener = endpoints.Endpoint("return-export", export, write_gate.export_socket(plan["source"]),
+                                              machine, token)
+                try:
+                    promote_standby(folder, move, plan["copy"], plan["source"], export_socket=export, returning=True)
+                finally:
+                    listener.close()
+            if not ensure(folder):
+                raise ServerError("the Mac data services did not start")
+            with write_gate.connect(folder) as replacement:
+                replacement.call("require_copy", {"copy": plan["copy"], "folder": folder})
+            restarted = services.restart(service.server_declared(), folder, supervisor, env, folder)
+            if not restarted.answers:
+                raise ServerError(restarted.said)
+            operation.return_source(record, plan, "finish")
+            endpoints.save_return_route(folder, dict(plan, complete=True))
+
+
+def abort_local_switch(folder: str) -> None:
+    from galaxia.core.db import write_gate
+    from galaxia.core.machines import endpoints
+
+    with _switch_lock(folder):
+        plan = endpoints.return_route(folder)
+        if plan is None or homes.is_server(folder):
+            raise ServerError("there is no pending move to this client")
+        with write_gate.connect(folder, socket=endpoints.data_socket_paths(folder)["control"]) as source:
+            source.call("resume", {"move": plan["move"]})
+
+
+def finish_return_source(folder: str, route: Dict[str, str]) -> None:
+    """Turn the former VM authority into a replica, keeping its data supervisor."""
+    import json
+
+    from galaxia.core import services
+    from galaxia.core.db import copy, server_move, write_gate
+    from galaxia.core.link.attach import _route_file
+    from galaxia.core.machines import endpoints
+    from galaxia.utils import rpc
+    from . import supervised
+
+    phase, move = write_gate.read_state(folder)
+    if (phase, move) != ("fenced", route["move"]) or endpoints.return_route(folder) != route:
+        raise ServerError("the VM is not fenced for this return")
+    with _data_supervisor(folder) as (client, env):
+        role = copy.role(folder)
+        if role is None:
+            checkpoint = "server-return-positions.json"
+            try:
+                with open(os.path.join(folder, checkpoint), encoding="utf-8") as saved:
+                    frozen = json.load(saved)
+            except FileNotFoundError:
+                with write_gate.connect(folder, socket=write_gate.export_socket(folder)) as previous:
+                    positions = previous.call("checkpoints", {"move": move})
+                _route_file(folder, checkpoint, {"move": move, "positions": positions})
+            else:
+                if frozen["move"] != move:
+                    raise ServerError("the saved return positions belong to a different move")
+                positions = frozen["positions"]
+            route_control = endpoints.data_socket_paths(folder)["control"]
+            if rpc.ping(route_control, timeout=write_gate.HOLD) is None:
+                raise ServerError("the Mac's return route did not reconnect")
+            for declared in [supervised.router_declared(), *reversed(supervised.server_declared())]:
+                services.stop(declared, client)
+            with write_gate.connect(folder, socket=route_control) as replacement:
+                server_move.reuse_as_copy(folder, replacement, route["destination"], route["copy"], move, positions)
+        else:
+            if (role["server"], role["copy"]) != (route["destination"], route["copy"]):
+                raise ServerError("the VM is already a different replica")
+        endpoints.activate_data(folder)
+        result = services.ensure(copy.declared(), folder, client, env, folder, wait=write_gate.HOLD)
+        if not result.answers:
+            raise ServerError(result.said)
 
 
 @contextlib.contextmanager
@@ -907,7 +1102,12 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 2
         folder = os.path.realpath(os.path.expanduser(args.folder)) if args.folder else homes.data(home)
         try:
-            if args.what == "abort-switch":
+            if args.path == RETURN_DESTINATION:
+                if args.what == "abort-switch":
+                    abort_local_switch(folder)
+                else:
+                    switch_to_local(folder)
+            elif args.what == "abort-switch":
                 abort_switch(folder, args.path)
             else:
                 switch_standby(folder, args.path)

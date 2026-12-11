@@ -229,11 +229,43 @@ def release_copy_router(data: str) -> None:
         sync_directory(os.path.dirname(router))
 
 
+def release_outgoing_data(data: str) -> None:
+    """Free copy paths after its data service has stopped."""
+    from galaxia.core.db.write_gate import sync_directory
+
+    release_copy_router(data)
+    staged = data_socket_paths(data)
+    for key, path in (("db", homes.upstream_db_socket(data)), ("log", homes.upstream_log_socket(data))):
+        if os.path.islink(path) and os.readlink(path) == staged[key]:
+            os.unlink(path)
+            sync_directory(os.path.dirname(path))
+
+
 def _check_data_route(home: str, machine: Any, sockets: Any) -> None:
     if (not isinstance(machine, str) or not machine or not isinstance(sockets, dict)
             or sockets.keys() != data_socket_paths(home).keys()
             or any(not isinstance(path, str) or not os.path.isabs(path) for path in sockets.values())):
         raise ValueError("a data route needs a machine and four absolute socket paths")
+
+
+def return_route(home: str) -> Optional[Dict[str, Any]]:
+    from galaxia.core.link.attach import RETURN_ROUTE
+
+    try:
+        with open(os.path.join(home, RETURN_ROUTE), encoding="utf-8") as file:
+            value = json.load(file)
+    except FileNotFoundError:
+        return None
+    if not isinstance(value, dict) or any(not isinstance(value.get(key), str) or not value[key]
+                                          for key in ("copy", "source", "destination", "link", "move", "prior")):
+        raise ValueError("invalid return route")
+    return value
+
+
+def save_return_route(home: str, value: Dict[str, Any]) -> None:
+    from galaxia.core.link.attach import RETURN_ROUTE, _route_file
+
+    _route_file(home, RETURN_ROUTE, value)
 
 
 def data_route(home: str) -> Optional[Dict[str, Any]]:

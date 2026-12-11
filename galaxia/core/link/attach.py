@@ -175,7 +175,7 @@ class FarEnd:
 
 
 def serve(home, token=None, rfd=0, wfd=1, leftover=b"", version=None, ping=channels.PING, dead=channels.DEAD,
-          instance=False, server=None, route=None, stage=False, connect_only=False):
+          instance=False, server=None, route=None, stage=False, connect_only=False, return_link=False):
     """The far end (module doc), until the pipe is gone -> why it ended. `instance` (R1): the home is a Galaxia
     instance of the near end's server's (module doc, A GALAXIA INSTANCE)."""
     home = os.path.abspath(os.path.expanduser(home))
@@ -194,6 +194,8 @@ def serve(home, token=None, rfd=0, wfd=1, leftover=b"", version=None, ping=chann
         data = data[os.write(wfd, data):]
     say(f"serving the link for {home}: its supervisor pid {info.get('pid')}" + (" (started now)" if started else ""))
     mux = channels.Mux(rfd, wfd, opener=far.opener, leftover=leftover, ping=ping, dead=dead, first=2, name="attach")
+    if return_link:
+        return _serve_return(home, mux)
     back = _back(home, mux)
     try:
         mux.run()
@@ -292,6 +294,33 @@ def _server_sockets(data, mux, sockets):
             listener.close()
         raise
     return made
+
+
+RETURN_ROUTE = "server-return.json"
+
+
+def _serve_return(home, mux):
+    """Carry the replacement's sockets to the former server over the Mac's link."""
+    with open(os.path.join(home, RETURN_ROUTE), encoding="utf-8") as marker:
+        config = json.load(marker)
+    with open(os.path.join(home, ROLE_FILE), encoding="utf-8") as marker:
+        role = json.load(marker)
+    if role.get("role") == SERVER_ROLE:
+        with open(os.path.join(home, "server-move.json"), encoding="utf-8") as marker:
+            fence = json.load(marker)
+        if (fence.get("phase"), fence.get("move")) != ("fenced", config["move"]):
+            raise ValueError("the previous server is not fenced for the return")
+    elif (role.get("role"), role.get("server"), role.get("copy")) != (
+            "copy", config["destination"], config["copy"]):
+        raise ValueError("the previous server is not the copy prepared for the return")
+    paths = tuple((name, f"upstream/move-{name}.sock") for name in ("db", "log", "router", "control"))
+    listeners = _server_sockets(home, mux, paths)
+    try:
+        mux.run()
+    finally:
+        for listener in listeners:
+            listener.close()
+    return mux.why
 
 
 def _route_file(data, name, value):

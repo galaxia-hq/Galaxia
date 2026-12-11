@@ -235,6 +235,7 @@ class Machine:
 
         outgoing = endpoints.data_route(self.owner.home) if not self.instance else None
         connect_only = outgoing is not None and outgoing["machine"] == self.name
+        returning = self.return_link()
         if route and not self.replacement_is_open(route):
             return "the new server has not opened this replica's route"
         argv = bundle.command(self.entry["reach"])
@@ -254,7 +255,7 @@ class Machine:
                                                  None if self.instance else self.owner.owner_token(),
                                                  instance=self.instance,
                                                  server=self.owner.home if self.instance else None, route=route,
-                                                 connect_only=connect_only)
+                                                 connect_only=connect_only or returning, return_link=returning)
         except bundle.Failed as exc:
             self._end(proc)
             code = proc.poll()
@@ -346,18 +347,36 @@ class Machine:
         runner.start()
         return here, False
 
+    def return_link(self) -> bool:
+        from . import endpoints
+
+        folder = self.owner.home
+        data = endpoints.return_route(folder)
+        return bool(data and data.get("link") == self.name and data.get("source") == self.entry["home"]
+                    and homes.is_server(folder))
+
     def to_server(self, name: Any) -> Any:
         """(1.9, module doc) A channel an instance's far end opened to this server's socket `name` -- its database
         service's, its log service's or its router's -> (a socket connecting to it here, connecting). OSError, in
         plain words: not a machine listed as an instance, not one of those three, or that socket not answering."""
-        if not self.instance:
+        if not self.instance and (name not in ("db", "log", "router", "control") or not self.return_link()):
             say(f"{self.name}: refused a channel to the server's {name!r}: it is not listed as a Galaxia instance")
             raise OSError(errno.EPERM, f"{self.name} is not listed as a Galaxia instance of this server: none of the "
                                        "server's sockets is reached from it")
-        if not isinstance(name, str) or (name not in SERVER_SOCKETS and name not in ("handoff", "move-probe")):
+        if not isinstance(name, str) or (name not in SERVER_SOCKETS and name not in ("handoff", "move-probe", "control")):
             raise OSError(errno.EINVAL, f"an instance reaches the server's database, log and router, not {name!r}")
         if self.stopped.is_set():
             raise OSError(errno.ECONNREFUSED, f"{self.name} is no longer listed")
+        if name == "control" and not self.instance:
+            from galaxia.core.db import write_gate
+            from . import endpoints
+
+            route = endpoints.return_route(self.owner.home)
+            if route is None or write_gate.read_state(self.owner.home) != ("open", route["move"]):
+                raise OSError(errno.EPERM, "the replacement is not open for this return")
+            return channels.connect({"path": write_gate.socket_path(self.owner.home)})
+        if name == "control":
+            raise OSError(errno.EPERM, "control is available only for a server return")
         if name in ("handoff", "move-probe"):
             from galaxia.core.db import write_gate
             from . import remote
@@ -715,11 +734,12 @@ class Machines:
             if machine != store.LOCAL:
                 self._no_instance(machine, "what starts there")
             if what in ("prepare-move", "switch-move", "abort-move", "stage-replicas"):
-                from galaxia.cli.server import moved_source
+                from galaxia.cli.server import RETURN_DESTINATION, moved_source
 
                 folder_here = homes.data(self.home)
                 local_server = homes.split_here(self.home) and homes.is_server(folder_here)
-                if not local_server and not (what == "switch-move" and moved_source(folder_here)):
+                returning = path == RETURN_DESTINATION and what in ("switch-move", "abort-move")
+                if not local_server and not (moved_source(folder_here) and (what == "switch-move" or returning)):
                     raise ValueError("moving requires a local split Galaxia server")
                 if what == "prepare-move":
                     if machine == store.LOCAL or not (folder or "").strip():
@@ -759,25 +779,31 @@ class Machines:
             raise rpc.Invalid(str(exc)) from None
 
     def _move_status(self, name: Optional[str]) -> Dict[str, Any]:
-        from galaxia.cli.server import moved_source
+        from galaxia.cli.server import RETURN_DESTINATION, moved_source, return_status
         from galaxia.core.db import client as db, copy, write_gate
-        from . import remote
+        from . import endpoints, remote
 
         folder = homes.data(self.home)
         moved = moved_source(folder)
         if not moved and not (homes.split_here(self.home) and homes.is_server(folder)):
             return {"available": False, "ready": False, "why": "This Galaxia has no local data server.", "standbys": []}
-        if moved:
-            phase, move = write_gate.read_state(folder)
-            role = copy.role(folder)
-            record = next((row for row in remote.kept(folder).values() if row.get("copy") == move), None)
-            if phase != "fenced" or not record or not role or role["copy"] != f"former-{move}":
-                return {"available": False, "ready": False, "why": "The local replica has no matching move.", "standbys": []}
-            if db.wait_for(homes.db_socket(folder), 0.3) and os.path.exists(homes.router_socket(folder)):
-                return {"available": False, "ready": False, "why": f"Server moved to {record['machine']}.", "standbys": []}
-            standby = {"name": record["name"], "machine": record["machine"], "folder": record["home"]}
-            return {"available": True, "ready": name == record["name"], "standbys": [standby],
-                    "why": "Retry connecting the local replica to the new server."}
+        returning = endpoints.return_route(folder)
+        if moved or name == RETURN_DESTINATION or (returning is not None and not returning.get("complete")):
+            local = {"name": RETURN_DESTINATION, "machine": "This client", "folder": folder}
+            state = return_status(folder)
+            if moved:
+                phase, move = write_gate.read_state(folder)
+                role = copy.role(folder)
+                record = next((row for row in remote.kept(folder).values() if row.get("copy") == move), None)
+                if (phase == "fenced" and record and role and role["copy"] == f"former-{move}"
+                        and not (db.wait_for(homes.db_socket(folder), 0.3)
+                                 and os.path.exists(homes.router_socket(folder)))):
+                    standby = {"name": record["name"], "machine": record["machine"], "folder": record["home"]}
+                    if name == record["name"]:
+                        return {"available": True, "ready": True, "standbys": [local, standby],
+                                "why": "Retry connecting the local replica to the new server."}
+                    return dict(state, available=True, standbys=[local, standby])
+            return dict(state, available=True, standbys=[local])
         mover = remote.Remote(folder)
         standbys = [{"name": key, "machine": row["machine"], "folder": row["home"]}
                     for key, row in remote.kept(folder).items() if row.get("standby")]
