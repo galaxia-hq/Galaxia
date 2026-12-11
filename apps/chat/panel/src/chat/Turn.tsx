@@ -17,7 +17,7 @@ import { Fragment, useEffect, useState } from "react";
 import { plural } from "@galaxia/ui/format";
 import { appSenderOf, bashOutput, Bubble, envelopeOf } from "./Bubble";
 import { useChat } from "./context";
-import { Pending, Unsent, seenKey, useGrowing, waiting } from "./Pending";
+import { Pending, Unsent, waiting } from "./Pending";
 import { LATEST_SHOWN, laid } from "./laid";
 import { isBare, readTurn } from "./earlier";
 import { keepTurn } from "./pull";
@@ -115,22 +115,22 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
   // its files shown in the panel at the left (ChatMain.tsx draws it); its commands, fetched once shown among its replies
   const filesOn = folds.filesAt === t.n;
   const cmdsOn = shown.commands && whole && (t.calls || 0) > 0;
-  const got = useTurnFiles(feed, t.n, cmdsOn);
+  const [near, setNear] = useState(false);
+  const got = useTurnFiles(feed, t.n, cmdsOn || near || filesOn);
   const d = got.d && got.d.turn === t.n ? got.d : null; // (the latest's, until fetched again for a turn come since)
-  const cmds = cmdsOn ? (d ? d.commands : null) : shown.commands ? [] : null;
-  // its commands to be shown among its replies, not come yet (its files fetched: the latest's at first, step 36): its
-  // steps wait for them -- drawn once, with them, not drawn and then moved by them coming in between -- unless they
-  // could not be fetched (its replies then, without them)
+  const cmds = shown.commands ? (cmdsOn && d ? d.commands : []) : null;
+  // Hold the initial layout until its commands arrive. Once replies have been drawn, keep them on screen through
+  // subsequent fetches, including when the first command appears in a streaming turn.
   const cmdsDue = cmdsOn && !d && !got.failed;
-  // its latest call (useLastCall: kept as it thinks on, while it works), unless its kind is left out of the commands
-  // shown: under its steps -- or, its commands among them, by them once they have it, and before, drawn as their latest
-  // where it will be: not under them, and then moved in among them as they come (fetched again as the turns move on:
-  // files.ts), the turn a line taller meanwhile
+  const canDrawSteps = whole && !held && !cmdsDue;
+  const [stepsDrawn, setStepsDrawn] = useState(canDrawSteps);
+  if (canDrawSteps && !stepsDrawn) setStepsDrawn(true);
+  const holdSteps = cmdsDue && !stepsDrawn;
   const call = useLastCall(t, live);
   const cmdShown = (c: Pick<Command, "call" | "loaded">) => !hiddenCmds.has(cmdKind(c));
-  const among = cmdsOn && !!d,
-    calls = t.calls || 0;
-  const behind = call && cmdShown(call) && among && cmds!.length < calls ? commandOf(call) : null;
+  const calls = t.calls || 0;
+  // The live call already in the stream has a place among the commands before the files request returns it.
+  const behind = call && cmdShown(call) && cmds && cmds.length < calls ? commandOf(call) : null;
   // its steps in order, laid out (laid.ts): its persistent messages whole where they came (it gave none: its last
   // message), the steps before each folded behind the turn's one + -- but, at the turn's end, the latest few
   const steps = !behind
@@ -146,14 +146,14 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
   const outlineShown =
     whole &&
     !held &&
-    !cmdsDue &&
+    !holdSteps &&
     [...lay.runs.map((run) => shownOf(run.minor, run.shown)), shownOf(lay.after, LATEST_SHOWN)].some((run) =>
       run.some((x) => "r" in x && isOutline(x.r)),
     );
   useEffect(() => {
     if (outlineShown) void readTurn(feed.key, t.n);
   }, [outlineShown, feed.key, t.n]);
-  const lastCall = call && cmdShown(call) && !among ? call : null;
+  const lastCall = call && cmdShown(call) && (!shown.commands || !calls || holdSteps) ? call : null;
   // its message -- the user's, another agent's, a notice -- always drawn, whatever the switches: the message the turn
   // began with (the switches leave out messages not the user's among its rows alone)
   const more = (t.more || []).filter((m) => given(m.sender));
@@ -161,9 +161,7 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
   // its files button, at its message's right while the pointer is on it (or its files show): their summary -- fetched
   // the first time the pointer comes -- and a click showing them in the panel at the left, the turn opened with them
   // if it is folded; again, the panel closed alone
-  const [near, setNear] = useState(false);
-  const files = useTurnFiles(feed, t.n, near || filesOn).d;
-  const list = useFileList(feed, t.n, near || filesOn, files && files.turn === t.n ? files : null).files;
+  const list = useFileList(feed, t.n, near || filesOn, d).files;
   // a click on its message, before the latest: the turn shown whole, or folded to its message -- kept so, until the setting
   // or "Collapse all"/"Expand all" puts every turn back
   const flip = () => keepTurn(feed.key, t.n, () => foldsOf(feed.key).getState().flip(t.n, whole, atFirst));
@@ -176,8 +174,6 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
     });
   // what waits to reach the agent: at the latest turn's end, unless the session opened a turn since (drawn there)
   const waits = latest && !place.opened ? waiting(feed) : null;
-  // the latest, drawn in the place of the turn opening it was a moment ago: growing in on from where that one was
-  const grow = useGrowing(latest ? seenKey(feed, t.cid, t.text) : "");
   const step = (x: Step) =>
     "c" in x ? (
       <CommandStep
@@ -266,10 +262,8 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
         "fl-turn" +
         (on ? " on" : "") +
         (whole ? "" : " folded") +
-        (whole && earlier && (!atFirst || folds.all === "expanded") ? " shown" : "") + // its message whole too
-        (grow ? " fl-in" : "")
+        (whole && earlier && (!atFirst || folds.all === "expanded") ? " shown" : "")
       }
-      style={grow ?? undefined}
       id={`fl-turn-${t.n}`}
       data-files={filesOn ? "" : undefined}
     >
@@ -290,7 +284,7 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
           wrap={bashOutput(t)}
         />
         <span className="fl-btns">
-          <FilesButton list={files && files.turn === t.n ? list : null} on={filesOn} open={openFiles} />
+          <FilesButton list={d ? list : null} on={filesOn} open={openFiles} />
         </span>
       </div>
       {more.map((m, i) => (
@@ -301,7 +295,7 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
         <div className="fl-minor fl-loading fl-reading">{readingWords(feed.view?.reading, t.n)}</div>
       ) : (
         <>
-          {cmdsDue ? (
+          {holdSteps ? (
             <div className="fl-minor fl-loading">Loading commands…</div>
           ) : (
             <>

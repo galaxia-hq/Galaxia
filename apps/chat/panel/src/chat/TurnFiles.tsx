@@ -58,6 +58,21 @@ export function useTurnFiles(feed: ChatFeed, n: number | null, on: boolean): { d
       filesClient,
     ).data ?? null;
   const page = which && which.turn === null && feed.picked === null ? feed.data : null;
+  const loaded = d ?? page;
+  const row = n === null ? null : (turnsOf(feed)[n]?.row_id ?? null);
+  // The same turn moves from the "latest" query to its numbered query. Keep the last data shown for that row while
+  // the numbered query fetches, without mistaking another turn at the same index (after Esc) for it.
+  const [previous, setPrevious] = useState<{ actor: string; cwd: string; row: number; d: FilesData } | null>(null);
+  if (which?.turn === null && row !== null && loaded && loaded.turn === n && previous?.d !== loaded)
+    setPrevious({ actor: feed.key, cwd: feed.cwd, row, d: loaded });
+  const carried =
+    which?.turn != null &&
+    previous?.actor === feed.key &&
+    previous.cwd === feed.cwd &&
+    previous.row === row &&
+    previous.d.turn === n
+      ? previous.d
+      : null;
   const [failed, setFailed] = useState<string | null>(null);
   const key = id.join("\u0000");
   useEffect(() => {
@@ -73,7 +88,7 @@ export function useTurnFiles(feed: ChatFeed, n: number | null, on: boolean): { d
     // (`which` is made anew each draw: its key says when it is another)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, key, !page]);
-  return { d: d ?? page, failed: failed === key };
+  return { d: loaded ?? carried, failed: failed === key };
 }
 
 /** Turn `n`'s files (without their lines), which the head of its files and commands leaves out: fetched once `on` and

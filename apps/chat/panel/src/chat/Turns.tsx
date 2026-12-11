@@ -1,14 +1,11 @@
 // The conversation, at the right of the Chat view: each of the user's messages a turn, and under it the agent's (Turn).
-// The latest turns drawn, the earlier a few more at a time as the reader scrolls up past the top (pull.ts). The turns
-// before the latest folded as the setting "Chat's earlier turns" has them -- all but the latest two the agent answered in
-// (a message, a thought or a call), and any after them it has yet to answer: the one before those two folds once a newer
-// turn has its first answer; never by the actor's status, nor by a message sent and not yet stored, so a turn is not
-// folded and shown again as the next starts. Then the turn a message opened that is not stored yet. What each shows of
-// its state -- at work, done, stopped -- is the server's view's (view.ts), one moment's for all of them.
+// The latest turns are drawn, with earlier ones loaded a few at a time as the reader scrolls past the top (pull.ts).
+// The previous two answered turns stay open while the latest is running. Once it ends, the older of those two folds,
+// unless the reader's setting or choice keeps it open. The server's view (view.ts) supplies the turn's state.
 //
-// Laid out by react-virtuoso: its scroller the conversation's box (.fl-talk), each turn in an item box of its own
-// (.fl-item), how many earlier turns are not drawn its header (.fl-top), the actor under the latest and a turn opened
-// since its footer (.fl-foot). It puts on the page the turns in sight and OVERSCAN_PX above and below them -- a
+// React Virtuoso's scroller is the conversation (.fl-talk), each turn has an item box (.fl-item), the header (.fl-top)
+// counts the turns not drawn, and the footer (.fl-foot) shows the avatar. An opening takes the same item before and
+// after the harness records it. The list shows the turns in sight and OVERSCAN_PX above and below them, leaving a
 // conversation of a few screens whole, so the browser's find reads all of it; a longer one only around where the reader
 // is. Each item draws its turn from the feed (TurnItem), so a draw of the page changes the turns in place, and the list
 // itself only as turns come or are pulled in. Those pulled in are put before the first (firstItemIndex: the first one's
@@ -39,8 +36,8 @@ import { OpenedTurn } from "./Pending";
 import { drawn, drawnAt, holdTurn, keepHeld, reachedTop } from "./pull";
 import { TURNS_SHOWN, foldsOf, onPage, shownOf } from "./store";
 import { Turn, type TurnPlace } from "./Turn";
-import type { ChatFeed, Turn as TurnData } from "./types";
-import { currentOf, nowWords, openingOf, turnsOf } from "./view";
+import type { ChatFeed, Opening, Turn as TurnData } from "./types";
+import { AT_WORK, currentOf, nowWords, openingOf, turnsOf } from "./view";
 import { Done, Status } from "./Working";
 
 /** The most turns put on the page as the list is made, before it has measured its box: all of an ordinary one. */
@@ -56,6 +53,7 @@ interface Drawing {
   first: number;
   firstDrawn: number;
   setFirstDrawn: (n: number) => void;
+  opening: Opening | null;
   interrupting: boolean;
 }
 const DrawingContext = createContext<Drawing | null>(null);
@@ -64,16 +62,27 @@ const useDrawing = () => use(DrawingContext)!;
 export function Turns({ talkRef, interrupting }: { talkRef: RefObject<HTMLDivElement | null>; interrupting: boolean }) {
   const { feed, folds } = useChat();
   const turns = turnsOf(feed),
-    last = turns.length - 1,
     cur = currentOf(feed),
-    opening = openingOf(feed);
+    opening = openingOf(feed),
+    lastStored = turns.length - 1,
+    last = opening ? turns.length : lastStored;
   // the first turn drawn (the mount's, as the page drew it; the latest few until it has)
   const first = Math.min(folds.first ?? Math.max(0, turns.length - TURNS_SHOWN), last);
-  // (a turn held by its message alone, step 36: what it did counted -- `replied`, `calls`)
-  const answered = turns.filter((t) => (t.replies || []).length || t.calls || t.replied).map((t) => t.n);
-  const foldsAt = answered.length < 2 ? 0 : answered[answered.length - 2]; // the turns before this one fold
+  const latestStored = turns[lastStored];
+  const latestAtWork = cur?.turn === lastStored && AT_WORK.has(cur.state);
+  // A message, thought or call qualifies a turn, including one read by its header alone. The current turn counts
+  // once it ends, and stays counted if the agent later wakes up in that same turn.
+  const answered = turns.filter(
+    (t) => (!latestAtWork || t !== latestStored) && ((t.replies || []).length || t.calls || t.replied),
+  );
+  const cutoff = answered.at(-2)?.n ?? 0;
+  const row = latestStored?.row_id;
+  const [foldedThrough, setFoldedThrough] = useState({ n: lastStored, row, cutoff });
+  const sameTurn = foldedThrough.n === lastStored && foldedThrough.row === row;
+  const foldsAt = sameTurn ? Math.max(foldedThrough.cutoff, cutoff) : cutoff;
+  if (!sameTurn || foldedThrough.cutoff !== foldsAt) setFoldedThrough({ n: lastStored, row, cutoff: foldsAt });
   const placeOf = (t: TurnData): TurnPlace => {
-    const latest = t.n === last && !opening;
+    const latest = t.n === lastStored && !opening;
     const live = latest && cur?.state === "working"; // asking: what it asks shows, not the actor at work
     return {
       live,
@@ -84,7 +93,7 @@ export function Turns({ talkRef, interrupting }: { talkRef: RefObject<HTMLDivEle
       // a call under way is drawn above, as the turn's latest call: the line under it only says the agent works
       now: live ? nowWords(cur, t, interrupting) : "",
       failing: live ? (cur?.failing ?? null) : null,
-      stopped: t.stopped || (t.n === last && cur?.state === "stopped" ? (cur.stopped ?? null) : null),
+      stopped: t.stopped || (latest && cur?.state === "stopped" ? (cur.stopped ?? null) : null),
     };
   };
   // the list's items: the turns' numbers, the same array until turns come or are pulled in
@@ -109,7 +118,7 @@ export function Turns({ talkRef, interrupting }: { talkRef: RefObject<HTMLDivEle
     [talkRef, key],
   );
   return (
-    <DrawingContext value={{ placeOf, first, firstDrawn, setFirstDrawn, interrupting }}>
+    <DrawingContext value={{ placeOf, first, firstDrawn, setFirstDrawn, opening, interrupting }}>
       <Measured>
         <Virtuoso
           ref={list}
@@ -133,14 +142,14 @@ export function Turns({ talkRef, interrupting }: { talkRef: RefObject<HTMLDivEle
 /** A turn, an item of the list: drawn from the feed by its number, as the feed changes (the list's items do not). */
 const TurnItem = memo(function TurnItem({ n }: { n: number }) {
   const { feed } = useChat();
-  const { placeOf, first, setFirstDrawn } = useDrawing();
+  const { placeOf, first, setFirstDrawn, opening, interrupting } = useDrawing();
   useLayoutEffect(() => drawnAt(n), [n]); // a turn pulled in or picked: the one held put where it is to be (pull.ts)
   useLayoutEffect(() => {
     if (n === first) setFirstDrawn(n);
   }, [n, first, setFirstDrawn]);
   const turns = turnsOf(feed),
     t = turns[n];
-  if (!t) return null;
+  if (!t) return opening && n === turns.length ? <OpenedTurn o={opening} n={n} interrupting={interrupting} /> : null;
   if (isStub(t)) return <Fetching actor={feed.key} n={n} to={loadedAfter(turns, n)} />;
   return (
     <TurnBoundary n={t.n} of={t}>
@@ -176,19 +185,23 @@ function Top() {
   );
 }
 
-/** Under the turns: the actor at work under the latest, or, its turn over, the actor done; or the turn a message opened
- * since, not stored yet. */
+/** Keep one status below the list as an opening becomes a stored turn. */
 function Foot() {
   const { feed } = useChat();
-  const { placeOf, interrupting } = useDrawing();
-  const turns = turnsOf(feed),
-    t = turns[turns.length - 1],
-    opening = openingOf(feed);
-  const { live, done, now } = placeOf(t);
+  const { placeOf, opening, interrupting } = useDrawing();
+  const t = turnsOf(feed).at(-1);
+  const place = t && placeOf(t);
+  const openingLive = !!opening && !opening.stopped && !opening.unseen && currentOf(feed)?.state !== "asking";
+  let status = null;
+  if (openingLive || place?.live) {
+    const now = openingLive ? nowWords(null, null, interrupting) : (place?.now ?? "");
+    status = <Status work={openingLive ? null : t?.work} now={now} />;
+  } else if (t && place?.done) {
+    status = <Done t={t} />;
+  }
   return (
     <div className="fl-foot" ref={watched}>
-      {live ? <Status work={t.work} now={now} /> : done ? <Done t={t} /> : null}
-      {opening ? <OpenedTurn o={opening} interrupting={interrupting} /> : null}
+      {status}
     </div>
   );
 }

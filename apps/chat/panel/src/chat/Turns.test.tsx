@@ -311,33 +311,41 @@ describe("Turns", () => {
       view: chatView(ts, { opening, current: currentOf({ state: "opening", turn: "opening" }) }),
     });
     const node = page.draw();
-    const opened = node.querySelector(".fl-foot > .fl-turn.opened")!;
+    const opened = node.querySelector(".fl-item > .fl-turn.opened")!;
     expect(opened.querySelector(".fl-user")!.getAttribute("title")).toBe("Sent to the agent");
     expect(opened.querySelector(".fl-times")!.textContent).toBe("last activity 30s ago · 30s so far");
-    expect(node.querySelector(".fl-foot")!.lastElementChild!.className).toBe("fl-status");
+    const status = node.querySelector(".fl-foot > .fl-status")!;
+    const item = opened.closest(".fl-item");
+    expect(status).not.toBeNull();
     expect(node.querySelector("#fl-turn-1 .fl-working, .fl-done")).toBeNull(); // the latest stored: not at work
     // stored, at a later time: still from when it was sent
     const stored = [...ts, turn(2, { text: "And now?", at: NOW - 10, began: NOW - 30, cid: "p1" })];
     page.draw(withTurns(stored, { current: now(stored, "working") }));
     expect(node.querySelector(".fl-turn.opened")).toBeNull();
+    expect(node.querySelector("#fl-turn-2")!.closest(".fl-item")).toBe(item);
+    expect(node.querySelector(".fl-foot > .fl-status")).toBe(status);
     expect(node.querySelector("#fl-turn-2 .fl-times")!.textContent).toBe("last activity 30s ago · 30s so far");
   });
 
-  it("grows the turn a message opens in, and the turn stored in its place on from there", () => {
-    const ts = turns(1);
+  it("keeps the two previous answers open until the new turn ends", () => {
+    const ts = turns(4);
     const { page } = testPage(ts);
-    const node = page.draw({ mine: [{ cid: "p9", text: "And now?", at: NOW * 1000 }] });
-    const opened = node.querySelector<HTMLElement>(".fl-foot > .fl-turn.opened")!;
-    expect(opened.classList.contains("fl-in")).toBe(true);
-    expect(opened.style.getPropertyValue("--in")).toBe("-0ms");
-    vi.setSystemTime(NOW * 1000 + 100);
-    const stored = [...ts, turn(1, { text: "And now?", cid: "p9", began: NOW })];
-    page.draw({ mine: [], ...withTurns(stored, { current: now(stored, "working") }) });
-    const t = node.querySelector<HTMLElement>("#fl-turn-1")!;
-    expect([t.classList.contains("fl-in"), t.style.getPropertyValue("--in")]).toEqual([true, "-100ms"]);
-    vi.setSystemTime(NOW * 1000 + 1000);
-    page.draw(withTurns(stored)); // grown: drawn as any turn, its box kept
-    expect(node.querySelector("#fl-turn-1")).toBe(t);
+    const node = page.draw();
+    const earlier = node.querySelector("#fl-turn-2")!;
+    const reply = earlier.querySelector("details.main")!;
+    expect(reply).not.toBeNull();
+
+    const tsWorking = [...ts, turn(4, { replies: [replyOf({ kind: "thinking", texts: ["First thought"] })] })];
+    page.draw(withTurns(tsWorking, { current: now(tsWorking, "working") }));
+    expect(earlier.querySelector("details.main")).toBe(reply);
+    page.draw(withTurns(tsWorking, { current: now(tsWorking, "asking") }));
+    expect(earlier.querySelector("details.main")).toBe(reply);
+
+    const tsDone = [...ts, turn(4)];
+    page.draw(withTurns(tsDone));
+    expect(earlier.classList.contains("folded")).toBe(true);
+    page.draw(withTurns(tsDone, { current: now(tsDone, "working") })); // a notice wakes the agent again
+    expect(earlier.classList.contains("folded")).toBe(true);
   });
 
   it("opens the turn of a message sent from here to an actor not at work, before the view has it", () => {
@@ -345,7 +353,7 @@ describe("Turns", () => {
     expect(page.draw().querySelector(".fl-done")).not.toBeNull();
     const node = page.draw({ mine: [{ cid: "p1", text: "And now?", at: NOW * 1000 }] });
     expect(node.querySelector(".fl-done")).toBeNull();
-    expect(node.querySelector(".fl-foot > .fl-turn.opened .tx")!.textContent).toBe("And now?");
+    expect(node.querySelector(".fl-item > .fl-turn.opened .tx")!.textContent).toBe("And now?");
     expect(node.querySelector(".fl-turn.opened .fl-times")!.textContent).toBe("last activity 0s ago · 0s so far");
     expect(node.querySelector(".fl-pending")).toBeNull();
   });
@@ -361,7 +369,7 @@ describe("Turns", () => {
       interrupting: true,
     });
     const node = page.draw();
-    const opened = node.querySelector(".fl-foot > .fl-turn.opened")!;
+    const opened = node.querySelector(".fl-item > .fl-turn.opened")!;
     expect(opened.querySelector(".fl-stopped")!.textContent).toBe("⎿Interrupted");
     expect(node.querySelector(".fl-working, .fl-status")).toBeNull();
     expect(chatOf(page.feed.key).interrupting).toBeNull(); // the Esc sent is over
@@ -393,7 +401,7 @@ describe("Turns", () => {
       view: chatView(ts, { opening, current: currentOf({ state: "opening", turn: "opening" }) }),
     });
     const node = page.draw();
-    const opened = node.querySelector(".fl-foot > .fl-turn.opened")!;
+    const opened = node.querySelector(".fl-item > .fl-turn.opened")!;
     expect(opened.querySelector(".lbl")!.textContent).toBe(
       "Not received by the session yet. Its terminal may be asking something first. Open the terminal",
     );
@@ -487,14 +495,20 @@ describe("before the first turn", () => {
   it("draws the first message as the turn it opens, the moment it is sent", () => {
     const { page } = testPage([], { mine: [{ cid: "p1", text: "Hello there", at: NOW * 1000 }] });
     const node = page.draw();
-    expect(node.className).toBe("fl-talk");
+    expect(node.className).toBe("fl-talk fl-list");
     expect(node.querySelector(".fl-hello")).toBeNull();
-    expect(node.querySelector(":scope > .fl-turn.opened .tx")!.textContent).toBe("Hello there");
-    expect(node.lastElementChild!.className).toBe("fl-status");
+    expect(node.querySelector(".fl-item > .fl-turn.opened .tx")!.textContent).toBe("Hello there");
+    const item = node.querySelector(".fl-item");
+    const status = node.querySelector(".fl-foot > .fl-status");
+    expect(status).not.toBeNull();
     // the view has it: the same turn, from it
     const opening = openingOf("Hello there", { cid: "p1", began: NOW, seen: true });
     page.draw({ mine: [], view: chatView([], { opening, current: currentOf({ state: "opening", turn: "opening" }) }) });
-    expect(node.querySelector(":scope > .fl-turn.opened .tx")!.textContent).toBe("Hello there");
+    expect(node.querySelector(".fl-item > .fl-turn.opened .tx")!.textContent).toBe("Hello there");
+    const stored = [turn(0, { cid: "p1", text: "Hello there", began: NOW, replies: [] })];
+    expect(page.draw(withTurns(stored, { current: now(stored, "working") }))).toBe(node);
+    expect(node.querySelector("#fl-turn-0")!.closest(".fl-item")).toBe(item);
+    expect(node.querySelector(".fl-foot > .fl-status")).toBe(status);
   });
 
   it("draws what waits before the first turn above the actor", () => {

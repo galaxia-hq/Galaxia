@@ -158,7 +158,3 @@ export function clearFlips(): void {
  * stays as it was until shown again. */
 export const useOnPage = create<{ keys: ReadonlySet<string> }>()(() => ({ keys: new Set<string>() }));
 export const onPage = (key: string): boolean => useOnPage.getState().keys.has(key);
-
-/** When this page first drew each turn opening (Pending.tsx's `seeing`), by the actor and its send: it grows in from then,
- * and the turn stored in its place goes on growing from there. */
-export const turnsSeen = new Map<string, number>();

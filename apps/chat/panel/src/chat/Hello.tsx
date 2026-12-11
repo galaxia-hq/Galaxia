@@ -1,20 +1,10 @@
-// Before the actor's first turn is stored: the turn a message opened, in full with the actor at work under it; or none
-// yet -- the actor waving hello (@galaxia/ui's stage's Greeting), saying its line (or that there is none yet), under the first
-// message while it waits to reach the agent.
+// Before the first message: the actor waves hello and shows anything still waiting to reach it.
 import { Fragment } from "react";
 import { Greeting } from "@galaxia/ui/stage/Stage";
 import { useChat } from "./context";
-import { OpenedTurn, Pending, Unsent, waiting } from "./Pending";
-import { openingOf } from "./view";
+import { Pending, Unsent, waiting } from "./Pending";
 
-export function FirstTurns({ interrupting }: { interrupting: boolean }) {
-  const { feed } = useChat();
-  const opening = openingOf(feed);
-  if (!opening) return <Hello />;
-  return <OpenedTurn o={opening} interrupting={interrupting} />;
-}
-
-function Hello() {
+export function Hello() {
   const { feed, host } = useChat();
   const { info, session, writable, held } = feed;
   const w = waiting(feed);

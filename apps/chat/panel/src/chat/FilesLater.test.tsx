@@ -122,6 +122,44 @@ describe("the conversation drawn before its files come", () => {
     expect(turnsDrawn(page.frame!.querySelector(".fl-talk")).slice(0, 3)).toEqual(earlier);
   });
 
+  it("keeps visible replies when a live turn's first command is still loading", () => {
+    useShown.setState({ on: { ...EVERY, commands: true } });
+    const ts = session();
+    const called = ts[3];
+    const before = [...ts.slice(0, 3), { ...called, calls: 0, last: null }];
+    const { page } = testPage(before, {
+      data: null,
+      streaming: true,
+      view: chatView(before, { current: now(before, "working") }),
+    });
+    const node = page.draw()!;
+    const reply = node.querySelector("#fl-turn-3 details.main");
+    expect(reply).not.toBeNull();
+
+    page.draw({ view: chatView(ts, { current: now(ts, "working") }) });
+    expect(node.querySelector("#fl-turn-3 details.main")).toBe(reply);
+    expect(node.textContent).not.toContain("Loading commands…");
+    page.draw({ data: head(ts) });
+    expect(node.querySelector("#fl-turn-3 details.main")).toBe(reply);
+  });
+
+  it("keeps the completed turn's commands while the next turn becomes latest", () => {
+    useShown.setState({ on: { ...EVERY, commands: true } });
+    const ts = session();
+    const { page } = testPage(ts, { data: head(ts), streaming: true, view: chatView(ts) });
+    const node = page.draw()!;
+    const reply = node.querySelector("#fl-turn-3 details.main");
+    const command = node.querySelector("#fl-cmd-3-1");
+    expect(reply).not.toBeNull();
+    expect(command).not.toBeNull();
+
+    const next = [...ts, turn(4, { replies: [] })];
+    page.draw({ data: { ...head(next), commands: [] }, view: chatView(next, { current: now(next, "working") }) });
+    expect(node.querySelector("#fl-turn-3 details.main")).toBe(reply);
+    expect(node.querySelector("#fl-cmd-3-1")).toBe(command);
+    expect(node.textContent).not.toContain("Loading commands…");
+  });
+
   it("keeps the home of the files fetched, for the next conversation drawn before its own", async () => {
     expect(knownHome()).toBe("");
     const fake = fakeGalaxia();

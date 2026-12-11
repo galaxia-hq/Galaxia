@@ -1,25 +1,23 @@
 // The conversation's box (.fl-talk): the turns, kept where the reader left it and following its end as it grows
-// (Turns.tsx, react-virtuoso's list); or, before the first turn is stored, the turn a message opened, or the actor waving
-// hello, in a box of its own -- kept at its end as its box changes size (follow.ts), and as what it holds grows while the
-// reader is there; brought to its end as a message is sent from here.
+// (Turns.tsx, react-virtuoso's list). Before a turn starts, show the actor waving hello in a box of its own.
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { useChat } from "./context";
 import { followEnd, keepEnd, placeAt, unfollow } from "./follow";
-import { FirstTurns } from "./Hello";
+import { Hello } from "./Hello";
 import { Turns } from "./Turns";
 import { openingOf, turnsOf } from "./view";
 
 export function Talk({ ref, interrupting }: { ref: RefObject<HTMLDivElement | null>; interrupting: boolean }) {
   const { feed } = useChat();
-  return turnsOf(feed).length ? (
+  return turnsOf(feed).length || openingOf(feed) ? (
     <Turns talkRef={ref} interrupting={interrupting} />
   ) : (
-    <Before talkRef={ref} interrupting={interrupting} />
+    <Before talkRef={ref} />
   );
 }
 
-/** Before the first turn is stored. */
-function Before({ talkRef, interrupting }: { talkRef: RefObject<HTMLDivElement | null>; interrupting: boolean }) {
+/** Before the first turn opens. */
+function Before({ talkRef }: { talkRef: RefObject<HTMLDivElement | null> }) {
   const { feed } = useChat();
   const key = feed.key;
   useLayoutEffect(() => {
@@ -44,8 +42,8 @@ function Before({ talkRef, interrupting }: { talkRef: RefObject<HTMLDivElement |
     before.current = sent;
   }, [talkRef, sent]);
   return (
-    <div ref={talkRef} className={openingOf(feed) ? "fl-talk" : "fl-talk hi"}>
-      <FirstTurns interrupting={interrupting} />
+    <div ref={talkRef} className="fl-talk hi">
+      <Hello />
     </div>
   );
 }

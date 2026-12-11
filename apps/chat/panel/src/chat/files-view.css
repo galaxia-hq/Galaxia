@@ -27,20 +27,13 @@
 .files .fl-item > .fl-turn { margin-top: 0; margin-bottom: 0; }
 .files .fl-foot { display: flow-root; padding-bottom: 24px; }
 .files .fl-foot:empty { padding-top: 2px; }   /* the last turn's bottom margin */
-/* a turn opening (Pending.tsx's OpenedTurn): grown in from nothing, so what is under it -- the actor -- slides down to make
-   room rather than jumping; the turn ag stores in its place goes on from where it was (--in, Pending.tsx's useGrowing) */
-.files .fl-turn.fl-in { animation: fl-turn-in .32s cubic-bezier(.4, .05, .25, 1) var(--in, 0ms) 1 backwards; interpolate-size: allow-keywords; }
-@keyframes fl-turn-in { from { height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; overflow: hidden; } to { height: auto; overflow: hidden; } }
-@supports not (interpolate-size: allow-keywords) {     /* its height not animated to its own: up to a height that holds most */
-  @keyframes fl-turn-in { from { max-height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; overflow: hidden; }
-    to { max-height: 200px; overflow: hidden; } } }
 /* the user's message: a band across the turn, at its head, in the colour the page gives the user (--s7) -- at the left,
    with the replies under it, however wide the page */
 .files .fl-user { display: flex; gap: 8px; width: 100%; margin: 0; text-align: left;
   background: color-mix(in srgb, var(--s7) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--s7) 28%, transparent);
   border-radius: 8px; padding: 6px 12px; font: inherit; line-height: var(--lh); color: var(--ink); }
 .files .fl-user .tx { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
-.files .fl-turn.on .fl-user .tx, .files .fl-turn.shown .fl-user .tx { -webkit-line-clamp: unset; }
+.files .fl-turn:is(:not(.folded), .on) .fl-user .tx { -webkit-line-clamp: unset; }
 /* the message: words alone, no click of its own. At its right, while the pointer is on it (or its files are open), its
    files button: their mark and what they hold, short; a click opens them at the left */
 .files :is(button.fl-user, .fl-user[role="button"]) { cursor: pointer; }
@@ -90,15 +83,13 @@
 .files .fl-pending .lbl { color: var(--muted); font-size: var(--fs-meta); margin-left: 4px; }
 .files .fl-unsent .lbl { color: var(--warning); }
 .files .fl-pending .to-term { font-size: inherit; padding: 0; border: 0; background: none; color: var(--term-link); text-decoration: underline; }
-/* a turn begun, its message sent, that ag has not stored yet: in full, as the latest turn shows it, not yet one to pick */
-.files .fl-turn.opened .fl-user .tx { -webkit-line-clamp: unset; }
 .files .fl-user .tx.bang { font: .92em/var(--lh) var(--mono); }   /* a command the user ran with `!`, or typed as /name */
 /* a message an app wrote for the user (a line Notes sent): where in the app it came from, then the user's words */
 .files .fl-user .tx.app-said { display: flex; flex-direction: column; gap: 2px; -webkit-line-clamp: unset; }
 .files .app-from { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-meta); color: var(--muted); }
 .files .app-from img { width: 13px; height: 13px; flex: none; }
 .files .app-words { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
-.files .fl-turn.on .fl-user .app-words, .files .fl-turn.shown .fl-user .app-words, .files .fl-turn.opened .fl-user .app-words { -webkit-line-clamp: unset; }
+.files .fl-turn:is(:not(.folded), .on) .fl-user .app-words { -webkit-line-clamp: unset; }
 /* a bash band (bashBubble): a command the user ran with `!`, as a terminal shows it -- its `!` in bash mode's colour,
    the band edged in it -- and under a rule, in the same band, what it printed */
 .files .fl-user.bash { background: var(--term-code); border-color: color-mix(in srgb, var(--term-bash) 45%, transparent); }
@@ -144,7 +135,7 @@
 .files .other-from { font-size: var(--fs-meta); font-weight: 600; color: var(--ink-2); }
 .files .other-from a { color: inherit; }
 .files .other-words { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
-.files .fl-turn.on .fl-user .other-words, .files .fl-turn.shown .fl-user .other-words, .files .fl-turn.opened .fl-user .other-words { -webkit-line-clamp: unset; }
+.files .fl-turn:is(:not(.folded), .on) .fl-user .other-words { -webkit-line-clamp: unset; }
 .files .crew-face { width: 26px; height: 26px; flex: none; }
 .files .crew-face.none { display: grid; place-items: center; color: var(--muted); background: var(--wash); border-radius: 50%; }
 .files .crew-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
@@ -694,7 +685,7 @@ svg.stage.arriving { transform-origin: 30% 90%; animation: w-arrive .55s cubic-b
 .stage .swish.s2 { animation-name: w-swish2; }
 @keyframes w-swish { 0%, 6%, 14%, 26%, 34%, 100% { opacity: 0; } 10%, 30% { opacity: .9; } }
 @keyframes w-swish2 { 0%, 16%, 24%, 36%, 44%, 100% { opacity: 0; } 20%, 40% { opacity: .9; } }
-@media (prefers-reduced-motion: reduce) { svg.stage, svg.stage *, .files .fl-done .done, .files .fl-turn.fl-in { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { svg.stage, svg.stage *, .files .fl-done .done { animation: none !important; }
   svg.stage .leave, svg.stage .o-confetti { display: none !important; } }
 /* the stage and, while it thinks, its character's effect round it (.buddy) laid over the character */
 .stage-box { position: relative; display: inline-flex; flex: none; isolation: isolate; }

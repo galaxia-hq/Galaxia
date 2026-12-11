@@ -3,7 +3,7 @@
 // the latest reply folded, the earlier turns pulled in as the reader scrolls up past the
 // top, a turn's notes and its latest call, and the folds kept across views and started over for another actor.
 import type { Locator, Page } from "@playwright/test";
-import { chat, chatAs, expect, galaxiaAs, galaxiaDropped, galaxiaHeld, oneProcess, PASS, test } from "./test";
+import { chat, chatAs, expect, galaxiaAs, galaxiaDropped, galaxiaHeld, homeAs, oneProcess, PASS, test } from "./test";
 import { CLAUDE, CODEX, masks, openActor } from "./home";
 import { side, sideCard } from "./sidebar";
 
@@ -260,6 +260,90 @@ test("shows the latest turn over: the actor done under it", async ({ page }) => 
   await expect(talk(page).locator(".fl-foot > .fl-done .done img")).toHaveCount(1);
   await expect(talk(page).locator(".fl-turn.on .fl-finished .now")).toHaveText("Done");
   await expect(talk(page).locator(".fl-turn.on .fl-stopped")).toHaveCount(0);
+});
+
+test("sending and recording a message keeps the turn and avatar steady", async ({ page }) => {
+  const homes = await homeAs(page, (home) => {
+    for (const group of home.gatherers as { agents: Record<string, unknown>[] }[])
+      for (const agent of group.agents)
+        Object.assign(agent, {
+          session: { ...((agent.session as object) || {}), session_id: agent.channel, status: "idle" },
+          chattable: true,
+        });
+    return home;
+  });
+  const lines = Array.from({ length: 8 }, (_, i) => `Keep line ${i + 1} in place`);
+  const text = lines.join("\n");
+  const began = Date.now() / 1000;
+  const rpc = await galaxiaAs(page, { "agents.send": () => ({}) });
+  let cid = "";
+  let phase: "opening" | "stored" | null = null;
+  const feed = await chatAs(page, (v) => {
+    if (!phase) return v;
+    const turns = v.turns as Record<string, unknown>[];
+    return phase === "opening"
+      ? {
+          ...v,
+          opening: { text, cid, began, seen: true, unseen: false },
+          current: { state: "opening", turn: "opening" },
+        }
+      : {
+          ...v,
+          turns: [...turns, { n: 16, row_id: 100_000, text, cid, began, at: began, replies: [], more: [], calls: 0 }],
+          turns_count: 17,
+          opening: null,
+          current: { state: "working", turn: 16 },
+        };
+  });
+  await page.setViewportSize({ width: 1300, height: 540 });
+  await openActor(page, CLAUDE);
+  await expect.poll(() => homes.sent()).toBe(true);
+  homes.again();
+  const box = chat(page).locator("#composer-text");
+  await expect(box).toBeEnabled();
+  await expect(turn(page, 15)).toContainText("probe-greet");
+  await box.focus(); // Firefox needs explicit focus for keyboard input inside the Chat frame.
+  for (const [i, line] of lines.entries()) {
+    if (i) await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type(line);
+  }
+  await expect(box).toHaveValue(text);
+  await page.keyboard.press("Enter");
+  await expect(box).toHaveValue("");
+  const opening = talk(page).locator(".fl-turn.opened");
+  await expect(opening.locator(".tx")).toHaveText(text);
+  await expect.poll(() => rpc.made("agents.send").length).toBe(1);
+  cid = String(rpc.made("agents.send")[0].cid);
+  const conversation = talk(page);
+  await frames(opening);
+  const before = await conversation.evaluate((n) => {
+    const item = n.querySelector(".fl-turn.opened")?.closest(".fl-item");
+    const stage = n.querySelector(".fl-status");
+    Object.assign(window, { sendItem: item, sendStage: stage });
+    return { height: n.scrollHeight, y: item?.getBoundingClientRect().top };
+  });
+  expect(before.y).toBeDefined();
+  phase = "opening";
+  feed.again();
+  await frames(opening);
+
+  phase = "stored";
+  feed.again();
+  await expect(turn(page, 16).locator(".fl-working")).toContainText("Working…");
+  await expect(turn(page, 16).locator(".fl-head .tx")).toHaveText(text);
+  await expect(opening).toHaveCount(0);
+  await frames(turn(page, 16));
+  const after = await conversation.evaluate((n) => {
+    const item = n.querySelector("#fl-turn-16")?.closest(".fl-item");
+    const w = window as unknown as { sendItem: Element; sendStage: Element };
+    return {
+      sameItem: item === w.sendItem,
+      sameStage: n.querySelector(".fl-status") === w.sendStage,
+      height: n.scrollHeight,
+      y: item?.getBoundingClientRect().top,
+    };
+  });
+  expect(after).toEqual({ ...before, sameItem: true, sameStage: true });
 });
 
 test("shows the actor at work once the stream says so, while its conversation's load is held up", async ({ page }) => {
