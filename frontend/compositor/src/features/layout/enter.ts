@@ -7,7 +7,7 @@
 // A task of apps only entered (enterAppTask): its apps' panels alone, the actors' panes out of sight (`appsOnly`).
 import { plural } from "@galaxia/ui/format";
 import { parse as parseKey, taskNumber } from "../../core/model/keys";
-import { appClosedSince, instCache, instOf, renderApps, wantTaskApp } from "./app-panels";
+import { appClosedSince, closeAppPane, instCache, instOf, renderApps, wantTaskApp } from "./app-panels";
 import { paneNote } from "./heads";
 import { gathererNamed, isAt, maxPanes, frames, snap, state, statusOf } from "./common";
 import * as model from "../../core/model/layout";
@@ -258,7 +258,21 @@ export async function closedInTabs(k: string | null, item: string | null = null)
   if (!workPlacer || !k || snap()) return;
   const { group: g, id } = parseKey(k);
   if (item === null || id === item || onlyShown(g, id, item)) return workPlacer.tabs.closed(k, () => closeTaskHere(k));
-  if (H.isAppItem(item)) return;
+  if (H.isAppItem(item)) {
+    const id = item.slice(H.APP_ITEM.length);
+    const panel = frames.apps.find((p) => p.g === g && p.instance.id === id);
+    const shown = !!panel && !panel.held;
+    if (panel) {
+      workClosed(panel.node);
+      closeAppPane(panel);
+    }
+    if (shown) rememberTask(k);
+    else {
+      store.update(model.forgetApp, k, id);
+      store.persist();
+    }
+    return;
+  }
   for (const p of [...actorPanes()])
     if (isAt([p.g, p.c], g, item)) {
       workClosed(p.node);

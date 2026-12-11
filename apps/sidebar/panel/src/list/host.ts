@@ -46,6 +46,8 @@ export interface MenuInfo {
 }
 /** A folder's "+", or the list head's: its menu, and its button -- its key (data-pop: what it opens a second step from), what
  * it says, starting (busy), something starting anywhere (off). No items: none can start there (`title` says why). */
+export type StartSection = "Apps" | "Agents";
+
 export interface StartMenu extends MenuInfo {
   key: string;
   busy: boolean;
@@ -95,7 +97,7 @@ export interface ListHost extends PageParts {
   // -- the list's head (Head.tsx): a new folder at the top, what starts at the top, the list's buttons
   newFolder(): void;
   /** its "+", as a folder's (startMenu): its menu (none: no such "+" here) */
-  aloneMenu(): StartMenu | null;
+  aloneMenu(section: StartSection): StartMenu | null;
   /** that "+" pressed: any drop-down or box of the page's open, closed */
   aloneOpening(): void;
   listButtons(): ListButtonsInfo;
@@ -139,6 +141,7 @@ export interface ListHost extends PageParts {
   toggleFold(name: string, key: string): void;
   /** (DESIGN.md 44.8) the Apps part folded to its line, or open */
   toggleApps(): void;
+  toggleAgents(): void;
   /** (44.8) an app's several windows listed under its line, or folded (`key`: its openKey) */
   toggleAppKind(key: string): void;
   /** a closed line's Show more: its next CLOSED_PAGE actors listed (`key`: its box's) */
@@ -155,6 +158,7 @@ export interface ListHost extends PageParts {
   saveTask(gname: string, id: number, save: boolean): void;
   closeTask(gname: string, id: number): void;
   closeApp(gname: string, o: AppItem): void;
+  minimize(gname: string, item: string): void;
   /** folder `id` hidden, or shown again */
   setHidden(id: number, hide: boolean): void;
   startFolderEdit(id: number | null, parent?: number | null): void;

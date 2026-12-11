@@ -441,6 +441,18 @@ export function forgetActor(l: Layout, key: string, c: string): Layout {
   return { ...l, tasks: { ...l.tasks, [key]: { ...l.tasks[key], left } } };
 }
 
+/** Remove an app panel from a task's remembered layout. */
+export function forgetApp(l: Layout, key: string, id: string): Layout {
+  const was = l.tasks[key]?.left;
+  if (!was?.apps.some((app) => app.id === id)) return l;
+  const left = {
+    ...was,
+    apps: was.apps.filter((app) => app.id !== id),
+    focusApp: was.focusApp === id ? null : was.focusApp,
+  };
+  return { ...l, tasks: { ...l.tasks, [key]: { ...l.tasks[key], left } } };
+}
+
 // ---- a task's arrangement and its tabs (tasks.ts)
 
 let tabsMade = 0;

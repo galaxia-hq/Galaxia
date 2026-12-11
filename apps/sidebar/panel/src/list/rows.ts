@@ -73,6 +73,7 @@ export interface ListView {
   tab(k: string | null): TabAt | null;
   /** (DESIGN.md 44.8) the Apps part folded to its line */
   appsFolded: boolean;
+  agentsFolded: boolean;
   /** (44.8) the apps whose windows are listed under their line, by its openKey */
   appKindsOpen: ReadonlySet<string>;
 }
@@ -143,8 +144,9 @@ export interface TaskRow {
   saved: boolean;
   /** one of its actors can be closed */
   closable: boolean;
-  /** The app this row represents, when its agents are all closed. */
-  closedApp: AppItem | null;
+  /** The app this row represents, if it has a panel. */
+  app: AppItem | null;
+  appShown: boolean;
   /** a coordinator agent's task (it shares one with apps alone): its mark, and never dragged */
   coordinator: boolean;
   /** its key, as the page keys a task */
@@ -260,13 +262,9 @@ export interface AppsPart {
   /** its apps open, each a row (an app with its own agents, its task's: drawn as its app), an app's several windows
    * under its line (AppKindNode); folded, the rows of those shown */
   rows: Node[];
-  /** its line of apps whose agents are all closed; none: no such app */
-  closed: FoldNode | null;
   /** how many apps it lists open */
   count: number;
 }
-/** The key the Apps part's closed line is kept open by (its foldKey). */
-export const APPS_KEY = "apps";
 /** The group the Apps part's rows are listed under (their data-group). */
 export const APPS_GROUP = "Apps";
 
@@ -278,8 +276,9 @@ export interface ListModel {
   /** (step 35) what the list says while it waits to be made plain folders (the home's `list_update`): updating; past
    * the start's minute, why it can't be yet, where the log says so, and that moving and filing wait meanwhile */
   wait: string | null;
-  /** (DESIGN.md 44.8) its Apps part, over the agents; none: no app open */
-  apps: AppsPart | null;
+  /** Its Apps part, over the agents. */
+  apps: AppsPart;
+  agentsFolded: boolean;
   /** the list's top: its folders, its rows, its folds -- every group's (step 35) -- agents only (44.8) */
   top: Node[];
   /** the form for a new actor open at the list's top */

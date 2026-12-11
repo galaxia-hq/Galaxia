@@ -233,7 +233,7 @@ export function PlusMenu({
   const own = cls ? ` ${cls}` : "";
   if (!s.items.length)
     return (
-      <button className={`act add${own}`} type="button" disabled title={s.title || ""} aria-label={s.title || ""}>
+      <button className={`act add${own}`} type="button" disabled title={s.title || ""} aria-label={s.label}>
         <Html node={host.icon("plus", 16)} />
       </button>
     );

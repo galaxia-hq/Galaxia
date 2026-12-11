@@ -73,6 +73,13 @@ export function toggleApps(): void {
   prefs.keep(APPS_FOLDED_KEY, appsFolded);
   renderAgents();
 }
+const AGENTS_FOLDED_KEY = "ag-platform-agents-folded";
+let agentsFolded = prefs.json(AGENTS_FOLDED_KEY) === true;
+export function toggleAgents(): void {
+  agentsFolded = !agentsFolded;
+  prefs.keep(AGENTS_FOLDED_KEY, agentsFolded);
+  renderAgents();
+}
 // (44.8) The apps whose several windows are listed under their line (rows.ts's AppKindNode's openKey): folded at first,
 // kept in this browser.
 const APP_KINDS_KEY = "ag-platform-app-kinds-open";
@@ -202,6 +209,7 @@ export function listView(): ListView {
     appPanels: appPanels(),
     tab: tabAt,
     appsFolded,
+    agentsFolded,
     appKindsOpen,
   };
 }

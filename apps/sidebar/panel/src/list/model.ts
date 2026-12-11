@@ -48,7 +48,6 @@ import {
 import type { Actor, AppItem, Gatherer, ListCtx, Task } from "./types";
 import {
   APPS_GROUP,
-  APPS_KEY,
   boxKey,
   closedListed,
   CREW_GROUP,
@@ -92,6 +91,14 @@ export function waitSays(w: { state: string; why?: string; log?: string } | null
   );
 }
 
+/** Keep the agents with visible panes reachable while their section is folded. */
+function shownAgents(nodes: Node[]): ActorRow[] {
+  return nodes.flatMap((node) => {
+    if (node.kind === "actor") return node.current || node.open ? [node] : [];
+    return "kids" in node && node.kids ? shownAgents(node.kids) : [];
+  });
+}
+
 class Builder {
   constructor(
     private ctx: ListCtx,
@@ -108,14 +115,15 @@ class Builder {
       home: ctx.home.home,
       merged: !!ctx.home.merged,
       empty:
-        top.length || apps || view.folderEdit || hidden.length
+        top.length || apps.count || view.folderEdit || hidden.length
           ? null
           : !all.length
-            ? "No actors yet. Start one with + above."
+            ? "No agents yet."
             : "Nothing here yet.",
       wait: waitSays(ctx.home.list_update),
       apps,
-      top,
+      top: view.agentsFolded ? shownAgents(top) : top,
+      agentsFolded: view.agentsFolded,
       adding: !!view.adding && view.adding.folder === null,
       hidden,
       visible: all,
@@ -137,65 +145,43 @@ class Builder {
     return !!e && e.id === null && e.parent === parent;
   }
 
-  /** (DESIGN.md 44.8) The Apps part: its apps open, each its row (apps-part.ts); its line of those whose agents are all
-   * closed -- open, them; folded, those of them shown; folded itself, only the rows of those shown. None: no app open. */
-  private appsPart(): AppsPart | null {
+  /** Open apps, grouped by app kind. A folded section keeps the rows currently shown in the work area. */
+  private appsPart(): AppsPart {
     const { ctx, view } = this;
     const all = appEntries(ctx);
-    if (!all.length) return null;
     // (no group said: the app's card says it -- beside every app not of the start group, it read as noise)
     const rowOf = (e: AppEntry): Row => ({
-      ...(e.task === null
-        ? this.appRow(e.g, e.o!)
-        : this.taskRow(e.g, taskById(ctx, e.task)!, APPS_GROUP, e.closed ? e.o : null)),
+      ...(e.task === null ? this.appRow(e.g, e.o!) : this.taskRow(e.g, taskById(ctx, e.task)!, APPS_GROUP, e.o)),
       groupSaid: undefined,
     });
     // the same app's together, each by what its row says (a task's its name), then by its key
     const said = (r: Row): string => (r.kind === "task" ? r.name : r.kind === "app" ? r.shownAs : "");
-    const sorted = (es: AppEntry[]): [AppEntry, Row][] => ordered(es, rowOf, said, (r) => r.key);
+    const pairs = ordered(all, rowOf, said, (r) => r.key);
     const isShown = (r: Row): boolean =>
       r.kind === "app" ? r.chosen || r.shown : r.kind === "task" ? r.current || r.open : false;
-    // an app's several windows under one line, as the Dock has them; one window, its row (`at`: "closed:" in that line)
-    const kinds = (pairs: [AppEntry, Row][], at: string): Node[] =>
-      byApp(pairs).map((ps): Node => {
-        if (ps.length === 1) return ps[0][1];
-        const rows = ps.map(([, r]) => r),
-          o = ps[0][0].o!, // (several: of an app with a panel -- one with none is alone, byApp)
-          openKey = at + o.app.name,
-          isOpen = view.appKindsOpen.has(openKey);
-        const node: AppKindNode = {
-          kind: "app-kind",
-          key: `app-kind:${openKey}`,
-          openKey,
-          label: o.app.label,
-          face: o,
-          n: rows.length,
-          open: isOpen,
-          status: pressing(rows.map((r) => (r.kind === "task" ? r.status : r.kind === "app" ? r.told : null))),
-          kids: isOpen ? rows : rows.filter(isShown),
-        };
-        return node;
-      });
-    const open = sorted(all.filter((e) => !e.closed)),
-      gone = sorted(all.filter((e) => e.closed));
     const folded = view.appsFolded;
-    let closed: FoldNode | null = null;
-    if (gone.length && !folded) {
-      const shown = view.foldOpen.Closed.has(APPS_KEY);
-      closed = {
-        kind: "fold",
-        key: `${APPS_KEY}/Closed`,
-        name: "Closed",
-        foldKey: APPS_KEY,
-        shown,
-        says: `${gone.length} closed`,
-        title: `${shown ? "Hide" : "Show"} the apps whose agents are all closed`,
-        kids: shown ? kinds(gone, "closed:") : gone.map(([, r]) => r).filter(isShown),
-        more: 0,
-      };
-    }
-    const rows = folded ? [...open, ...gone].map(([, r]) => r).filter(isShown) : kinds(open, "");
-    return { folded, rows, closed, count: open.length };
+    const rows = folded
+      ? pairs.map(([, r]) => r).filter(isShown)
+      : byApp(pairs).map((ps): Node => {
+          if (ps.length === 1) return ps[0][1];
+          const rows = ps.map(([, r]) => r),
+            o = ps[0][0].o!, // (several: of an app with a panel -- one with none is alone, byApp)
+            openKey = o.app.name,
+            isOpen = view.appKindsOpen.has(openKey);
+          const node: AppKindNode = {
+            kind: "app-kind",
+            key: `app-kind:${openKey}`,
+            openKey,
+            label: o.app.label,
+            face: o,
+            n: rows.length,
+            open: isOpen,
+            status: pressing(rows.map((r) => (r.kind === "task" ? r.status : r.kind === "app" ? r.told : null))),
+            kids: isOpen ? rows : rows.filter(isShown),
+          };
+          return node;
+        });
+    return { folded, rows, count: all.length };
   }
 
   /** A box's rows: a new folder's name typed, an open coordinator agent over a group or everything filed there (at the
@@ -375,7 +361,7 @@ class Builder {
       ...peerOf(a),
     };
   }
-  taskRow(g: Gatherer, t: Task, group: string, closedApp: AppItem | null): TaskRow {
+  taskRow(g: Gatherer, t: Task, group: string, app: AppItem | null): TaskRow {
     const { ctx, view } = this;
     const all = taskMembers(ctx, g, t.id),
       apps = taskApps(ctx, g, t.id),
@@ -404,7 +390,8 @@ class Builder {
       more: Math.max(0, open.length - 3),
       saved: all.length > 0 && all.every((a) => !!savedAs(ctx, g.name, a)),
       closable: all.some((a) => closeHow(ctx, a) === "close"),
-      closedApp,
+      app,
+      appShown: !!app && (view.appPanels.has(app.id) || view.appSelected === app.id),
       coordinator: all.some(isCoordinator),
       task,
       tab: view.tab(task),

@@ -3,8 +3,8 @@
 // Details (its Group row), a folder's setting and a group's merge in Manage groups (Groups).
 import { aimStart, folderById, showFolder } from "./folders";
 import type { AgentPicked } from "./card-wire";
-import { ALONE_NEW } from "./Head";
-import type { MenuItem, StartMenu } from "./host";
+import { ALONE_APP_NEW, ALONE_NEW } from "./Head";
+import type { MenuItem, StartMenu, StartSection } from "./host";
 import { L, S, inPane, snap } from "./link";
 import { CTX, renderAgents } from "./list";
 import { startOf } from "./folder-groups";
@@ -57,43 +57,42 @@ export function aloneUnder(): Gatherer | null {
   const shown = state.selected && real.find((g) => g.name === state.selected![0]);
   return shown || [...real].sort((x, y) => (y.last || 0) - (x.last || 0))[0] || null;
 }
-/** The list head's "+": the start group's (startMenu, at the list's top). With the start group on its own, what starts
- * outside every group -- "Agent", an actor on its own, its harness's and its machine's drop-downs opening the box with
- * what they picked; then the coordinator agent over everything while none is open; then the apps,
- * each on its own (step 31, provisional: frame/starts.ts's aloneStarts) -- headed "New outside every group"; its
- * button's key (the boxes' too), one of them starting (busy), something starting anywhere (off). No items: none can
- * start (`title` says why). None: no such "+" here. Its lines' faces: the avatar one on its own is given (the home's
- * `next_avatar_alone`), not the group it runs under's. */
-export function aloneMenu(): StartMenu | null {
+/** What starts from the Apps or Agents heading, in the start group or on its own. */
+export function aloneMenu(section: StartSection): StartMenu | null {
   const state = S();
   if (snap() || inPane() || !state.home!.merged) return null;
-  const start = startOf(CTX); // (step 35) the list's top starts things in the start group
-  if (start) return L.panes.startMenu(start, null, "all");
+  const start = startOf(CTX);
+  if (start) return L.panes.startMenu(start, null, section === "Agents" ? "all" : null, section);
   const P = L.panes,
-    hs = P.startable();
-  const lone: MenuItem[] = !aloneUnder()
-    ? []
-    : P.agentItems(hs, null, P.nextFace(null)).map(({ h, ...it }) => ({
-        ...it,
-        run: (button: HTMLElement, picked?: AgentPicked) =>
-          P.openPop(
-            ALONE_NEW,
-            button,
-            P.railNewBox(aloneUnder(), hs, picked?.harness || h, P.startCwd(everyActor()), "", true, picked),
-          ),
-      }));
-  const under = aloneUnder(),
-    apps = under ? P.aloneStarts(under, hs) : [];
-  const agents = [...lone, ...P.crewItems(null, "all", hs)];
-  const items = [...agents, ...(agents.length && apps.length ? [{ sep: true, text: "", run: () => {} }] : []), ...apps];
-  const s = state.starting;
+    hs = P.startable(),
+    under = aloneUnder();
+  const apps = section === "Apps";
+  const key = apps ? ALONE_APP_NEW : ALONE_NEW;
+  const label = apps ? "New app" : "New agent";
+  const head = `${label} outside every group`;
+  const lone: MenuItem[] =
+    !apps && under
+      ? P.agentItems(hs, null, P.nextFace(null)).map(({ h, ...it }) => ({
+          ...it,
+          run: (button: HTMLElement, picked?: AgentPicked) =>
+            P.openPop(
+              key,
+              button,
+              P.railNewBox(under, hs, picked?.harness || h, P.startCwd(everyActor()), "", true, picked),
+            ),
+        }))
+      : [];
+  const items = apps ? (under ? P.aloneStarts(under, hs) : []) : [...lone, ...P.crewItems(null, "all", hs)];
+  const starting = state.starting;
+  const busy =
+    !!starting && (starting.gatherer === key || (!apps && starting.harness === "crew" && starting.node === "all"));
   return {
-    key: ALONE_NEW,
-    busy: !!s && (s.gatherer === ALONE_NEW || (s.harness === "crew" && s.node === "all")),
-    off: !!s,
-    title: items.length ? "New outside every group" : !hs.length ? P.noHarness() : "Make a group first",
-    label: "New outside every group",
-    head: "New outside every group",
+    key,
+    busy,
+    off: !!starting,
+    title: items.length ? head : !under ? "Make a group first" : apps ? "No apps available" : P.noHarness(),
+    label,
+    head,
     items,
   };
 }

@@ -14,6 +14,7 @@ import { bgLines } from "./bg";
 import { peerSaid, type Peer } from "./peer";
 import { Face, NameBox, RowButton, TabMark } from "./Parts";
 import type { ActorRow, AppRow, TaskRow } from "./rows";
+import { appItem } from "@galaxia/ui/home/keys";
 import type { Actor, Gatherer } from "./types";
 
 /** What a row's own buttons and drags call of the page: the list's, or the rail's. */
@@ -87,6 +88,18 @@ export function actorSave(host: RowHost, g: Gatherer, a: Actor, saved: boolean):
 export const closeButton = (host: Pick<ListHost, "closeIcon">, title: string, label: string, run: () => void) => (
   <RowButton key="close" className="close-btn" title={title} aria-label={label} run={run}>
     <Html node={host.closeIcon()} />
+  </RowButton>
+);
+
+export const minimizeButton = (host: Pick<ListHost, "icon">, label: string, run: () => void) => (
+  <RowButton
+    key="minimize"
+    className="minimize-btn"
+    title={`${label} · remove from the tab`}
+    aria-label={label}
+    run={run}
+  >
+    <Html node={host.icon("M4 8h8", 13)} />
   </RowButton>
 );
 
@@ -224,7 +237,14 @@ export function ActorRowView({ host, r }: { host: ListHost; r: ActorRow }) {
       >
         {kids}
       </button>
-      {acts(offeredButton(host, g, a, cls), r.ofApp && !r.saved ? null : actorSave(host, g, a, r.saved), close)}
+      {acts(
+        offeredButton(host, g, a, cls),
+        r.ofApp && !r.saved ? null : actorSave(host, g, a, r.saved),
+        !snap && (current || r.open || (r.tab && !r.ofApp))
+          ? minimizeButton(host, "Minimize agent", () => host.minimize(g.name, a.channel))
+          : null,
+        close,
+      )}
       {check}
     </div>
   );
@@ -273,17 +293,22 @@ export function TaskRowView({ host, r }: { host: ListHost; r: TaskRow }) {
     saveButton(host, true, ["", "Save the task for later"], ["Unsave the task", "Save the task for later"], () =>
       host.saveTask(g.name, t.id, false),
     );
-  const app = r.apps[0];
-  const closedApp = r.closedApp;
+  const app = r.app;
   const close = snap
     ? null
-    : r.closable
-      ? closeButton(host, "Close the task · it reopens as it was", "Close the task", () => host.closeTask(g.name, t.id))
-      : closedApp
-        ? closeButton(host, `Close ${closedApp.app.label}`, `Close ${closedApp.app.label}`, () =>
-            host.closeApp(g.name, closedApp),
+    : app
+      ? closeButton(host, `Close ${app.app.label}`, `Close ${app.app.label}`, () => host.closeApp(g.name, app))
+      : r.closable
+        ? closeButton(host, "Close the task · it reopens as it was", "Close the task", () =>
+            host.closeTask(g.name, t.id),
           )
         : null;
+  const minimize =
+    !snap && (app ? r.appShown || (r.tab && !r.tab.here) : r.current || r.open || r.tab)
+      ? minimizeButton(host, app ? `Minimize ${app.app.label}` : "Minimize task", () =>
+          host.minimize(g.name, app ? appItem(app.id) : `t${t.id}`),
+        )
+      : null;
   const kids = (
     <>
       <span className={`dot ${cls}`} aria-label={label} />
@@ -341,7 +366,8 @@ export function TaskRowView({ host, r }: { host: ListHost; r: TaskRow }) {
         // pressed, its card put away: a live card stays while the pointer is on the row, over the panels the task opens
         onClick={(ev) => {
           host.cardHide(ev);
-          host.openTask(g.name, t.id, ev);
+          if (app && !r.appShown && !ev.metaKey && !ev.ctrlKey) host.selectApp(g.name, app, ev);
+          else host.openTask(g.name, t.id, ev);
         }}
         onKeyDown={(ev) => {
           if (ev.key === "F2" && !snap) {
@@ -352,7 +378,7 @@ export function TaskRowView({ host, r }: { host: ListHost; r: TaskRow }) {
       >
         {kids}
       </button>
-      {acts(taskOfferedButton(host, g, r), save || null, close || null)}
+      {acts(taskOfferedButton(host, g, r), save || null, minimize, close)}
     </div>
   );
 }
@@ -433,6 +459,9 @@ export function AppRowView({ host, r }: { host: ListHost; r: AppRow }) {
         {kids}
       </button>
       {acts(
+        !snap && (r.shown || r.chosen || r.tab)
+          ? minimizeButton(host, `Minimize ${o.app.label}`, () => host.minimize(g.name, k))
+          : null,
         snap ? null : closeButton(host, `Close ${o.app.label}`, `Close ${o.app.label}`, () => host.closeApp(g.name, o)),
       )}
     </div>

@@ -78,15 +78,16 @@ button:disabled { opacity: .5; cursor: default; }
 .agent .a-acts { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); z-index: 1; display: inline-flex; align-items: center; gap: 2px;
   padding: 2px; border-radius: 8px; background: var(--surface); box-shadow: 0 0 0 1px var(--ring), 0 2px 6px rgba(0, 0, 0, .16);
   opacity: 0; pointer-events: none; }
-.agent .a-acts :is(.save-btn, .close-btn, .row-more) { opacity: 1; width: 22px; min-width: 22px; height: 22px; border-radius: 6px; }
+.agent .a-acts :is(.save-btn, .minimize-btn, .close-btn, .row-more) { opacity: 1; width: 22px; min-width: 22px; height: 22px; border-radius: 6px; }
 .agent:not(.renaming):is(:hover, :has(> .a-main:focus-visible), :has(.a-acts :focus-visible), :has(.row-more[aria-expanded="true"])) .a-acts { opacity: 1; pointer-events: auto; }
 .agent:not(.renaming):is(:hover, :has(> .a-main:focus-visible), :has(.a-acts :focus-visible), :has(.row-more[aria-expanded="true"])) :is(.a-face, .t-faces) { visibility: hidden; }
 @media (hover: none) {
   .agent:not(.renaming) .a-acts { opacity: 1; pointer-events: auto; }
   .agent:not(.renaming) :is(.a-face, .t-faces) { visibility: hidden; }
 }
-.agent .close-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px;
+.agent :is(.minimize-btn, .close-btn) { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px;
   border: 0; padding: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
+.agent .minimize-btn:is(:hover, :focus-visible) { color: var(--ink); background: var(--surface); }
 .agent .close-btn:hover, .agent .close-btn:focus-visible { color: var(--critical); background: var(--surface); }
 /* saved for later: a bookmark beside the close button -- filled, and always there, once saved; else only while
    the row is hovered, in focus or selected, so the list stays quiet */
@@ -173,14 +174,14 @@ button.agent-group.fold-more { text-transform: none; letter-spacing: 0; font-wei
   border-radius: 7px; background: none; color: var(--muted); }
 .aside-head .gf-new:hover { color: var(--ink); background: var(--wash); }
 .aside-head .gf-new svg { display: block; }
-/* the head's "+" (list/group-moves.ts's aloneMenu): a folder's "+" (.f-acts .act above) -- the page's icon button (core/page/base.css's --ib), bare, a wash under the pointer
-   and while its menu is open -- as the folder button beside it */
-.aside-head .alone-new { display: inline-grid; place-items: center; width: var(--ib); height: var(--ib); padding: 0; margin-left: -4px;
-  border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; }
-.aside-head .alone-new:is(:hover, :focus-visible, [aria-expanded="true"]):not(:disabled) { color: var(--ink); background: var(--wash); outline: none; }
-.aside-head .alone-new:disabled { opacity: .45; cursor: default; }
-.aside-head .alone-new svg { display: block; pointer-events: none; }
-.aside-head .alone-new.busy svg { animation: term-blink 1s ease-in-out infinite; }
+.list-section-head { display: flex; align-items: center; gap: 4px; padding: 2px 8px 2px 0; }
+.list-section-head .part-heading { flex: 1; min-width: 0; }
+.list-section-head .section-add { display: inline-grid; place-items: center; width: var(--ib); height: var(--ib); padding: 0;
+  border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; flex: none; }
+.list-section-head .section-add:is(:hover, :focus-visible, [aria-expanded="true"]):not(:disabled) { color: var(--ink); background: var(--wash); }
+.list-section-head .section-add:disabled { opacity: .45; cursor: default; }
+.list-section-head .section-add svg { display: block; pointer-events: none; }
+.list-section-head .section-add.busy svg { animation: term-blink 1s ease-in-out infinite; }
 .start-box.alone-box .note { color: var(--ink-2); font-size: var(--fs-meta); }
 .aside-head.drop-on { background: color-mix(in srgb, var(--s1) 14%, var(--side));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--s1) 55%, transparent); }
@@ -341,9 +342,7 @@ button.agent-group.fold-more { text-transform: none; letter-spacing: 0; font-wei
   overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .f-group::before { content: "· "; }
 
-/* (DESIGN.md 44.8) THE LIST'S PARTS: "Apps" -- a button folding every app open, its caret and how many -- and "Agents" over
-   the tree of folders and agents, both quiet headings as a fold's line is; a rule between them */
-.list-part { display: flex; align-items: center; gap: 6px; width: 100%; margin: 0; padding: 8px 16px 3px 12px; border: 0;
+.list-part { display: flex; align-items: center; gap: 6px; width: 100%; margin: 0; padding: 4px 8px 4px 12px; border: 0;
   background: none; font-family: inherit; font-size: var(--fs-label); font-weight: 600; text-transform: uppercase;
   letter-spacing: .05em; color: var(--muted); text-align: left; }
 button.list-part { cursor: pointer; }
@@ -352,8 +351,7 @@ button.list-part:focus-visible { outline: 2px solid var(--axis); outline-offset:
 .list-part .caret { width: 10px; flex: none; font-size: 9px; text-align: center; transition: transform .15s; }
 .list-part[aria-expanded="true"] .caret { transform: rotate(90deg); }
 .list-part .part-n { font-weight: 500; letter-spacing: 0; opacity: .8; }
-.list-part.agents-part { margin-top: 6px; padding-top: 10px; padding-left: 28px; border-top: 1px solid var(--grid); }
-.list-part.agents-part.first { margin-top: 0; border-top: 0; padding-top: 4px; }
+#agents-part { margin-top: 6px; border-top: 1px solid var(--grid); }
 /* the head's title, for a screen reader only: its buttons at its right still */
 .aside-head h2.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .aside-head > h2.vh + * { margin-left: auto; }

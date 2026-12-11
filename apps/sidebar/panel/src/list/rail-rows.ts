@@ -60,6 +60,7 @@ export interface RTask {
   /** its first app's face, the one icon of an app with its own agents; no app shown (its app has no panel), its lead's */
   face: Actor | null;
   faceApp: AppItem | null;
+  appShown: boolean;
   /** how many actors and apps it holds */
   n: number;
   /** its state's dot shown: it has a lead, or an app notified */

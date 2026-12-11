@@ -1,6 +1,7 @@
 // What the list in React calls of the page (host.ts's ListHost): what a press, a key or a drag on a row does -- the
 // list's own modules' -- and what of a row the page still builds (a folder's start menu, a harness's mark, the form for
 // a new actor), the panes' module's.
+import { sys } from "./calls";
 import { TASK_KINDS } from "@galaxia/ui/words";
 import { ago } from "@galaxia/ui/format";
 import { contributions } from "../frame/features";
@@ -42,6 +43,7 @@ import {
   renderAgents,
   setHidden,
   setSaved,
+  toggleAgents,
   toggleAppKind,
   toggleApps,
   toggleFold,
@@ -156,6 +158,7 @@ export const LIST_HOST: ListHost = {
   toggleFolder,
   toggleFold,
   toggleApps,
+  toggleAgents,
   toggleAppKind,
   foldMore,
   openFolder: (id) => {
@@ -172,6 +175,12 @@ export const LIST_HOST: ListHost = {
   saveTask: (gname, id, save) => void saveTask(gname, id, save),
   closeTask: (gname, id) => void closeTask(gname, id),
   closeApp: (gname, o) => void closeApp(gname, o),
+  minimize: (gname, item) => {
+    cardHide();
+    void sys()
+      .layout.close(gname, item)
+      .catch((err: Error) => L.panes.paneNote(err.message));
+  },
   setHidden: (id, hide) => void setHidden(id, hide),
   startFolderEdit,
   closeActor: (g, a, how) => void closeActor(g, a, how === "close" ? closeSession : () => discardSession(g, a)),

@@ -1,5 +1,5 @@
 // (DESIGN.md 44.8) The list's Apps part: every app open, an app with one window its row, an app's several under one
-// line as the Dock has them -- folded, those shown -- and its closed line, grouped the same.
+// line as the Dock has them, with currently shown windows visible while folded.
 import { describe, expect, it } from "vitest";
 import { buildList, type Node } from "./model";
 import { appListedOf, appNoticesOf, noticeOf } from "../core/api/testing";
@@ -18,7 +18,7 @@ function outline(n: Node): unknown {
 }
 
 describe("the Apps part", () => {
-  it("(44.8) lists an app with one window as its row, several under one line -- folded, those shown -- closed ones too", () => {
+  it("(44.8) lists an app with one window as its row, several under one line -- folded, those shown -- even when their agents have stopped", () => {
     const browser = (id: string, more: Record<string, unknown> = {}) =>
       app("g", id, { app: appListedOf("browser", { label: "Browser", panel: "panel/index.html" }), ...more });
     const done = actor("g", "done", { status: "closed", last: 5 }),
@@ -49,18 +49,16 @@ describe("the Apps part", () => {
     );
     const m = buildList(ctx, viewOf({ appSelected: "b1" }));
     expect(m.apps!.rows.map(outline)).toEqual([["app-kind:browser", ["g/app:b1"]], "g/app:n1"]); // (b1 selected: in view)
-    expect(m.apps!.rows[0]).toMatchObject({ n: 2, open: false, face: { id: "b2" }, status: null }); // (Docs first)
-    expect(m.apps!.count).toBe(3);
-    const open = viewOf({
-      appKindsOpen: new Set(["browser", "closed:browser"]),
-      foldOpen: { Closed: new Set(["apps"]), Saved: new Set() },
-    });
-    const all = buildList(ctx, open).apps!;
-    expect(all.rows.map(outline)).toEqual([["app-kind:browser", ["g/app:b2", "g/app:b1"]], "g/app:n1"]);
-    // its closed line: its apps whose agents are all closed, an app's several under their own line, kept open apart
-    expect(outline(all.closed!)).toEqual(["2 closed", [["app-kind:closed:browser", ["g/task:1", "g/task:2"]]]]);
-    const shut = buildList(ctx, viewOf({ foldOpen: { Closed: new Set(["apps"]), Saved: new Set() } })).apps!;
-    expect(outline(shut.closed!)).toEqual(["2 closed", [["app-kind:closed:browser", []]]]);
+    expect(m.apps.rows[0]).toMatchObject({ n: 4, open: false, status: null });
+    expect(m.apps.count).toBe(5);
+    const all = buildList(ctx, viewOf({ appKindsOpen: new Set(["browser"]) })).apps;
+    expect(all.rows.map(outline)).toEqual([
+      ["app-kind:browser", expect.arrayContaining(["g/app:b2", "g/app:b1", "g/task:1", "g/task:2"])],
+      "g/app:n1",
+    ]);
+    expect(buildList(ctx, viewOf({ appsFolded: true, appSelected: "b1" })).apps.rows.map(outline)).toEqual([
+      "g/app:b1",
+    ]);
   });
 
   it("shows a filed app's notification in Apps while its agent and folder show agent status", () => {

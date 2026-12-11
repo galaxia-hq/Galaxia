@@ -179,22 +179,24 @@ button.agent-group:hover { color: var(--ink-2); }
    says it is saved). Where there is no hovering, the one shown's, and the bookmarks filled. No fade in: the rail is
    drawn anew on each change of the home, and a new tile under a resting pointer -- the rail scrolled, set back where it
    was -- is laid out once before it counts as hovered, so a fade would run again from nothing on each redraw (a flash). */
-.rail .r-actor :is(.save-btn, .close-btn) { position: absolute; left: calc(50% - 28px); display: flex; align-items: center; justify-content: center;
+.rail .r-actor :is(.save-btn, .minimize-btn, .close-btn) { position: absolute; left: calc(50% - 28px); display: flex; align-items: center; justify-content: center;
   width: 12px; height: 12px; border: 0; padding: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; opacity: 0; }
 .rail .r-actor .save-btn { top: 5px; }
 .rail .r-actor .close-btn { top: 20px; }
-.rail .r-actor :is(.save-btn, .close-btn) svg { width: 10px; height: 10px; display: block; pointer-events: none; }
+.rail .r-actor .minimize-btn { top: 5px; left: auto; right: calc(50% - 28px); }
+.rail .r-actor :is(.save-btn, .minimize-btn, .close-btn) svg { width: 10px; height: 10px; display: block; pointer-events: none; }
 /* an actor with a ring (shown, or open in another pane): the ring runs behind them, the panel's colour under each --
    or, the tile hovered, the colour it is then -- so it never crosses them */
-.rail .r-actor:is([data-current="true"], [data-open="true"]) :is(.save-btn, .close-btn) { background: var(--side); }
-.rail .r-actor:is([data-current="true"], [data-open="true"]):hover :is(.save-btn, .close-btn):not(:hover, :focus-visible) {
+.rail .r-actor:is([data-current="true"], [data-open="true"]) :is(.save-btn, .minimize-btn, .close-btn) { background: var(--side); }
+.rail .r-actor:is([data-current="true"], [data-open="true"]):hover :is(.save-btn, .minimize-btn, .close-btn):not(:hover, :focus-visible) {
   background: linear-gradient(var(--wash), var(--wash)) var(--side); }
 /* keyboard focus, not a press: a bookmark or × pressed keeps its focus, which would hold them shown once the pointer left */
-.rail .r-actor:is(:hover, :has(:focus-visible), [data-current="true"]) :is(.save-btn, .close-btn) { opacity: 1; }
+.rail .r-actor:is(:hover, :has(:focus-visible), [data-current="true"]) :is(.save-btn, .minimize-btn, .close-btn) { opacity: 1; }
 @media (hover: none) { .rail .r-actor .save-btn.on { opacity: 1; } }
 @media (hover: none) { .rail .r-actor:not([data-current="true"]) .close-btn, .rail .r-actor:not([data-current="true"]) .save-btn:not(.on) { opacity: 0; } }
 .rail .r-actor .save-btn.on { color: var(--s1); }
 .rail .r-actor .save-btn:is(:hover, :focus-visible) { color: var(--s1); background: var(--surface); outline: none; }
+.rail .r-actor .minimize-btn:is(:hover, :focus-visible) { color: var(--ink); background: var(--surface); outline: none; }
 .rail .r-actor .close-btn:is(:hover, :focus-visible) { color: var(--critical); background: var(--surface); outline: none; }
 .rail .r-name { max-width: 100%; font-size: var(--fs-label); line-height: 1.2; color: var(--ink-2); text-align: center; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -386,10 +388,11 @@ button.agent-group:hover { color: var(--ink-2); }
   :root.list-folded .rail .r-actor { width: auto; }
   :root.list-folded .rail .r-main { padding: 4px; }
   :root.list-folded .rail .r-name { display: none; }
-  :root.list-folded .rail .r-actor :is(.save-btn, .close-btn) { top: 0; width: 14px; height: 14px; background: var(--side); box-shadow: 0 0 0 1px var(--ring); }
+  :root.list-folded .rail .r-actor :is(.save-btn, .minimize-btn, .close-btn) { top: 0; width: 14px; height: 14px; background: var(--side); box-shadow: 0 0 0 1px var(--ring); }
   /* there, its tile no wider than its avatar: the two over the avatar's top corners, not one under the other */
   :root.list-folded .rail .r-actor .save-btn { left: 0; }
   :root.list-folded .rail .r-actor .close-btn { left: auto; right: 0; }
+  :root.list-folded .rail .r-actor .minimize-btn { top: 16px; left: auto; right: 0; }
   :root.list-folded .list-top { justify-content: flex-start; padding: 4px 8px 0; }
 }
 .servers { color: var(--ink-2); font-size: var(--fs-meta); }

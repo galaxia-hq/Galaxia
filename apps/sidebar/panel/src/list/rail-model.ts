@@ -285,17 +285,12 @@ class RailBuilder {
   private appTiles(): (RTile | RAppKind)[] {
     const { ctx, view } = this;
     const tileOf = (e: AppEntry): RTile =>
-      e.task === null ? this.app(e.g, e.o!) : this.task(e.g, taskById(ctx, e.task)!);
+      e.task === null ? this.app(e.g, e.o!) : this.task(e.g, taskById(ctx, e.task)!, e.o);
     const said = (t: RTile): string => (t.kind === "task" ? t.name : t.kind === "app" ? appShown(t.o) : "");
     const first = (ps: [AppEntry, RTile][]) => ps[0][0].o!; // (several: of an app with a panel, byApp)
     const shown = (t: RTile): boolean =>
       t.kind === "app" ? t.chosen || t.shown : t.kind === "task" ? t.current || t.open : false;
-    const pairs = ordered(
-      appEntries(ctx).filter((e) => !e.closed),
-      tileOf,
-      said,
-      (t) => t.key,
-    );
+    const pairs = ordered(appEntries(ctx), tileOf, said, (t) => t.key);
     return byApp(pairs).map((ps): RTile | RAppKind => {
       if (ps.length === 1) return ps[0][1];
       const tiles = ps.map(([, t]) => t),
@@ -335,7 +330,7 @@ class RailBuilder {
       coordinator: isCoordinator(a),
     };
   }
-  private task(g: Gatherer, t: Task): RTask {
+  private task(g: Gatherer, t: Task, app: AppItem | null): RTask {
     const { ctx, view } = this;
     const all = taskMembers(ctx, g, t.id),
       apps = taskApps(ctx, g, t.id),
@@ -354,7 +349,8 @@ class RailBuilder {
       name: taskName(ctx, g, t),
       status,
       face: apps.length ? null : who,
-      faceApp: apps[0] || null,
+      faceApp: app,
+      appShown: !!app && (view.appPanels.has(app.id) || view.appSelected === app.id),
       n: all.length + apps.length,
       dot: !!lead || status[0] === "notified",
       current,

@@ -34,6 +34,7 @@ export interface RailHost
       | "saveTask"
       | "closeTask"
       | "closeApp"
+      | "minimize"
       | "toggleFolder"
       | "toggleFold"
       | "toggleAppKind"

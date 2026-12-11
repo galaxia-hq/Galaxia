@@ -75,7 +75,9 @@ test("a task's card lists its actors and its app; the app closed from there, its
   await expect(side(page).locator("#agents .agent.app-row")).toHaveCount(0); // (no row of its own: closed)
 });
 
-test("an app's panel closed in a task stays closed when the task is opened again", async ({ page }) => {
+test("a minimized app in a task stays hidden when the task is opened again and can be restored from Apps", async ({
+  page,
+}) => {
   await taskHome(page, false); // each actor a task of its own
   await open(page);
   const claude = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE });
@@ -88,14 +90,23 @@ test("an app's panel closed in a task stays closed when the task is opened again
   await expect(notes).toHaveCount(0);
   await claude.click(); // back: as it was left, Notepad with it
   await expect(notes).toHaveCount(1);
-  await closePanel(page, notes); // closed in it
+  const appAgent = side(page).locator("#agents .agent[data-of-app]", { hasText: CLAUDE });
+  const row = taskRow(page);
+  await row.hover();
+  await row.getByRole("button", { name: "Minimize Notepad" }).click();
+  await expect(notes).toHaveCount(0);
+  await expect(row.locator(".app-face")).toHaveCount(1);
   await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX }).click();
-  await claude.click(); // back again: as it was left, Notepad closed
-  await expect(
-    side(page).locator("#agents .agent:not([data-of-app]):has(> .a-main[aria-current=true])", { hasText: CLAUDE }),
-  ).toHaveCount(1);
+  await appAgent.click(); // back to the agent, with Notepad still minimized
+  await expect(appAgent.locator("> .a-main")).toHaveAttribute("aria-current", "true");
   await page.waitForTimeout(1500); // what the task opens comes after a read of its apps: none came
   await expect(notes).toHaveCount(0);
+  await row.locator(".a-main").click();
+  await expect(notes).toHaveCount(1);
+  await row.hover();
+  await row.getByRole("button", { name: "Close Notepad" }).click();
+  await expect(notes).toHaveCount(0);
+  await expect(row.locator(".app-face")).toHaveCount(0);
 });
 
 test("in the folded rail, a task is one tile: its lead's face, and how many it holds on a badge", async ({ page }) => {

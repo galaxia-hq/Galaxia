@@ -28,8 +28,8 @@ import {
   type StartGroup,
 } from "@galaxia/ui/start-rules";
 import { aimStart, fileStarted, fileStartedTask, startIn } from "../list/folders";
-import { ALONE_NEW } from "../list/Head";
-import type { MenuInfo, MenuItem, StartMenu } from "../list/host";
+import { ALONE_APP_NEW, ALONE_NEW } from "../list/Head";
+import type { MenuInfo, MenuItem, StartMenu, StartSection } from "../list/host";
 import { L, snap } from "../list/link";
 import { renderAgents, titleOf } from "../list/list";
 import { appInfo, readApps } from "../list/apps";
@@ -201,7 +201,7 @@ async function startWithApp(
   harness: string,
   opening: AppOpening = {},
 ): Promise<void> {
-  state.starting = { gatherer: opening.alone ? ALONE_NEW : gatherer, harness: `${APP_START}${name}:${harness}` };
+  state.starting = { gatherer: opening.alone ? ALONE_APP_NEW : gatherer, harness: `${APP_START}${name}:${harness}` };
   renderAgents();
   try {
     const got = (await sys().apps.start(name, gatherer, {
@@ -311,40 +311,42 @@ function moreStarts(g: Gatherer, hs: string[], key: string, at: HungFrom | null 
 }
 /** The list head's "+"'s apps (group-moves.ts's aloneMenu): each on its own (`moreStarts`'s `alone`), what it starts
  * run under `g`, its box hung from the head's "+". */
-export const aloneStarts = (g: Gatherer, hs: string[]): MenuItem[] => moreStarts(g, hs, ALONE_NEW, null, true);
+export const aloneStarts = (g: Gatherer, hs: string[]): MenuItem[] => moreStarts(g, hs, ALONE_APP_NEW, null, true);
 
 /** What the list's "+" holds (a folder's line's, `folder`: what it starts is filed in it; none: the list head's, `over`
  * "all"): everything that can start there, in one menu -- a new agent (its harness and machine picked on its line) in `g`
  * to begin with (the folder's group; its "…" another), the coordinator agents' lines (crewLines), then the apps --
  * headed by where and its directory. With nothing to start, its title says why. */
-export function startMenu(g: Gatherer, folder: Folder | null = null, over: "all" | null = null): StartMenu {
+export function startMenu(
+  g: Gatherer,
+  folder: Folder | null = null,
+  over: "all" | null = null,
+  section?: StartSection,
+): StartMenu {
   const hs = startable(),
     dir = where(g);
-  const fid = folder ? folder.id : null,
-    place = folder ? folder.name : titleOf(g);
+  const fid = folder?.id ?? null,
+    place = folder?.name ?? titleOf(g);
   const starting = !!state.starting && startIn.folder === fid ? String(state.starting.harness) : "";
-  const key = `start:${fid === null ? "top" : fid}`;
-  const items: MenuItem[] = [
-    ...agentItems(hs, null, nextFace(g)).map((x) =>
-      inGroupLine(x, g, folder, (p) => addSession(g, p.harness, whereOf(p))),
-    ),
-    ...crewLines(g, folder, over, hs),
-    ...(hs.length ? [{ sep: true, text: "", run: () => {} }] : []),
-    ...moreStarts(g, hs, key),
-  ];
-  const busy = hs.includes(starting) || starting.startsWith(APP_START);
-  if (!items.some((it) => !it.sep))
-    return { key, busy: false, off: true, title: noHarness(), label: noHarness(), head: "", items: [] };
-  return {
-    key,
-    busy,
-    off: !!state.starting,
-    title: `New in ${place}${dir ? ` · ${dir}` : ""}`,
-    label: `New in ${place}`,
-    head: `New in ${place}`,
-    sub: dir,
-    items,
-  };
+  const key = `start:${fid === null ? "top" : fid}${section === "Apps" ? ":apps" : ""}`;
+  const agents =
+    section === "Apps"
+      ? []
+      : agentItems(hs, null, nextFace(g)).map((x) =>
+          inGroupLine(x, g, folder, (p) => addSession(g, p.harness, whereOf(p))),
+        );
+  if (section !== "Apps") agents.push(...crewLines(g, folder, over, hs));
+  const apps = section === "Agents" ? [] : moreStarts(g, hs, key);
+  const items = [...agents, ...(agents.length && apps.length ? [{ sep: true, text: "", run: () => {} }] : []), ...apps];
+  const busy = hs.includes(starting) ? section !== "Apps" : section !== "Agents" && starting.startsWith(APP_START);
+  const label = section ? (section === "Apps" ? "New app" : "New agent") : `New in ${place}`;
+  const head = section ? `${label} in ${place}` : label;
+  const title = items.length
+    ? `${head}${dir ? ` · ${dir}` : ""}`
+    : section === "Apps"
+      ? "No apps available"
+      : noHarness();
+  return { key, busy, off: !!state.starting || !items.length, title, label, head, sub: dir, items };
 }
 
 // The "+ actor" and "+ ⋯" of a folder's hover card (the list's CardFolder; `g` the group it starts in): what each says
