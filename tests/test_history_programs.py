@@ -373,6 +373,35 @@ class ProgramsTest(unittest.TestCase):
         self.assertEqual(command["program"]["text"], "Count the TODOs")
         self.assertFalse(command["running"])
 
+    def test_a_codex_wrapper_with_interpolated_code_uses_the_recorded_descriptions(self):
+        source = ('const cmd = "grep -c TODO a.py";\n'
+                  'const r = await tools.mcp__ag_apps__galaxia_exec({description: "Find TODOs",'
+                  'code: `print(galaxia.machine.run(${JSON.stringify(cmd)}, description="Count TODOs"))`});\n'
+                  'text(r.content)\n')
+        code = 'print(galaxia.machine.run("grep -c TODO a.py", description="Count TODOs"))'
+        call = {"type": "custom_tool_call", "call_id": "x1", "name": "exec", "input": source}
+        channel = "codex-interpolation"
+        self.add(("model_call", {"kind": "turn", "harness": "codex"}), files_test.asked("count"),
+                 ("reply_part", {"type": "tool_call", "payload": call}),
+                 ("exec_started", {"run": "r1", "code": code, "description": "Find TODOs"}), channel=channel)
+        pending, = self.commands(channel)
+        self.assertEqual(pending["text"], "Find TODOs")
+        self.assertTrue(pending["running"])
+        self.assertEqual(chat_backend.files("g", channel, cwd="/w")["turns"][-1]["now"]["text"], "Find TODOs")
+
+        command = grep()
+        command["input"]["description"] = "Count TODOs"
+        self.add(("exec_call", {"run": "r1", "n": 1, "chat": True, **command}),
+                 ("exec_ended", {"run": "r1", "ok": True, "chat": True, "output": "2"}),
+                 ("model_call", {"kind": "turn", "harness": "codex"}), ("tool_call", call),
+                 ("tool_output", {"type": "custom_tool_call_output", "call_id": "x1", "output": "Script completed"}),
+                 channel=channel)
+        done, = self.commands(channel)
+        self.assertEqual(done["text"], "Count TODOs")
+        self.assertEqual(done["program"]["text"], "Find TODOs")
+        self.assertEqual(done["call"]["view"]["command"], "grep -c TODO a.py")
+        self.assertFalse(done["running"])
+
     def test_a_mixed_codex_script_keeps_its_other_tool_without_a_second_program_row(self):
         source = ('await tools.mcp__ag_apps__galaxia_exec({code: program, description: label});'
                   'await tools.exec_command({cmd: "pwd"});')
@@ -399,6 +428,9 @@ class ProgramsTest(unittest.TestCase):
             'const result = await tools["exec_command"]({cmd: "pwd"}); text(result.output);',
             'const cwd = `${(await tools["exec_command"]({cmd: "pwd"})).output}`;'
             'await tools.mcp__ag_apps__galaxia_exec({code: "print(2)"}); text(cwd);',
+            'const cmd = "pwd";'
+            'await tools.mcp__ag_apps__galaxia_exec({'
+            'code: `print(${(await tools["exec_command"]({cmd})).output})`});',
         ]
         for n, source in enumerate(sources):
             with self.subTest(source=source):

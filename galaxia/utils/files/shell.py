@@ -1035,6 +1035,7 @@ BINDS = re.compile(r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*await\s+$") 
 GOVERNED = re.compile(r"\b(?:if|while|for|switch|catch|with)\s*$")     # before a `(...)`: a branch's or a loop's head
 NAME = r"[A-Za-z_$][\w$]*"
 RAW_TEMPLATE = re.compile(r"String\s*\.\s*raw\s*`")
+TEMPLATE_VALUE = re.compile(rf"\s*(?:(?P<plain>{NAME})|JSON\s*\.\s*stringify\s*\(\s*(?P<quoted>{NAME})\s*\))\s*\}}")
 DECLARATION = re.compile(rf"const\s+({NAME})\s*=\s*")
 TRUNCATED = "Warning: truncated output"         # codex's head on a script's output cut to its token budget
 KEY = re.compile(r"[A-Za-z_$][\w$]*|\d+")
@@ -1106,9 +1107,10 @@ def _space(s: str, i: int) -> int:
     return i
 
 
-def _string(s: str, i: int, *, raw: bool = False) -> Tuple[str, int]:
-    """The string at s[i] (', " or `) as JavaScript reads it, and where it ends; a template with ${...}
-    in it is not a literal. A String.raw template keeps its escapes."""
+def _string(s: str, i: int, *, raw: bool = False,
+            template_strings: Optional[Dict[str, str]] = None) -> Tuple[str, int]:
+    """Read a string. For direct wrapper recognition, allow templates built from known string constants.
+    A String.raw template keeps its escapes."""
     q, i, out = s[i], i + 1, []
     while i < len(s):
         c = s[i]
@@ -1140,24 +1142,37 @@ def _string(s: str, i: int, *, raw: bool = False) -> Tuple[str, int]:
                 out.append(ESCAPES.get(e, e))
                 i += 2
             continue
-        if q == "`" and s.startswith("${", i) or c == "\n" and q != "`":
+        if q == "`" and s.startswith("${", i):
+            if template_strings is None:
+                raise _NotLiteral
+            value = TEMPLATE_VALUE.match(s, i + 2)
+            if value is None:
+                raise _NotLiteral
+            quoted = value.group("quoted")
+            literal = template_strings.get(quoted or value.group("plain"))
+            if literal is None:
+                raise _NotLiteral
+            out.append(json.dumps(literal, ensure_ascii=False) if quoted else literal)
+            i = value.end()
+            continue
+        if c == "\n" and q != "`":
             raise _NotLiteral
         out.append(c)
         i += 1
     raise _NotLiteral
 
 
-def _literal(s: str, i: int, *, references: bool = False) -> Tuple[Any, int]:
-    """The value written at s[i] -- a string, a number, true/false/null, or an array or object of them
-    -- and where it ends. With references, also accept bare identifiers (with unknown values)."""
+def _literal(s: str, i: int, *, references: bool = False,
+             template_strings: Optional[Dict[str, str]] = None) -> Tuple[Any, int]:
+    """Read a literal and its end. With references, also accept bare identifiers (with unknown values)."""
     i = _space(s, i)
     c = s[i:i + 1]
     if c in ("'", '"', "`"):
-        return _string(s, i)
+        return _string(s, i, template_strings=template_strings)
     if references:
         raw = RAW_TEMPLATE.match(s, i)
         if raw:
-            return _string(s, raw.end() - 1, raw=True)
+            return _string(s, raw.end() - 1, raw=True, template_strings=template_strings)
     if c in ("{", "["):
         close, out, i = "}" if c == "{" else "]", {} if c == "{" else [], i + 1
         while True:
@@ -1165,7 +1180,7 @@ def _literal(s: str, i: int, *, references: bool = False) -> Tuple[Any, int]:
             if s[i:i + 1] == close:
                 return out, i + 1
             if c == "[":
-                value, i = _literal(s, i, references=references)
+                value, i = _literal(s, i, references=references, template_strings=template_strings)
                 out.append(value)
             else:
                 if s[i:i + 1] in ("'", '"'):
@@ -1177,7 +1192,7 @@ def _literal(s: str, i: int, *, references: bool = False) -> Tuple[Any, int]:
                     key, i = m.group(0), m.end()
                 i = _space(s, i)
                 if s[i:i + 1] == ":":
-                    out[key], i = _literal(s, i + 1, references=references)
+                    out[key], i = _literal(s, i + 1, references=references, template_strings=template_strings)
                 elif references and s[i:i + 1] in (",", "}") and re.fullmatch(NAME, key):
                     out[key] = None                        # shorthand
                 else:
@@ -1291,27 +1306,32 @@ def script_calls(script: str) -> List[Tuple[str, Any]]:
 
 def direct_tool_calls(script: str) -> List[str]:
     """Recognize an entire script of direct, awaited tool calls with literal args or bare references.
+    Templates may interpolate a preceding literal string directly or with JSON.stringify.
     A single call may also bind and print its result. Return [] for any other JavaScript."""
     names: List[str] = []
     pos, binding = _space(script, 0), None
-    # Skip leading literal declarations, such as the Python source assigned to a variable.
+    strings: Dict[str, str] = {}
+    # Read leading literal declarations, such as a command inserted into Python source.
     while declaration := DECLARATION.match(script, pos):
-        if declaration.group(1) in ("tools", "text", "String"):
+        name = declaration.group(1)
+        if name in ("tools", "text", "String", "JSON"):
             return []
         try:
-            _, end = _literal(script, declaration.end(), references=True)
+            value, end = _literal(script, declaration.end(), references=True)
         except (_NotLiteral, ValueError, IndexError, OverflowError, RecursionError):
             break
         end = _space(script, end)
         if script[end:end + 1] != ";":
             break
+        if isinstance(value, str):
+            strings[name] = value
         pos = _space(script, end + 1)
     for at, tool in _tools_at(script):
         start = re.fullmatch(rf"(?:(?:const|let|var)\s+({NAME})\s*=\s*)?await\s+", script[pos:at])
         if start is None:
             return []
         try:
-            _, end = _literal(script, tool.end(), references=True)
+            _, end = _literal(script, tool.end(), references=True, template_strings=strings)
         except (_NotLiteral, ValueError, IndexError, OverflowError, RecursionError):
             return []
         end = _space(script, end)
@@ -1320,6 +1340,10 @@ def direct_tool_calls(script: str) -> List[str]:
         pos = _space(script, end + 1)
         names.append(tool.group(1))
         binding = start.group(1)
+        if binding == "JSON":
+            return []
+        if binding is not None:
+            strings.pop(binding, None)
         if pos == len(script):
             return names
         if script[pos] != ";":
