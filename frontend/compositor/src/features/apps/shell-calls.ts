@@ -43,7 +43,10 @@ export const SHELL: Record<string, Answer> = {
   "layout.show": async (p, a) => {
     const item = text(a.item),
       show = () => layout.showItem(text(a.group), item, (a.keys || {}) as Keys, a.view == null ? null : text(a.view));
-    if (p.app.slot !== "new_tab") {
+    if (p.app.slot === "new_tab" && typeof a.tab === "string") {
+      if (await layout.showLaunchedActor(text(a.group), item, a.tab, a.view == null ? null : text(a.view)))
+        layout.focusBox();
+    } else if (p.app.slot !== "new_tab") {
       await show();
       if (a.focus) layout.focusBox(); // (an actor just started: its box, to write to)
     } else {

@@ -29,8 +29,9 @@ export function typed(text: string): void {
 /** Enter: a new actor where the line says, what was typed its first message, shown in this tab. */
 export async function send(): Promise<void> {
   const s = useLauncher.getState(),
-    text = s.text.trim();
-  if (!text || s.busy || !s.home) return;
+    text = s.text.trim(),
+    tab = s.tab.tab;
+  if (!text || !tab || s.busy || !s.home) return;
   const home = s.home,
     p = placeOf(s),
     g = groupOf(s, p),
@@ -64,7 +65,13 @@ export async function send(): Promise<void> {
       gatherer: string;
     };
   } catch (e) {
-    return set({ busy: "", error: `Not started: ${said(e)}` });
+    const error = `Not started: ${said(e)}`;
+    if (useLauncher.getState().tab.tab === tab) set({ busy: "", error });
+    else {
+      set({ busy: "" });
+      void G.notify.say(error).catch(() => {});
+    }
+    return;
   }
   const at = started.session_id;
   keep({ place: placeKept(s, p) });
@@ -81,13 +88,15 @@ export async function send(): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const first = await Promise.race([sending, new Promise((r) => (timer = setTimeout(() => r(slow), SEND_WAIT_MS)))]);
   clearTimeout(timer);
-  await G.layout.setDraft("").catch(() => {});
   try {
-    await G.layout.show(started.gatherer, at, { view: "files" });
+    await G.layout.show(started.gatherer, at, { view: "files", tab });
   } catch (e) {
     void G.notify.say(`Started, but not shown: ${said(e)}`).catch(() => {});
   }
-  set({ text: "", busy: "" }); // (the box emptied once the tab shows the actor: never seen empty on the way)
+  useLauncher.setState((current) => ({
+    busy: "",
+    ...(current.tab.tab === tab ? { text: "" } : {}),
+  }));
   const unsent = first === slow ? await sending : first;
   if (unsent) void G.notify.say(`Not sent: ${said(unsent)}`).catch(() => {});
 }
