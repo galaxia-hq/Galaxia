@@ -22,7 +22,7 @@ export class LogService implements LogCalls {
   }
 
   async call(op: string, args: Record<string, unknown> = {}): Promise<unknown> {
-    if (!WRITES.has(op)) return this.client.rpc.call(op, args);
+    if (!WRITES.has(op)) return this.client.rpc.call(op, args, {});
     let until: number | undefined;
     for (;;) {
       if (until !== undefined) {
