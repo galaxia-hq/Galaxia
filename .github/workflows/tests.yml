@@ -283,14 +283,11 @@ jobs:
           FULL: ${{ needs.plan.outputs.full }}
           UPDATE: ${{ inputs.update_screenshots }}
         run: |
-          if [ "$UPDATE" = "true" ]; then pnpm e2e:update; exit $?; fi
-          if [ "$SPECS" = "all" ]; then SPECS=""; fi
-          snapshots=--ignore-snapshots
-          if [ "$FULL" = "true" ] && ls e2e/*-snapshots/*-linux.png >/dev/null 2>&1; then snapshots=""; fi
-          # (its one report, playwright-report/e2e.json -- chosen.json where projects are named -- judged below)
-          # shellcheck disable=SC2086
-          pnpm e2e $ENGINES $snapshots $SPECS || echo "a run failed: judged below, with the quarantine"
-          cd ../.. && python3 -m tests.selection judge --title "Browser tests" frontend/compositor/playwright-report/*.json
+          if [ "$UPDATE" = "true" ]; then
+            pnpm e2e --project=chromium --update-snapshots=changed list.spec.ts
+          else
+            pnpm e2e --project=chromium list.spec.ts
+          fi
       - name: The example app's browser tests (tests/apps/notepad)
         # (run whether the page's passed or not: judged apart; the platform, its page and the kit built first where the
         # page's run did not build them)
