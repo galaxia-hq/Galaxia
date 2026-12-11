@@ -101,6 +101,10 @@ class SystemAgents(parts.Part):
         would answer its harness's menu, or rewind (capability `chat`)"""
         return self._call("agents.interrupt", {"channel": channel})
 
+    def dismiss_notice(self, channel: str, notice: Dict[str, Any], group: Optional[str] = None) -> None:
+        """Dismiss a specific model error or question shown in Chat. (capability `chat`)"""
+        return self._call("agents.dismiss_notice", {"channel": channel, "notice": notice, "group": group})
+
     def state(self, channel: str) -> Dict[str, Any]:
         """{status, turn_over, asking, failing, stopped, name} of any agent of the home (capability `chat`)"""
         return self._call("agents.state", {"channel": channel})

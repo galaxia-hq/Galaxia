@@ -433,6 +433,10 @@ export class Pane {
     const g = (c: CallContext, a: Row) => this.groupOf(c, a);
     const table: Record<string, Answer> = {
       "agents.view": (c, a) => this.views.view(c, a),
+      "agents.dismiss_notice": async (c, a) => {
+        await ag.call("dismiss_notice", { agent: channelOf(a), group: await g(c, a), notice: objectOf(a.notice) });
+        return null;
+      },
       "agents.detail": async (c, a) => {
         const channel = channelOf(a);
         return ag.call("detail", { agent: channel, group: await g(c, a) });

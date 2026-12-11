@@ -21,14 +21,14 @@ import uuid
 from typing import Any, Callable, Dict, List, Optional, Sequence, cast
 
 from galaxia.agents.execution import harnesses
-
+from galaxia.agents.execution.runtime import actions
 from galaxia.agents.model.errors import Invalid, Refused
-from galaxia.agents.model.event_types import CONTEXT_STREAM
+from galaxia.agents.model.event_types import CONTEXT_STREAM, NOTICE_DISMISSED
 from galaxia.agents.protocols.agent_api import (AgentId, Harness, OldRuleRun, Renamed, RunOf, Said, Sent, StartSpec,
                                                 Started, Version)
-from galaxia.agents.model.agent import COORDINATOR, GroupId
+from galaxia.agents.model.agent import COORDINATOR, GroupId, harness_of
 from galaxia.agents.model import sender as senders
-from galaxia.agents.model.ask import PLAN, Asked, Choice
+from galaxia.agents.model.ask import PLAN, QUESTION, Asked, Choice
 from galaxia.agents.model.agent import HarnessName
 from galaxia.agents.service.handlers.parts import AgentParts
 from galaxia.agents.service.handlers.today import today_errors
@@ -226,6 +226,41 @@ class AgentsCalls:
             raise Refused("that question is no longer open")
         with _refused():
             self.parts.execution.answer(agent, ask, Choice.of(choice))
+        return self._version()
+
+    def dismiss_notice(self, agent: AgentId, group: GroupId, notice: Dict[str, Any]) -> Version:
+        """Dismiss the specific model error or question Chat showed. A question blocking the turn is cancelled in
+        the harness first, only if its input can be delivered now. An async question can be dismissed as work goes on."""
+        known = self.parts.runtime.row(agent)
+        group = known.group if known is not None else group
+        call = notice.get("call")
+        if isinstance(call, str) and call:
+            said = self.parts.knowledge.asking_of(group, agent, follower=self.parts.follower)
+            harness = known.harness if known is not None else (said or {}).get("harness")
+            ask = Asked.of(said, harness_of(harness)) if said else None
+            if ask is None or ask.kind != QUESTION or ask.names != call:
+                raise Refused("that question is no longer open")
+            if not ask.goes_on:
+                def still_asking() -> bool:
+                    latest = self.parts.knowledge.asking_of(group, agent, follower=self.parts.follower)
+                    current = Asked.of(latest, ask.harness) if latest else None
+                    return (current is not None and current.kind == QUESTION and not current.goes_on
+                            and current.names == call and current.at == ask.at)
+
+                with _refused():
+                    self.parts.execution.cancel_question(agent, ask, still_asking)
+            data: Dict[str, Any] = {"call": call, "interrupt": not ask.goes_on, "ask_at": ask.at}
+        else:
+            source, error_at = notice.get("source"), notice.get("at")
+            if source not in ("stop", "failure") or not isinstance(error_at, (int, float)):
+                raise Invalid("which error should be dismissed?")
+            data = {"source": source, "error_at": error_at}
+        event = actions.new_event(NOTICE_DISMISSED, **data)
+        event["properties"] = {"channel": agent}
+        try:
+            self.parts.organization.insert(group, [event])
+        except RuntimeError as exc:
+            raise Refused(f"the dismissal was not kept: {exc}") from None
         return self._version()
 
     def discard(self, agent: AgentId) -> Version:

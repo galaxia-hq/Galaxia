@@ -1,11 +1,11 @@
-// agent_api 11.4's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 11.5's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "11.4";
+export const VERSION = "11.5";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -2053,6 +2053,13 @@ export interface AnswerArgs {
 	choice: Record<string, unknown>;
 }
 
+/** dismiss_notice's arguments. */
+export interface DismissNoticeArgs {
+	agent: AgentId;
+	group: string;
+	notice: Record<string, unknown>;
+}
+
 /** close's arguments. */
 export interface CloseArgs {
 	agent: AgentId;
@@ -2724,6 +2731,13 @@ export class AgentApiClient {
 	 */
 	answer(args: AnswerArgs, options: CallOptions = {}): Promise<Version> {
 		return this.rpc.call("answer", args, options) as Promise<Version>;
+	}
+
+	/** Dismiss the specific model error or question shown in Chat. A question blocking its turn is cancelled in the
+	 * harness.
+	 */
+	dismiss_notice(args: DismissNoticeArgs, options: CallOptions = {}): Promise<Version> {
+		return this.rpc.call("dismiss_notice", args, options) as Promise<Version>;
 	}
 
 	/** Closed: its process ended, and none wanted until it is opened again (`reopen`); kept in the list's Closed. */

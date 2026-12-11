@@ -127,7 +127,7 @@ class Driver:
     def message(self, text: str, key: Any) -> List[str]:
         return [self.harness.headless_message(text)]
 
-    def interrupt(self) -> List[str]:
+    def interrupt(self, *, defer: bool = True) -> List[str]:
         return []
 
     def answer(self, ask: Ask, choice: Dict[str, Any]) -> List[str]:

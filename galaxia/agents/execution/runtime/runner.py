@@ -37,7 +37,7 @@ from galaxia.agents.execution import harnesses
 from galaxia.agents.execution.harnesses import driver as drive
 from galaxia.agents.model.agent import Agent, Answered, GroupId, HarnessName, Listed, RunPhase, SentMessage, \
     UnsentMessage
-from galaxia.agents.model.ask import Asked, Choice
+from galaxia.agents.model.ask import QUESTION, Asked, Choice
 from galaxia.agents.model.ports import ToolServer
 from galaxia.agents.execution.runtime import actions, answers, claims, facts, launch, on_machine, pending, run_tokens, \
     sessions
@@ -535,6 +535,39 @@ class Runner:
             self._unsent(t, t.take_pending(), "a key that stops a turn was typed from the page")   # held: "stop"
         t.type(data)                                 # (Esc before its harness has started: not typed, its driver's `type`)
 
+    def cancel_question(self, ask: Asked, still_asking: Callable[[], bool]) -> None:
+        """Cancel the specific waiting question when its terminal or headless driver can take it now."""
+        with self.lock:
+            if self.answered is not None and self.answered.call == ask.names:
+                raise SessionError("an answer has already been sent")
+            t, a = self.terminal, self.agent
+            if t is not None:
+                rules = harnesses.get(ask.harness)
+                if ask.at is None or (t.since > ask.at and rules is not None and not rules.asks_shown_again):
+                    raise SessionError("the terminal was reopened and no longer shows this question")
+                from galaxia.agents.knowledge.agents import agent_records
+                typed = agent_records.typed_at(self._now("group") or "", self.session_id)
+                if typed is not None and typed >= ask.at:
+                    raise SessionError("something was typed since the question appeared. Dismiss it in the terminal.")
+                t.cancel_question(ask.at, still_asking)
+                return
+            if a is None or not a.running() or a.driver is None or not a.driver.interrupts:
+                raise SessionError("dismiss this question in the session that asked it")
+            if a.driver.stopping:
+                raise SessionError("the session is already being interrupted")
+            mine = self._driven_ask(a, ask, exact=True)
+            if mine is None or mine.kind != QUESTION or not still_asking():
+                raise SessionError("that question is no longer open")
+            lines = a.driver.interrupt(defer=False)
+            if not lines:
+                raise SessionError("the session cannot interrupt this question now")
+            try:
+                a.write(lines)
+            except (OSError, ValueError) as exc:
+                raise SessionError(f"the agent is gone: {exc}") from exc
+            a.stopped_at = time.time()
+            self._changed(self._now("group"))
+
     def resize(self, cols: int, rows: int) -> None:
         """The registry's `resize`: its terminal's new size, its process told."""
         t = self.terminal
@@ -641,13 +674,13 @@ class Runner:
         return sent
 
     @staticmethod
-    def _driven_ask(a: HeadlessAgent, ask: Asked) -> Optional["drive.Ask"]:
+    def _driven_ask(a: HeadlessAgent, ask: Asked, exact: bool = False) -> Optional["drive.Ask"]:
         """The driver's own ask the view's `ask` is: by its key, where the platform recorded it (`_ask_key`); by the
         tool call it is about; else the one of its kind it asks now, where it asks one alone."""
         mine = list(a.asks.values())
         names = {n for n in (ask.id, ask.call) if n}
         got = [x for x in mine if _ask_key(x) in names or (x.call and x.call in names)]
-        if not got:
+        if not got and not exact:
             got = [x for x in mine if x.kind == ask.kind]
         return got[0] if len(got) == 1 else None
 
@@ -1305,9 +1338,9 @@ class Runner:
             a.driver = drive.Driver(_rules(self._now("harness")))
         try:
             for event in a.lines():
-                facts = a.driver.read(event)
-                if facts:
-                    with self.lock:
+                with self.lock:
+                    facts = a.driver.read(event)
+                    if facts:
                         try:
                             self._read(a, facts)
                         except Exception as exc:     # a fact it could not record: said, the reading goes on

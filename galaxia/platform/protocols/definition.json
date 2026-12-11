@@ -999,6 +999,14 @@
       "stream": false,
       "doc": "any agent's turn stopped as Chat's Esc stops it: Esc typed into the terminal the platform runs for it, only while it works or asks, or a message opens its turn -- refused while it starts or is idle, where Esc would answer its harness's menu, or rewind"
     },
+    "agents.dismiss_notice": {
+      "where": "both",
+      "params": {"channel": "string", "notice": "object", "group?": "string"},
+      "returns": "null",
+      "capability": "chat",
+      "stream": false,
+      "doc": "Dismiss a specific model error or question shown in Chat."
+    },
     "agents.state": {
       "where": "both",
       "params": {"channel": "string"},

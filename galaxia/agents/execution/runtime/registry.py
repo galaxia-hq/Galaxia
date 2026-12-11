@@ -466,6 +466,15 @@ class Sessions:
             return
         runner.call(runner.type, data)
 
+    def cancel_question(self, session_id: str, ask: Asked, still_asking: Callable[[], bool]) -> None:
+        """Deliver a question's cancellation only when this runner can do it immediately."""
+        runner = self._runner(session_id, make=False)
+        if runner is None:
+            raise SessionError("the platform does not run this session")
+        done, _ = runner.call_if_free(runner.cancel_question, ask, still_asking)
+        if not done:
+            raise SessionError("the session is busy receiving input. Try again.")
+
     def resize(self, session_id: str, cols: int, rows: int) -> None:
         """The terminal is `cols` x `rows` now: its process is told (SIGWINCH)."""
         runner = self._runner(session_id, make=False)

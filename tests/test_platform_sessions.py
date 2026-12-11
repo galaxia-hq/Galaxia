@@ -64,6 +64,7 @@ FAKE_AG = textwrap.dedent("""
         signal.signal(signal.SIGWINCH, lambda *_: os.write(1, ("\\x1b[2J[resized %s]\\r\\n" % size()).encode() + box))
         os.write(1, ("fake terminal %s tty=%s term=%s alt=%s\\r\\n" % (size(), os.isatty(0), os.environ.get("TERM"),
                                                                      os.environ.get("CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN"))).encode() + box)
+        asking = False
         while True:
             try:
                 got = os.read(0, 1024)
@@ -72,6 +73,13 @@ FAKE_AG = textwrap.dedent("""
             if not got or got == b"\\x04":
                 sys.exit(0)
             log.write(json.dumps({"typed": got.decode()}) + "\\n"); log.flush()
+            if got == b"\\x07":                         # the test asks the stub to show a question
+                asking = True
+                os.write(1, b"\\x1b[?25l\\x1b[2J\\x1b[HWhich file?\\r\\n1. a.py\\r\\n")
+                continue
+            if asking:
+                asking = False
+                os.write(1, b"\\x1b[?25h")
             os.write(1, b"[got " + got.replace(b"\\x1b", b"ESC") + b"]\\r\\n" + box)
     import importlib.util
     spec = importlib.util.spec_from_file_location("stand_in", os.environ["FAKE_AG_STAND_IN"])

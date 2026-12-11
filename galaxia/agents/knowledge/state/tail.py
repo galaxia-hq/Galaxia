@@ -37,8 +37,8 @@ PAYLOADS = (event_types.REPLY_END, event_types.CALL_FAILED, event_types.RECAP, e
             event_types.MESSAGE_QUEUED, event_types.MESSAGE_SENT, event_types.MESSAGE_WITHDRAWN,
             event_types.ASKED, event_types.ASK_SETTLED, event_types.TURN_STOPPED, event_types.TASK_STARTED,
             event_types.TASK_ENDED, event_types.TASK_ACTIVITY, event_types.CHAT_SENT,
-            event_types.ANSWER_GIVEN, event_types.TERMINAL_INPUT, event_types.SESSION_MADE, event_types.SESSION_STATE,
-            event_types.SESSION_DISCARDED, event_types.TODOS)
+            event_types.ANSWER_GIVEN, event_types.NOTICE_DISMISSED, event_types.TERMINAL_INPUT,
+            event_types.SESSION_MADE, event_types.SESSION_STATE, event_types.SESSION_DISCARDED, event_types.TODOS)
 WORDS_CHARS = 600
 HAND_BACK = "%[Subagent hand-back]%"     # a background agent's report, which comes as a user message (home_index.py's)
 

@@ -85,6 +85,46 @@ const COLOURS = questionOf({
   options: [optionOf("Red"), optionOf("Green")],
 });
 
+describe("dismissing a Chat notice", () => {
+  const noticeCard = (info: Actor) => (
+    <Cards info={info} group="g1" home={home} answerable snapshot={false} terminalView host={host} />
+  );
+
+  it("names the failed call and refreshes the actor after dismissal", async () => {
+    const dismissed = vi.fn();
+    fakeGalaxia().answers["agents.dismiss_notice"] = dismissed;
+    host.answered = vi.fn(async () => {});
+    render(noticeCard(actor({ status: "running", failing: failingOf({ at: AT, retrying: true }) })));
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    await settle();
+    expect(dismissed).toHaveBeenCalledWith({ channel: "c1", group: "g1", notice: { source: "failure", at: AT } });
+    expect(host.answered).toHaveBeenCalledWith("c1");
+  });
+
+  it("dismisses a waiting question without calling the answer action", async () => {
+    const dismissed = vi.fn();
+    fakeGalaxia().answers["agents.dismiss_notice"] = dismissed;
+    render(noticeCard(asking({ kind: "question", call: "q1", questions: [FRUIT] })));
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    await settle();
+    expect(dismissed).toHaveBeenCalledWith({ channel: "c1", group: "g1", notice: { call: "q1" } });
+    expect(posted).toEqual([]);
+  });
+
+  it("does not show an old dismissal failure under a newer question", async () => {
+    let reject!: (reason: Error) => void;
+    fakeGalaxia().answers["agents.dismiss_notice"] = () => new Promise((_, no) => (reject = no));
+    const { rerender } = render(noticeCard(asking({ kind: "question", call: "q1", questions: [FRUIT] })));
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.getByRole("button", { name: "Dismissing…" })).toHaveProperty("disabled", true);
+    await settle();
+    rerender(noticeCard(asking({ kind: "question", call: "q2", questions: [COLOURS] })));
+    await act(async () => reject(new Error("the question is closed")));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Dismiss" })).toHaveProperty("disabled", false);
+  });
+});
+
 describe("a question", () => {
   it("is answered here, one option picked or words of the reader's own, and sent as the server takes it", async () => {
     const { container } = show(asking({ kind: "question", call: "q1", questions: [FRUIT] }));

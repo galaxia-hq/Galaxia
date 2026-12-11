@@ -449,6 +449,62 @@ class PlatformTest(HomeBase):
         self.assertEqual(sorted(self.item(listed)) + sorted(self.item(listed)), ["actor", "harnesses"])
         self.cancel(listed)
 
+    def test_chat_dismisses_error_and_waiting_question_in_the_actor_stream(self):
+        from galaxia.agents.execution.runtime import actions
+
+        agent = self.started()
+        terminal = self.stream("agents.terminal", {"channel": agent, "cols": 80, "rows": 24, "open": True})
+        seen = []
+        self.terminal_text(terminal, "fake terminal 80x24", seen)
+        args = {"channel": agent, "group": "g"}
+        stream = self.stream("agents.now", args)
+
+        def kept(event):
+            event["properties"] = {"channel": agent}
+            actions.insert("g", [event])
+
+        def now(code):
+            return self.item(stream, lambda i: (i.get("now") or {}).get("code") == code)["now"]
+
+        def turn(key):
+            kept({"type": "user_message", "id": key, "payload": {"role": "user", "content": "Try this"}})
+            kept(actions.new_event("model_call", harness="claude", kind="turn"))
+
+        turn("dismiss-error-turn")
+        stopped = actions.new_event("turn_stopped", how="error", error="The endpoint failed")
+        kept(stopped)
+        failed = now("error")
+        self.assertEqual(failed["stopped"]["at"], stopped["payload"]["at"])
+        self.assertIsNone(self.value("agents.dismiss_notice", {
+            **args, "notice": {"source": "stop", "at": failed["stopped"]["at"]},
+        }))
+        idle = now("idle")
+        self.assertEqual((idle["stopped"], idle["failing"]), (None, None))
+
+        def question(call):
+            turn("dismiss-question-turn-" + call)
+            kept(actions.new_event("asked", call=call, kind="question",
+                                   questions=[{"question": "Which file?", "options": [{"label": "a.py"}]}]))
+            self.assertEqual(now("asking")["asking"]["id"], call)
+
+        question("q1")                             # recorded, but the terminal is already back at its composer
+        refused = self.error("agents.dismiss_notice", {**args, "notice": {"call": "q1"}})
+        self.assertEqual(refused["error"], "refused")
+        self.assertIn("no longer shows this question", refused["message"])
+        self.assertEqual([e.get("call") for e in self.kept(agent, "notice_dismissed")], [None])
+
+        kept(actions.new_event("ask_settled", call="q1"))
+        self.value("agents.type", {"channel": agent, "data": b"\x07"})
+        self.terminal_text(terminal, "Which file?", seen)
+        question("q2")
+        self.assertEqual(self.error("agents.dismiss_notice", {**args, "notice": {"call": "q1"}})["error"], "refused")
+        self.assertIsNone(self.value("agents.dismiss_notice", {**args, "notice": {"call": "q2"}}))
+        self.terminal_text(terminal, "[got ESC]", seen)
+        self.assertIsNone(now("idle")["asking"])
+        self.assertEqual([e.get("call") for e in self.kept(agent, "notice_dismissed")], [None, "q2"])
+        self.cancel(stream)
+        self.cancel(terminal)
+
     def test_chat_s_send_opens_a_turn_as_chat_s_view_has_it(self):
         agent = self.started()
         sent = self.value("agents.send", {"channel": agent, "text": "one more thing", "cid": "k-1", "cols": 100,

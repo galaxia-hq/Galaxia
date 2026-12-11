@@ -268,6 +268,17 @@ class AppServerDriverTest(unittest.TestCase):
         self.assertEqual(d.read({"method": "turn/completed", "params": {"turn": failed}}),
                          [{drive.ENDED: True, "stopped": False, "error": "model_not_found"}])
 
+    def test_immediate_interrupt_is_not_held_for_the_next_known_turn(self):
+        d = self.driver()
+        self.started(d)
+        [start] = lines(d.message("one", 1))
+        self.assertEqual(d.interrupt(defer=False), [])
+        self.assertFalse(d.stopping)
+        got = d.read({"id": start["id"], "result": {"turn": {"id": "t1"}}})
+        self.assertEqual(written(got), [])
+        [stop] = lines(d.interrupt(defer=False))
+        self.assertEqual((stop["method"], stop["params"]["turnId"]), ("turn/interrupt", "t1"))
+
     def test_its_approvals_and_questions_are_asked_and_answered(self):
         d = self.driver()
         [f] = d.read({"id": 7, "method": "item/commandExecution/requestApproval",

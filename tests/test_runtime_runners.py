@@ -20,6 +20,37 @@ from galaxia.agents.knowledge.agents.agents import session_of  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 
 
+class QuestionCancellationTest(unittest.TestCase):
+    def test_refused_question_cancellation_neither_queues_esc_nor_records_input(self):
+        from io import StringIO
+        from galaxia.agents.execution.runtime.drivers.terminal import Terminal
+
+        for case, message in (
+                ("busy", "busy"), ("startup", "has not started"),
+                ("stale", "changed"), ("write failed", "terminal is gone")):
+            with self.subTest(case=case):
+                t = Terminal(0, -1, StringIO())
+                t.answering = case == "busy"
+                t.at_start = unittest.mock.Mock(return_value=case == "startup")
+                t.write = unittest.mock.Mock(side_effect=(
+                    sessions.SessionError("the terminal is gone") if case == "write failed" else None))
+                current = unittest.mock.Mock(return_value=case != "stale")
+                with unittest.mock.patch.object(t, "_type_after") as deferred, \
+                        unittest.mock.patch.object(t, "_typed") as recorded:
+                    with self.assertRaisesRegex(sessions.SessionError, message):
+                        t.cancel_question(time.time(), current)
+                    deferred.assert_not_called()
+                    recorded.assert_not_called()
+                    if case == "write failed":
+                        t.write.assert_called_once_with(b"\x1b")
+                    else:
+                        t.write.assert_not_called()
+                    if case in ("stale", "write failed"):
+                        current.assert_called_once_with()
+                    else:
+                        current.assert_not_called()
+
+
 class RunnersBase(SessionsBase):
     def typed(self):
         """What the fake ag's terminals read, every one's, in order."""
@@ -85,6 +116,39 @@ class SideBySideTest(RunnersBase):
             thread.join(10)
         self.assertEqual(sent[0].agent.id, stuck)
         self.until(lambda: "\x1b[200~first\x1b[201~\r" in self.typed())
+
+    def test_question_cancellation_refuses_a_busy_runner_instead_of_waiting_for_its_next_turn(self):
+        from galaxia.agents.model.ask import QUESTION, Asked
+
+        sid = self.opened()
+        ask = Asked("q1", QUESTION, "claude", at=time.time())
+        held, reached, let_go = self.stuck_at_box(sid)
+        with held, unittest.mock.patch.object(self.term(sid), "cancel_question") as cancel:
+            thread, sent = self.in_thread(self.s.send, sid, "first")
+            try:
+                self.assertTrue(reached.wait(10))
+                with self.assertRaisesRegex(sessions.SessionError, "busy"):
+                    self.s.cancel_question(sid, ask, lambda: True)
+            finally:
+                let_go.set()
+                thread.join(10)
+            self.assertEqual(sent[0].agent.id, sid)
+            cancel.assert_not_called()
+
+    def test_question_cancellation_checks_input_kept_before_a_reattach(self):
+        from galaxia.agents.knowledge.agents import agent_records
+        from galaxia.agents.model.ask import QUESTION, Asked
+
+        sid = self.opened()
+        at = time.time()
+        ask = Asked("q1", QUESTION, "claude", at=at)
+        t = self.term(sid)
+        self.assertLess(t.typed, at)
+        with unittest.mock.patch.object(agent_records, "typed_at", return_value=at + 1), \
+                unittest.mock.patch.object(t, "cancel_question") as cancel:
+            with self.assertRaisesRegex(sessions.SessionError, "something was typed"):
+                self.s.cancel_question(sid, ask, lambda: True)
+            cancel.assert_not_called()
 
     def test_two_sessions_slow_steps_run_at_once(self):
         """Each send asks, under its runner's lock, whether a process outside has its session (`holder`): both are in

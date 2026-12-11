@@ -561,6 +561,92 @@ class TodosTest(unittest.TestCase):
         self.assertEqual(ids(add(ch, "3", after=60.0, done_cleared_after=5.0)), ["1", "2", "3"])
 
 
+class NoticeDismissalTest(unittest.TestCase):
+    QUESTION = AskTest.QUESTION
+    asking = AskTest.asking
+
+    def dismiss(self, ch, source, at):
+        return ch.add("notice_dismissed", {"source": source, "error_at": at})
+
+    def test_giving_up_on_a_model_call_then_dismissing_goes_idle(self):
+        ch = Channel()
+        ch.turn()
+        ch.failed()
+        failed_at = ch.at
+        self.assertEqual(ch.tick(reducer.GIVE_UP_SECONDS + 1).status, StatusCode.ERROR)
+        state = self.dismiss(ch, "failure", failed_at)
+        self.assertEqual((state.status, state.stopped, state.failing), (StatusCode.IDLE, None, None))
+        self.assertEqual(ch.turn("try another way").status, StatusCode.RUNNING)
+
+    def test_dismissing_during_a_retry_leaves_it_running(self):
+        ch = Channel()
+        ch.user()
+        ch.call()
+        ch.failed()
+        failed_at = ch.at
+        ch.call()
+        state = self.dismiss(ch, "failure", failed_at)
+        self.assertEqual((state.status, state.failing), (StatusCode.RUNNING, None))
+        self.assertEqual(ch.tick(reducer.GIVE_UP_SECONDS + 1).status, StatusCode.RUNNING)
+        ch.failed(500, "new error")
+        self.assertEqual(ch.state.failing.error, "new error")
+
+    def test_dismissing_a_recorded_error_keeps_waited_on_background_work(self):
+        ch = Channel(harness="codex")
+        ch.turn()
+        ch.fact("task_started", task="cmd1", kind="command", label="Build")
+        state = ch.fact("turn_stopped", how="error", error="stopped")
+        self.assertEqual(state.status, StatusCode.ERROR)
+        state = self.dismiss(ch, "stop", ch.at)
+        self.assertEqual((state.status, state.stopped, state.failing), (StatusCode.BACKGROUND, None, None))
+        self.assertEqual([t.id for t in state.background], ["cmd1"])
+        self.assertEqual(ch.fact("task_ended", task="cmd1").status, StatusCode.IDLE)
+
+    def test_a_delayed_dismissal_neither_hides_nor_restores_a_newer_error(self):
+        ch = Channel(harness="codex")
+        ch.turn()
+        ch.fact("turn_stopped", how="error", error="old")
+        old = ch.at
+        ch.turn("try again")
+        ch.fact("turn_stopped", how="error", error="new")
+        new = ch.at
+        state = self.dismiss(ch, "stop", old)
+        self.assertEqual((state.status, state.failing.error), (StatusCode.ERROR, "new"))
+        self.assertEqual(self.dismiss(ch, "stop", new).status, StatusCode.IDLE)
+        self.assertEqual(self.dismiss(ch, "stop", old).status, StatusCode.IDLE)
+
+    def test_dismissing_a_waiting_question_goes_idle_in_either_record_order(self):
+        for harness_wrote_first in (False, True):
+            with self.subTest(harness_wrote_first=harness_wrote_first):
+                ch = self.asking()
+                asked_at = ch.at
+                if harness_wrote_first:
+                    ch.fact("ask_settled", call="toolu_q", how="dismissed")
+                    ch.fact("turn_stopped", how="interrupted")
+                state = ch.add("notice_dismissed", {"call": "toolu_q", "ask_at": asked_at, "interrupt": True})
+                self.assertEqual((state.status, state.asking, state.stopped), (StatusCode.IDLE, None, None))
+                if not harness_wrote_first:
+                    state = ch.fact("turn_stopped", how="interrupted")
+                    self.assertEqual((state.status, state.stopped), (StatusCode.IDLE, None))
+                self.assertEqual(ch.turn("new question").status, StatusCode.RUNNING)
+
+    def test_a_delayed_question_dismissal_preserves_a_newer_question(self):
+        ch = self.asking()
+        asked_at = ch.at
+        ch.fact("ask_settled", call="toolu_q", how="answered")
+        ch.call()
+        ch.fact("asked", **dict(self.QUESTION, call="new"))
+        state = ch.add("notice_dismissed", {"call": "toolu_q", "ask_at": asked_at, "interrupt": True})
+        self.assertEqual((state.status, state.asking.id), (StatusCode.ASKING, "new"))
+
+    def test_dismissing_an_async_question_leaves_the_turn_running(self):
+        ch = Channel(harness="codex")
+        ch.turn()
+        ch.fact("asked", **dict(self.QUESTION, call="q_async"), **{"async": True})
+        state = ch.add("notice_dismissed", {"call": "q_async", "ask_at": ch.at, "interrupt": False})
+        self.assertEqual((state.status, state.asking), (StatusCode.RUNNING, None))
+
+
 class FailingTest(unittest.TestCase):
     def test_a_failing_call_tried_again_then_given_up(self):
         ch = Channel()

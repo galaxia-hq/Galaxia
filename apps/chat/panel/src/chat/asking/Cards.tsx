@@ -9,6 +9,7 @@ import type { Actor, Harnesses } from "../types";
 import { cardOf, errorHint, whoAsks, type Ask, type CardKind, type StoppedCall } from "./ask";
 import { dismiss, useAnswers } from "./answers";
 import { AskingCard, askingWhat } from "./Asking";
+import { useDismissNotice } from "./dismiss";
 
 /** What the cards call of the page they are on. */
 export interface CardsHost {
@@ -26,6 +27,8 @@ export interface CardsHost {
 
 export interface CardProps {
   info: Actor;
+  /** The actor’s group when shown in Chat, where notices can be dismissed. */
+  group?: string;
   /** the harnesses' facts */
   home: Harnesses | null;
   /** answered here where it can be; false: a view to read by, which shows it */
@@ -82,11 +85,14 @@ export function Cards(props: CardProps & { only?: CardKind }) {
 /** The model call the agent's turn stopped on, or keeps failing on (data.py's `failing`, `stopped`): why, as ag's hook
  * server saw it and as the harness put it, and how many tries failed. While the harness tries again, that it does; once
  * it gave up, that a message tries again. */
-function ErrorCard({ info, home }: CardProps) {
+function ErrorCard(props: CardProps) {
+  const { info, home } = props;
   const over = info.status === "error";
   const f = info.failing || null;
   const st = over ? ((info.stopped || null) as StoppedCall | null) : null;
   const who = whoAsks(home, info);
+  const at = st?.at ?? f?.at;
+  const dismissal = useDismissNotice(props, at == null ? null : { source: st?.at == null ? "failure" : "stop", at });
   const why = f
     ? f.status
       ? `The model's endpoint returned ${f.status}: ${f.error}`
@@ -105,6 +111,7 @@ function ErrorCard({ info, home }: CardProps) {
         </span>
         <span className="what">{over ? `${who} stopped after a failed model call` : `${who}'s model call failed`}</span>
         <span className="ago">{ago(f?.at || st?.at)}</span>
+        {dismissal.available ? <span className="end">{dismissal.button}</span> : null}
       </div>
       <div className="body">
         <div className="why">{why}</div>
@@ -117,6 +124,7 @@ function ErrorCard({ info, home }: CardProps) {
         ) : null}
       </div>
       <div className="foot">
+        {dismissal.error}
         <span className="say">
           {[
             tries,

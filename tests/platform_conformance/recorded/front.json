@@ -6139,6 +6139,7 @@
      "agents.create",
      "agents.detail",
      "agents.discard",
+     "agents.dismiss_notice",
      "agents.event_body",
      "agents.event_parts",
      "agents.events",

@@ -146,6 +146,7 @@ function FrameView({ chat, side, d, interrupting }: FrameProps) {
   const cards = (
     <Cards
       info={feed.info}
+      group={feed.gatherer}
       home={feed.home}
       answerable
       snapshot={feed.snapshot}

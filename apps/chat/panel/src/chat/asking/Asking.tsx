@@ -17,6 +17,7 @@ import { askKey, askOf, askSays, askWhere, harnessName, isLate, lateAt, whoAsks,
 import { answer, answered, choiceOf, draftOf, nextOpen, show, tabOf, typeChange, useAnswers } from "./answers";
 import { DialogView, Own, Question } from "./Options";
 import type { CardProps } from "./Cards";
+import { useDismissNotice } from "./dismiss";
 
 const CHECK = "M3.5 8.5l3 3 6-7";
 
@@ -47,7 +48,8 @@ export function askingWhat({ info, home, host }: CardProps): string {
 }
 
 /** The card's contents (Cards.tsx draws its box). */
-export function AskingCard({ info, home, answerable, snapshot, terminalView, host }: CardProps) {
+export function AskingCard(props: CardProps) {
+  const { info, home, answerable, snapshot, terminalView, host } = props;
   const ask = askOf(info)!;
   const d = draftOf(
     useAnswers((s) => s.drafts),
@@ -65,7 +67,13 @@ export function AskingCard({ info, home, answerable, snapshot, terminalView, hos
   const who = whoAsks(home, info);
   const late = useLate(sent);
   const send = (choice: unknown) => answer(ask, s.session_id, choice, () => host.answered(info.channel));
-  const busy = d.sending || !!sent;
+  const answering = d.sending || !!sent;
+  const dismissal = useDismissNotice(
+    props,
+    ask.kind === "question" && key && (ask.async || here) ? { call: key } : null,
+    answering,
+  );
+  const busy = answering || dismissal.pending;
   const done = (i: number) => answered(d, i);
   const ready = qs.length > 0 && qs.every((_, i) => done(i));
   const tab = tabOf(d, qs.length);
@@ -231,17 +239,20 @@ export function AskingCard({ info, home, answerable, snapshot, terminalView, hos
         </span>
         <span className="what">{askingWhat({ info, home, answerable, snapshot, terminalView, host })}</span>
         <span className="ago">{ago(ask.at)}</span>
-        {s.terminal && terminalView ? (
+        {(s.terminal && terminalView) || dismissal.available ? (
           <span className="end">
-            <button
-              type="button"
-              className="to-term"
-              title="Open the terminal"
-              onClick={() => host.setChatView("terminal", info.channel)}
-            >
-              <StrokeIcon d={host.icons.terminal} size={14} />
-              <span className="lbl">Open the terminal</span>
-            </button>
+            {s.terminal && terminalView ? (
+              <button
+                type="button"
+                className="to-term"
+                title="Open the terminal"
+                onClick={() => host.setChatView("terminal", info.channel)}
+              >
+                <StrokeIcon d={host.icons.terminal} size={14} />
+                <span className="lbl">Open the terminal</span>
+              </button>
+            ) : null}
+            {dismissal.button}
           </span>
         ) : null}
       </div>
@@ -288,6 +299,7 @@ export function AskingCard({ info, home, answerable, snapshot, terminalView, hos
         ) : null}
       </div>
       {foot}
+      {dismissal.error ? <div className="foot">{dismissal.error}</div> : null}
     </>
   );
 }

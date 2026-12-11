@@ -103,6 +103,8 @@ class Memory(Base):
     asks: Dict[str, Any] = field(default_factory=new_dict)
     settled: List[Any] = field(default_factory=new_list) # the asks settled, newest last
     stop: Any = None               # how its record says its newest turn stopped: {how, at, error, status}
+    dismissed_errors: Dict[str, float] = field(default_factory=new_dict)  # source -> dismissed error's time
+    dismissed_question: Optional[float] = None  # the time of the question whose turn the reader cancelled
     #: its background tasks not ended: {task: {kind, label, started, output, event, event_at, written}}
     tasks: Dict[str, Any] = field(default_factory=new_dict)
     #: each task's output, as its first start said (a resumed agent's start may not)

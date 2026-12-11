@@ -71,7 +71,7 @@ class StreamDriver(drive.Driver):
         self.waiting.append((key, text))
         return [drive.line({"type": "user", "message": {"role": "user", "content": text}})]
 
-    def interrupt(self) -> List[str]:
+    def interrupt(self, *, defer: bool = True) -> List[str]:
         """Its control request `interrupt`. A message written before it and not taken in when the turn ends is one it
         dropped (DROPPED), unless the answer says it is still queued."""
         if not self.turn and not self.waiting:

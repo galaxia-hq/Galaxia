@@ -5,7 +5,8 @@
 over the events of the agent's channel in row order -- what its harness's hook records (records.py: model_call,
 reply_part, reply_end, call_failed, recap, session_file), what its harness's own record says (harness_kit's Facts:
 message_*, asked, ask_settled, turn_stopped, task_*), the platform's actions on it (actions.py: chat_sent,
-answer_given, terminal_input), the runtime's facts (facts.py: session_made, session_state, session_discarded), and its
+answer_given, terminal_input, notice_dismissed), the runtime's facts (facts.py: session_made, session_state,
+session_discarded), and its
 conversation (every other type) -- and the clock, which comes in as an event too ({"type": "tick", "at": ...}), so a
 deadline is a step like any other. Pure: no I/O, no clock read; the state given is never changed.
 
@@ -332,8 +333,21 @@ def _record(m: Memory, kind: str, p: Dict[str, Any], e: Event, at: Optional[floa
             m.opened = max(m.opened, float(p["at"]))
     elif kind == "asked":
         _asked(m, p, row)
-    elif kind == "ask_settled":
+    elif kind in ("ask_settled", event_types.NOTICE_DISMISSED):
         call = p.get("call")
+        if kind == event_types.NOTICE_DISMISSED:
+            if not call:
+                source, error_at = p.get("source"), _time(p.get("error_at"))
+                current = m.stop if source == "stop" else failing(m) if source == "failure" else None
+                if isinstance(source, str) and error_at is not None and current and current["at"] == error_at:
+                    m.dismissed_errors = {**m.dismissed_errors, source: error_at}
+            elif p.get("interrupt"):
+                ask_at = _time(p.get("ask_at"))
+                current = asking(m, True)
+                # Esc's settlement can reach the log first. A different question or a newer turn wins.
+                if ask_at is not None and (current is None or current.get("call") == call) \
+                        and max(began(m) or 0, m.opened) <= ask_at:
+                    m.dismissed_question = ask_at
         if call:
             if call in m.asks:
                 asks = dict(m.asks)
@@ -841,7 +855,8 @@ def _status(m: Memory, now: float, outside: Optional[Outside] = None, info: Opti
     due: List[float] = []
     h = _info(info, m)
     waiting = held(m, h)
-    turn_over = over(m) and not waiting             # its harness goes on with a message held for the turn's end
+    cancelled_question = m.dismissed_question is not None and max(began(m) or 0, m.opened) <= m.dismissed_question
+    turn_over = (over(m) or cancelled_question) and not waiting  # its harness goes on with a message held for its turn's end
     activity = heard(m)
     # 1. the turn
     if seen_now.alive is False:
@@ -879,6 +894,13 @@ def _status(m: Memory, now: float, outside: Optional[Outside] = None, info: Opti
             due.append((trouble["at"] or now) + after + LATER)
     if cut is not None and stopped is None:
         stopped = "esc"
+    if (stop and stop["how"] == "error" and stop["at"] is not None
+            and stop["at"] == m.dismissed_errors.get("stop")) or (
+        not stop and trouble and trouble["at"] == m.dismissed_errors.get("failure")
+    ):
+        if status == StatusCode.ERROR:
+            status, stopped = StatusCode.IDLE, None
+        stop, trouble = None, None
     # 3. what it asks
     ask = asking(m, status == StatusCode.RUNNING) if status in (StatusCode.RUNNING, StatusCode.IDLE) else None
     offer = None

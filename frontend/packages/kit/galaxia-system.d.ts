@@ -40,6 +40,8 @@ export interface GalaxiaSystem {
     answer(channel: string, call: string, choice: JSONObject): Promise<void>;
     /** any agent's turn stopped as Chat's Esc stops it: Esc typed into the terminal the platform runs for it, only while it works or asks, or a message opens its turn -- refused while it starts or is idle, where Esc would answer its harness's menu, or rewind (capability `chat`) */
     interrupt(channel: string): Promise<void>;
+    /** Dismiss a specific model error or question shown in Chat. (capability `chat`) */
+    dismissNotice(channel: string, notice: JSONObject, options?: { group?: string }): Promise<void>;
     /** {status, turn_over, asking, failing, stopped, name} of any agent of the home (capability `chat`) */
     state(channel: string): Promise<JSONObject>;
     /** what any agent of the home said and did after a row, or before one: {items: [{row_id, type, parts}]} (capability `chat`) */

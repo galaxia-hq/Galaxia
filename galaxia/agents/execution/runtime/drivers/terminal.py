@@ -93,6 +93,7 @@ class Terminal(ptys.Pty):
         self.since = time.time()        # when it started
         self.typed = 0.0                # when anything was last typed into it (epoch seconds): keys, a message
         self.stopped = 0.0              # when the last thing typed was a key that stops a turn alone (STOP_KEYS); 0: it was not
+        self.input_lock = threading.Lock()  # direct keys and a question cancellation, one at a time
         self.answering = False          # an answer's keys being typed into it (`type_keys`)
         self.keying = 0.0               # until when a message the platform pastes goes into it (`paste`)
         self.pasted = 0.0               # when it last pasted one: a stop key waits until the harness has taken it (`type`)
@@ -560,13 +561,43 @@ class Terminal(ptys.Pty):
     def type_now(self, data: str) -> None:
         """`data` typed in at once, and kept as typed: when, whether it was a key that stops a turn, what it adds to the
         input box (`drafted`) -- and, in the session's gatherer, that keys were typed (actions.py's `terminal_input`)."""
-        if REPORTS.sub("", data):
-            self.typed = time.time()
-            self.stopped = self.typed if data in STOP_KEYS else 0.0
-            self.drafted = drafted(self.drafted, REPORTS.sub("", data))
+        with self.input_lock:
+            self._typed(data, time.time())
+            self.write(data.encode("utf-8"))
+
+    def _typed(self, data: str, at: float) -> None:
+        keys = REPORTS.sub("", data)
+        if keys:
+            self.typed = at
+            self.stopped = at if data in STOP_KEYS else 0.0
+            self.drafted = drafted(self.drafted, keys)
             s = self.row()
-            actions.terminal_input(s.group if s is not None else None, self.session_id, self.typed)
-        self.write(data.encode("utf-8"))
+            actions.terminal_input(s.group if s is not None else None, self.session_id, at)
+
+    def cancel_question(self, asked_at: float, still_asking: Callable[[], bool]) -> None:
+        """Send Esc for a waiting question once, without scheduling it or dropping any held messages."""
+        if not self.input_lock.acquire(blocking=False):
+            raise SessionError("the terminal is busy receiving input. Try again.")
+        try:
+            if self.exited is not None or self.kept:
+                raise SessionError("the terminal that asked the question is gone")
+            if self.answering or self.keying > time.time() or self.ahead() or self.unsent() or self.draining:
+                raise SessionError("the terminal is busy receiving input. Try again.")
+            if self.at_start(ESC):
+                raise SessionError("the terminal has not started. Try again once the question is shown.")
+            if self.typed >= asked_at:
+                raise SessionError("something was typed since the question appeared. Dismiss it in the terminal.")
+            screen_at = self.end
+            if (not self.redrawn.is_set() or self.drawing() or self.dialog(menus=True) is not None
+                    or (self.reads_box() and self.box() != Box.AWAY)):
+                raise SessionError("the terminal no longer shows this question. Check the terminal.")
+            if not still_asking() or self.end != screen_at:
+                raise SessionError("the question or the terminal changed. Try again.")
+            at = time.time()
+            self.write(ESC.encode("utf-8"))
+            self._typed(ESC, at)
+        finally:
+            self.input_lock.release()
 
     def paste(self, text: str, clear: bool = False) -> None:
         """A message from a view's message box, typed in: pasted as one block (so its new lines stay in it), then Enter

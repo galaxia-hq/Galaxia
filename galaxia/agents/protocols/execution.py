@@ -16,7 +16,7 @@ Each is satisfied as it stands -- the registry by its class, the rest by runtime
 (tests/test_types.py: the service's parts typed by these). Nothing here runs anything: model/ and the utilities alone.
 """
 
-from typing import Any, Dict, Iterable, List, Optional, Protocol, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Protocol, Tuple
 
 from galaxia.agents.model.agent import Agent, Answered, GroupId, HarnessName, Listed
 from galaxia.agents.model.ask import Asked, Choice
@@ -86,6 +86,10 @@ class Execution(Started, Protocol):
 
     def type(self, session_id: str, data: str) -> None:
         """What was typed in the page, to its terminal."""
+        ...
+
+    def cancel_question(self, session_id: str, ask: Asked, still_asking: Callable[[], bool]) -> None:
+        """Interrupt this blocking question immediately, or refuse. Check that it is still open at delivery."""
         ...
 
     def resize(self, session_id: str, cols: int, rows: int) -> None:

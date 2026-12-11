@@ -322,6 +322,10 @@
      "invalid",
      "agents.discard: channel is required"
     ],
+    "agents.dismiss_notice": [
+     "invalid",
+     "agents.dismiss_notice: channel is required"
+    ],
     "agents.event_body": [
      "invalid",
      "agents.event_body: channel is required"

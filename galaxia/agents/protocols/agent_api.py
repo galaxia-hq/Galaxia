@@ -1,4 +1,4 @@
-"""agent_api 11.4's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 11.5's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "11.4"
+VERSION = "11.5"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -1992,6 +1992,11 @@ class Handlers(Protocol):
         plan taken or not, a permission given or not, a menu's option picked."""
         ...
 
+    def dismiss_notice(self, agent: AgentId, group: str, notice: Dict[str, Any]) -> Version:
+        """Dismiss the specific model error or question shown in Chat. A question blocking its turn is cancelled in the
+        harness."""
+        ...
+
     def close(self, agent: AgentId) -> Version:
         """Closed: its process ended, and none wanted until it is opened again (`reopen`); kept in the list's Closed.
         (Not served yet.)"""
@@ -2796,6 +2801,13 @@ class Client:
         plan taken or not, a permission given or not, a menu's option picked."""
         return typed(Version, self.rpc.call("answer", plain({"agent": agent, "ask_id": ask_id, "choice": choice}),
                                                       timeout=timeout))
+
+    def dismiss_notice(self, agent: AgentId, group: str, notice: Dict[str, Any], *, timeout: Optional[float] = None
+                       ) -> Version:
+        """Dismiss the specific model error or question shown in Chat. A question blocking its turn is cancelled in the
+        harness."""
+        return typed(Version, self.rpc.call("dismiss_notice", plain({"agent": agent, "group": group, "notice": notice}),
+                                                              timeout=timeout))
 
     def discard(self, agent: AgentId, *, timeout: Optional[float] = None) -> Version:
         """An agent that never started, forgotten."""

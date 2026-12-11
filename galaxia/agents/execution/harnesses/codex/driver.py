@@ -114,11 +114,11 @@ class AppServerDriver(drive.Driver):
                                          key, text))
         return out
 
-    def interrupt(self) -> List[str]:
+    def interrupt(self, *, defer: bool = True) -> List[str]:
         if self.turn is not None:
             self.stopping = True
             return [self._request("turn/interrupt", {"threadId": self.thread, "turnId": self.turn})]
-        if self.starting or self.held:              # its turn has no id yet: stopped once it has
+        if defer and (self.starting or self.held):  # its turn has no id yet: stopped once it has
             self.stopping = self.stop_wanted = True
         return []
 

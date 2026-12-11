@@ -145,6 +145,12 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   },
   "agents.answer": { where: "both", params: ["channel", "call", "choice"], capability: "chat", stream: false },
   "agents.interrupt": { where: "both", params: ["channel"], capability: "chat", stream: false },
+  "agents.dismiss_notice": {
+    where: "both",
+    params: ["channel", "notice", "group?"],
+    capability: "chat",
+    stream: false,
+  },
   "agents.state": { where: "both", params: ["channel"], capability: "chat", stream: false },
   "agents.transcript": {
     where: "both",
@@ -912,6 +918,13 @@ export const TYPED: Readonly<{
     "agents.interrupt": {
       where: "both",
       params: { channel: "string" },
+      returns: "null",
+      capability: "chat",
+      stream: false,
+    },
+    "agents.dismiss_notice": {
+      where: "both",
+      params: { channel: "string", notice: "object", "group?": "string" },
       returns: "null",
       capability: "chat",
       stream: false,
