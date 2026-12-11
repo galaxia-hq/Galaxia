@@ -214,7 +214,7 @@ class PluggedPolicyTest(unittest.TestCase):
         with unittest.mock.patch.multiple(homes, HOME=self.home, GALAXIA=self.home):
             told = launch.instructions(coordinator, guide.instructions)
         assert told is not None
-        self.assertIn('# You are a coordinator agent, over "p"', told)
+        self.assertIn('# You are a coordinator agent, over the folder "p"', told)
         self.assertIn("Your id is c0ffee00-1.", told)
         self.assertNotIn(ACTOR_GUIDE, told)
         claude = harnesses.get("claude")

@@ -375,7 +375,7 @@ def _place(cwd: Optional[str]) -> str:
 def _over(a: dict) -> str:
     """A coordinator agent as a line names it: "the coordinator agent over ..." its node."""
     over = a.get("over")
-    return "the coordinator agent" + ("" if not over else " over everything" if over == "everything" else f' over "{over}"')
+    return "the coordinator agent" + (f' over the folder "{over}"' if over else "")
 
 
 def _who(a: dict) -> str:

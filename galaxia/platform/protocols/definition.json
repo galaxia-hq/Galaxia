@@ -1537,7 +1537,7 @@
       "returns": "object",
       "capability": "organize",
       "stream": false,
-      "doc": "the coordinator agent over `over` -- \"all\", \"group:<name>\", \"folder:<id>\" (\"groups:<id>\", a folder of groups' before step 35's untie, read as that folder) -- started, with no message yet, if it has none -> its session"
+      "doc": "the coordinator agent over `over` (\"folder:<id>\" or \"all\" for the list root), started if it has none. A legacy group name is accepted when it resolves to one folder -> its session"
     },
     "agents.executor": {
       "where": "both",

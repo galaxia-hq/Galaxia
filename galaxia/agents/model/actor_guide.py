@@ -36,6 +36,7 @@ def actor_link(id: str) -> str:
 #: What every agent is told of the others (module doc), word for word as the built-in policy's guide has said it.
 ACTOR_GUIDE = (
     "**Other actors and coordinator agents.** Other agents may be working in the same directories. "
+    "The user can start a coordinator agent over any folder of the list, including its root. "
     "Use the galaxia-coordination skill when available. Agent operations are in galaxia.actors inside "
     "galaxia_exec, the actors_* tools where listed, or the galaxia actors CLI (see galaxia actors --help). "
     "Messages from other agents start with \"Message from actor\". When naming an agent to the user, use "

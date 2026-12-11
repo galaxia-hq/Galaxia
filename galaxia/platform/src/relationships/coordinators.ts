@@ -1,15 +1,13 @@
 // The coordinator agents over the list's folders (application_layer/server/folders/coordinators.py, the design
-// "Coordinator agents over folders"): which one is over which node of the tree (titles.ts's CoordinatorOver; none, its
-// group's), starting one, and what the agent layer is told of each: its SCOPE (tree.ts's `scope`), set through
+// "Coordinator agents over folders"): which one is over which folder (titles.ts's CoordinatorOver), starting one,
+// and what the agent layer is told of each: its SCOPE (tree.ts's `scope`), set through
 // AgentAPI (`set_scope`) -- after every change of the folders and groups (`follow`), and all of them at the
 // platform's start (`followAtStart`), so they never drift.
 //
-//     nodeOf(row, overs)              a coordinator agent's node (tree.ts's)
-//     byNode(rows)                    {node: its coordinator agent's session}: one a node, the first made
-//     start(node, cwd, harness)       the coordinator agent over `node` ("all", "group:<name>" or a group's name,
-//                                     "folder:<id>"), started (with no message yet) if it has none: in its group --
-//                                     a folder's, the group the folder's "+" starts in (its group setting); one over
-//                                     everything on its own, run under a group (AgentAPI's `start`, role
+//     start(node, cwd, harness)       the coordinator over a folder ("folder:<id>") or the root ("all"),
+//                                     started if it has none; old group references resolve to folders first.
+//                                     A folder coordinator starts in the folder's group setting; one over the
+//                                     root starts on its own, run under a group (AgentAPI's `start`, role
 //                                     COORDINATOR, `alone`) -- then its node kept and its scope set
 //     follow()                        every coordinator agent's scope worked out from the tree now, and those that
 //                                     changed set (a repeat changes nothing; what the agent layer has asked of it
@@ -24,7 +22,7 @@ import { agentError, Refused } from "./errors.ts";
 import { Lock } from "./lock.ts";
 import type { CoordinatorOver, Titles } from "./titles.ts";
 import type { Snapshot } from "./tree/nodes.ts";
-import { aboveGroups, ALONE, groupNode, kind, nodeOf, sameScope, type Scope, Tree } from "./tree/walk.ts";
+import { ALL, ALONE, GROUP, groupNode, kind, nodeOf, sameScope, type Scope, Tree } from "./tree/walk.ts";
 
 export const COORDINATOR = "coordinator";
 export const START_TRIES = 60; // at the platform's start: tries to set every scope, while the agent side comes up
@@ -56,19 +54,22 @@ export class Coordinators {
 
   /** the home's start group (the list's top's): what a folder with no group setting starts in */
   private startGroup: () => Promise<string>;
+  private migratedFolders: () => ReadonlyMap<string, string>;
 
   constructor(
     agents: Agents,
     read: () => Snapshot,
     titles: Titles,
     over: CoordinatorOver,
-    startGroup: () => Promise<string> = async () => "default",
+    startGroup: () => Promise<string>,
+    migratedFolders: () => ReadonlyMap<string, string>,
   ) {
     this.agents = agents;
     this.read = read;
     this.titles = titles;
     this.over = over;
     this.startGroup = startGroup;
+    this.migratedFolders = migratedFolders;
   }
 
   /** The list's tree, read now, with the groups' titles the reader gave. */
@@ -84,26 +85,60 @@ export class Coordinators {
     );
   }
 
-  /** {node: its coordinator agent's session}, as the platform keeps them: one a node, the first made. */
-  async byNode(rows?: Row[]): Promise<Map<string, Row>> {
-    const got = rows ?? (await this.agents.sessions());
-    const overs = this.over.overs();
-    const out = new Map<string, Row>();
-    for (const r of Coordinators.crews(got)) {
-      const n = nodeOf(r, overs);
-      if (!out.has(n)) out.set(n, r);
+  /** Resolve an old group reference through the folder created for it by the untie, or its unique topmost folder
+   * with that group setting. A group without a matching folder needs an explicit choice. */
+  private groupFolder(t: Tree, group: string, migrated: ReadonlyMap<string, string>): string | null {
+    if (!t.groups.includes(group)) return null;
+    const former = migrated.get(group);
+    if (former && t.path(former) !== null) return former;
+    const folders = [...t.s.nodes.values()].filter((n) => n.kind === "folder" && n.grp === group);
+    const top = folders.filter((n) => !folders.some((parent) => parent !== n && t.path(n.id)?.includes(parent.id)));
+    return top.length === 1 ? top[0].id : null;
+  }
+
+  private folder(t: Tree, ref: string, migrated: ReadonlyMap<string, string>): string | null {
+    if (ref === ALL) return ALL;
+    if (kind(ref) === "group") return this.groupFolder(t, ref.slice(GROUP.length), migrated);
+    return t.folderOf(ref);
+  }
+
+  /** Resolve once for all rows. Prefer the stored folder while a legacy duplicate awaits approval. */
+  private byNode(rows: Row[], t: Tree, overs: Record<string, string>): Map<string, Row[]> {
+    const migrated = this.migratedFolders();
+    const out = new Map<string, Row[]>();
+    for (const r of Coordinators.crews(rows)) {
+      const ref = nodeOf(r, overs);
+      const n = this.folder(t, ref, migrated);
+      if (n === null) continue;
+      const same = out.get(n) ?? [];
+      same.push(r);
+      out.set(n, same);
     }
     return out;
   }
 
-  /** A session's row with the node its coordinator agent is over (null: its group's, or no coordinator agent). */
+  /** Convert each unambiguous row once. Preserve legacy scopes pending approval wherever two rows resolve to
+   * the same folder or no folder can be resolved. */
+  private migrate(rows: Row[], t: Tree): Record<string, string> {
+    const overs = this.over.overs();
+    for (const [folder, same] of this.byNode(rows, t, overs)) {
+      if (same.length !== 1) continue;
+      const id = String(same[0].session_id);
+      if (overs[id] === folder) continue;
+      this.over.setOver([id], folder);
+      overs[id] = folder;
+    }
+    return overs;
+  }
+
+  /** A session's row with the node its coordinator agent is over (null: a legacy group coordinator or an ordinary actor). */
   withOver(row: Row, overs?: Record<string, string>): Row {
     const o = overs ?? this.over.overs();
     return { ...row, over: o[String(row.session_id || "")] ?? null };
   }
 
   /** The coordinator agent over `node` (module doc), started if it has none -> its session (`withOver`). Refused: an
-   * actor on its own (no coordinator agent is over one), a node not there; or the agent layer's refusal. `started`, told
+   * actor on its own (choose a folder instead), a node not there; or the agent layer's refusal. `started`, told
    * of one started now: whether its harness has a machine part (AgentAPI's Started `machine`). */
   async start(
     node: string,
@@ -111,21 +146,28 @@ export class Coordinators {
     harness: string | null = null,
     started: { machine?: boolean } = {},
   ): Promise<Row> {
-    let n = String(node || "").trim();
-    if (n.startsWith(ALONE)) throw new Refused("an actor on its own has no coordinator agent");
-    n = kind(n) ? n : groupNode(n);
-    const t = await this.tree();
-    if (t.path(n) === null) throw new Refused(`no folder ${n} in this home to put a coordinator agent over`);
-    const above = aboveGroups(n);
+    const ref = String(node || "").trim();
+    if (ref.startsWith(ALONE) || ref.startsWith(GROUP + ALONE))
+      throw new Refused("an actor on its own has no coordinator agent");
     const agent = await this.starting.run(async () => {
-      const rows = await this.agents.sessions();
-      const row = (await this.byNode(rows)).get(n);
-      if (row !== undefined)
-        return { row: this.withOver(row) as Row | undefined, agent: undefined as string | undefined };
+      const [t, rows, start] = await Promise.all([this.tree(), this.agents.sessions(), this.startGroup()]);
+      const migrated = this.migratedFolders();
+      const target = kind(ref) ? ref : groupNode(ref);
+      const n = this.folder(t, target, migrated);
+      if (kind(target) === "group" && n === null)
+        throw new Refused(`no unique folder for ${target}; choose its folder explicitly`);
+      if (n === null || t.path(n) === null)
+        throw new Refused(`no folder ${ref} in this home to put a coordinator agent over`);
+      const overs = this.over.overs();
+      const same = this.byNode(rows, t, overs).get(n) ?? [];
+      const row = same.find((r) => overs[String(r.session_id)] === n) ?? same[0];
+      if (row !== undefined) {
+        if (same.length === 1 && overs[String(row.session_id)] !== n) await this.follow();
+        return { row: { ...row, over: n } as Row | undefined, agent: undefined as string | undefined };
+      }
       let spec: { group: string; cwd: string; role: string; alone?: boolean; harness?: string };
-      if (!above) {
-        const folder = t.folderOf(n);
-        const g = folder === null ? (t.groupOf(n) ?? "") : t.s.startGroup(folder, await this.startGroup());
+      if (n !== ALL) {
+        const g = t.s.startGroup(n, start);
         spec = g.startsWith(ALONE)
           ? { group: t.groups[0] ?? "", cwd: cwd ?? "", role: COORDINATOR, alone: true } // (a folder of on-its-own's)
           : { group: g, cwd: cwd ?? "", role: COORDINATOR };
@@ -143,7 +185,7 @@ export class Coordinators {
       if (harness) spec.harness = harness; // (none named: the home's default)
       const made = await this.agents.start(spec);
       started.machine = !!made.machine;
-      if (kind(n) !== "group") this.over.setOver([made.agent], n);
+      this.over.setOver([made.agent], n);
       await this.follow();
       return { row: undefined, agent: made.agent };
     });
@@ -162,18 +204,21 @@ export class Coordinators {
     const rows = await this.agents.sessions();
     const mine = Coordinators.crews(rows);
     if (!mine.length) return {};
-    const overs = this.over.overs();
+    const t = await this.tree();
+    const overs = this.migrate(rows, t);
     const nodes: Record<string, string> = {};
     const member: Record<string, string> = {};
-    for (const r of mine) {
-      nodes[String(r.session_id)] = nodeOf(r, overs);
-      member[String(r.session_id)] = String(r.gatherer || "");
-    }
-    const t = await this.tree();
+    for (const r of rows) member[String(r.session_id)] = String(r.gatherer || "");
+    for (const r of mine) nodes[String(r.session_id)] = nodeOf(r, overs);
     const have = await this.had();
     const out: Record<string, Scope> = {};
     for (const r of mine) {
       const c = String(r.session_id);
+      // Keep the old scope while a legacy coordinator is awaiting a folder choice or collision approval.
+      if (kind(nodes[c]) === "group") {
+        out[c] = have.get(c) ?? t.scope(nodes[c], nodes, member, c);
+        continue;
+      }
       const want = (out[c] = t.scope(nodes[c], nodes, member, c));
       if (!sameScope(have.get(c), want)) {
         try {

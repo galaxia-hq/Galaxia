@@ -1,10 +1,7 @@
 // COORDINATOR AGENTS OVER FOLDERS (coordinators.py; features/layout/panes.js's crewButton and openCoordinator,
 // apps/sidebar/panel/src/list/model.ts's crewRow and boxRows): none until the reader starts one -- over a folder from its
-// "+" menu's "Coordinator agent" line (over its own group too, where it has a group setting), over everything from the
-// list head's "+" (and over the start group, where that is a group). As far as the list goes, it is an actor with its
-// gold mark that its node has one of: open, at the top of its node -- a folder's, at the top of that folder; one over a
-// group or everything, at the top of the box it is filed in (step 35: a group has no place in the list), the one over
-// everything at the list's top, never as an actor on its own -- never a face on a folder's line; folding the folder it
+// "+" menu's "Coordinator agent" line, and over the list root from the Agents section's "+" menu. An open coordinator
+// has a gold mark and appears at the top of its folder or the list root. Folding the folder it
 // is drawn in folds it away with the rest (under a folded folder it stays only while open in a pane, as the folder's
 // actors do); closed, in its box's closed line, the "+" line then opening that one, never a second; its row's bookmark,
 // its x, and a "+" offering apps alone.
@@ -40,8 +37,7 @@ async function withEditor(
     claude = demo.agents.find((a) => a.harness === "claude")!.channel;
     withViews(home, editor);
     if (crews.folder) crewOf(codex, `folder:${EDITOR}`);
-    if (crews.group)
-      Object.assign(codex, { role: "coordinator", avatar: "animal/koala", last_user_message: null, name: null });
+    if (crews.group) crewOf(codex, `folder:${own}`);
     if (crews.closed) codex.status = "closed";
     if (crews.all) {
       const lone: Group = {
@@ -99,10 +95,10 @@ test("a folder's coordinator agent is listed at the top of its folder, no face o
 
 // a "+" menu's items, by the words on each
 const plusItems = (page: Page) => sideMenu(page).locator("[role=menuitem] .nm");
-const crewLine = (page: Page, text = "Coordinator agent") =>
+const crewLine = (page: Page) =>
   sideMenu(page)
     .getByRole("menuitem")
-    .filter({ has: popupPage(page).locator(".nm", { hasText: new RegExp(`^${text}$`) }) });
+    .filter({ has: popupPage(page).locator(".nm", { hasText: /^Coordinator agent$/ }) });
 // the agents.coordinator calls asked of the platform, kept (refused: none started in these tests)
 async function coordinatorsAsked(page: Page): Promise<Record<string, unknown>[]> {
   const asked: Record<string, unknown>[] = [];
@@ -139,20 +135,16 @@ test('a folder with none starts one over itself from its "+" menu, on the harnes
   expect(asked[0]).toMatchObject({ over: `folder:${EDITOR}`, harness: "codex" });
 });
 
-test('a folder with a group setting of its own offers one over its group too, in its "+" menu', async ({ page }) => {
+test("a folder with a group setting offers one coordinator for the folder", async ({ page }) => {
   await withEditor(page, {});
   const asked = await coordinatorsAsked(page);
   await open(page);
   await demoLine(page).hover(); // (demo's folder: what starts in it goes into demo, its own setting)
   await demoLine(page).locator("button.new-actor").click();
-  await expect(plusItems(page)).toContainText([
-    "Agent",
-    "Coordinator agent over this folder",
-    `Coordinator agent over ${GATHERER}`,
-  ]);
-  await crewLine(page, `Coordinator agent over ${GATHERER}`).click();
+  await expect(plusItems(page).filter({ hasText: /^Coordinator agent/ })).toHaveCount(1);
+  await crewLine(page).click();
   await expect.poll(() => asked.length).toBe(1);
-  expect(asked[0]).toMatchObject({ over: `group:${GATHERER}` });
+  expect(asked[0]).toMatchObject({ over: `folder:${await groupFolder(page)}` });
 });
 
 test('the list head\'s "+" starts one over everything from its menu, after an actor on its own; with one open, none', async ({
@@ -173,20 +165,16 @@ test('the list head\'s "+" starts one over everything from its menu, after an ac
   expect(asked[0]).toMatchObject({ over: "all", harness: "codex" });
 });
 
-test("with the start group one of the home's groups, the list head's \"+\" is its: one over everything, and one over it", async ({
-  page,
-}) => {
+test('with a start group, the list head\'s "+" still offers only its root coordinator', async ({ page }) => {
   await withEditor(page, { start: GATHERER });
   const asked = await coordinatorsAsked(page);
   await open(page);
   await side(page).getByRole("button", { name: "New agent", exact: true }).click();
   await expect(sideMenu(page).locator(".hd")).toContainText(`New agent in ${GATHERER}`);
-  await expect(plusItems(page)).toContainText([
-    "Agent",
-    "Coordinator agent over everything",
-    `Coordinator agent over ${GATHERER}`,
-  ]);
-  await crewLine(page, "Coordinator agent over everything").click();
+  await expect(plusItems(page).nth(0)).toHaveText("Agent");
+  await expect(plusItems(page).nth(1)).toHaveText("Coordinator agent");
+  await expect(plusItems(page).filter({ hasText: /^Coordinator agent/ })).toHaveCount(1);
+  await crewLine(page).click();
   await expect.poll(() => asked.length).toBe(1);
   expect(asked[0]).toMatchObject({ over: "all" });
 });
@@ -199,7 +187,7 @@ test('with one over everything open, the list head\'s "+" offers an actor on its
   await expect(plusItems(page).filter({ hasText: /^Coordinator agent/ })).toHaveCount(0); // its row: the list's top
 });
 
-test("closed, a group's coordinator agent is in its box's closed line, its \"+\" line opening it again, never a second", async ({
+test("closed, a folder's coordinator agent is in its box's closed line, its \"+\" line opening it again, never a second", async ({
   page,
 }) => {
   await withEditor(page, { group: true, closed: true });
@@ -216,7 +204,7 @@ test("closed, a group's coordinator agent is in its box's closed line, its \"+\"
   await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE }).click();
   await demoLine(page).hover(); // demo's folder, what starts in it demo's: its "+" names demo's coordinator agent
   await demoLine(page).locator("button.new-actor").click();
-  const line = crewLine(page, `Coordinator agent over ${GATHERER}`);
+  const line = crewLine(page);
   await expect(line).toContainText("closed · opens it");
   await line.click();
   await expect(shut).toHaveAttribute("data-current", "true"); // that one shown, as a click on its row shows it
@@ -244,7 +232,7 @@ test("one over everything is listed first at the list's top, not as an actor on 
   await expect(side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX })).toBeVisible(); // the group's own actors as ever
 });
 
-test("a group's coordinator agent is listed at the top of the box it is filed in, no face on its line, and folds away with that folder", async ({
+test("a folder coordinator is listed at the top of its folder, no face on its line, and folds away with that folder", async ({
   page,
 }) => {
   await withEditor(page, { group: true });

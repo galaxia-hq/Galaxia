@@ -306,7 +306,7 @@ describe("the list", () => {
     });
     const m = buildList(ctxOf({ start_group: "g", gatherers: [gatherer("g", []), shut, live, top] }), viewOf());
     expect(m.top.map(outline)).toEqual(["self:c/c", "self:b/b", ["1 closed", []]]);
-    expect(m.top[0]).toMatchObject({ coordinator: true, label: { text: "Coordinates everything", cls: "none" } });
+    expect(m.top[0]).toMatchObject({ coordinator: true, label: { text: "Coordinates the list root", cls: "none" } });
     expect(m.top[1]).toMatchObject({ groupSaid: "On its own" }); // (the top's: the start group's)
     expect(buildList(ctxOf({ gatherers: [] }), viewOf()).empty).toBe("No agents yet.");
   });

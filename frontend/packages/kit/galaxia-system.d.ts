@@ -203,7 +203,7 @@ export interface GalaxiaSystem {
         commands_on?: string;
       },
     ): Promise<JSONObject>;
-    /** the coordinator agent over `over` -- "all", "group:<name>", "folder:<id>" ("groups:<id>", a folder of groups' before step 35's untie, read as that folder) -- started, with no message yet, if it has none -> its session (capability `organize`) */
+    /** the coordinator agent over `over` ("folder:<id>" or "all" for the list root), started if it has none. A legacy group name is accepted when it resolves to one folder -> its session (capability `organize`) */
     coordinator(over: string, options?: { cwd?: string; harness?: string }): Promise<JSONObject>;
     /** (step 25) agent `channel` of `group` given its own executor on `machine` (`local`: the home's own, This Mac; else one machines.list names) at `folder` (a full path there, `~/...` from its user's home there): the executor placed on that machine first where it is not yet (as apps.place places it), its window opened there for the agent alone, in its task, and the agent's own executor before closed -- the agent goes on, its machine tools run there from its next call -> the new executor's instance ({id, app, gatherer, folder, machine?, agent}). Refused: the machine unreachable or not listed (gone), a folder that is not a full path (invalid), no such agent in `group` (not_found) (capability `chat`) */
     executor(group: string, channel: string, machine: string, folder: string): Promise<JSONObject>;

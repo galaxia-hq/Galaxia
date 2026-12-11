@@ -76,7 +76,7 @@ export const pickedOr = (h: string, picked?: AgentPicked): AgentPicked => ({
 export const choices = (hs: string[]): boolean =>
   hs.length > 1 || (!!state.home && instancesOffered(state.home).length > 1);
 
-/** The "+" menu's line for the coordinator agent over `node` (a folder, a group; everything, `g` none: the list head's
+/** The "+" menu's line for the coordinator agent over `node` (a folder, or the list root with `g` none: the list head's
  * "+"), while the node has none open:
  * with none, "Coordinator agent" starting one on the harness picked on its line (it runs here: no machine to pick);
  * closed (saved too), that one opened as a click on its row in the closed line opens it -- never a second. Open, none:

@@ -43,6 +43,7 @@ from galaxia.agents.organization import members as store_groups, kept_scopes
 from galaxia.agents.model.group import ALONE as ALONE, alone  # an agent on its own's group of one
 
 EMPTY = Scope()
+ROOT = "list root"
 
 
 def unset(group: Optional[GroupId]) -> Scope:
@@ -139,18 +140,14 @@ def _kind(scope: Scope, group: GroupId) -> str:
     return "group" if group in scope.groups else "part"
 
 
-def _described(scope: Scope, group: GroupId, reads: List[str]) -> str:
+def _described(scope: Scope, group: GroupId) -> str:
     """A scope at more length, for a coordinator agent's instructions: 'the folder paper/Figures'."""
     kind, label = _kind(scope, group), scope.label
     if scope.empty():
         return "a scope that holds no one now"
     if kind == "all":
-        return "everything: every group of the user's"
-    if kind == "groups":
-        return f"the scope {label}" + (f", which holds the groups {_and(reads)}" if reads else "")
-    if kind == "group":
-        return f"the group {label or group}"
-    return f"the folder {label}"
+        return "the list root and every folder inside it"
+    return f"the folder {label or group}"
 
 
 def coordinator_name(scope: Scope, group: GroupId, titles: Dict[str, str]) -> str:
@@ -158,7 +155,7 @@ def coordinator_name(scope: Scope, group: GroupId, titles: Dict[str, str]) -> st
     (over its group whole: the group's title, `titles`'s), "Everything coordinator"."""
     kind = _kind(scope, group)
     if kind == "all":
-        base = "Everything"
+        base = "Root" if scope.label == ROOT else "Everything"
     elif kind == "group":
         base = str(titles.get(group) or group)
     else:
@@ -190,8 +187,8 @@ def told(group: GroupId, channel: Optional[str] = None) -> Dict[str, str]:
              "groups": "from the list's top (`making_ag/Work`)",
              "group": "from the list's top (`making_ag/Work`)",
              "part": "from your folder down (`Plots`, a folder in it)"}[kind]
-    return {"{over}": "everything" if label == "everything" else json.dumps(label),
-            "{over_long}": _described(scope, group, shown),
+    return {"{over}": f"the {ROOT}" if scope.all else f"the folder {json.dumps(label)}",
+            "{over_long}": _described(scope, group),
             "{reads}": ("the group " if len(shown) == 1 else "the groups ") + _and(shown) if shown else "no group",
             "{across}": ", across the groups in it" if kind in ("all", "groups") else "",
             "{paths}": paths, "{id}": channel or "", "{gatherer}": group}

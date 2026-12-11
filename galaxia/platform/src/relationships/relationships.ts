@@ -135,8 +135,9 @@ export class Relationships implements Offered {
       this.titlesKept,
       this.over,
       deps.startGroup,
+      () => this.kept.nodes.became(),
     );
-    this.groups = new Groups(this.agents, this.over);
+    this.groups = new Groups(this.agents);
     this.whole = new Whole(new Lock());
     this.changing = new Changing({ whole: this.whole, coordinators: this.coordinators, ring });
     this.agents.marked = (row) => this.marked(row); // (every row it reads: a lead, the actor it was -- step 26)
@@ -455,7 +456,7 @@ export class Relationships implements Offered {
    * harness has a machine part given its own executor (step 25: in no task -- a coordinator agent is in none). */
   async startCoordinator(node: string, cwd: string | null = null, harness: string | null = null): Promise<Row> {
     const started: { machine?: boolean } = {};
-    const row = await this.coordinators.start(node, cwd, harness, started);
+    const row = await this.whole.run(() => this.coordinators.start(node, cwd, harness, started));
     if (started.machine) await this.serving.openOwn(row).catch(() => null); // (its own tools, then)
     return row;
   }

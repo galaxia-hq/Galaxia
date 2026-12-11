@@ -77,9 +77,9 @@ test("the list head's folder button makes a folder at the list's top, named as t
   }
 });
 
-// The merge's plan and its answer, as the server gives them: demo into lab, its coordinator agent `crew`
-const merging = (merged: string[], crew?: "joins" | "closed") => (c: Record<string, unknown>) =>
-  c.plan ? { merge: { apps: [], ...(crew ? { crew } : {}) } } : { merged: { actors: merged, apps: [], joined: {} } };
+// The merge's plan and its answer, as the server gives them: demo into lab
+const merging = (merged: string[]) => (c: Record<string, unknown>) =>
+  c.plan ? { merge: { apps: [] } } : { merged: { actors: merged, apps: [], joined: {} } };
 
 test("Manage groups: a group's Merge into… asks first -- nothing moves in the list -- then merges it into the group chosen", async ({
   page,
@@ -119,27 +119,6 @@ test("Manage groups: a group's Merge into… asks first -- nothing moves in the 
   ]);
   await expect(page.locator(".pane-note")).toHaveText(`${GATHERER} is merged into ${LAB}`); // (notify.say)
 });
-
-// What becomes of the merged group's coordinator agent, as the server's plan says (merge.crew)
-for (const [crew, said] of [
-  ["joins", `Its coordinator agent becomes ${LAB}'s.`],
-  ["closed", `Its coordinator agent is closed: ${LAB}'s covers its actors.`],
-] as const)
-  test(`Manage groups: a merge says what becomes of the group's coordinator agent (${crew})`, async ({ page }) => {
-    await withLab(page);
-    const calls = await groupsCalls(page, merging([], crew));
-    await open(page);
-    await manage(page);
-    await mgRow(page, GATHERER).locator("select.mg-merge").selectOption(LAB);
-    const lines = question(page).locator(".mv-line");
-    await expect(lines.nth(2)).toHaveText("Nothing moves in the list: each actor and app stays where it is filed.");
-    await expect(lines.nth(3)).toHaveText(`The folder ${GATHERER} starts new actors in ${LAB} from now on.`);
-    await expect(lines.nth(4)).toHaveText(said);
-    await expect(lines.last()).toHaveText("Its actors' history stays as it is.");
-    await question(page).getByRole("button", { name: "Cancel" }).click(); // asked alone: nothing merged
-    await expect(question(page)).toBeHidden();
-    expect(calls).toEqual([{ call: "tree.regroup", to: LAB, from_group: GATHERER, plan: true }]);
-  });
 
 test("(step 35) Manage groups' Folders: the list's top's group read only; a folder's setting changed at once, no one moved", async ({
   page,

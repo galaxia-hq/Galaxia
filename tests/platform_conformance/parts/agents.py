@@ -293,11 +293,13 @@ def scenario_named_closed_reopened(s):
 
 
 def scenario_a_coordinator(s):
-    """agents.coordinator: the group's coordinator agent started (its session, with `over`), the same one asked again;
-    over an actor on its own, or a folder not there, refused in the list's words."""
-    first = s.page("agents.coordinator", {"over": "g", "cwd": s.work})
-    again = s.page("agents.coordinator", {"over": "group:g"}, label="asked again")
-    s.saw("the same one", (first.get("value") or {}).get("session_id") == (again.get("value") or {}).get("session_id"))
+    """agents.coordinator: a folder coordinator started, found by its old group name or by its folder."""
+    group = next(g for g in s.d.get("/api/home")["gatherers"] if g["name"] == "g")
+    folder = group["became"]
+    first = s.page("agents.coordinator", {"over": folder, "cwd": s.work})
+    again = s.page("agents.coordinator", {"over": "group:g"}, label="asked again by group")
+    s.saw("the same one", bool((first.get("value") or {}).get("session_id"))
+          and first["value"]["session_id"] == (again.get("value") or {}).get("session_id"))
     s.page("agents.coordinator", {"over": "self:c1"}, label="on its own")
     s.page("agents.coordinator", {"over": "folder:9999"}, label="no such folder")
 

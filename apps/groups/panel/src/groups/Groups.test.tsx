@@ -73,17 +73,6 @@ describe("what a merge says first", () => {
       "Its actors' history stays as it is.",
     ]);
   });
-  it("says what becomes of its coordinator agent: it joins the other's, or is closed for the other's own", () => {
-    playHost(home);
-    const [g, lab] = home.gatherers;
-    expect(W.mergeIntoLines(w(), g, lab, { apps: [], crew: "joins" })).toContain(
-      "Its coordinator agent becomes Lab's.",
-    );
-    expect(W.mergeIntoLines(w(), g, lab, { apps: [], crew: "closed" })).toContain(
-      "Its coordinator agent is closed: Lab's covers its actors.",
-    );
-    expect(W.mergeIntoLines(w(), g, lab, { apps: [] }).join(" ")).not.toContain("coordinator");
-  });
   it("says the folders that start new actors in the group start them in the other from now on", () => {
     const set = homeOf({
       gatherers: [gatherer("g", [a1]), gatherer("lab", [actor("b1")], { title: "Lab" })],

@@ -433,7 +433,12 @@ describe("the list's tree", () => {
     });
     assert.deepEqual(t.scope(`folder:${figs}`, crews, member, "fig").agents, ["c1", "h1", "fig"]);
     assert.deepEqual(t.scope("group:g", crews, member, "boss").groups, ["g"]);
-    assert.deepEqual(t.scope("all", crews, member).all, true);
+    assert.deepEqual(t.scope("all", crews, { ...member, c9: "self:c9" }), {
+      all: true,
+      groups: [],
+      agents: ["c9"],
+      label: "list root",
+    });
     assert.deepEqual(t.path(`folder:${figs}`), ["all", `folder:${paper}`, `folder:${figs}`]);
     assert.equal(t.label(`folder:${figs}`), "Paper/Figures");
     assert.equal(t.path("folder:999"), null);

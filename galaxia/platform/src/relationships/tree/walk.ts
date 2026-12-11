@@ -7,8 +7,8 @@
 // them, whatever their group (filing.ts). A group is no place in it: who shares context with whom (the agent layer's).
 // A coordinator agent is over one NODE:
 //
-//     "all"              everything: every group of the home
-//     "group:<name>"     a group: its actors, wherever they are filed
+//     "all"              the list root, including every actor
+//     "group:<name>"     a legacy coordinator scope awaiting migration
 //     "folder:<id>"      a folder, and the folders in it: the actors filed there, whatever their group ("groups:<id>",
 //                        a folder of groups' before the untie, is read as the folder it is now)
 //
@@ -240,7 +240,12 @@ export class Tree {
     if (path === null) return scopeOf();
     const label = this.label(node);
     const k = kind(node);
-    if (k === ALL) return scopeOf({ all: true, label });
+    if (k === ALL)
+      return scopeOf({
+        all: true,
+        label,
+        agents: sortedStrings(Object.keys(member).filter((id) => member[id].startsWith(ALONE))),
+      });
     const groups = k === "group" ? [node.slice(GROUP.length)] : [];
     const held = new Set(groups);
     const agents: string[] = [];
@@ -265,7 +270,7 @@ export class Tree {
   label(node: string | null | undefined): string {
     const k = kind(node);
     const n = String(node);
-    if (k === ALL) return "everything";
+    if (k === ALL) return "list root";
     if (k === "group") return n.slice(GROUP.length);
     const id = this.nodeAt(n);
     if (id === null) return "";

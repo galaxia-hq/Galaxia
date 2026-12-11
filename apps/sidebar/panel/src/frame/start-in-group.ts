@@ -11,7 +11,6 @@ import type { Folder, Gatherer } from "../list/types";
 import { ALONE, startGroupOf } from "@galaxia/ui/home/folder-groups";
 import { folderById, startIn } from "../list/folders";
 import { crewItems, groupPicks, pickedOr, type agentItems } from "./agent-line";
-import { titleOf } from "../list/list";
 import { state } from "../page/state";
 import { galaxia } from "./features";
 import { startSession } from "./starts";
@@ -64,23 +63,10 @@ export function inGroupLine(
   };
 }
 
-/** (Step 35) A "+"'s coordinator agents' lines (crewItems: each while it has none open): over its folder -- and over the
- * folder's own group where it has a group setting, each line named so; the list head's (`over` "all"), over everything,
- * and over the start group `g`. */
+/** The coordinator for the folder or for the list's root. */
 export function crewLines(g: Gatherer, folder: Folder | null, over: "all" | null, hs: string[]): MenuItem[] {
-  const own = folder ? (folder as { group?: string }).group : over ? g.name : undefined;
-  const ownGroup = (own && state.home?.gatherers.find((x) => x.name === own && !x.alone)) || null;
-  const named = (text: string) => (it: MenuItem) => ({ ...it, text });
-  return [
-    ...(over
-      ? crewItems(null, over, hs).map(named("Coordinator agent over everything"))
-      : crewItems(g, `folder:${folder ? folder.id : ""}`, hs).map(
-          named(ownGroup ? "Coordinator agent over this folder" : "Coordinator agent"),
-        )),
-    ...(ownGroup
-      ? crewItems(ownGroup, `group:${ownGroup.name}`, hs).map(named(`Coordinator agent over ${titleOf(ownGroup)}`))
-      : []),
-  ];
+  if (over) return crewItems(null, over, hs);
+  return folder ? crewItems(g, nodeOf(folder.id), hs) : [];
 }
 
 /** Where something started in group `gname` (on its own: `alone`) is kept as started in (@galaxia/ui/start-rules'

@@ -202,9 +202,9 @@ class Reacher:
                         reach += [dataclasses.replace(a, group=x) for a in self.records.group(x, rows)]
                     except sqlite3.Error:
                         continue
-            else:                                # in a group: those of its group its scope covers -- and (step 35's
-                reach = [a for a in agents if sc.covers(mine, a.id, g, a.started_as)]   # untie) those of any other
-                reach += self._named_elsewhere(mine, reach, rows, g)                    # group it names: a folder's
+            else:
+                reach = [a for a in agents if sc.covers(mine, a.id, g, a.started_as)]
+            reach += self._named_elsewhere(mine, reach, rows, g)  # actors the folder names, whatever their group
             under, over = sc.under(me.id), sc.above(me.id)
             reach = [a for a in reach if not a.coordinator or a.id in set(under)]
         else:

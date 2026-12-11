@@ -69,7 +69,6 @@ export function moveNames(from: Gatherer, channels: string[]): { shown: string[]
  * one at most): it is closed; none, it has none. */
 export interface MergePlan {
   apps: PlanApp[];
-  crew?: "joins" | "closed";
 }
 /** The folders whose group setting is `from` (what starts in them joins it), said as starting in `to` once it is merged:
  * "The folder Lab starts new actors in Paper from now on." -- named up to three, else counted; none: null. */
@@ -123,8 +122,6 @@ export function mergeIntoLines(w: Words, from: Gatherer, to: Gatherer, plan: Mer
   if (settled) lines.push(settled);
   if (w.ctx.home.start_group === from.name)
     lines.push(`New actors from the list's top start in ${title(w, to)} from now on.`);
-  if (plan.crew === "joins") lines.push(`Its coordinator agent becomes ${title(w, to)}'s.`);
-  else if (plan.crew === "closed") lines.push(`Its coordinator agent is closed: ${title(w, to)}'s covers its actors.`);
   lines.push("Its actors' history stays as it is.");
   return lines;
 }

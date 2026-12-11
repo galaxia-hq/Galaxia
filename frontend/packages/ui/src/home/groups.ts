@@ -36,7 +36,7 @@ export function crewAt<G extends Group>(ctx: Ctx<G>, node: string, g: G | null =
 }
 /** A node as the list names it: "everything", a folder's name, a group's title. */
 export function crewPlace(ctx: Ctx, node: string): string {
-  if (node === "all") return "everything";
+  if (node === "all") return "the list root";
   const [kind, id] = [node.slice(0, node.indexOf(":")), node.slice(node.indexOf(":") + 1)];
   if (kind === "group") {
     const x = gathererNamed(ctx, id);

@@ -46,7 +46,7 @@ from galaxia.agents.model.sender import Sender
 # `last_user_message` has a message, and as those from before coordinator agents had nodes said it ("the gatherer
 # agent", answered to `coordinator`); a watch's news. (Chat's panel and the list read them by the same patterns:
 # frontend/packages/ui/src/envelope.ts, which tests/test_platform_coordination.py holds to these.)
-ENVELOPE = re.compile(r'^Message from (the (?:gatherer|coordinator) agent(?: over (everything|"(?:[^"\\]|\\.)*"))?|'
+ENVELOPE = re.compile(r'^Message from (the (?:gatherer|coordinator) agent(?: over (?:the folder )?(everything|"(?:[^"\\]|\\.)*"))?|'
                       r'actor ([\w-]+)(?:, ("(?:[^"\\]|\\.)*"))?)'
                       r'(?: \(answer it with: (?:(?:galaxia|ag) actors send ([\w-]+) )?[^\n]*?\))?:\s+([\s\S]*)$')
 UPDATE = re.compile(r'^Update \(you asked with `(?:galaxia|ag) actors when`, watch (\d+)\): actor ([\w-]+)(?: \(("(?:[^"\\]|\\.)*")\))?'

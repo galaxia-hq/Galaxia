@@ -339,11 +339,6 @@ export class Manage {
           ]
         : []),
       ...(fromTop ? [`New actors from the list's top start in ${h.title(to)} from now on.`] : []),
-      ...(plan.crew === "joins"
-        ? [`Its coordinator agent becomes the one over ${h.title(to)}.`]
-        : plan.crew === "closed"
-          ? [`Its coordinator agent is closed: ${h.title(to)} has one already.`]
-          : []),
       "Their history stays in the log as it is.",
     ];
     if (dryRun) return { said, done: false };

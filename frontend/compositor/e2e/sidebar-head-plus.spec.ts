@@ -211,8 +211,8 @@ test("with the start group one of the home's groups, the Sidebar's head + is tha
   await expect(sideMenu(page).locator(".hd")).toContainText(`New agent in ${GATHERER}`);
   const lines = sideMenu(page).locator("[role=menuitem] .nm");
   await expect(lines.nth(0)).toHaveText("Agent");
-  await expect(lines.nth(1)).toHaveText("Coordinator agent over everything");
-  await expect(lines.nth(2)).toHaveText(`Coordinator agent over ${GATHERER}`); // (then the apps)
+  await expect(lines.nth(1)).toHaveText("Coordinator agent");
+  await expect(lines.filter({ hasText: /^Coordinator agent/ })).toHaveCount(1);
   await menuItem(page, "Agent").click(); // its one harness, its directory known: started at once
   await expect.poll(() => asked).toEqual([{ group: GATHERER, cwd: "/work/demo", harness: "claude" }]);
   await expect.poll(() => held.made("layout.set_start")).toEqual([{ place: { folder: null } }]); // the top: its group

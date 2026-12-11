@@ -314,7 +314,7 @@ describe("gatherers", () => {
     expect(crewAt(c, "all")).toEqual([null, null]);
     expect(crewPlace(c, "folder:3")).toBe("Figs");
     expect(crewPlace(c, "group:g")).toBe("Lab");
-    expect(crewPlace(c, "all")).toBe("everything");
+    expect(crewPlace(c, "all")).toBe("the list root");
     expect(crewPlace(c, "folder:9")).toBe("a folder");
   });
   it("counts what each group's actors do, and every actor not in a hidden folder in the top bar (a coordinator at rest not)", () => {

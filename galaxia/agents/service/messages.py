@@ -62,8 +62,7 @@ def envelope(said: Dict[str, Any], text: str) -> str:
     (organization's reach.py `sender`)."""
     if said["kind"] == "coordinator":
         over = said.get("over")
-        head = FROM_COORDINATOR.format(over="" if not over else " over everything" if over == "everything"
-                                       else f" over {json.dumps(over)}", id=said.get("id") or "coordinator")
+        head = FROM_COORDINATOR.format(over="" if not over else " over the folder " + json.dumps(over), id=said.get("id") or "coordinator")
     else:
         head = FROM_ACTOR.format(id=said["id"], name=f", {json.dumps(said['name'])}" if said.get("name") else "")
     return f"{head}\n\n{text.strip()}"

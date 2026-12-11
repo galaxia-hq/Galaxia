@@ -111,7 +111,7 @@ class EnvelopeTest(unittest.TestCase):
         text = crew_messages.envelope({"kind": "actor", "id": "1a2b3c4d-0000", "name": "x"}, "hi")
         self.assertIn('galaxia actors send 1a2b3c4d-0000 "..."', text.split("\n")[0])
         head = crew_messages.envelope({"kind": "coordinator", "id": "c0ffee00-1", "over": "g/Editor"}, "hi").split("\n")[0]
-        self.assertEqual(head, 'Message from the coordinator agent over "g/Editor" (answer it with: galaxia actors send '
+        self.assertEqual(head, 'Message from the coordinator agent over the folder "g/Editor" (answer it with: galaxia actors send '
                                'c0ffee00-1 "..."):')                                 # its own id: not the nearest's
 
 
@@ -129,11 +129,11 @@ class InstructionsTest(unittest.TestCase):
         self.assertEqual(tomllib.loads(got[given])["developer_instructions"], 'Say "hi"\nthen go.')   # `-c` reads TOML
 
     def test_a_coordinator_agent_is_told_its_folder_and_the_commands(self):
-        with unittest.mock.patch.object(store_groups, 'group_names', return_value=["making_ag"]):
-            text = guide.instructions("making_ag", "c0ffee00-1")
-        self.assertIn('# You are a coordinator agent, over "making_ag"', text)
-        self.assertIn("The user started you over the group making_ag", text)
-        self.assertIn("requests the user made to the actors of the group making_ag", text)
+        with unittest.mock.patch.object(store_groups, 'group_names', return_value=["sample_project"]):
+            text = guide.instructions("sample_project", "c0ffee00-1")
+        self.assertIn('# You are a coordinator agent, over the folder "sample_project"', text)
+        self.assertIn("The user started you over the folder sample_project", text)
+        self.assertIn("requests the user made to the actors of the group sample_project", text)
         self.assertIn("answers you with `galaxia actors send c0ffee00-1`", text)
         self.assertNotIn("{", text.replace("{gatherer}", ""))                      # every place filled
         for command in ("galaxia actors send", "galaxia actors new", "galaxia actors when", "galaxia actors who", "galaxia actors show",
@@ -157,7 +157,7 @@ class InstructionsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.multiple(home, HOME=tmp, GALAXIA=tmp):
             with open(guide.INSTRUCTIONS) as fh:
                 self.assertIn("{over}", fh.read())
-            self.assertIn('You are a coordinator agent, over "g"', guide.instructions("g"))
+            self.assertIn('You are a coordinator agent, over the folder "g"', guide.instructions("g"))
             os.makedirs(os.path.join(tmp, "agents"))                                  # the agent layer's own folder
             with open(os.path.join(tmp, "agents", "coordinator.md"), "w") as fh:
                 fh.write("Coordinate {gatherer}.")
@@ -1312,14 +1312,14 @@ class CommandTest(CoordinationBase):
         crew = self.s.create("g", self.work, role=sessions.COORDINATOR, harness="claude").id     # the user's, over the group
         code, out, err = self.run_cli("send", "coordinator", "--with", self.b[:8], "We both edit x.py")
         self.assertEqual((code, err), (0, ""))
-        self.assertIn(f'Sent to the coordinator agent over "g" ({crew})', out)
+        self.assertIn(f'Sent to the coordinator agent over the folder "g" ({crew})', out)
         got = crew_senders.opened(self.until(lambda: self.messages(crew))[0])
         self.assertEqual((got["id"], got["text"]), (self.a, "We both edit x.py"))
         code, out, _ = self.run_cli("coordinators")
         self.assertIn(f'Coordinator agents over you, the nearest first: "g" ({crew}).', out)
         code, out, _ = self.run_cli()
         self.assertEqual(out.splitlines()[0], f'Coordinator agents over you, the nearest first: "g" ({crew}).')
-        self.assertIn(f'{crew} "Coordinator agent" (the coordinator agent over "g") -- idle', out)   # as the test lists it
+        self.assertIn(f'{crew} "Coordinator agent" (the coordinator agent over the folder "g") -- idle', out)   # as the test lists it
 
     def test_subagents_from_the_shell_started_waited_on_and_closed(self):
         """Step 26: `new --subagent` (not an app named subagent), `wait` -- each one's status and whole final reply --

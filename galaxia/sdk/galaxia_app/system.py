@@ -539,9 +539,8 @@ class SystemAgents(parts.Part):
         return self._call("agents.told", {"call": call})
 
     def coordinator(self, over: str, cwd: Optional[str] = None, harness: Optional[str] = None) -> Dict[str, Any]:
-        """the coordinator agent over `over` -- "all", "group:<name>", "folder:<id>" ("groups:<id>", a folder of
-        groups' before step 35's untie, read as that folder) -- started, with no message yet, if it has none ->
-        its session (capability `organize`)"""
+        """the coordinator agent over `over` ("folder:<id>" or "all" for the list root), started if it has none. A
+        legacy group name is accepted when it resolves to one folder -> its session (capability `organize`)"""
         return self._call("agents.coordinator", {"over": over, "cwd": cwd, "harness": harness})
 
     def executor(self, group: str, channel: str, machine: str, folder: str) -> Dict[str, Any]:
