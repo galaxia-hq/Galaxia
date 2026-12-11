@@ -102,7 +102,7 @@ test("a row pressed in the list as the places out of sight load keeps the keyboa
 
 test("the list's New folder box opened as they load stays open, with the keys", async ({ page }) => {
   const { go, coming } = await openHeld(page);
-  const at = await placeOf(side(page).locator("#agents .aside-head .gf-new"));
+  const at = await placeOf(side(page).locator("#agents-part").getByRole("button", { name: "New folder", exact: true }));
   go();
   await coming;
   await press(page, at);
@@ -165,7 +165,7 @@ test("a new tab's Launcher, starting after the tab came, takes no keyboard the r
   page,
 }) => {
   const go = await newTabHeld(page);
-  await side(page).locator("#agents .aside-head .gf-new").click(); // the keyboard put in the list's box
+  await side(page).locator("#agents-part").getByRole("button", { name: "New folder", exact: true }).click(); // the keyboard put in the list's box
   const box = side(page).locator("#agents .folder-box");
   await expect(box).toBeFocused();
   go(); // its page comes, and it starts

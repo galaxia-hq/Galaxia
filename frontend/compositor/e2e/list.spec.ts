@@ -52,7 +52,7 @@ test("folds to a rail of avatars, and opens again", async ({ page }) => {
   await expect(side(page).locator("#agents")).toBeVisible();
 });
 
-// The new-folder, fold, and hide controls share the header. The fold and hide stay adjacent in both sidebar widths.
+// The fold and hide controls stay adjacent in both sidebar widths.
 test("the head's buttons sit together: the column's hide right after the Sidebar's fold, in the list and over the rail, narrow or wide", async ({
   page,
 }) => {
@@ -68,10 +68,9 @@ test("the head's buttons sit together: the column's hide right after the Sidebar
     const inner = c.left + (await column.evaluate((el) => el.clientWidth));
     const hide = await edges(page.locator(".lb-hide:visible"));
     const fold = await edges(side(page).locator(".lb-fold:visible"));
-    const folder = side(page).locator("#agents .aside-head > .gf-new:visible");
     return {
       widths: [fold.w, hide.w],
-      gaps: [(await folder.count()) ? fold.left - (await edges(folder)).right : null, hide.left - fold.right],
+      gap: hide.left - fold.right,
       tops: hide.top - fold.top,
       ends: [fold.left - c.left, inner - hide.right],
     };
@@ -104,7 +103,7 @@ test("the head's buttons sit together: the column's hide right after the Sidebar
         },
         { message: `the list at ${w ?? 320}px` },
       )
-      .toEqual({ widths: [28, 28], gaps: [8, 2], tops: 0, ends: 16 });
+      .toEqual({ widths: [28, 28], gap: 2, tops: 0, ends: 16 });
   }
   await widths(null, null);
   await side(page).locator("#agents .lb-fold").click();
@@ -120,7 +119,7 @@ test("the head's buttons sit together: the column's hide right after the Sidebar
         },
         { message: `the rail at ${w ?? 76}px` },
       )
-      .toEqual({ widths: [28, 28], gaps: [null, 0], tops: 0, ends: true });
+      .toEqual({ widths: [28, 28], gap: 0, tops: 0, ends: true });
   }
 });
 

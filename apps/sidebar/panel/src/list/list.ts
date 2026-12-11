@@ -74,7 +74,7 @@ export function toggleApps(): void {
   renderAgents();
 }
 const AGENTS_FOLDED_KEY = "ag-platform-agents-folded";
-let agentsFolded = prefs.json(AGENTS_FOLDED_KEY) === true;
+export let agentsFolded = prefs.json(AGENTS_FOLDED_KEY) === true;
 export function toggleAgents(): void {
   agentsFolded = !agentsFolded;
   prefs.keep(AGENTS_FOLDED_KEY, agentsFolded);

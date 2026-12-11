@@ -110,6 +110,11 @@ describe("the list in React", () => {
     // (DESIGN.md 44.8) its Apps part first -- its line, its apps -- then "Agents" over the agents
     expect([...aside.querySelectorAll(".list-part .part-name")].map((e) => e.textContent)).toEqual(["Apps", "Agents"]);
     expect(aside.querySelector("#apps-part button.list-part")?.getAttribute("aria-expanded")).toBe("true");
+    const folderButton = aside.querySelector<HTMLButtonElement>('#agents-part button[aria-label="New folder"]');
+    expect(folderButton).not.toBeNull();
+    expect(aside.querySelectorAll('button[aria-label="New folder"]')).toHaveLength(1);
+    fireEvent.click(folderButton!);
+    expect(calls(host).newFolder).toHaveBeenCalledOnce();
     const rows = [...aside.querySelectorAll("div.agent")];
     expect(rows.map((r) => r.getAttribute("data-key"))).toEqual(["g/app:i1", "g/a1", "g/a2"]);
     expect(rows[0].closest("#apps-part")).not.toBeNull();

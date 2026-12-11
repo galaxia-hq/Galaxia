@@ -68,7 +68,7 @@ test("keeps the folder demo's box became in its place, before one made since wha
   }
 });
 
-test("keeps actors in folders: made from the list's head, filled by dragging, nested, renamed and deleted; on the head, at the list's top, its group kept", async ({
+test("keeps actors in folders: made from the Agents heading, filled by dragging, nested, renamed and deleted; on the head, at the list's top, its group kept", async ({
   page,
 }) => {
   await open(page);
@@ -79,7 +79,13 @@ test("keeps actors in folders: made from the list's head, filled by dragging, ne
   const box = side(page).locator("#agents .folder-box");
   try {
     await expect(side(page).locator("#agents .folder-line .fname")).toHaveText([GATHERER]); // the test group's own
-    await side(page).locator("#agents .aside-head .gf-new").click(); // the head's New folder: one at the list's top
+    const agents = side(page).locator("#agents-part");
+    const fold = agents.getByRole("button", { name: "Agents", exact: true });
+    await fold.click();
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await agents.getByRole("button", { name: "New folder", exact: true }).click();
+    await expect(fold).toHaveAttribute("aria-expanded", "true");
+    await expect(box).toBeFocused();
     await box.fill("  Paper   revisions ");
     await box.press("Enter");
     await expect(line("Paper revisions")).toBeVisible();

@@ -38,6 +38,7 @@ import { aloneMenu, aloneOpening } from "./group-moves";
 import type { ListHost } from "./host";
 import { L, S, snap } from "./link";
 import {
+  agentsFolded,
   CTX,
   foldMore,
   renderAgents,
@@ -92,8 +93,10 @@ export const LIST_HOST: ListHost = {
   avatarSrc,
   nameNote,
   taskKind: (k) => (TASK_KINDS[k as string] || k) as string,
-  // its head (Head.tsx): a folder made at the list's top; its "+", what starts there (group-moves.ts)
-  newFolder: () => startFolderEdit(null, null),
+  newFolder: () => {
+    if (agentsFolded) toggleAgents();
+    startFolderEdit();
+  },
   aloneMenu,
   aloneOpening,
   listButtons: () => listButtonsInfo(),

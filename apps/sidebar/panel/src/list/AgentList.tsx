@@ -1,12 +1,13 @@
 // THE LIST OF ACTORS (aside#agents), in React: its head, then (DESIGN.md 44.8) its Apps part -- every app open, its line
 // folding it -- and under "Agents" one tree from the list's top (step 35) -- its folders, its actors, its folds -- and
 // its hidden folders, as its view-model has them (model.ts); each drawn where the model puts it, by its key.
+import { StrokeIcon } from "@galaxia/ui/Icon";
 import { useList } from "./store";
 import { drops, Kids, NewForm } from "./Boxes";
 import type { ListHost, StartSection } from "./host";
 import { PlusMenu } from "./Menus";
 import { HeadParts } from "./Head";
-import type { HiddenRow, ListModel } from "./rows";
+import type { HiddenRow } from "./rows";
 
 export function AgentList() {
   const model = useList((s) => s.model),
@@ -14,7 +15,7 @@ export function AgentList() {
   if (!model || !host) return null;
   return (
     <>
-      <Head host={host} model={model} />
+      <Head host={host} />
       {model.wait ? (
         <div className="list-wait" role="status">
           {model.wait}
@@ -34,10 +35,10 @@ export function AgentList() {
 }
 
 /** The list's head, held at its top as it scrolls (Head.tsx); what is dragged dropped on it, at the list's top. */
-function Head({ host, model }: { host: ListHost; model: ListModel }) {
+function Head({ host }: { host: ListHost }) {
   return (
     <div className="aside-head" {...drops(host, null, () => {})}>
-      <HeadParts host={host} merged={model.merged} />
+      <HeadParts host={host} />
     </div>
   );
 }
@@ -70,6 +71,17 @@ function SectionHead({
           {count === undefined ? null : <span className="part-n">{count}</span>}
         </button>
       </div>
+      {section === "Agents" && !host.snapshot ? (
+        <button
+          className="section-add"
+          type="button"
+          title="New folder"
+          aria-label="New folder"
+          onClick={host.newFolder}
+        >
+          <StrokeIcon d={host.iconPath("folderNew")} size={15} />
+        </button>
+      ) : null}
       <PlusMenu host={host} menu={() => host.aloneMenu(section)} opening={host.aloneOpening} cls="section-add" />
     </div>
   );

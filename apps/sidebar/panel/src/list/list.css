@@ -1,8 +1,6 @@
 /* the list's head, held at its top as it scrolls: its buttons always at hand */
 .aside-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px 6px; margin: -12px 0 0;
   position: sticky; top: -12px; z-index: 3; background: var(--side); }
-/* its title gives way to its buttons where the list is narrow (the home's one log's head: a new folder, an actor on its own,
-   the coordinator agent over everything, then fold, the page's hide over its corner), cut short, never under them */
 .aside-head h2 { margin: 0 auto 0 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* the button starting a coordinator agent over a node while it has none, or opening its closed one: the coordinator agents' icon (a folder's are in its "+" menu; one open is its row, at its node's top) */
 :is(.folder-line, .aside-head) .act.start.crew { position: relative; }
@@ -168,12 +166,6 @@ button.agent-group.fold-more { text-transform: none; letter-spacing: 0; font-wei
 .folder-line.drop-on { background: color-mix(in srgb, var(--s1) 14%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--s1) 55%, transparent); }
 :is(.agent, .folder-line).dragging { opacity: .45; }
-/* the list head's folder button (.gf-new): a new folder at the list's top. The head, something dragged over it: lit, as a
-   line is (filed at the top) */
-.aside-head .gf-new { display: inline-grid; place-items: center; width: var(--ib); height: var(--ib); padding: 0; margin-left: -4px; border: 0;
-  border-radius: 7px; background: none; color: var(--muted); }
-.aside-head .gf-new:hover { color: var(--ink); background: var(--wash); }
-.aside-head .gf-new svg { display: block; }
 .list-section-head { display: flex; align-items: center; gap: 4px; padding: 2px 8px 2px 0; }
 .list-section-head .part-heading { flex: 1; min-width: 0; }
 .list-section-head .section-add { display: inline-grid; place-items: center; width: var(--ib); height: var(--ib); padding: 0;

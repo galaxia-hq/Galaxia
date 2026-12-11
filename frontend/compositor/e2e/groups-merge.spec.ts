@@ -50,7 +50,7 @@ test("the list head's folder button makes a folder at the list's top, named as t
     const groups = (await homeOf(page)).gatherers.map((g) => g.name);
     const asked = await listCalls(page, () => PASS, /^tree\./); // (passed on: the platform's own)
     await open(page);
-    const button = side(page).locator("#agents .aside-head .gf-new");
+    const button = side(page).locator("#agents-part").getByRole("button", { name: "New folder", exact: true });
     await expect(button).toHaveAttribute("title", "New folder");
     await button.click();
     const box = side(page).locator("#agents .folder-box");

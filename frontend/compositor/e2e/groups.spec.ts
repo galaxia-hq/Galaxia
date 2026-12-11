@@ -199,8 +199,11 @@ test("with a database per gatherer, the list head has no + for an actor on its o
   });
   await homeStill(page);
   await open(page);
-  await expect(side(page).locator(".aside-head button.gf-new")).toBeVisible();
-  await expect(side(page).locator(".list-section-head .section-add")).toHaveCount(0);
+  await expect(
+    side(page).locator("#agents-part").getByRole("button", { name: "New folder", exact: true }),
+  ).toBeVisible();
+  await expect(side(page).getByRole("button", { name: "New agent", exact: true })).toHaveCount(0);
+  await expect(side(page).getByRole("button", { name: "New app", exact: true })).toHaveCount(0);
 });
 
 // An actor on its own at the list's top (its row where its node is: none, the top), closed: it leaves the top's open

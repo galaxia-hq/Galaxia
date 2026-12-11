@@ -11,37 +11,27 @@ const span = (cls: string) => Object.assign(document.createElement("span"), { cl
 afterEach(() => document.body.replaceChildren());
 
 describe("the list's head", () => {
-  const host = (more: Partial<ListHost> = {}) =>
+  const host = () =>
     ({
-      snapshot: false,
-      newFolder: vi.fn(),
       icon: () => span("icon"),
       listButtons: () => ({ mode: "list", hidden: false, pane: false }),
       setListMode: vi.fn(),
       setListHidden: vi.fn(),
       iconPath: () => "M2 2h12",
       crew: () => null,
-      ...more,
     }) as unknown as ListHost;
 
-  it('draws its title, a new folder at the top, its "+" and its own buttons', () => {
+  it("draws its title and the sidebar controls", () => {
     const h = host();
-    const { container } = render(<HeadParts host={h} merged={true} />);
+    const { container } = render(<HeadParts host={h} />);
     expect([...container.children].map((n) => n.tagName.toLowerCase() + "." + n.className)).toEqual([
       "h2.vh", // (DESIGN.md 44.8: its title a screen reader's, the parts titled under it)
-      "button.gf-new",
       "span.list-btns",
     ]);
-    fireEvent.click(container.querySelector(".gf-new")!);
-    expect(h.newFolder).toHaveBeenCalled();
     fireEvent.click(container.querySelector(".lb-fold")!);
     expect(h.setListMode).toHaveBeenCalledWith("folded");
     fireEvent.click(container.querySelector(".lb-hide")!);
     expect(h.setListHidden).toHaveBeenCalledWith(true);
-  });
-  it("in a group of its own's home and in a snapshot, neither the drop nor the new buttons", () => {
-    const { container } = render(<HeadParts host={host({ snapshot: true })} merged={false} />);
-    expect([...container.children].map((n) => n.tagName.toLowerCase())).toEqual(["h2", "span"]);
   });
   it("its buttons say the list's shape: folded, hidden; in a pane's page, no hiding; the top bar's, full or not", () => {
     const h = host();
