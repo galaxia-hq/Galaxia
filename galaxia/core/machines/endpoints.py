@@ -199,7 +199,7 @@ def data_socket_paths(home: str) -> Dict[str, str]:
             for name in ("db", "log", "router", "control")}
 
 
-def activate_data(home: str) -> None:
+def activate_data(home: str, staged: Optional[Dict[str, str]] = None) -> None:
     """Use the prepared link at the copy and router socket addresses.
 
     Call after the former router is stopped. Only install absent links, so a
@@ -207,7 +207,7 @@ def activate_data(home: str) -> None:
     """
     from galaxia.core.db.write_gate import sync_directory
 
-    staged = data_socket_paths(home)
+    staged = data_socket_paths(home) if staged is None else staged
     active = {"db": homes.upstream_db_socket(home), "log": homes.upstream_log_socket(home),
               "router": homes.router_socket(home)}
     for name, path in active.items():
@@ -219,22 +219,23 @@ def activate_data(home: str) -> None:
         sync_directory(os.path.dirname(path))
 
 
-def release_copy_router(data: str) -> None:
+def release_copy_router(data: str, staged: Optional[Dict[str, str]] = None) -> None:
     """Free the path where a former replica's newly promoted router must bind."""
     from galaxia.core.db.write_gate import sync_directory
 
     router = homes.router_socket(data)
-    if os.path.islink(router) and os.readlink(router) == data_socket_paths(data)["router"]:
+    targets = data_socket_paths(data) if staged is None else staged
+    if os.path.islink(router) and os.readlink(router) == targets["router"]:
         os.unlink(router)
         sync_directory(os.path.dirname(router))
 
 
-def release_outgoing_data(data: str) -> None:
+def release_outgoing_data(data: str, staged: Optional[Dict[str, str]] = None) -> None:
     """Free copy paths after its data service has stopped."""
     from galaxia.core.db.write_gate import sync_directory
 
-    release_copy_router(data)
-    staged = data_socket_paths(data)
+    staged = data_socket_paths(data) if staged is None else staged
+    release_copy_router(data, staged)
     for key, path in (("db", homes.upstream_db_socket(data)), ("log", homes.upstream_log_socket(data))):
         if os.path.islink(path) and os.readlink(path) == staged[key]:
             os.unlink(path)

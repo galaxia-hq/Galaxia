@@ -238,6 +238,13 @@ class Gate:
             raise rpc.Refused("the prepared plan does not match the source and destination registrations")
         if plan.get("acknowledged") != remote.move_replicas(plan):
             raise rpc.Refused("the destination has not acknowledged every replica route")
+        if source.get("move_link"):
+            from galaxia.core.machines import move_link
+
+            try:
+                move_link.check_plan(self.home, source["move_link"], plan)
+            except (ValueError, OSError) as exc:
+                raise rpc.Refused(str(exc)) from None
 
     def _positions(self) -> dict[str, Any]:
         targets: dict[str, Any] = {}
@@ -297,7 +304,7 @@ class Gate:
                         raise rpc.Refused("replicas still need a return route: " + ", ".join(sorted(others)))
                 if self.checkpoints(move) != positions:
                     raise rpc.Refused("the source positions changed since the copy was verified")
-                self._change("fenced", move, destination)
+                self._change("fenced", move, destination, previous=self.previous)
 
     def handoff_copies(self, move: str) -> dict[str, Any]:
         with self.condition:

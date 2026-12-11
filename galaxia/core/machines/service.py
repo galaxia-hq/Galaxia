@@ -789,7 +789,7 @@ class Machines:
             raise rpc.Invalid(str(exc)) from None
 
     def _move_status(self, name: Optional[str]) -> Dict[str, Any]:
-        from galaxia.cli import server_clients
+        from galaxia.cli import server_clients, server_link_return
         from galaxia.cli.server import RETURN_DESTINATION, ServerError, local_return_plan, moved_source, return_status
         from galaxia.core.db import client as db, copy, write_gate
         from . import remote
@@ -800,7 +800,8 @@ class Machines:
             return {"available": False, "ready": False, "standbys": [],
                     "why": "Open Settings in a client on the current data server's machine to start a move."}
         plan = write_gate.client_plan(folder)
-        if moved and plan.get("target") and write_gate.read_state(folder) == ("fenced", plan["move"]):
+        if (moved and plan.get("target") and write_gate.read_state(folder) == ("fenced", plan["move"])
+                and not server_link_return.forward_plan(folder)):
             if not plan.get("complete"):
                 row = plan["roster"]["instances"][plan["target"]]
                 destination = {"name": row["name"], "machine": row["machine"], "folder": row["home"], "client": True}
@@ -830,7 +831,8 @@ class Machines:
                     for key, row in remote.kept(folder).items() if row.get("standby")]
         roster = remote.move_roster(folder)
         clients = {key: row for key, row in roster["instances"].items()
-                   if roster["copies"].get(row["copy"], {}).get("scope") == "whole"}
+                   if roster["copies"].get(row["copy"], {}).get("scope") == "whole"
+                   and (not row.get("move_link") or row["move_link"]["anchor"]["folder"] == folder)}
         standbys += [{"name": key, "machine": row["machine"], "folder": row["home"], "client": True}
                      for key, row in clients.items()]
         result: Dict[str, Any] = {"available": True, "standbys": standbys, "ready": False, "why": ""}

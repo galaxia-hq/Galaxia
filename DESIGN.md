@@ -16798,14 +16798,24 @@ then choose **Switch now**. The CLI uses the same operation:
 The destination must be running a compatible build with the same Galaxia
 revision as the source and other participating replicas. It must have the four
 whole database copies. A scoped client can stay connected as a replica, with
-its existing scope. The destination needs a configured machine entry that
-reaches the current authority's client home, and transports that can reach the
-other registered replicas using their saved addresses. Preparation checks these
-routes and records acknowledgements while the current server accepts writes.
-For a Mac that can dial GCP but cannot be dialed from GCP, this registered
-client preparation is refused. The new-standby move and its dedicated
-`this-client` return can use the Mac's outgoing link. The return requires
-that the active authority has no additional replicas.
+its existing scope. The destination checks and acknowledges each other
+replica's saved route while the current server accepts writes.
+
+When the destination cannot dial the current authority, the original host
+keeps dialing the destination over the registered client's configured
+transport. The dialer keeps a separate stream for the database, log, router, authority
+probe and fenced handoff sockets. Both ends save the client and copy
+identities, prior writer epoch and move ID. Admission uses these records
+and the local durable authority or fence. The replacement records the
+former authority as a full replica reached over this link. Both client
+supervisors stay open.
+
+Start the return from the original host with **Move server → This client**
+or `galaxia server switch this-client`. The original host remains the dialer.
+The registered return reuses the same link and obtains fresh acknowledgements
+for the other replicas before pausing the active server. A registered copy
+bound to this link can return to its original host. A move to a third
+host is blocked while one of its replicas depends on this pair's link.
 
 The source durably binds the move to one destination and the acknowledged
 roster. It rechecks the roster while writes are drained, before fencing.

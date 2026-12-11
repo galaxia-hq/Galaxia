@@ -440,7 +440,7 @@ def move_roster(folder: str, *, links: Optional[List[Dict[str, Any]]] = None) ->
     from galaxia.core.db import changes
 
     instances = {name: {key: entry[key] for key in ("name", "machine", "link", "copy", "home", "reach",
-                                                  "code", "scope", "authority") if key in entry}
+                                                  "code", "scope", "authority", "move_link") if key in entry}
                  for name, entry in kept(folder).items() if not entry.get("standby")}
     if links is None:
         links = store.load(folder)
@@ -492,6 +492,8 @@ def _existing_replica_links(folder: str, replicas: List[Dict[str, Any]]) -> set[
     machines = {entry["name"]: entry for entry in store.load(folder)}
     found: set[str] = set()
     for replica in replicas:
+        if replica.get("move_link"):
+            continue
         link = replica["link"]
         existing = machines.get(link)
         if existing is None:
@@ -509,7 +511,7 @@ def check_replica_routes(folder: str, move: str, replicas: List[Dict[str, Any]])
 
 
 def stage_replica_routes(home: str, move: str, source: str, replicas: List[Dict[str, Any]], *,
-                         existing_copy: str = "", build: str = "") -> Dict[str, Any]:
+                         existing_copy: str = "", build: str = "", move_link_plan: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Verify from the standby that it will be able to reconnect its independent replicas."""
     import subprocess
 
@@ -526,6 +528,15 @@ def stage_replica_routes(home: str, move: str, source: str, replicas: List[Dict[
     ready: List[Dict[str, Any]] = []
     problems: Dict[str, str] = {}
     for entry in replicas:
+        if entry.get("move_link"):
+            from . import move_link
+
+            if move_link_plan is None or entry != move_link_plan["former"]:
+                problems[entry["name"]] = "the replica needs its configured move link to the destination"
+                continue
+            move_link.check_plan(folder, entry["move_link"], move_link_plan)
+            ready.append(entry)
+            continue
         if entry not in old:
             transport = K.transport_of(entry["reach"])
             command = ["sh", "-c", REPLICA_CAPABILITY, "sh", entry["code"], entry["home"]]
@@ -584,9 +595,9 @@ def install_replica_routes(folder: str, move: str, *, replace: bool = False) -> 
     for entry in replicas:
         route = replica_move_route(manifest["source"], os.path.realpath(folder), move, entry)
         _keep(folder, dict(entry, move_route=route), durable=True)
-        if entry["link"] not in installed:
+        if not entry.get("move_link") and entry["link"] not in installed:
             store.add(folder, entry["link"], entry["reach"], entry["home"], instance=True)
-    if replicas:
+    if any(not entry.get("move_link") for entry in replicas):
         from galaxia.core.db.write_gate import sync_directory
 
         with open(homes.machines_file(folder), "rb") as file:
@@ -853,11 +864,11 @@ class Remote:
     def find(self, name: str) -> Dict[str, Any]:
         """One kept, by its name or its link's. RemoteError: none."""
         listed = kept(self.server)
-        if name in listed:
-            return listed[name]
-        for record in listed.values():
-            if record.get("link") == name:
-                return record
+        record = listed.get(name) or next((row for row in listed.values() if row.get("link") == name), None)
+        if record:
+            if record.get("move_link"):
+                raise RemoteError(f"{name} is connected over the configured move link without a direct machine route")
+            return record
         raise RemoteError(f"{name}: no Galaxia instance on another machine of that name is kept by the server at "
                           f"{self.server} (`galaxia server status` lists them)")
 

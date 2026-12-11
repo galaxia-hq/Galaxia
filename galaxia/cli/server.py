@@ -134,7 +134,7 @@ def start(folder: str) -> List[Any]:
 
 def _start_services(folder: str, client: Any, env: Dict[str, str]) -> List[Any]:
     from galaxia.core import services
-    from galaxia.core.machines import endpoints, service as machines
+    from galaxia.core.machines import endpoints, move_link, service as machines
     from . import supervised
 
     listed = supervised.declared(folder)
@@ -143,6 +143,7 @@ def _start_services(folder: str, client: Any, env: Dict[str, str]) -> List[Any]:
         if not any(item.name == machines.SERVER_NAME for item in listed):
             listed.append(machines.server_declared())
     got = services.start_all(listed, folder, client, env, folder)
+    move_link.restore(folder, client)
     if machines.SERVER_NAME not in {s.name for s in listed} \
             and any(p["name"] == machines.SERVER_NAME and p["state"] != "exited" for p in client.list()):
         services.stop(machines.server_declared(), client)
@@ -693,14 +694,18 @@ def ensure_moved_source(folder: str, restart: bool = False) -> bool:
     """Restore the moved server's local sockets and replica at startup."""
     from galaxia.core import services
     from galaxia.core.db import copy, write_gate
-    from galaxia.core.machines import endpoints
+    from galaxia.core.machines import endpoints, move_link
     from galaxia.utils import rpc
 
     try:
         with _data_supervisor(folder) as (client, env):
             if not incoming_source(folder) and not returned_source(folder):
                 _ensure_source_route(folder, client, env)
-            endpoints.activate_data(folder)
+            plan = write_gate.client_plan(folder)
+            pair = plan.get("former", {}).get("move_link") if incoming_source(folder) else None
+            if pair:
+                move_link.restore(folder, client)
+            endpoints.activate_data(folder, move_link.sockets(folder, pair) if pair else None)
             service = services.restart if restart else services.ensure
             ready = service(copy.declared(), folder, client, env, folder, wait=write_gate.HOLD)
             if not ready.answers:
@@ -772,12 +777,15 @@ def local_return_plan(folder: str) -> Optional[Dict[str, Any]]:
 
 def return_status(folder: str) -> Dict[str, Any]:
     """Whether a former source has a full replica and a live route for returning authority."""
+    from . import server_link_return
     from galaxia.core.db import changes, copy, write_gate
     from galaxia.core.machines import endpoints
     from galaxia.utils import rpc
 
     ready: Dict[str, Any] = {"ready": False, "can_resume": False, "why": ""}
     try:
+        if forward := server_link_return.forward_plan(folder):
+            return dict(ready, **server_link_return.status(folder, forward))
         plan = local_return_plan(folder)
         if plan is not None:
             phase, move = write_gate.read_state(folder)
@@ -811,10 +819,16 @@ def switch_to_local(folder: str) -> None:
     """Promote the existing local whole copy, then reconnect the former authority."""
     import uuid
 
+    from . import server_link_return
+
     from galaxia.core import services
     from galaxia.core.clients import supervisor as sv
     from galaxia.core.db import copy, server_move, write_gate
     from galaxia.core.machines import endpoints, remote as remotes, service
+
+    if forward := server_link_return.forward_plan(folder):
+        server_link_return.switch(folder, forward)
+        return
 
     with _switch_lock(folder):
         plan = local_return_plan(folder)
@@ -879,8 +893,13 @@ def switch_to_local(folder: str) -> None:
 
 
 def abort_local_switch(folder: str) -> None:
+    from . import server_link_return
     from galaxia.core.db import write_gate
     from galaxia.core.machines import endpoints
+
+    if forward := server_link_return.forward_plan(folder):
+        server_link_return.abort(folder, forward)
+        return
 
     with _switch_lock(folder):
         plan = local_return_plan(folder)
@@ -1118,8 +1137,9 @@ def main(argv: Optional[List[str]] = None) -> int:
                          "update: an instance on another machine, by its name; standby: prepare a whole server "
                          "copy in a new folder on another machine; standby-status: show its applied positions; "
                          "prepare-client: run beside the current data server to validate a registered whole client "
-                         "that can reach this server's client home and the other replicas; "
-                         "switch: transfer this server to a prepared standby or client by name; "
+                         "and acknowledge routes for its replicas; "
+                         "switch: transfer this server to a prepared standby or client by name, or use this-client "
+                         "from the original host to return over its configured link; "
                          "abort-switch: resume writes after an interrupted switch before the source is fenced")
     ap.add_argument("path", nargs="?", help="add: the new instance's folder (with --on: its home there); remove, "
                                             "update: the instance's name")

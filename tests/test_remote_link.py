@@ -741,6 +741,183 @@ sys.exit(child.wait())
 
 
 
+class RegisteredOneWayMove(Remote):
+    def test_only_original_authority_dials_during_registered_round_trip(self):
+        from contextlib import closing
+
+        from galaxia.cli import server_clients
+        from galaxia.core.machines import move_link
+        from test_db_copy_service import CopyBed
+
+
+        self.server = self.srv
+        os.makedirs(os.path.join(self.srv, "agents"))
+        CopyBed.make_databases(self)
+        mac = instance_home(self.tmp, "mac-client", self.srv)
+        vm = self.inst
+        reach = [PY, "-"]
+        denied = os.path.join(self.tmp, "reverse-dial-denied")
+        with open(denied, "w", encoding="utf-8") as transport:
+            transport.write("#!/bin/sh\nprintf '%s\\n' 'reverse dial denied' >&2\nexit 1\n")
+        os.chmod(denied, 0o700)
+        refused_reach = [denied, PY]
+        store.add(vm, "mac", refused_reach, mac)
+
+        def register(folder, name, home, transport, scope="whole"):
+            ident = homes.home_id(home)
+            remote.list_copy(folder, ident, {"scope": scope, "home": home})
+            copy.mark(homes.data(home), folder, ident)
+            remote._keep(folder, {"name": name, "machine": name, "link": name, "copy": ident,
+                                  "home": home, "reach": transport, "code": ROOT, "scope": scope})
+            store.add(folder, name, transport, home, instance=True)
+            return ident
+
+        vm_id = register(self.srv, "vm", vm, reach)
+        scoped = instance_home(self.tmp, "scoped-client")
+        scope = {"groups": ["g"]}
+        scoped_id = register(self.srv, "scoped", scoped, reach, scope=scope)
+        self.closing.append(lambda: stop_supervisor(scoped))
+        self.closing.append(lambda: stop_supervisor(mac))
+        self.closing.append(lambda: stop_supervisor(self.data))
+        clients = {home: sv.start(home, env=ENV, watch_stdin=True).pid for home in (mac, vm, scoped)}
+        self.assertTrue(server.ensure(self.srv))
+        for home in (vm, scoped):
+            with closing(sv.connect(home)) as supervisor:
+                self.assertTrue(supervised.log_service(supervisor, home, ENV, ROOT))
+        self.assertTrue(until(lambda: all(copy.standby_positions(vm).values()), 20))
+
+        def call(action, name, home=mac):
+            return server.main([action, name, "--home", home])
+
+        def write(home, text):
+            data = os.path.join(homes.data(home), "galaxia.db")
+            with closing(db_client.connect(data, socket=homes.db_socket(home), isolation_level=None)) as conn:
+                conn.execute("INSERT INTO folders(group_name, name) VALUES ('g', ?)", (text,))
+                self.assertEqual(conn.execute("SELECT name FROM folders ORDER BY id DESC LIMIT 1").fetchone(),
+                                 (text,))
+
+        def assert_write_fenced(home):
+            data = os.path.join(homes.data(home), "galaxia.db")
+            with patch.object(db_client, "MOVE_WAIT", 0):
+                with self.assertRaisesRegex(sqlite3.OperationalError, "paused for a move"):
+                    with closing(db_client.connect(data, socket=homes.db_socket(home), isolation_level=None)) as conn:
+                        conn.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'must be refused')")
+
+        write(vm, "before forward")
+        peer = instance_home(self.tmp, "unreachable-peer")
+        peer_id = register(self.srv, "unreachable", peer, refused_reach)
+        self.assertEqual(call("prepare-client", "vm"), 1)
+        self.assertEqual(write_gate.read_state(self.srv), ("open", ""))
+        self.assertEqual(write_gate.client_plan(self.srv), {})
+        store.remove(self.srv, "unreachable")
+        remote._drop(self.srv, "unreachable")
+        remote.unlist_copy(self.srv, peer_id)
+
+        self.assertEqual(call("prepare-client", "vm"), 0)
+        forward = write_gate.client_plan(self.srv)
+        pair = forward["former"]["move_link"]
+        with self.assertRaises(OSError):
+            move_link.serve_channel(self.data, pair, {"pair": pair["id"], "move": forward["move"], "service": "db"})
+        wrong = dict(pair, peer=dict(pair["peer"], copy="f" * 32))
+        with self.assertRaises(ValueError):
+            move_link.check_plan(self.data, wrong, forward)
+        forward_call = server_clients._call
+
+        def interrupted(target, action, plan):
+            if action == "promote":
+                self.assertEqual(write_gate.read_state(self.srv), ("fenced", forward["move"]))
+                self.assertFalse(homes.is_server(self.data))
+                assert_write_fenced(mac)
+                raise server.ServerError("interrupted forward after fencing")
+            return forward_call(target, action, plan)
+
+        with patch.object(server_clients, "_call", side_effect=interrupted):
+            self.assertEqual(call("switch", "vm"), 1)
+        self.assertEqual(call("switch", "vm"), 0)
+        self.assertEqual(write_gate.read_state(self.data), ("open", forward["move"]))
+        self.assertEqual(write_gate.read_state(self.srv), ("fenced", forward["move"]))
+        self.assertEqual(copy.role(self.srv)["copy"], homes.home_id(mac))
+        self.assertTrue(until(lambda: copy.role(homes.data(scoped))["server"] == self.data, 15))
+        self.assertEqual(changes.copies(self.data)[scoped_id]["scope"], scope)
+        mac_router = self.router_link(homes.router_socket(mac), "mac-dialer", [])
+        vm_router = self.router_link(homes.router_socket(vm), "vm-client", [])
+        self.assertEqual(mac_router.call("vm-client", "ping"), {"by": "vm-client", "op": "ping", "args": {}})
+        self.assertEqual(changes.copies(self.data)[homes.home_id(mac)]["scope"], "whole")
+        for request in (
+            {"pair": "f" * 32, "move": forward["move"], "service": "db"},
+            {"pair": pair["id"], "move": "f" * 32, "service": "db"},
+            {"pair": pair["id"], "move": forward["move"], "service": "supervisor"},
+            {"pair": pair["id"], "move": forward["move"], "service": "db", "path": homes.db_socket(self.data)},
+        ):
+            with self.assertRaises(OSError):
+                move_link.serve_channel(self.data, pair, request)
+        write(mac, "after forward")
+        with closing(sv.connect(self.srv)) as supervisor:
+            job = move_link.job(self.srv, pair)
+            supervisor.stop(job["name"])
+            self.assertIsNotNone(supervisor.wait(job["name"], 15))
+            move_link.ensure(self.srv, supervisor, pair)
+        write(mac, "after link restart")
+        stop_supervisor(self.data)
+        self.assertEqual(server.main(["start", "--home", vm]), 0)
+        write(mac, "after VM authority restart")
+        stop_supervisor(self.srv)
+        self.assertEqual(server.main(["start", "--home", mac]), 0)
+        self.assertTrue(until(lambda: all(copy.standby_positions(mac).values()), 15))
+        self.assertTrue(server.return_status(self.srv)["ready"])
+        with closing(service.Machines(mac)) as machines:
+            status = machines.starting("move-status", store.LOCAL, "this-client")
+            self.assertTrue(status["ready"])
+            self.assertEqual(status["standbys"][0]["name"], "this-client")
+            job = machines.starting("switch-move", store.LOCAL, "this-client")
+            self.assertIn("this-client", job["command"])
+
+        original_promote = server_clients.on_client
+
+        def interrupt_return(home, action, plan):
+            if action == "promote":
+                self.assertEqual(write_gate.read_state(self.data), ("fenced", plan["move"]))
+                self.assertEqual(write_gate.read_state(self.srv), ("fenced", forward["move"]))
+                assert_write_fenced(vm)
+                raise server.ServerError("interrupted return after fencing")
+            return original_promote(home, action, plan)
+
+        with patch.object(server_clients, "on_client", side_effect=interrupt_return):
+            self.assertEqual(call("switch", "this-client"), 1)
+        self.assertEqual(call("switch", "this-client"), 0)
+        returned = move_link._read(self.srv, "server-client-return.json")
+        self.assertEqual(returned["prior"], forward["move"])
+        self.assertEqual(write_gate.read_state(self.srv), ("open", returned["move"]))
+        self.assertEqual(write_gate.read_state(self.data), ("fenced", returned["move"]))
+        self.assertEqual(copy.role(self.data)["copy"], vm_id)
+        self.assertTrue(until(lambda: copy.role(homes.data(scoped))["server"] == self.srv, 15))
+        self.assertEqual(changes.copies(self.srv)[scoped_id]["scope"], scope)
+        self.assertTrue(until(lambda: mac_router.connected and vm_router.connected, 15))
+        self.assertEqual(vm_router.call("mac-dialer", "ping"), {"by": "mac-dialer", "op": "ping", "args": {}})
+        with self.assertRaises(OSError):
+            move_link.serve_channel(self.data, pair, {"pair": pair["id"], "move": forward["move"], "service": "db"})
+        write(vm, "after return")
+        stop_supervisor(self.srv)
+        self.assertEqual(server.main(["start", "--home", mac]), 0)
+        self.assertTrue(until(lambda: db_client.ping(homes.upstream_db_socket(vm), timeout=0.5), 20))
+        write(vm, "after Mac authority restart")
+        stop_supervisor(self.data)
+        self.assertEqual(server.main(["start", "--home", vm]), 0)
+        write(vm, "after VM copy restart")
+        self.assertEqual(call("prepare-client", vm_id), 0)
+        second = write_gate.client_plan(self.srv)
+        self.assertNotEqual(forward["move"], second["move"])
+        self.assertEqual(second["former"]["move_link"], pair)
+        self.assertEqual(call("abort-switch", vm_id), 0)
+        write(vm, "after canceling second preparation")
+        self.assertEqual(call("prepare-client", vm_id), 0)
+        self.assertEqual(call("switch", vm_id), 0)
+        write(mac, "after second forward")
+        self.assertEqual(call("switch", "this-client"), 0)
+        write(vm, "after second return")
+        self.assertEqual({home: sv.running(home) for home in clients}, clients)
+
+
 class OutgoingServerLink(Remote):
     def test_instance_dials_server_and_stages_its_endpoints(self):
         sv.start(self.inst, env=ENV)
