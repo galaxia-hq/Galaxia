@@ -6,6 +6,7 @@ import { useList } from "./store";
 import { drops, Kids, NewForm } from "./Boxes";
 import type { ListHost, StartSection } from "./host";
 import { PlusMenu } from "./Menus";
+import { PinAppsButton, PinnedApps } from "./PinnedApps";
 import { HeadParts } from "./Head";
 import type { HiddenRow } from "./rows";
 
@@ -23,6 +24,7 @@ export function AgentList() {
       ) : null}
       <div className="apps-part" id="apps-part" role="group" aria-label="Apps">
         <SectionHead host={host} section="Apps" folded={model.apps.folded} count={model.apps.count} />
+        <PinnedApps host={host} />
         <Kids host={host} kids={model.apps.rows} />
       </div>
       <SectionHead host={host} section="Agents" folded={model.agentsFolded} />
@@ -82,6 +84,7 @@ function SectionHead({
           <StrokeIcon d={host.iconPath("folderNew")} size={15} />
         </button>
       ) : null}
+      {section === "Apps" ? <PinAppsButton host={host} /> : null}
       <PlusMenu host={host} menu={() => host.aloneMenu(section)} opening={host.aloneOpening} cls="section-add" />
     </div>
   );

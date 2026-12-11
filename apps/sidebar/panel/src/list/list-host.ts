@@ -36,6 +36,8 @@ import {
 } from "./folders";
 import { aloneMenu, aloneOpening } from "./group-moves";
 import type { ListHost } from "./host";
+import { appMarkImg } from "../frame/apps";
+import { pinMenu, pinnedApps, openPinnedApp } from "./app-pins";
 import { L, S, snap } from "./link";
 import {
   agentsFolded,
@@ -162,6 +164,13 @@ export const LIST_HOST: ListHost = {
   toggleApps,
   toggleAgents,
   toggleAppKind,
+  pinMenu,
+  pinnedApps,
+  openPinnedApp: (app, ev) => {
+    cardHide();
+    void openPinnedApp(app, ev);
+  },
+  launcherMark: (app) => (app.mark ? appMarkImg(app) : H().strokeIcon(H().ICONS.app, 16)),
   foldMore,
   openFolder: (id) => {
     if (!isOpenFolder(id)) toggleFolder(id);

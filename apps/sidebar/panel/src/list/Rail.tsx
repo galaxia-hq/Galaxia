@@ -13,6 +13,7 @@ import type { ListHost, PageParts } from "./host";
 import { FoldMark, StateChips } from "./Parts";
 import type { RailAt, RailModel, RAppKind, RFold, RFolder, RHere, RNode } from "./rail-model";
 import { ActorTile, AppTile, TaskTile } from "./RailTiles";
+import { PinnedApps } from "./PinnedApps";
 import type { Tally } from "./tree";
 import type { ListCtx } from "./types";
 
@@ -29,6 +30,9 @@ export interface RailHost
       | "cardHide"
       | "openTask"
       | "selectApp"
+      | "pinnedApps"
+      | "openPinnedApp"
+      | "launcherMark"
       | "setSaved"
       | "closeActor"
       | "saveTask"
@@ -63,6 +67,7 @@ export function Rail({ m, host }: { m: RailModel; host: RailHost }) {
   return (
     <>
       <div className="r-actors">
+        <PinnedApps host={host} />
         {m.apps.length ? (
           // (DESIGN.md 44.8) the apps open, over the agents
           <section className="r-apps" aria-label="Apps">

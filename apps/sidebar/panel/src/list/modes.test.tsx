@@ -28,6 +28,7 @@ function hostOf<T>(more: Record<string, unknown>): T {
     harnessLogo: () => span("logo"),
     appFace: () => span("logo app-face"),
     appMark: () => span("t-app"),
+    pinnedApps: () => [],
     icon: () => span("icon"),
     saveIcon: () => span("bookmark"),
     hideIcon: () => span("hide"),

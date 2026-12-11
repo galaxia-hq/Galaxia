@@ -94,6 +94,7 @@ export const ICONS: Readonly<Record<string, string>> = {
   home: "M2.25 7.25 8 2.5l5.75 4.75M3.75 6v7.25h3.1V9.75h2.3v3.5h3.1V6", // the rail's root: every gatherer
   reload: "M13.25 8a5.25 5.25 0 1 1-1.54-3.71M13.25 2.5v3h-3",
   plus: "M8 3.25v9.5M3.25 8h9.5",
+  pin: "M5 2.5h6M6 2.5v4L4 9v1.25h8V9l-2-2.5v-4M8 10.25v3.5",
   x: "M4.5 4.5l7 7M11.5 4.5l-7 7", // close: every ×, never the character
   play: "M5 3.25v9.5L12.75 8z", // run: the Editor's preview
   minimize: "M4 5.5 8 9.5l4-4M3 12.75h10", // the chat minimized under the Editor: down to a line

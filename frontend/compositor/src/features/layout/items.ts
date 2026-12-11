@@ -192,6 +192,9 @@ export async function showItem(g: string, item: string, keys: Keys, view: string
   const tab = tabNow(),
     moved = () => tabNow() !== tab;
   if (isAppItem(item)) {
+    // An app launched on its own can reach the Sidebar before its new group reaches the compositor.
+    if (!named(g)) await pageData.loadHome();
+    if (moved()) return;
     const id = item.slice(APP_ITEM.length);
     let o = appInfo(g, id);
     if (!o) {

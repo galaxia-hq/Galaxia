@@ -31,7 +31,9 @@ import { aimStart, fileStarted, fileStartedTask, startIn } from "../list/folders
 import { ALONE_APP_NEW, ALONE_NEW } from "../list/Head";
 import type { MenuInfo, MenuItem, StartMenu, StartSection } from "../list/host";
 import { L, snap } from "../list/link";
-import { renderAgents, titleOf } from "../list/list";
+import { CTX, renderAgents, titleOf } from "../list/list";
+import { startOf } from "../list/folder-groups";
+import { aloneUnder } from "../list/group-moves";
 import { appInfo, readApps } from "../list/apps";
 import { buttonOf, focusBack, htmlOf, menuWire, openMenu, type HungFrom } from "../list/menu-popup";
 import { listMode, setListMode } from "../list/modes";
@@ -85,7 +87,7 @@ export const noHarness = (): string => noHarnessIn(home());
 /** The harnesses that can give an app's agent its tools. */
 const tooledOf = (hs: string[]): string[] => tooledIn(home(), hs);
 /** The apps offered (each once, by its label) -- not Galaxia's own. */
-const openableApps = (): AppManifest[] =>
+export const openableApps = (): AppManifest[] =>
   (snap() ? [] : appsFound()).filter((a) => !a.failed && !a.first_party).sort(byLabel);
 const where = (g: Gatherer): string | null => {
   const cwd = startCwd(g);
@@ -284,29 +286,42 @@ async function addSession(g: Gatherer, harness: string, where: StartWhere = {}):
 
 // ---------------------------------------------------------------- the "+" menu, the card's buttons
 
-/** What Apps + offers, with a setup box for apps that start with an agent. With `alone`:
- * each on its own -- an app's agent an actor on its own run under `g`, the app in its group of one; one with no agent
- * in a group of one of its own, at the latest active actor's directory. */
+/** Launch an app with the usual setup and directory defaults. */
+function launchApp(
+  app: AppManifest,
+  g: Gatherer,
+  tooled: string[],
+  cwd: string | null,
+  key: string,
+  button: HTMLElement,
+  opening: AppOpening,
+): void | Promise<void> {
+  if (opensWithAgent(app, tooled)) return openPop(key, button, appStartBox(g, tooled, app, opening));
+  return openAppTab(g.name, app.name, cwd, opening);
+}
+
+/** What Apps + offers, with a setup box for apps that start with an agent. */
 function moreStarts(g: Gatherer, hs: string[], key: string, alone = false): MenuItem[] {
   const tooled = tooledOf(hs);
   const cwd = alone ? startCwd(everyActor(home()!)) : startCwd(g);
-  return openableApps().map((a): MenuItem => ({
+  return openableApps().map((a) => ({
     icon: "app",
     mark: a.mark ? appMarkImg(a) : null,
-    ...(opensWithAgent(a, tooled)
-      ? {
-          text: `${a.label}…`,
-          ...machinePicks(a),
-          run: (button: HTMLElement, picked?: AgentPicked) =>
-            openPop(key, button, appStartBox(g, tooled, a, { machine: picked?.machine, alone })),
-        }
-      : {
-          text: a.label,
-          ...machinePicks(a),
-          run: (_b: HTMLElement, picked?: AgentPicked) =>
-            void openAppTab(g.name, a.name, cwd, { machine: picked?.machine, alone }),
-        }),
+    text: opensWithAgent(a, tooled) ? `${a.label}…` : a.label,
+    ...machinePicks(a),
+    run: (button, picked) => void launchApp(a, g, tooled, cwd, key, button, { machine: picked?.machine, alone }),
   }));
+}
+
+/** A pinned app with no open instance uses the same start place and setup as Apps +. */
+export function launchPinnedApp(app: AppManifest, button: HTMLElement): void | Promise<void> {
+  const start = startOf(CTX);
+  const g = start ?? aloneUnder();
+  if (!g) return say("Make a group first");
+  if (state.starting) return say("Wait for the current launch to finish");
+  aimStart(null);
+  const cwd = startCwd(start ?? everyActor(home()!));
+  return launchApp(app, g, tooledOf(startable()), cwd, `pin:${app.name}`, button, { alone: !start });
 }
 /** The list head's "+"'s apps (group-moves.ts's aloneMenu): each on its own (`moreStarts`'s `alone`), what it starts
  * run under `g`, its box hung from the head's "+". */

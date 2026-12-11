@@ -6,7 +6,7 @@ import type { BadgeShown, Offered } from "../frame/contributions";
 import type { AgentPicked, AgentPicks } from "./card-wire";
 import type { TreeFolder } from "@galaxia/ui/home/list";
 import type { TaskRow } from "./rows";
-import type { Actor, AppItem, Folder, Gatherer } from "./types";
+import type { Actor, AppItem, AppManifest, Folder, Gatherer } from "./types";
 
 /** An event of the list's (React's) or the page's own: what the page's handlers read of it. */
 export type AnyEvent = MouseEvent | KeyboardEvent | Event;
@@ -142,6 +142,10 @@ export interface ListHost extends PageParts {
   /** (DESIGN.md 44.8) the Apps part folded to its line, or open */
   toggleApps(): void;
   toggleAgents(): void;
+  pinMenu(): MenuInfo | null;
+  pinnedApps(): { app: AppManifest; open: boolean }[];
+  openPinnedApp(app: AppManifest, ev: MouseEvent<HTMLButtonElement>): void;
+  launcherMark(app: AppManifest): Node;
   /** (44.8) an app's several windows listed under its line, or folded (`key`: its openKey) */
   toggleAppKind(key: string): void;
   /** a closed line's Show more: its next CLOSED_PAGE actors listed (`key`: its box's) */

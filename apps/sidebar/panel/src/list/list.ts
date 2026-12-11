@@ -7,6 +7,7 @@ import { withMark } from "@galaxia/ui/home/list";
 import { contributions } from "../frame/features";
 import * as prefs from "../page/prefs";
 import { readApps, gathererApps } from "./apps";
+import { followAppPins } from "./app-pins";
 import { as, sys } from "./calls";
 import { cardDraw, cardsDrawn, hover } from "./hover-card";
 import { markDragged } from "./drag";
@@ -264,7 +265,10 @@ export function start(): void {
     true,
   );
   // (1.4) what apps add to its rows -- their menus' commands, their badges -- drawn anew as it changes
-  if (!snap()) contributions.onChange(() => S().home && renderAgents());
+  if (!snap()) {
+    followAppPins();
+    contributions.onChange(() => S().home && renderAgents());
+  }
 }
 
 // What the old page's modules import of the list: its derivations bound to the page's home, and the other modules' own
