@@ -16824,6 +16824,13 @@ A changed roster needs a new preparation. Before fencing, the same Abort
 action can release a pause or cancel an open preparation. After fencing,
 retry the same switch to finish the handoff.
 
+If the one-way return loses a pause or fence reply, the original host
+asks the authority to resume only a confirmed pause for that move.
+If this check cannot finish, restore the link and open **Move server →
+This client** on the original host. If writes are still paused, choose
+**Resume source writes** or run \`galaxia server abort-switch this-client\`.
+If the source is fenced, retry the same switch.
+
 The destination runs the writer under its own data supervisor. Its client
 supervisor and existing socket addresses stay in place. The former authority
 keeps a full replica under its own data supervisor and is available for a later

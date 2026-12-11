@@ -78,6 +78,18 @@ def on_authority(home: str, folder: str, action: str, args: dict[str, Any]) -> d
     forward = args["forward"]
     with server._switch_lock(folder):
         pair = _check_forward(home, folder, forward)
+        if action == "return-resume-if-paused":
+            plan = args["plan"]
+            move = plan["move"]
+            if write_gate.read_state(folder) != ("paused", move):
+                return {"resumed": False}
+            if (plan != write_gate.client_plan(folder) or plan.get("return_link") != pair
+                    or plan.get("prior") != forward["move"] or "acknowledged" not in plan):
+                raise ValueError("the paused return does not match the reserved move")
+            move_link.check_plan(folder, pair, plan)
+            with write_gate.connect(folder) as source:
+                source.call("resume", {"move": move})
+            return {"resumed": True}
         expected = _draft(home, folder, forward, pair)
         if action == "return-draft":
             return expected
@@ -167,22 +179,28 @@ def switch(folder: str, forward: dict[str, Any]) -> None:
         if write_gate.read_state(folder) != ("open", plan["move"]):
             move_link.check_plan(folder, pair, plan)
             remote.check_replica_routes(folder, plan["move"], plan["acknowledged"])
-            frozen = _from_mac(forward, "pause", plan=plan)
-            if not frozen["fenced"]:
-                try:
+            try:
+                frozen = _from_mac(forward, "pause", plan=plan)
+                if not frozen["fenced"]:
                     deadline = time.monotonic() + 15.0
                     while not server_move.caught_up(folder, frozen["positions"]):
                         if time.monotonic() >= deadline:
                             raise TimeoutError("the local replica did not catch up before the switch deadline")
                         time.sleep(0.1)
                     _from_mac(forward, "fence", plan=plan, positions=frozen["positions"])
-                except (OSError, ValueError, rpc.Error, server.ServerError):
-                    # The remote abort only resumes the matching pre-fence pause.
-                    try:
-                        _from_mac(forward, "abort", plan=plan)
-                    except (OSError, ValueError, rpc.Error, server.ServerError):
-                        pass
-                    raise
+            except (OSError, ValueError, rpc.Error, server.ServerError) as exc:
+                try:
+                    recovery = _from_mac(forward, "resume-if-paused", plan=plan)
+                except (OSError, ValueError, rpc.Error, server.ServerError) as recovery_error:
+                    raise server.ServerError(
+                        f"{exc}. Could not confirm recovery of source writes ({recovery_error}). "
+                        "After the link reconnects, check Move server → This client. If writes are paused, "
+                        "choose Resume source writes or run galaxia server abort-switch this-client. "
+                        "If the source is fenced, retry the same switch."
+                    ) from exc
+                if recovery["resumed"]:
+                    raise server.ServerError(f"{exc}. Source writes resumed.") from exc
+                raise
         server_clients.on_client(anchor["home"], "promote", plan)
         _from_mac(forward, "finish", plan=plan)
         write_gate.save_json(folder, RETURN_FILE, dict(plan, complete=True))

@@ -743,12 +743,12 @@ sys.exit(child.wait())
 
 class RegisteredOneWayMove(Remote):
     def test_only_original_authority_dials_during_registered_round_trip(self):
-        from contextlib import closing
+        from contextlib import closing, redirect_stderr
+        from io import StringIO
 
-        from galaxia.cli import server_clients
+        from galaxia.cli import server_clients, server_link_return
         from galaxia.core.machines import move_link
         from test_db_copy_service import CopyBed
-
 
         self.server = self.srv
         os.makedirs(os.path.join(self.srv, "agents"))
@@ -872,20 +872,62 @@ class RegisteredOneWayMove(Remote):
             job = machines.starting("switch-move", store.LOCAL, "this-client")
             self.assertIn("this-client", job["command"])
 
-        original_promote = server_clients.on_client
+        from_mac = server_link_return._from_mac
 
-        def interrupt_return(home, action, plan):
-            if action == "promote":
-                self.assertEqual(write_gate.read_state(self.data), ("fenced", plan["move"]))
-                self.assertEqual(write_gate.read_state(self.srv), ("fenced", forward["move"]))
-                assert_write_fenced(vm)
-                raise server.ServerError("interrupted return after fencing")
-            return original_promote(home, action, plan)
+        def drop_return_reply(operation, *, keep_link_down=False, run_operation=True):
+            errors = StringIO()
 
-        with patch.object(server_clients, "on_client", side_effect=interrupt_return):
-            self.assertEqual(call("switch", "this-client"), 1)
+            def drop(forward_plan, action, **args):
+                if action == operation:
+                    if run_operation:
+                        from_mac(forward_plan, action, **args)
+                        phase = "paused" if operation == "pause" else "fenced"
+                        self.assertEqual(write_gate.read_state(self.data), (phase, args["plan"]["move"]))
+                        assert_write_fenced(vm)
+                    raise server.ServerError(f"lost {action} reply")
+                if keep_link_down and action == "resume-if-paused":
+                    raise server.ServerError("simulated return link outage")
+                return from_mac(forward_plan, action, **args)
+
+            with patch.object(server_link_return, "_from_mac", side_effect=drop), redirect_stderr(errors):
+                self.assertEqual(call("switch", "this-client"), 1)
+            self.assertIn(f"lost {operation} reply", errors.getvalue())
+            return errors.getvalue()
+
+        self.assertIn("Source writes resumed.", drop_return_reply("pause"))
+        returning = write_gate.client_plan(self.data)
+        self.assertEqual(write_gate.read_state(self.data), ("open", forward["move"]))
+        self.assertTrue(returning["acknowledged"])
+        write(vm, "after lost pause reply")
+
+        drop_return_reply("pause", run_operation=False)
+        self.assertEqual(write_gate.read_state(self.data), ("open", forward["move"]))
+        self.assertEqual(write_gate.client_plan(self.data), returning)
+
+        error = drop_return_reply("pause", keep_link_down=True)
+        self.assertIn("galaxia server abort-switch this-client", error)
+        self.assertEqual(write_gate.read_state(self.data), ("paused", returning["move"]))
+        stale = dict(returning, move="f" * 32)
+        self.assertFalse(from_mac(forward, "resume-if-paused", plan=stale)["resumed"])
+        wrong_epoch = dict(returning, prior="f" * 32)
+        with self.assertRaisesRegex(server.ServerError, "does not match the reserved move"):
+            from_mac(forward, "resume-if-paused", plan=wrong_epoch)
+        self.assertEqual(write_gate.read_state(self.data), ("paused", returning["move"]))
+        self.assertTrue(server.return_status(self.srv)["can_resume"])
+        self.assertEqual(call("abort-switch", "this-client"), 0)
+        self.assertEqual(write_gate.read_state(self.data), ("open", forward["move"]))
+        self.assertEqual(write_gate.client_plan(self.data), returning)
+        write(vm, "after explicitly resuming")
+
+        drop_return_reply("fence")
+        self.assertEqual(write_gate.read_state(self.data), ("fenced", returning["move"]))
+        self.assertEqual(write_gate.read_state(self.srv), ("fenced", forward["move"]))
+        self.assertEqual(write_gate.client_plan(self.data), returning)
+        assert_write_fenced(vm)
+        self.assertFalse(server.return_status(self.srv)["can_resume"])
         self.assertEqual(call("switch", "this-client"), 0)
         returned = move_link._read(self.srv, "server-client-return.json")
+        self.assertEqual(returned["move"], returning["move"])
         self.assertEqual(returned["prior"], forward["move"])
         self.assertEqual(write_gate.read_state(self.srv), ("open", returned["move"]))
         self.assertEqual(write_gate.read_state(self.data), ("fenced", returned["move"]))
