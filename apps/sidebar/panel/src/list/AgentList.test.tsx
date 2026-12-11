@@ -235,7 +235,12 @@ describe("the list in React", () => {
     fireEvent.click(fold);
     expect(calls(host).toggleFold).toHaveBeenCalledWith("Closed", "apps");
     const opened = viewOf({ foldOpen: { Closed: new Set(["apps"]), Saved: new Set() } });
-    expect(draw(done, host, opened).querySelector('#apps-part [data-key="g/task:3"]')).not.toBeNull();
+    const row = draw(done, host, opened).querySelector('#apps-part [data-key="g/task:3"]')!;
+    const close = row.querySelector('.close-btn[aria-label="Close Notepad"]');
+    expect(close).not.toBeNull();
+    fireEvent.click(close!);
+    expect(calls(host).closeApp).toHaveBeenCalledWith("g", expect.objectContaining({ id: "i1" }));
+    expect(calls(host).closeTask).toBeUndefined();
   });
   it("draws an app with its own agents as its app's face alone, no bookmark -- a saved one's, filled, to unsave it", () => {
     const tasked = { ...home, tasks: { tasks: [{ id: 3, name: "Mail" }], tasked: { a1: 3, a2: 3, "app:i1": 3 } } };

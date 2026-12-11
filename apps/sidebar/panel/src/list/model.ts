@@ -145,7 +145,9 @@ class Builder {
     if (!all.length) return null;
     // (no group said: the app's card says it -- beside every app not of the start group, it read as noise)
     const rowOf = (e: AppEntry): Row => ({
-      ...(e.task === null ? this.appRow(e.g, e.o!) : this.taskRow(e.g, taskById(ctx, e.task)!, APPS_GROUP)),
+      ...(e.task === null
+        ? this.appRow(e.g, e.o!)
+        : this.taskRow(e.g, taskById(ctx, e.task)!, APPS_GROUP, e.closed ? e.o : null)),
       groupSaid: undefined,
     });
     // the same app's together, each by what its row says (a task's its name), then by its key
@@ -373,7 +375,7 @@ class Builder {
       ...peerOf(a),
     };
   }
-  taskRow(g: Gatherer, t: Task, group: string): TaskRow {
+  taskRow(g: Gatherer, t: Task, group: string, closedApp: AppItem | null): TaskRow {
     const { ctx, view } = this;
     const all = taskMembers(ctx, g, t.id),
       apps = taskApps(ctx, g, t.id),
@@ -402,6 +404,7 @@ class Builder {
       more: Math.max(0, open.length - 3),
       saved: all.length > 0 && all.every((a) => !!savedAs(ctx, g.name, a)),
       closable: all.some((a) => closeHow(ctx, a) === "close"),
+      closedApp,
       coordinator: all.some(isCoordinator),
       task,
       tab: view.tab(task),

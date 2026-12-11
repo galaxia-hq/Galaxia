@@ -143,6 +143,8 @@ export interface TaskRow {
   saved: boolean;
   /** one of its actors can be closed */
   closable: boolean;
+  /** The app this row represents, when its agents are all closed. */
+  closedApp: AppItem | null;
   /** a coordinator agent's task (it shares one with apps alone): its mark, and never dragged */
   coordinator: boolean;
   /** its key, as the page keys a task */

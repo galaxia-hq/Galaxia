@@ -274,9 +274,16 @@ export function TaskRowView({ host, r }: { host: ListHost; r: TaskRow }) {
       host.saveTask(g.name, t.id, false),
     );
   const app = r.apps[0];
-  const close =
-    r.closable &&
-    closeButton(host, "Close the task · it reopens as it was", "Close the task", () => host.closeTask(g.name, t.id));
+  const closedApp = r.closedApp;
+  const close = snap
+    ? null
+    : r.closable
+      ? closeButton(host, "Close the task · it reopens as it was", "Close the task", () => host.closeTask(g.name, t.id))
+      : closedApp
+        ? closeButton(host, `Close ${closedApp.app.label}`, `Close ${closedApp.app.label}`, () =>
+            host.closeApp(g.name, closedApp),
+          )
+        : null;
   const kids = (
     <>
       <span className={`dot ${cls}`} aria-label={label} />
