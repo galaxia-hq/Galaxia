@@ -6,7 +6,7 @@ import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { appFrame, appOrigin, attachTo, chat, closePanel, expect, galaxiaHeld, openApp, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, openActor, settled } from "./home";
 import { newTabBox } from "./launcher";
-import { popupPage, side, folderLine } from "./sidebar";
+import { popupPage, side, folderLine, openFolderAppMenu } from "./sidebar";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
@@ -18,8 +18,7 @@ async function openNotepad(page: Page): Promise<{ pane: Locator; panel: FrameLoc
   // row's menu pressed as that card comes is not opened, 2 of 220 under six workers without this wait)
   await settled(page);
   const row = folderLine(page, GATHERER);
-  await row.hover(); // its buttons shown while hovered
-  await row.locator("button.new-more").click();
+  await openFolderAppMenu(page, row);
   await popupPage(page).locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
   const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
   await expect(pane).toHaveCount(1);

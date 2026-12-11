@@ -1,6 +1,6 @@
 // The Sidebar's start pieces (step 11: the list the Sidebar's where the page asks, `?sidebar`): a folder's "+" -- the
 // test group's own folder's (step 35: what its box became) or one in it -- its menu a popup of the Sidebar's, "Agent" starting one there, two drop-downs on its line picking its harness
-// (the home's default first) and its machine (This Mac first; step 25), an app's "…" opening its box in the menu's place
+// (the home's default first) and its machine (This Mac first; step 25), and a folder's "⋯" opening apps
 // -- the hover card's "+ actor" (its drop-down and its box hung where the card was), the list head's "+" for an actor on
 // its own, and the list's form for a new actor where no directory is known. What starts is shown as a click on its row
 // shows it, its message box given the keys, and where it started kept as the page's start pick, which the next new tab
@@ -12,6 +12,7 @@ import { groupFolder, newFolder, noFolders, treeOf } from "./folder-tree";
 import { CLAUDE, GATHERER } from "./home";
 import { launcher, launcherAs } from "./launcher";
 import {
+  openFolderAppMenu,
   openSidebar,
   side,
   sideBox,
@@ -84,11 +85,13 @@ test("a folder's + in the Sidebar: its Agent starts one there on the default har
     const line = side(page).locator("#agents .folder-line", { hasText: "Ideas" });
     await line.hover();
     await line.locator("button.new-actor").click();
-    await expect(sideMenu(page).locator(".hd")).toContainText("New in Ideas"); // (its directory under it)
+    await expect(sideMenu(page).locator(".hd")).toContainText("New agent in Ideas"); // (its directory under it)
     const frame = (await page.locator(SIDE).boundingBox())!;
     const menu = (await sidePopup(page).boundingBox())!;
     expect(menu.x + menu.width).toBeGreaterThan(frame.x + frame.width); // past the column's edge: a popup, not cut off
-    await expect(sideMenu(page).locator("[role=menuitem] .nm").first()).toHaveText("Agent"); // first, then the apps
+    const entries = sideMenu(page).locator("[role=menuitem] .nm");
+    await expect(entries.first()).toHaveText("Agent");
+    await expect(entries.filter({ hasNotText: /^(Agent|Coordinator agent.*)$/ })).toHaveCount(0);
     // on its line, its harness (the default picked) -- no line of its own for it; (34b) where it runs in its "…" form,
     // and no row there with this Galaxia alone to run on
     await expect(pick(page, "Harness")).toHaveValue("claude");
@@ -315,7 +318,7 @@ test("with no directory known, the + menu's Agent opens the list's form for a ne
   expect(asked).toHaveLength(1);
 });
 
-test("an app with an agent of its own started from the Sidebar's +: its box in the menu's place, then its panel above, its actor below, one task", async ({
+test("an app with an agent of its own started from the folder's More menu: its box in the menu's place, then its panel above, its actor below, one task", async ({
   page,
   request,
 }) => {
@@ -324,9 +327,8 @@ test("an app with an agent of its own started from the Sidebar's +: its box in t
   // an agent of its own without one); the actor's session is only made: no harness runs
   await sidebarAs(page, { home: startable(null, ["claude"]) });
   await openSidebar(page);
-  const row = folderLine(page, GATHERER);
-  await row.hover();
-  await row.locator("button.new-actor").click();
+  await openFolderAppMenu(page, folderLine(page, GATHERER));
+  await expect(sideMenu(page).locator(".hd")).toHaveText(`New app in ${GATHERER}`);
   await menuItem(page, "Scribe…").click();
   const box = sideBox(page);
   await expect(box.locator(".head")).toHaveText("New Scribe");
@@ -373,9 +375,7 @@ test("an app's row right-clicked in the Sidebar: the page's menu of its panel th
   request,
 }) => {
   await openSidebar(page);
-  const head = folderLine(page, GATHERER);
-  await head.hover();
-  await head.locator("button.new-actor").click();
+  await openFolderAppMenu(page, folderLine(page, GATHERER));
   await menuItem(page, "Notepad").click();
   const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
   await expect(pane).toHaveCount(1);

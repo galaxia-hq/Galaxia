@@ -9,7 +9,7 @@ import { applyHomePatch } from "@galaxia/protocol";
 import type { HomeChange } from "../src/core/model/types";
 import { appOrigin, attachTo, closePanel, expect, galaxiaRouted, homeAs, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, openActor } from "./home";
-import { popupPage, side, folderLine } from "./sidebar";
+import { popupPage, side, folderLine, openFolderAppMenu } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -33,8 +33,7 @@ const inNoticeColour = (mark: Locator): Promise<boolean> =>
 
 async function openNotepad(page: Page): Promise<{ pane: Locator; instance: string }> {
   const row = folderLine(page, GATHERER);
-  await row.hover();
-  await row.locator("button.new-more").click();
+  await openFolderAppMenu(page, row);
   await popupPage(page).locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
   const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
   await expect(pane.frameLocator("iframe").locator("body[data-ready='1']")).toHaveCount(1);

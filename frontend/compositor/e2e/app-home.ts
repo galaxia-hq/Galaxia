@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { appFrame, expect } from "./test";
-import { popupPage, folderLine } from "./sidebar";
+import { popupPage, folderLine, openFolderAppMenu } from "./sidebar";
 
 export function project(): { repo: string; plot: string } {
   const repo = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ag-preview-")));
@@ -34,8 +34,7 @@ export function project(): { repo: string; plot: string } {
 export async function raise(page: Page, kind: string, data: Record<string, unknown>) {
   const row = folderLine(page, GATHERER);
   if (!(await page.locator("#top-row > .app-pane[data-app=notepad]").count())) {
-    await row.hover();
-    await row.locator("button.new-more").click();
+    await openFolderAppMenu(page, row);
     await popupPage(page).locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
     await expect(
       page.locator("#top-row > .app-pane[data-app=notepad]").frameLocator("iframe").locator("body[data-ready='1']"),

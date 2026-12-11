@@ -6,7 +6,7 @@
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { attachTo, expect, oneProcess, test } from "./test";
-import { popupPage, side, folderLine } from "./sidebar";
+import { popupPage, side, folderLine, openFolderAppMenu } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -15,8 +15,7 @@ const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 /** App `label`'s panel opened from the list's "+" menu (the Sidebar's: its menu a popup), shown above the panes. */
 async function openFromList(page: Page, label: string, name: string): Promise<{ pane: Locator; panel: FrameLocator }> {
   const row = folderLine(page, GATHERER);
-  await row.hover();
-  await row.locator("button.new-more").click();
+  await openFolderAppMenu(page, row);
   await popupPage(page)
     .getByRole("menuitem")
     .filter({ has: popupPage(page).locator(".nm", { hasText: new RegExp(`^${label}$`) }) })

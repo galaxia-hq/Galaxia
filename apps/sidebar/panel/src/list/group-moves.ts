@@ -62,7 +62,7 @@ export function aloneMenu(section: StartSection): StartMenu | null {
   const state = S();
   if (snap() || inPane() || !state.home!.merged) return null;
   const start = startOf(CTX);
-  if (start) return L.panes.startMenu(start, null, section === "Agents" ? "all" : null, section);
+  if (start) return L.panes.startMenu(start, null, section, section === "Agents" ? "all" : null);
   const P = L.panes,
     hs = P.startable(),
     under = aloneUnder();

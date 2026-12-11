@@ -57,6 +57,18 @@ export const sidebarMenu = (page: Page) =>
 export const sidebarBox = (page: Page) =>
   sidebarPopupPage(page).locator(".start-box[role=dialog]");
 
+/** Open the app picker for a folder through its More menu. */
+export async function openFolderAppMenu(
+  page: Page,
+  folder: Locator,
+): Promise<void> {
+  await folder.hover();
+  await folder.locator("button.row-more").click();
+  await sidebarMenu(page)
+    .getByRole("menuitem", { name: "New app…", exact: true })
+    .click();
+}
+
 /** A home as a test changes it: JSON, read as it comes. */
 type LooseHome = ReturnType<typeof JSON.parse>;
 /** The home the list follows (the Sidebar's home.watch, on its own connection) passed through `change`, as a test

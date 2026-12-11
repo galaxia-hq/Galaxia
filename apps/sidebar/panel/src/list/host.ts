@@ -117,7 +117,7 @@ export interface ListHost extends PageParts {
   /** "+" pressed: what it starts is filed there; any drop-down of the page's open, closed */
   startOpening(f: Folder | null): void;
   closePops(): void;
-  folderMore(f: TreeFolder, crew: boolean): MenuInfo;
+  folderMore(g: Gatherer | null, f: Folder, crew: boolean): MenuInfo;
   deleteFolder(id: number): void;
   reopenFolder(id: number): void;
   /** a folder's ×: closed, or asked first */

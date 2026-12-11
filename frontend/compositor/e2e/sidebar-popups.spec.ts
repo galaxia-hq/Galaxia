@@ -106,11 +106,13 @@ test("a row's menu is a popup below its button, not cut off at the column's edge
     m = (await sidePopup(page).boundingBox())!;
   expect(m.x + m.width).toBeGreaterThan(frame.x + frame.width); // past the column's edge
   expect(Math.abs(m.y - (b.y + b.height + 6))).toBeLessThan(2); // below its button
-  await expect(sideMenu(page).getByRole("menuitem")).toHaveText([/New folder/, /Rename/, /Hide/, /Delete/]);
+  await expect(sideMenu(page).getByRole("menuitem")).toHaveText([/New folder/, /New app…/, /Rename/, /Hide/, /Delete/]);
   // its keys its own: the first item in focus, the arrows move it; Esc closes it, its button given the keys back
   await expect(sideMenu(page).getByRole("menuitem").first()).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  await expect(sideMenu(page).getByRole("menuitem", { name: "Rename" })).toBeFocused();
+  await expect(sideMenu(page).getByRole("menuitem", { name: "New app…" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(sideMenu(page).getByRole("menuitem", { name: "Notepad", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sidePopup(page)).toHaveCount(0);
   await expect(more).toHaveAttribute("aria-expanded", "false");

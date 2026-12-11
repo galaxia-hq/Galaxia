@@ -12,16 +12,17 @@ import {
   test,
 } from "./galaxia/test";
 import { CLAUDE, GATHERER, openActor } from "./galaxia/home";
-import { folderLine, sidebar, sidebarPopupPage } from "./galaxia/sidebar";
+import {
+  folderLine,
+  openFolderAppMenu,
+  sidebar,
+  sidebarPopupPage,
+} from "./galaxia/sidebar";
 
 async function openNotepad(
   page: Page,
 ): Promise<{ pane: Locator; panel: FrameLocator; instance: string }> {
-  // the list is the Sidebar's (its frame in the screen's side slot), a row's menu a popup of its own -- the test group's
-  // "+" its folder's (its box made a folder at step 35)
-  const row = folderLine(page, GATHERER);
-  await row.hover();
-  await row.locator("button.new-more").click();
+  await openFolderAppMenu(page, folderLine(page, GATHERER));
   await sidebarPopupPage(page)
     .locator(".row-menu[role=menu]")
     .getByText("Notepad", { exact: true })

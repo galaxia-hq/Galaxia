@@ -1,5 +1,5 @@
-// A FOLDER'S BUTTONS in the list (over its counts while hovered): "+" -- everything that can start there, in one menu
-// -- and "⋯" (a new folder in it, rename, hide, delete, its group setting), each a menu of the page's look; its ×. A menu is a popup of the Sidebar's own (menu-popup.ts: the list's column is all its
+// A FOLDER'S BUTTONS in the list (over its counts while hovered): "+" starts agents, and "⋯" opens the folder
+// actions (new folder, new app, rename, hide, delete); its × closes it. A menu is a popup of the Sidebar's own (menu-popup.ts: the list's column is all its
 // frame has, which would cut a menu off at its edge), its keys there -- arrows, Home/End, a letter, Esc giving the
 // focus back; in a popup's page (the hover card's "+"), it opens in place, under its button. An item that opens a box
 // of its own (an app's box) opens it from the same button, the menu closed: its second step.
@@ -208,8 +208,7 @@ function MenuHere({ host, trigger, children, menu, opening, closed }: MenuProps)
   );
 }
 
-/** "+": everything that can start there (a new actor on each harness, the apps, a terminal), in `g` to begin with (the
- * folder's group), headed by the folder and its directory; none can start here: a button that says why. */
+/** A folder's "+" starts agents in its group by default. */
 function StartPlus({ host, g, f }: { host: ListHost; g: Gatherer; f: Folder }) {
   return <PlusMenu host={host} menu={() => host.startMenu(g, f)} opening={() => host.startOpening(f)} />;
 }
@@ -329,7 +328,7 @@ export function FolderActs({ host, n }: { host: ListHost; n: FolderNode }) {
   return (
     <>
       {g ? <StartPlus host={host} g={g} f={f} /> : null}
-      <RowMore host={host} k={`fmore:${f.id}`} name={f.name} menu={() => host.folderMore(f, n.crew)} />
+      <RowMore host={host} k={`fmore:${f.id}`} name={f.name} menu={() => host.folderMore(g, f, n.crew)} />
       <FolderAct
         cls="close"
         title={`Close ${f.name} and every actor in it`}

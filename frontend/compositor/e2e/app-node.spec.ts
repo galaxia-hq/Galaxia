@@ -5,12 +5,11 @@
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { appOrigin, closePanel, expect, test } from "./test";
 import { CLAUDE, GATHERER, openActor } from "./home";
-import { popupPage, folderLine } from "./sidebar";
+import { popupPage, folderLine, openFolderAppMenu } from "./sidebar";
 
 async function openMemo(page: Page): Promise<{ pane: Locator; panel: FrameLocator; instance: string }> {
   const row = folderLine(page, GATHERER);
-  await row.hover(); // its buttons shown while hovered
-  await row.locator("button.new-more").click();
+  await openFolderAppMenu(page, row);
   await popupPage(page).locator(".row-menu[role=menu]").getByText("Memo", { exact: true }).click();
   const pane = page.locator("#top-row > .app-pane[data-app=memo]");
   await expect(pane).toHaveCount(1);

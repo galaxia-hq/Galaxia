@@ -132,7 +132,7 @@ export interface PanesPart {
   showActorsApp(g: string, c: string): void;
   shownPanels(): { key: string }[];
   startCwd(g: Gatherer | { agents: Actor[] }): string;
-  startMenu(g: Gatherer, f: Folder | null, over?: "all" | null, section?: StartSection): StartMenu;
+  startMenu(g: Gatherer, f: Folder | null, section: StartSection, over?: "all" | null): StartMenu;
   startSession(
     gname: string,
     cwd: string,

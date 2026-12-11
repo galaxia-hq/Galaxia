@@ -8,15 +8,14 @@ import path from "node:path";
 import { closePanel, expect, oneProcess, test } from "./test";
 import { CLAUDE, openActor, GATHERER } from "./home";
 import { appPane, appPanel, project, raise } from "./app-home";
-import { popupPage, folderLine } from "./sidebar";
+import { popupPage, folderLine, openFolderAppMenu } from "./sidebar";
 
 oneProcess(); // (Esc in a popup of the Sidebar's, which closes it: e2e/test.ts)
 
 test("the menu lists each app once: one with an agent of its own with its box, the others alone", async ({ page }) => {
   await openActor(page, CLAUDE);
   const row = folderLine(page, GATHERER);
-  await row.hover();
-  await row.locator("button.new-more").click();
+  await openFolderAppMenu(page, row);
   const menu = popupPage(page).locator(".row-menu[role=menu]");
   for (const alone of ["Notepad", "Shelf"]) {
     await expect(menu.getByText(alone, { exact: true })).toHaveCount(1);

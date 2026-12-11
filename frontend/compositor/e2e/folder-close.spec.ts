@@ -44,11 +44,12 @@ test("a folder's × asks first, closes it into its parent's closed line, its boo
     const ask = side(page).locator("#agents .f-ask");
     const closedLine = side(page).locator("#agents .fold-line", { hasText: "closed" });
     await line.hover();
-    // "+", "⋯" (a new folder, rename, hide, delete -- its group setting is Manage groups', step 35) and its ×
+    // The folder's start, More, and close buttons.
     await expect(line.locator(".f-acts .act:not(.crew)")).toHaveClass([/new-actor/, /row-more/, /close/]);
     await line.locator(".act.row-more").click();
     await expect(popupPage(page).locator(".row-menu[role=menu] [role=menuitem] .nm")).toHaveText([
       "New folder",
+      "New app…",
       "Rename",
       "Hide",
       "Delete",

@@ -3,7 +3,7 @@
 // menu, its box first: sidebar-starts.spec.ts.)
 import { expect, homeAs, oneProcess, test } from "./test";
 import { CLAUDE, openActor, GATHERER } from "./home";
-import { popupPage, folderLine } from "./sidebar";
+import { popupPage, folderLine, openFolderAppMenu } from "./sidebar";
 
 oneProcess(); // (Esc in a popup of the Sidebar's, which closes it: e2e/test.ts)
 
@@ -22,8 +22,7 @@ test("an app set on the Apps page to open on its own: its one menu entry opens i
   try {
     await openActor(page, CLAUDE);
     const row = folderLine(page, GATHERER);
-    await row.hover();
-    await row.locator("button.new-more").click();
+    await openFolderAppMenu(page, row);
     const menu = popupPage(page).locator(".row-menu[role=menu]");
     await expect(menu.getByText("Scribe", { exact: true })).toHaveCount(1); // once, alone: no box to fill in
     await expect(menu.getByText("Scribe…", { exact: true })).toHaveCount(0);

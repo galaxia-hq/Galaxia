@@ -8,7 +8,7 @@ import { listViews } from "@galaxia/ui/home/list";
 import { expect, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { cardOf, taskHome, taskRow } from "./task-home";
-import { popupPage, side, folderLine } from "./sidebar";
+import { popupPage, side, folderLine, openFolderAppMenu } from "./sidebar";
 
 const tasksNamed = async (page: Page) =>
   listViews(await (await page.request.get("/api/home")).json()).tasks.tasks.map((t) => t.name);
@@ -50,8 +50,7 @@ test("an app named from its row and its card, its panel told; nothing typed: its
   await taskHome(page, false);
   await open(page);
   const gatherer = folderLine(page, GATHERER); // a Notepad with no agent: a row of its own
-  await gatherer.hover();
-  await gatherer.locator("button.new-more").click();
+  await openFolderAppMenu(page, gatherer);
   await popupPage(page).locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
   const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
   await expect(pane).toHaveCount(1);

@@ -1,6 +1,6 @@
 // THE START PIECES, in the Sidebar's frame (the page's were features/layout/starts.ts, StartBoxes.tsx and new-form.ts,
-// for its own list): what a folder's "+" or the list head's holds -- a new agent, on the harness its line picks and
-// (34b) the Galaxia instances its "…" form picks to run, and run its commands, on (list/AgentLine.tsx), then the apps --
+// for its own list): the agent menus on a folder and the Agents heading -- a new agent, on the harness its line picks and
+// (34b) the Galaxia instances its "…" form picks to run, and run its commands, on (list/AgentLine.tsx), and the app menus --
 // the hover card's "+ actor" and "+ ⋯", the list head's "+" for an actor on its own, the list's form for a new actor
 // under a folder's line, and what starts each (agents.create -- with the instances picked: its run, and its own
 // executor, there from its start --, apps.start, apps.open). Worked out from the
@@ -313,39 +313,33 @@ function moreStarts(g: Gatherer, hs: string[], key: string, at: HungFrom | null 
  * run under `g`, its box hung from the head's "+". */
 export const aloneStarts = (g: Gatherer, hs: string[]): MenuItem[] => moreStarts(g, hs, ALONE_APP_NEW, null, true);
 
-/** What the list's "+" holds (a folder's line's, `folder`: what it starts is filed in it; none: the list head's, `over`
- * "all"): everything that can start there, in one menu -- a new agent (its harness and machine picked on its line) in `g`
- * to begin with (the folder's group; its "…" another), the coordinator agents' lines (crewLines), then the apps --
- * headed by where and its directory. With nothing to start, its title says why. */
+/** An agent or app menu for the list's heading or a folder. A folder's starts are filed in it. */
 export function startMenu(
   g: Gatherer,
-  folder: Folder | null = null,
+  folder: Folder | null,
+  section: StartSection,
   over: "all" | null = null,
-  section?: StartSection,
 ): StartMenu {
   const hs = startable(),
     dir = where(g);
   const fid = folder?.id ?? null,
     place = folder?.name ?? titleOf(g);
   const starting = !!state.starting && startIn.folder === fid ? String(state.starting.harness) : "";
-  const key = `start:${fid === null ? "top" : fid}${section === "Apps" ? ":apps" : ""}`;
-  const agents =
-    section === "Apps"
-      ? []
-      : agentItems(hs, null, nextFace(g)).map((x) =>
-          inGroupLine(x, g, folder, (p) => addSession(g, p.harness, whereOf(p))),
-        );
-  if (section !== "Apps") agents.push(...crewLines(g, folder, over, hs));
-  const apps = section === "Agents" ? [] : moreStarts(g, hs, key);
-  const items = [...agents, ...(agents.length && apps.length ? [{ sep: true, text: "", run: () => {} }] : []), ...apps];
-  const busy = hs.includes(starting) ? section !== "Apps" : section !== "Agents" && starting.startsWith(APP_START);
-  const label = section ? (section === "Apps" ? "New app" : "New agent") : `New in ${place}`;
-  const head = section ? `${label} in ${place}` : label;
-  const title = items.length
-    ? `${head}${dir ? ` · ${dir}` : ""}`
-    : section === "Apps"
-      ? "No apps available"
-      : noHarness();
+  const apps = section === "Apps";
+  const key = `start:${fid ?? "top"}${apps ? ":apps" : ""}`;
+  const items = apps
+    ? moreStarts(g, hs, key)
+    : [
+        ...agentItems(hs, null, nextFace(g)).map((item) =>
+          inGroupLine(item, g, folder, (p) => addSession(g, p.harness, whereOf(p))),
+        ),
+        ...crewLines(g, folder, over, hs),
+      ];
+  const busy = apps ? starting.startsWith(APP_START) : hs.includes(starting);
+  const action = apps ? "New app" : "New agent";
+  const head = `${action} in ${place}`;
+  const label = folder ? head : action;
+  const title = items.length ? `${head}${dir ? ` · ${dir}` : ""}` : apps ? "No apps available" : noHarness();
   return { key, busy, off: !!state.starting || !items.length, title, label, head, sub: dir, items };
 }
 

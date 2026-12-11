@@ -5,7 +5,7 @@ import { expect, oneProcess, test } from "./test";
 import { GATHERER, open } from "./home";
 import { listCalls, PASS } from "./list-calls";
 import { addNotepad, cardOf, taskHome, taskRow } from "./task-home";
-import { popupPage, side, folderLine } from "./sidebar";
+import { popupPage, side, folderLine, openFolderAppMenu } from "./sidebar";
 
 oneProcess(); // (a card hovered after a press in another frame: e2e/test.ts)
 
@@ -130,8 +130,7 @@ test("an app on its own is closed from its card's × or its tile's × in the fol
   await open(page);
   const notepadAlone = async () => {
     const gatherer = folderLine(page, GATHERER); // a Notepad with no agent: a row of its own
-    await gatherer.hover();
-    await gatherer.locator("button.new-more").click();
+    await openFolderAppMenu(page, gatherer);
     await popupPage(page).locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
     await expect(notepad(page)).toHaveCount(1);
   };

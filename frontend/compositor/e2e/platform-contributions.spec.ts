@@ -8,7 +8,7 @@ import { CLAUDE, open, GATHERER } from "./home";
 import { openSettings, settings } from "./settings-app";
 import { chat, expect, openApp, test } from "./test";
 import { cardOf, withAgents } from "./task-home";
-import { popupPage, side, folderLine } from "./sidebar";
+import { popupPage, side, folderLine, openFolderAppMenu } from "./sidebar";
 
 const MAC = process.platform === "darwin";
 const paletteKey = MAC ? "Meta+Shift+Space" : "Control+Shift+Space";
@@ -17,8 +17,7 @@ const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 /** Beacon's panel opened from the gatherer's menu. */
 async function openBeacon(page: Page): Promise<{ pane: Locator; panel: FrameLocator }> {
   const row = folderLine(page, GATHERER);
-  await row.hover();
-  await row.locator("button.new-more").click();
+  await openFolderAppMenu(page, row);
   await popupPage(page)
     .getByRole("menuitem")
     .filter({ has: popupPage(page).locator(".nm", { hasText: /^Beacon$/ }) })
