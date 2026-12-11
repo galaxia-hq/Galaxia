@@ -86,6 +86,19 @@
   gap: 0;
   overflow: hidden;
 }
+/* A launch keeps the existing Launcher frame over Chat until its first conversation view is ready. */
+.work.placed > .lay-empty.slotted.launch-cover {
+  display: flex;
+  position: absolute;
+  inset: var(--launch-top) 6px 6px;
+  z-index: 4;
+  padding: 0;
+  overflow: hidden;
+  border: 1px dashed var(--axis);
+  border-radius: 8px;
+  background: var(--well);
+}
+
 .lay-empty.slotted > .slot-pane {
   flex: 1 1 auto;
   position: relative;

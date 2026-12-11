@@ -18,6 +18,7 @@
 // a word, and ⌃T is a harness's own key. A Browser panel's page keeps the app's ⌘T and ⌘W for its own tabs, as in
 // Chrome. From the Launcher's frame they come as the panel kit hands a frame's keys to the page (its `_key`).
 import * as prefs from "../../core/prefs";
+import { useLayout } from "../../core/store/layout";
 import { snap, state } from "./common";
 import { drawSettingsPage, keepIn, SETTINGS } from "./settings-page";
 import { newTabNow, newTabSlot } from "./slots";
@@ -65,6 +66,48 @@ export interface NewTabShown {
 let box: HTMLElement | null = null, // the work area's box for a tab showing nothing, as drawNewTab was last given it
   drawnFor = "", // the tab whose new-tab page it shows ("": none, or the Apps page)
   focus = 0;
+
+const LAUNCH_COVER_MS = 1500;
+let launchCover: { actor: string; page: NewTabShown; end: () => void } | null = null;
+
+/** Keep the Launcher's current picture in place while the new actor's Chat draws behind it. */
+export function coverLaunch(tab: string, task: string, actor: string): Promise<void> | undefined {
+  const node = box,
+    launcher = newTabSlot();
+  if (!node || !launcher || !ntShown() || drawnFor !== tab) return;
+  launchCover?.end();
+  const page = newTabShown();
+  node.style.setProperty("--launch-top", node.style.top);
+  node.classList.add("launch-cover");
+  launcher.inert = true;
+  return new Promise((resolve) => {
+    const end = () => {
+      clearTimeout(timer);
+      stop();
+      launchCover = null;
+      node.classList.remove("launch-cover");
+      node.style.removeProperty("--launch-top");
+      launcher.inert = false;
+      tell();
+      resolve();
+    };
+    const timer = setTimeout(end, LAUNCH_COVER_MS);
+    const stop = useLayout.subscribe(({ layout }) => {
+      const active = layout.tabs.find((t) => t.id === layout.current);
+      if (active?.id !== tab || active.focus !== task) end();
+    });
+    launchCover = { actor, page, end };
+  });
+}
+
+export function coveringLaunch(actor: string): boolean {
+  return launchCover?.actor === actor;
+}
+
+export function revealLaunch(actor: string): void {
+  if (launchCover?.actor === actor) launchCover.end();
+}
+
 const told = new Set<() => void>();
 const tell = () => {
   for (const fn of told) fn();
@@ -82,6 +125,7 @@ export const ntShown = (): boolean =>
   !!box && !box.hidden && box.isConnected && !!drawnFor && newTabSlot()?.parentElement === box;
 /** The new tab as the Launcher is told it. */
 export function newTabShown(): NewTabShown {
+  if (launchCover) return launchCover.page;
   const tab = ntShown() && workPlacer ? workPlacer.tabs.shownTab() : null;
   const sel = state.selected;
   return {

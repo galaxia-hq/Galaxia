@@ -141,6 +141,15 @@ export function update<A extends unknown[]>(f: (l: M.Layout, ...a: A) => M.Layou
     });
   }
 }
+/** Hold the Launcher in place before observers see its selected tab fill. */
+export function launch(id: string, task: string, actor: string, view: string | null, cover?: () => void): void {
+  update((now) => {
+    const next = M.launch(now, id, task, actor, view, Date.now());
+    if (next !== now && now.current === id && M.shownTab(next).tasks.includes(task)) cover?.();
+    return next;
+  });
+}
+
 /** fn() after the layout changes (`update`), once a go -> what stops it. */
 export function followLayout(fn: () => void): () => void {
   changes.add(fn);

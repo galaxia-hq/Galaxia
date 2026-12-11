@@ -6,7 +6,7 @@
 // something typed, the tab stays, and a task clicked in the list goes in a tab of its own. ⌃W closes the tab shown; the
 // only one, emptied, is a new tab again.
 import type { Page } from "@playwright/test";
-import { appFrame, expect, homeStill, pageHomeRouted, PASS, test } from "./test";
+import { appFrame, chat, expect, galaxiaRouted, homeStill, pageHomeRouted, PASS, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { launcher, launcherAs, newTabBox } from "./launcher";
 import { withViews } from "./list-tree";
@@ -214,6 +214,45 @@ test("a launch fills its New Tab even if another tab is selected before startup 
     "true",
   );
   await expect(page_(page)).toHaveCount(0);
+});
+
+test("keeps the Launcher visible until the first Chat view is ready", async ({ page }) => {
+  await newTabHome(page);
+  const routed = await galaxiaRouted(page);
+  let showChat: (() => void) | undefined;
+  routed.calls.push((call, args, go) => {
+    if (call !== "requests.stream" || args.path !== `chat/${STARTED}/watch`) return false;
+    showChat = () =>
+      go.stream({
+        head: {
+          view: {
+            turns: [],
+            opening: null,
+            current: { state: "idle", turn: null },
+            waiting: [{ text: "Start in this tab", cid: "test-send", how: "chat" }],
+          },
+        },
+      });
+    return true;
+  });
+  await open(page);
+  await row(page, CLAUDE).click();
+  await page.locator(".lay-tab-add").click();
+  await box(page).fill("Start in this tab");
+  await box(page).press("Enter");
+  await expect.poll(() => !!showChat).toBe(true);
+
+  const cover = page.locator(".work > .lay-empty.slotted");
+  try {
+    await expect(chat(page).getByText("Loading…", { exact: true })).toHaveCount(1);
+    await expect(cover).toBeVisible();
+    await expect(cover.frameLocator("iframe.app-frame").getByText("Starting…", { exact: true })).toBeVisible();
+    await expect(cover).toHaveCSS("z-index", "4");
+  } finally {
+    showChat!();
+  }
+  await expect(cover).toBeHidden({ timeout: 1000 });
+  await expect(chat(page).getByText("Start in this tab", { exact: true })).toBeVisible();
 });
 
 test("a new tab starts where the page's start pick says, on the home's default harness -- not a harness kept before", async ({

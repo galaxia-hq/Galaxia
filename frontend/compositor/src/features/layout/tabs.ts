@@ -333,9 +333,9 @@ export class Tabs {
   }
 
   /** A launched actor goes into its original tab, even if another tab is shown now. */
-  async launch(id: string, task: string, actor: string, view: string | null): Promise<boolean> {
+  async launch(id: string, task: string, actor: string, view: string | null, cover?: () => void): Promise<boolean> {
     while (this.switching) await this.settling;
-    store.update(M.launch, id, task, actor, view, Date.now());
+    store.launch(id, task, actor, view, cover);
     if (id === this.current && this.tab().tasks.includes(task)) {
       await this.enter();
       return id === this.current;

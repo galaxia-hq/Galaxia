@@ -8,6 +8,8 @@
 // With no such app found (its panel not built: found broken), or in a snapshot (no server: no app), the page says so in
 // the pane (features/layout/main-view.ts).
 import { CHAT_VIEW_KEY } from "./show";
+import { key } from "../../core/model/keys";
+import { coveringLaunch, revealLaunch } from "./new-tab";
 import * as prefs from "../../core/prefs";
 import { layoutState, setLayoutState, useLayout } from "../../core/store/layout";
 import { appsSelection } from "./app-panels";
@@ -62,6 +64,7 @@ function inSightAgain(p: Pane): void {
   if (!panel || was === undefined || was === now) return;
   drewInSight.set(p, now);
   holds.get(p)?.();
+  if (coveringLaunch(now)) return;
   const f = panel.frame.style,
     box = panel.frame.parentElement?.style;
   let frames = HOLD_FRAMES,
@@ -168,6 +171,9 @@ function frameOf(p: Pane): AppFrame | null {
         return chatMin(p);
       },
       pane: () => paneSaid(p),
+      paneReady: (group, channel) => {
+        if (p === frames.here && p.g === group && p.c === channel) revealLaunch(key(group, channel));
+      },
       setOpened: (on: boolean) => {
         const k = paneKey(p),
           before = opened()[p.id] === k;

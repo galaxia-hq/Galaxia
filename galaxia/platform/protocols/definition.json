@@ -1329,6 +1329,14 @@
       "stream": false,
       "doc": "the view picked in the agent pane (\"files\", \"terminal\", \"history\", ...): kept with the pane by the layout, in its task's arrangement, and given back in ui.pane's items"
     },
+    "ui.pane_ready": {
+      "where": "panel",
+      "params": {"group": "string", "channel": "string"},
+      "returns": "null",
+      "capability": "chat",
+      "stream": false,
+      "doc": "the agent pane has drawn this agent's conversation; the layout can reveal it after a launch"
+    },
     "ui.set_opened": {
       "where": "panel",
       "params": {"opened": "boolean"},

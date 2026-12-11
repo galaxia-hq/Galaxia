@@ -782,6 +782,10 @@
      "not_found",
      "ui.pane: the page's (postMessage)"
     ],
+    "ui.pane_ready": [
+     "not_found",
+     "ui.pane_ready: the page's (postMessage)"
+    ],
     "ui.set_opened": [
      "not_found",
      "ui.set_opened: the page's (postMessage)"

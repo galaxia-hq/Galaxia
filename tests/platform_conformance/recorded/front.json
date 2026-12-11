@@ -6260,6 +6260,7 @@
      "ui.all_actors",
      "ui.move",
      "ui.pane",
+     "ui.pane_ready",
      "ui.set_opened",
      "ui.set_view",
      "ui.theme",

@@ -17,6 +17,7 @@ import { foldersToOpen } from "./shown";
 import type { Actor, AppItem, AppPanel, Gatherer } from "./types";
 import * as pageData from "./page-data";
 import * as appHost from "../apps/host";
+import { coverLaunch } from "./new-tab";
 
 type Ev = { altKey?: boolean; shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean; inTabs?: boolean } | null;
 const named = (gname: string): Gatherer | null => state.home?.gatherers.find((x) => x.name === gname) || null;
@@ -222,9 +223,15 @@ export async function showLaunchedActor(g: string, actor: string, tab: string, v
   const has = () => !!named(g)?.agents.some((a) => a.channel === actor);
   if (!has()) await pageData.loadHome();
   if (!has()) throw failure("not_found", `${actor}: no such actor of ${g}`);
-  const task = P.taskKey(g, actor);
-  if (!task || !(await P.workPlacer?.tabs.launch(tab, task, actor, view))) return false;
-  return isAt(P.focusedActor(), g, actor);
+  const task = P.taskKey(g, actor),
+    tabs = P.workPlacer?.tabs;
+  if (!task || !tabs) return false;
+  let covered: Promise<void> | undefined;
+  const shown = await tabs.launch(tab, task, actor, view, () => {
+    if (view === "files" && appHost.inSlot("agent")?.name === "chat") covered = coverLaunch(tab, task, key(g, actor));
+  });
+  await covered;
+  return shown && tabs.shownTab().id === tab && isAt(P.focusedActor(), g, actor);
 }
 
 /** The tab shown ("": no tabs). */

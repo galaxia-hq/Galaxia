@@ -236,6 +236,8 @@ export interface GalaxiaSystem {
     pane(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     /** the view picked in the agent pane ("files", "terminal", "history", ...): kept with the pane by the layout, in its task's arrangement, and given back in ui.pane's items (capability `chat`) */
     setView(view: string): Promise<void>;
+    /** the agent pane has drawn this agent's conversation; the layout can reveal it after a launch (capability `chat`) */
+    paneReady(group: string, channel: string): Promise<void>;
     /** its agent's turn opened before ag stored it, or no longer: the harness has its message (Chat's view of the conversation, its `opening` seen) -- what the page's list shows of the agent meanwhile (running), as long as the pane shows it (capability `chat`) */
     setOpened(opened: boolean): Promise<void>;
     /** the agent pane moved by its head (or its files bar's grip), as the page moves a panel by its head, the drag the panel's own (its pointer, kept while pressed): `what` "start" (its head pressed and dragged: the page picks the pane up -> whether it can go anywhere), "over" (the pointer at x, y, in the panel's coordinates: the page shows where it would go), "drop" (let go at x, y, `alt` held: the page's drops place it -> whether one took it), "end" (the drag given up), "menu" (its head right-clicked at x, y: the page's menu of where it can go -> whether it has one) -- until a drag of any panel's is the page's to offer (ui.drag) (capability `chat`) */

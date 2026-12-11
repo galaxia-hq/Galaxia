@@ -309,6 +309,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   },
   "ui.pane": { where: "panel", params: [], capability: "chat", stream: true },
   "ui.set_view": { where: "panel", params: ["view"], capability: "chat", stream: false },
+  "ui.pane_ready": { where: "panel", params: ["group", "channel"], capability: "chat", stream: false },
   "ui.set_opened": { where: "panel", params: ["opened"], capability: "chat", stream: false },
   "ui.move": { where: "panel", params: ["what", "x?", "y?", "alt?"], capability: "chat", stream: false },
   "ui.theme": { where: "panel", params: [], capability: "chat", stream: true },
@@ -1253,6 +1254,13 @@ export const TYPED: Readonly<{
     },
     "ui.pane": { where: "panel", params: {}, returns: "object", capability: "chat", stream: true },
     "ui.set_view": { where: "panel", params: { view: "string" }, returns: "null", capability: "chat", stream: false },
+    "ui.pane_ready": {
+      where: "panel",
+      params: { group: "string", channel: "string" },
+      returns: "null",
+      capability: "chat",
+      stream: false,
+    },
     "ui.set_opened": {
       where: "panel",
       params: { opened: "boolean" },

@@ -104,6 +104,11 @@ export const ANSWERS: Record<string, Answer> = {
     p.hooks.setView(text(a.view));
     return null;
   },
+  "ui.pane_ready": (p, a) => {
+    if (!p.agentPane || !p.hooks.paneReady) throw new Error(`${p.app.label} draws no agent's pane`);
+    p.hooks.paneReady(text(a.group), text(a.channel));
+    return null;
+  },
   "ui.set_opened": (p, a) => {
     if (!p.agentPane || !p.hooks.setOpened) throw new Error(`${p.app.label} draws no agent's pane`);
     p.hooks.setOpened(a.opened === true);

@@ -41,6 +41,8 @@ export interface PaneHooks {
   /** AN AGENT PANE's (a panel of the app whose manifest's [panel] slot is "agent": Chat's): the pane it draws as the page
    * has it -- its agent, the view picked, whether it can be minimized, whether it is alone (ui.pane's item). */
   pane?: () => PaneSaid;
+  /** A conversation is drawn for this actor, as its agent pane reports it. */
+  paneReady?: (group: string, channel: string) => void;
   /** The view picked in it (ui.set_view): kept with the pane by the layout. */
   setView?: (view: string) => void;
   /** Its actor's turn opened before ag stored it (ui.set_opened): what the list shows of it meanwhile. */

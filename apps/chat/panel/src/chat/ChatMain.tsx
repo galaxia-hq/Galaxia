@@ -11,6 +11,8 @@
 // changes -- the stream's view of the conversation (data.ts), the turn's files (files.ts), a fold, a file picked -- and as
 // the page draws, with what the page hands it (its feed). A frame kept drawn while another actor's is on the page stays
 // as it was: the turn list's state (store.ts) is that one's now.
+import { galaxia } from "../core/features";
+import { parse as parseKey } from "../core/model/keys";
 import { useQuery } from "@tanstack/react-query";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Cards } from "./asking/Cards";
@@ -131,7 +133,7 @@ interface FrameProps {
 /** The frame's content, drawn from what ChatMain read -- not again while another actor's frame is on the page. */
 const Frame = memo(FrameView, (_was, now) => !now.onPage);
 
-function FrameView({ chat, side, d, interrupting }: FrameProps) {
+function FrameView({ chat, side, d, interrupting, onPage }: FrameProps) {
   const { feed, host } = chat;
   const talk = useRef<HTMLDivElement>(null);
   const turns = turnsOf({ ...feed, data: d ?? feed.data });
@@ -141,6 +143,21 @@ function FrameView({ chat, side, d, interrupting }: FrameProps) {
   // knownHome). The page paused, its files: the turns theirs then.
   const waits = feed.streaming ? !feed.view : !d;
   const hello = !waits && !turns.length && !feed.view?.opening && !feed.mine.length;
+  const ready = onPage && !waits && (!hello || !!feed.view?.waiting.length);
+  useLayoutEffect(() => {
+    if (!ready) return;
+    const { group, id } = parseKey(feed.key);
+    if (!id || !galaxia.system?.ui.paneReady) return;
+    // Give the panel a paint before the compositor lifts the Launcher above it.
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => void galaxia.system.ui.paneReady(group, id).catch(() => {}));
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [ready, feed.key]);
   // what the agent waits on the user for, or the call it stopped on: after the conversation, at the right of the grid,
   // else in the frame
   const cards = (
