@@ -77,6 +77,8 @@ export const viewOf = (more: Partial<ListView> = {}): ListView => ({
   away: false,
   appSelected: null,
   appsOnly: null,
+  appsFolded: false,
+  appKindsOpen: new Set(),
   selectedTask: null,
   appPanels: new Set(),
   tab: () => null,

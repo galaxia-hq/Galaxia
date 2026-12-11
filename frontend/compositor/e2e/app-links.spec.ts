@@ -323,12 +323,12 @@ test("a link to an app another task holds shows that task, as the app's row woul
   await openActor(page, CLAUDE);
   await expect(notepad(page)).toHaveCount(0); // Codex's, not Claude's
   await (await says(page, "said-9", "In [note 2](ag://notepad/note/2).")).click();
-  await expect(side(page).locator("#agents .agent:has(> .a-main[aria-current=true])", { hasText: CODEX })).toHaveCount(
-    1,
-  );
-  await expect(side(page).locator("#agents .agent:has(> .a-main[aria-current=true])", { hasText: CLAUDE })).toHaveCount(
-    0,
-  );
+  await expect(
+    side(page).locator("#agents .agent:not([data-of-app]):has(> .a-main[aria-current=true])", { hasText: CODEX }),
+  ).toHaveCount(1);
+  await expect(
+    side(page).locator("#agents .agent:not([data-of-app]):has(> .a-main[aria-current=true])", { hasText: CLAUDE }),
+  ).toHaveCount(0);
   const panel = notepad(page).filter({ visible: true });
   await expect(panel).toHaveCount(1);
   expect(new URL((await panel.locator("iframe").getAttribute("src")) || "").searchParams.get("instance")).toBe(pad);
@@ -342,7 +342,7 @@ test("a link to an app another task holds shows that task, as the app's row woul
 // shown by a click as a click on its row in the list shows it (features/layout/pane-links.ts's openActorLink),
 // whichever pane or panel it is in.
 const current = (page: Page, text: string) =>
-  side(page).locator("#agents .agent:has(> .a-main[aria-current=true])", { hasText: text });
+  side(page).locator("#agents .agent:not([data-of-app]):has(> .a-main[aria-current=true])", { hasText: text });
 
 test("a link to an actor, or its id named bare, shows it as a click on its row does", async ({ page }) => {
   await openActor(page, CLAUDE);

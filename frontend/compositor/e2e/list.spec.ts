@@ -18,7 +18,7 @@ test("lists the test group's actors in its folder, each by its name alone: hover
   // places (the Launcher, Notifications, the Monitor, Groups: there always)
   await expect(page.locator("#slot-side > .app-pane")).toHaveAttribute("data-app", "sidebar");
   await expect(side(page).locator("#agents .app-row")).toHaveCount(0);
-  const rows = side(page).locator("#agents .agent");
+  const rows = side(page).locator("#agents .agent:not([data-of-app])");
   await expect(rows).toHaveCount(2);
   // the folder the test group's box became (step 35): its actors in it, no word of their group
   await expect(side(page).locator("#agents .folder-line .fname")).toHaveText([GATHERER]);
@@ -247,7 +247,7 @@ test("a row keeps the keyboard's focus as time passes: the list is not drawn aga
   await expect(side(page).locator("#agents")).toContainText(GATHERER);
   await homed; // the stream's first home come before the clock moves on, not to a list already 95 s on
   await page.clock.fastForward(15_000); // the list as it settles after loading, drawn again once
-  const claude = side(page).locator("#agents .agent", { hasText: "Parser fixes" });
+  const claude = side(page).locator("#agents .agent:not([data-of-app])", { hasText: "Parser fixes" });
   await claude.locator(".a-main").focus();
   await expect(claude.locator(".a-main")).toBeFocused();
   await page.clock.fastForward(95_000); // the page's 30 s redraws, three of them
@@ -264,7 +264,7 @@ test("a bookmark the server refused is taken back, with no home coming to say so
     /^agents\.save$/,
   );
   await open(page);
-  const claude = side(page).locator("#agents .agent", { hasText: "Parser fixes" });
+  const claude = side(page).locator("#agents .agent:not([data-of-app])", { hasText: "Parser fixes" });
   await claude.hover();
   await claude.locator(".save-btn").click();
   await expect(page.locator(".pane-note")).toContainText("Not saved"); // (the Sidebar's word: notify.say)
@@ -385,7 +385,7 @@ test("lists a saved actor with the open ones while open, and in its saved line o
   });
   await homeStill(page);
   await open(page);
-  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
+  const claude = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE });
   await expect(claude).toBeVisible();
   await expect(claude.locator(".save-btn.on")).toHaveCount(1); // still saved: its bookmark filled
   // the open one listed with the open ones; the closed one in the saved line, under them, apart from the closed
@@ -425,7 +425,7 @@ test("keeps each actor in its place whatever its status: the newest first, under
   await open(page);
   await expect(side(page).locator("#agents .agent .dot.running")).toHaveCount(1);
   const shown = await side(page)
-    .locator("#agents .agent")
+    .locator("#agents .agent:not([data-of-app])")
     .evaluateAll((ns) => ns.map((n) => n.getAttribute("data-key")));
   expect(shown).toEqual(order);
   await expect(side(page).locator("#agents .agent-group")).toHaveCount(0); // no "Running", no "Idle"

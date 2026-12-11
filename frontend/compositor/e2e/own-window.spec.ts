@@ -16,7 +16,7 @@ oneProcess(); // (a drag out of a frame: e2e/test.ts)
 
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 const notesShown = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])");
-const actorRow = (page: Page) => side(page).locator("#agents .agent", { hasText: CLAUDE });
+const actorRow = (page: Page) => side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE });
 const windowMenuItem = (page: Page) =>
   page.locator(".row-menu[role=menu]").getByRole("menuitem", { name: "Open in new window" });
 /** How much of the page is around its work area, on each side (its list, its bars). */
@@ -205,7 +205,7 @@ test("an item's row dragged out of the window from the list and let go there: th
 }) => {
   const app = await desktopWindows(page);
   await open(page);
-  const row = side(page).locator("#agents .agent", { hasText: CODEX });
+  const row = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX });
   const b = (await row.boundingBox())!;
   const from = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
   const vh = page.viewportSize()!.height;
@@ -228,7 +228,7 @@ async function twoTabs(page: Page) {
   await actorRow(page).click();
   await addNotepad(page, actorRow(page));
   await expect(notesShown(page)).toHaveCount(1);
-  await side(page).locator("#agents .agent", { hasText: CODEX }).click();
+  await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX }).click();
   await expect(tabs(page)).toHaveCount(2);
   await expect(tabs(page).nth(1)).toHaveAttribute("aria-selected", "true");
 }

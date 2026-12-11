@@ -57,7 +57,7 @@ test("switches to the light theme", async ({ page }) => {
   await expect(settings(page).locator("html")).toHaveAttribute("data-theme", "light");
   await settingsPane(page).locator(".app-x").click(); // its tab closed (its frame kept, out of sight)
   await expect(settingsPane(page)).toBeHidden();
-  await side(page).locator("#agents .agent", { hasText: CODEX }).click(); // the page as it opened on it, light
+  await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX }).click(); // the page as it opened on it, light
   await expect(chat(page).locator("#pane-here .chat-frame")).toHaveCount(1); // (Chat, in its panel)
   await pointerOffList(page, 700, 880); // (no hover on the list: the actor's card not drawn over the page)
   await expect(popupPage(page).locator("#actor-card")).toBeHidden();

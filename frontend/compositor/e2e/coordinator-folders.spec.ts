@@ -213,7 +213,7 @@ test("closed, a group's coordinator agent is in its box's closed line, its \"+\"
   await expect(shut).toHaveAttribute("data-group", "Closed"); // in the closed line, its gold mark kept
   await expect(shut.locator(".save-btn")).toHaveCount(1); // its bookmark, as any actor's
   await folderLine(page).locator(".fbtn").click(); // Editor opened, and its actor shown instead
-  await side(page).locator("#agents .agent", { hasText: CLAUDE }).click();
+  await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE }).click();
   await demoLine(page).hover(); // demo's folder, what starts in it demo's: its "+" names demo's coordinator agent
   await demoLine(page).locator("button.new-actor").click();
   const line = crewLine(page, `Coordinator agent over ${GATHERER}`);
@@ -236,12 +236,12 @@ test('an open coordinator agent\'s row: its bookmark, no "+"', async ({ page }) 
 test("one over everything is listed first at the list's top, not as an actor on its own", async ({ page }) => {
   await withEditor(page, { all: true });
   await open(page);
-  const first = side(page).locator("#agents > .aside-head + *"); // the list's first node
+  const first = side(page).locator("#agents > .list-part.agents-part + *"); // the first node under "Agents" (44.8)
   await expect(first).toHaveClass(/\bcoordinator\b/);
   await expect(first).toHaveAttribute("data-key", `self:${OVER_ALL}/${OVER_ALL}`);
   await expect(first.locator(".row-group")).toHaveCount(0); // it says what it coordinates, not "On its own"
   await expect(side(page).locator("#agents .aside-head .act.crew")).toHaveCount(0); // no owl in the head: it has one
-  await expect(side(page).locator("#agents .agent", { hasText: CODEX })).toBeVisible(); // the group's own actors as ever
+  await expect(side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX })).toBeVisible(); // the group's own actors as ever
 });
 
 test("a group's coordinator agent is listed at the top of the box it is filed in, no face on its line, and folds away with that folder", async ({
@@ -253,7 +253,7 @@ test("a group's coordinator agent is listed at the top of the box it is filed in
   const first = kidsOf(demoLine(page)).locator(".agent").first(); // demo's folder, where it is filed
   await expect(first).toHaveClass(/coordinator/);
   await folderLine(page).locator(".fbtn").click(); // Editor opened, and its actor shown in the pane instead
-  await side(page).locator("#agents .agent", { hasText: CLAUDE }).click();
+  await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE }).click();
   await demoLine(page).locator(".fbtn").click(); // its folder folded
   await expect(demoLine(page).locator(".fbtn")).toHaveAttribute("aria-expanded", "false");
   await expect(crews(page)).toHaveCount(0); // folded away, as the rest of the folder

@@ -19,8 +19,9 @@ const SEP = "\u0000";
 const codexTask = `${GATHERER}${SEP}${CODEX_CHANNEL}`;
 const codexSpec = { kind: "item", group: GATHERER, item: CODEX_CHANNEL, task: codexTask, name: CODEX };
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
-const row = (page: Page, name: string) => side(page).locator("#agents .agent", { hasText: name });
-const selected = (page: Page) => side(page).locator("#agents .agent:has(> .a-main[aria-current=true])");
+const row = (page: Page, name: string) => side(page).locator("#agents .agent:not([data-of-app])", { hasText: name });
+const selected = (page: Page) =>
+  side(page).locator("#agents .agent:not([data-of-app]):has(> .a-main[aria-current=true])");
 const corner = (page: Page) => page.frameLocator("#slot-corner iframe");
 
 test("what a window holds told; a click on what another holds goes there, nothing here; another's click shown here", async ({

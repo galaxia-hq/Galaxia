@@ -8,7 +8,7 @@ const beside = process.platform === "darwin" ? "Meta" : "Control";
 test("opens a second actor beside the first, and closes it", async ({ page }) => {
   await openActor(page, CODEX);
   await side(page)
-    .locator("#agents .agent", { hasText: CLAUDE })
+    .locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE })
     .click({ modifiers: [beside] });
   const panes = page.locator("#panes > .pane");
   await expect(panes).toHaveCount(2);

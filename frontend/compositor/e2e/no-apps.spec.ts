@@ -52,7 +52,7 @@ test("no app here but Galaxia's own: the server says so, and the page lists its 
     ["sidebar", "side"],
   ]); // Galaxia's own alone (Settings: opened by the page's own controls)
   await openActor(page, CLAUDE);
-  await expect(side(page).locator("#agents .agent", { hasText: CODEX })).toHaveCount(1);
+  await expect(side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX })).toHaveCount(1);
   await expect(page.locator("#pane-here")).toBeVisible();
   await expect(chat(page).locator("#pane-here .chat-frame")).toHaveCount(1); // Chat, in its panel
   await expect(page.locator("#top-row > .app-pane")).toHaveCount(0);
@@ -86,7 +86,7 @@ test("a new tab and the actors' panes, with no app", async ({ page }) => {
   await page.locator(".lay-tab-add").click();
   await expect(tabs(page)).toHaveCount(before + 1);
   await expect(newTabBox(page)).toBeVisible(); // (the Launcher's, Galaxia's own)
-  await side(page).locator("#agents .agent", { hasText: CODEX }).click();
+  await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX }).click();
   await expect(page.locator("#panes > .pane")).toHaveCount(1);
   await expect(page.locator("#top-row > .app-pane")).toHaveCount(0);
 });

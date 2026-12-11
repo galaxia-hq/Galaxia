@@ -10,7 +10,7 @@ import { side } from "./sidebar";
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const column = (page: Page) => page.locator(".side");
-const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
+const row = (page: Page, text: string) => side(page).locator("#agents .agent:not([data-of-app])", { hasText: text });
 
 test("hidden at once by its button; out at the page's left edge, staying under a still pointer; back once left", async ({
   page,

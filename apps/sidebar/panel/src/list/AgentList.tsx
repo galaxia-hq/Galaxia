@@ -1,11 +1,11 @@
-// THE LIST OF ACTORS (aside#agents), in React: its head, then one tree from the list's top (step 35) -- its folders, its
-// actors, tasks and apps, its folds -- and its hidden folders, as its view-model has them (model.ts); each drawn where
-// the model puts it, by its key.
+// THE LIST OF ACTORS (aside#agents), in React: its head, then (DESIGN.md 44.8) its Apps part -- every app open, its line
+// folding it -- and under "Agents" one tree from the list's top (step 35) -- its folders, its actors, its folds -- and
+// its hidden folders, as its view-model has them (model.ts); each drawn where the model puts it, by its key.
 import { useList } from "./store";
-import { drops, NewForm, NodeView } from "./Boxes";
+import { drops, Kids, NewForm, NodeView } from "./Boxes";
 import type { ListHost } from "./host";
 import { HeadParts } from "./Head";
-import type { HiddenRow, ListModel } from "./rows";
+import type { AppsPart, HiddenRow, ListModel } from "./rows";
 
 export function AgentList() {
   const model = useList((s) => s.model),
@@ -21,6 +21,10 @@ export function AgentList() {
       ) : null}
       {model.adding ? <NewForm host={host} at={host.formAt()} /> : null}
       {model.empty ? <div className="servers">{model.empty}</div> : null}
+      {model.apps ? <Apps host={host} part={model.apps} /> : null}
+      <div className={"list-part agents-part" + (model.apps ? "" : " first")} role="heading" aria-level={3}>
+        <span className="part-name">Agents</span>
+      </div>
       {model.top.map((n) => (
         <NodeView key={n.key} host={host} n={n} />
       ))}
@@ -34,6 +38,30 @@ function Head({ host, model }: { host: ListHost; model: ListModel }) {
   return (
     <div className="aside-head" {...drops(host, null, () => {})}>
       <HeadParts host={host} merged={model.merged} />
+    </div>
+  );
+}
+
+/** (DESIGN.md 44.8) The Apps part: its line ("Apps", how many), a button folding it -- folded, only the apps shown --
+ * then its apps, and its line of those whose agents are all closed. */
+function Apps({ host, part }: { host: ListHost; part: AppsPart }) {
+  return (
+    <div className="apps-part" id="apps-part" role="group" aria-label="Apps">
+      <button
+        className="list-part"
+        type="button"
+        aria-expanded={part.folded ? "false" : "true"}
+        title={part.folded ? "Show the apps" : "Fold the apps"}
+        onClick={() => host.toggleApps()}
+      >
+        <span className="caret" aria-hidden="true">
+          ▶
+        </span>
+        <span className="part-name">Apps</span>
+        <span className="part-n">{part.count}</span>
+      </button>
+      <Kids host={host} kids={part.rows} />
+      {part.closed ? <NodeView host={host} n={part.closed} /> : null}
     </div>
   );
 }

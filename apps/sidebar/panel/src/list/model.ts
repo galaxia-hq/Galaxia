@@ -1,6 +1,7 @@
 // THE LIST'S VIEW-MODEL: what aside#agents draws, as plain data, from the home and what the page knows of it (ListCtx)
-// and from the reader's choices and what is shown (ListView) -- one tree from the list's top (step 35's untie: a folder
-// holds every group's actors and apps, a group has no place in it): its folders, its actors, tasks and apps as rows,
+// and from the reader's choices and what is shown (ListView) -- (DESIGN.md 44.8) its Apps part, every app open, over
+// one tree from the list's top of its agents (step 35's untie: a folder holds every group's actors, a group has no place
+// in it; an app's own agents filed as any, in the App agents folder as the app makes them): its folders, its actors as rows,
 // each row's status and words -- its group said beside it where it differs from what starts where it is -- its folds
 // (closed, saved), the hidden folders. The view draws it as it is, in its order; nothing here touches the page.
 import { firstLine } from "@galaxia/ui/format";
@@ -13,6 +14,7 @@ import { groupSaidOf, settingOf, startsIn } from "./folder-groups";
 import { appPeerOf, peerOf } from "./peer";
 import { crewAt, crewNode, crewPlace, totals } from "./groups";
 import { appNotices, appStatusOf, closeHow, crewShut, groupOf, isCoordinator, savedAs, statusOf } from "./status";
+import { appEntries, byApp, ordered, pressing, type AppEntry } from "./apps-part";
 import {
   actorTitle,
   appShown,
@@ -24,14 +26,12 @@ import {
   taskLead,
   taskMembers,
   taskName,
-  soleActor,
   taskOf,
   taskStatus,
   taskWhat,
 } from "./tasks";
 import {
   actorsWithin,
-  appFolder,
   boxGroups,
   closedKids,
   closedSays,
@@ -43,17 +43,20 @@ import {
   membersOf,
   OPEN,
   shownClosed,
-  treeOf,
   type Member,
 } from "./tree";
 import type { Actor, AppItem, Gatherer, ListCtx, Task } from "./types";
 import {
+  APPS_GROUP,
+  APPS_KEY,
   boxKey,
   closedListed,
   CREW_GROUP,
   folderKey,
   type ActorRow,
   type AppRow,
+  type AppKindNode,
+  type AppsPart,
   type FoldNode,
   type FolderNode,
   type ListModel,
@@ -90,8 +93,6 @@ export function waitSays(w: { state: string; why?: string; log?: string } | null
 }
 
 class Builder {
-  /** each task's row drawn once, where its first item comes */
-  private tasksDrawn = new Set<number>();
   constructor(
     private ctx: ListCtx,
     private view: ListView,
@@ -101,17 +102,19 @@ class Builder {
     const { ctx, view } = this;
     const all = ctx.home.gatherers;
     const top = this.boxRows(null);
+    const apps = this.appsPart();
     const hidden = hiddenFolders(ctx).map((f) => ({ f, title: f.name }));
     return {
       home: ctx.home.home,
       merged: !!ctx.home.merged,
       empty:
-        top.length || view.folderEdit || hidden.length
+        top.length || apps || view.folderEdit || hidden.length
           ? null
           : !all.length
             ? "No actors yet. Start one with + above."
             : "Nothing here yet.",
       wait: waitSays(ctx.home.list_update),
+      apps,
       top,
       adding: !!view.adding && view.adding.folder === null,
       hidden,
@@ -134,9 +137,68 @@ class Builder {
     return !!e && e.id === null && e.parent === parent;
   }
 
+  /** (DESIGN.md 44.8) The Apps part: its apps open, each its row (apps-part.ts); its line of those whose agents are all
+   * closed -- open, them; folded, those of them shown; folded itself, only the rows of those shown. None: no app open. */
+  private appsPart(): AppsPart | null {
+    const { ctx, view } = this;
+    const all = appEntries(ctx);
+    if (!all.length) return null;
+    // (no group said: the app's card says it -- beside every app not of the start group, it read as noise)
+    const rowOf = (e: AppEntry): Row => ({
+      ...(e.task === null ? this.appRow(e.g, e.o!) : this.taskRow(e.g, taskById(ctx, e.task)!, APPS_GROUP)),
+      groupSaid: undefined,
+    });
+    // the same app's together, each by what its row says (a task's its name), then by its key
+    const said = (r: Row): string => (r.kind === "task" ? r.name : r.kind === "app" ? r.shownAs : "");
+    const sorted = (es: AppEntry[]): [AppEntry, Row][] => ordered(es, rowOf, said, (r) => r.key);
+    const isShown = (r: Row): boolean =>
+      r.kind === "app" ? r.chosen || r.shown : r.kind === "task" ? r.current || r.open : false;
+    // an app's several windows under one line, as the Dock has them; one window, its row (`at`: "closed:" in that line)
+    const kinds = (pairs: [AppEntry, Row][], at: string): Node[] =>
+      byApp(pairs).map((ps): Node => {
+        if (ps.length === 1) return ps[0][1];
+        const rows = ps.map(([, r]) => r),
+          o = ps[0][0].o!, // (several: of an app with a panel -- one with none is alone, byApp)
+          openKey = at + o.app.name,
+          isOpen = view.appKindsOpen.has(openKey);
+        const node: AppKindNode = {
+          kind: "app-kind",
+          key: `app-kind:${openKey}`,
+          openKey,
+          label: o.app.label,
+          face: o,
+          n: rows.length,
+          open: isOpen,
+          status: pressing(rows.map((r) => (r.kind === "task" ? r.status : r.kind === "app" ? r.told : null))),
+          kids: isOpen ? rows : rows.filter(isShown),
+        };
+        return node;
+      });
+    const open = sorted(all.filter((e) => !e.closed)),
+      gone = sorted(all.filter((e) => e.closed));
+    const folded = view.appsFolded;
+    let closed: FoldNode | null = null;
+    if (gone.length && !folded) {
+      const shown = view.foldOpen.Closed.has(APPS_KEY);
+      closed = {
+        kind: "fold",
+        key: `${APPS_KEY}/Closed`,
+        name: "Closed",
+        foldKey: APPS_KEY,
+        shown,
+        says: `${gone.length} closed`,
+        title: `${shown ? "Hide" : "Show"} the apps whose agents are all closed`,
+        kids: shown ? kinds(gone, "closed:") : gone.map(([, r]) => r).filter(isShown),
+        more: 0,
+      };
+    }
+    const rows = folded ? [...open, ...gone].map(([, r]) => r).filter(isShown) : kinds(open, "");
+    return { folded, rows, closed, count: open.length };
+  }
+
   /** A box's rows: a new folder's name typed, an open coordinator agent over a group or everything filed there (at the
    * box's top, above its folders, as a folder's own is), its folders (not hidden, nor closed: in its closed line), its
-   * actors open, its apps, its folds. `id`: the folder; null, the list's top -- whose folders, the new one's name typed
+   * actors open, its folds -- its agents alone (DESIGN.md 44.8: the apps are the Apps part's). `id`: the folder; null, the list's top -- whose folders, the new one's name typed
    * first, come last, under its own rows, as they were under the group boxes' (step 35). */
   boxRows(id: number | null): Node[] {
     const { ctx } = this,
@@ -153,16 +215,10 @@ class Builder {
     for (const f of kidFolders(ctx, id))
       if (f.hidden !== "hidden" && !shownClosed(ctx, f)) folders.push(...this.folderRows(f));
     if (id !== null) out.push(...folders);
-    let apps = false;
     for (const [name, list] of groups) {
-      if (!apps && name !== OPEN) {
-        out.push(...this.appRowsIn(id)); // the apps: after the open actors
-        apps = true;
-      }
       if (name === "Saved" || name === "Closed") out.push(this.foldRow(id, name, list));
       else for (const { g, a } of list) if (!isCoordinator(a)) out.push(...this.rowsOf(g, a, name));
     }
-    if (!apps) out.push(...this.appRowsIn(id));
     if (id === null) out.push(...folders);
     return out;
   }
@@ -250,30 +306,9 @@ class Builder {
     ];
   }
 
-  /** An actor's rows: its own, or its task's, once -- where the first of its items comes. A task that shows it alone
-   * (step 25.3: it and its own executor, which has no panel) is its own row. */
+  /** An actor's rows: its own row (DESIGN.md 44.8: an app's own agent too, its app in the Apps part). */
   rowsOf(g: Gatherer, a: Actor, group: string): Row[] {
-    const id = taskOf(this.ctx, a);
-    return id === null || soleActor(this.ctx, g, id) ? [this.actorRow(g, a, group)] : this.taskRows(g, id, group);
-  }
-  private taskRows(g: Gatherer, id: number, group: string): Row[] {
-    if (this.tasksDrawn.has(id)) return [];
-    this.tasksDrawn.add(id);
-    return [this.taskRow(g, taskById(this.ctx, id)!, group)];
-  }
-  /** The apps of a box, after its open actors -- every group's: each in no task its row, and each task of apps only --
-   * not Galaxia's own (first party: Settings, the home's own), which is the page's, not the group's. */
-  private appRowsIn(id: number | null): Row[] {
-    const { ctx } = this,
-      out: Row[] = [];
-    for (const g of ctx.home.gatherers)
-      for (const o of ctx.apps(g.name)) {
-        if (o.app.first_party || appFolder(ctx, o.id) !== id) continue;
-        const t = appTaskOf(ctx, o.id);
-        if (t === null) out.push(this.appRow(g, o));
-        else if (!taskMembers(ctx, g, t).length) out.push(...this.taskRows(g, t, OPEN));
-      }
-    return out;
+    return [this.actorRow(g, a, group)];
   }
   /** The coordinator agent's row at the top of the folder `node` it is over (never a face on the folder's line; folded,
    * it folds away with the rest): none while it has none, or it is closed (crewShut: listed as a closed actor is). A lead
@@ -302,6 +337,7 @@ class Builder {
     const coordinator = isCoordinator(a);
     const t = taskOf(ctx, a),
       task = key(g.name, t === null ? a.channel : taskId(t));
+    const ofApp = t !== null && taskApps(ctx, g, t).length > 0;
     return {
       kind: "actor",
       key: `${g.name}/${a.channel}`,
@@ -331,6 +367,7 @@ class Builder {
       close: closeHow(ctx, a),
       task,
       tab: view.tab(task),
+      ofApp,
       ...groupSaidOf(ctx, g, this.drawnIn(a), coordinator),
       ...onInstanceOf(a.session?.machine),
       ...peerOf(a),
@@ -344,8 +381,7 @@ class Builder {
       open = taskActors(ctx, g, t.id);
     const task = `${g.name}\u0000t${t.id}`,
       current = view.selectedTask === task;
-    const items = taskItems(ctx, g, t.id),
-      at = items.length ? (treeOf(ctx).filed[items[0]] ?? null) : null;
+    const items = taskItems(ctx, g, t.id);
     return {
       kind: "task",
       key: `${g.name}/task:${t.id}`,
@@ -369,7 +405,7 @@ class Builder {
       coordinator: all.some(isCoordinator),
       task,
       tab: view.tab(task),
-      ...groupSaidOf(ctx, g, at, all.some(isCoordinator)),
+      ...groupSaidOf(ctx, g, null, all.some(isCoordinator)), // (44.8: in the Apps part, in no folder: as at the top)
     };
   }
   appRow(g: Gatherer, o: AppItem): AppRow {
@@ -393,7 +429,7 @@ class Builder {
       naming: this.naming(g.name, item),
       task,
       tab: view.tab(task),
-      ...groupSaidOf(ctx, g, appFolder(ctx, o.id)),
+      ...groupSaidOf(ctx, g, null), // (44.8: in the Apps part, in no folder: as at the top)
       ...onInstanceOf((o.inst as { machine?: string } | null | undefined)?.machine),
       ...appPeerOf(o.inst), // (step 43, I5b: another Galaxia instance of this server runs it)
     };

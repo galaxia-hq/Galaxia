@@ -11,14 +11,14 @@ const beside = process.platform === "darwin" ? "Meta" : "Control";
 
 test("a pane opened beside draws its Chat with no read of the home of its own", async ({ page }) => {
   await open(page);
-  await side(page).locator("#agents .agent", { hasText: CLAUDE }).click();
+  await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE }).click();
   await expect(chat(page).locator("#main")).toContainText("Ahoy, Bob!"); // the page's own actor drawn: its home read
   const asked: string[] = [];
   await page.route("**/api/home", (route) => {
     asked.push(route.request().frame().url()); // held: never answered
   });
   await side(page)
-    .locator("#agents .agent", { hasText: CODEX })
+    .locator("#agents .agent:not([data-of-app])", { hasText: CODEX })
     .click({ modifiers: [beside] });
   const pane = page.locator("#panes > .pane").nth(1);
   await expect(pane).toHaveCount(1);
@@ -28,7 +28,7 @@ test("a pane opened beside draws its Chat with no read of the home of its own", 
 
 test("a pane opened beside is a frame of Chat's alone: no second load of the page", async ({ page }) => {
   await open(page);
-  await side(page).locator("#agents .agent", { hasText: CLAUDE }).click();
+  await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE }).click();
   await expect(chat(page).locator("#main")).toContainText("Ahoy, Bob!");
   const documents: string[] = [];
   // (the Sidebar's own popups' -- its hover card, as the pointer rests on the row pressed -- are the list's, not a pane's)
@@ -37,7 +37,7 @@ test("a pane opened beside is a frame of Chat's alone: no second load of the pag
     if (r.resourceType() === "document" && !sidebarPopup(r.url())) documents.push(r.url());
   });
   await side(page)
-    .locator("#agents .agent", { hasText: CODEX })
+    .locator("#agents .agent:not([data-of-app])", { hasText: CODEX })
     .click({ modifiers: [beside] });
   const pane = page.locator("#panes > .pane").nth(1);
   await expect(paneChat(pane).locator("main")).toContainText(CODEX, { timeout: 5000 });

@@ -9,7 +9,7 @@ import { side } from "./sidebar";
 type Agent = { channel: string; harness?: string; [k: string]: unknown };
 type Group = { name: string; agents: Agent[]; [k: string]: unknown };
 const beside = process.platform === "darwin" ? "Meta" : "Control";
-const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
+const row = (page: Page, text: string) => side(page).locator("#agents .agent:not([data-of-app])", { hasText: text });
 const crew = (page: Page) => row(page, CODEX).locator(".a-main");
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 const panes = (page: Page) => page.locator("#panes > .pane:not(.lay-away)");

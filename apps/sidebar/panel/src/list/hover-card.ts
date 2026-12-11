@@ -300,6 +300,9 @@ export function start(): void {
       pointer.held = null;
       if (k && !pointer.moved && !(k === hover.key && from === hover.from)) {
         pointer.held = { from, key: k }; // (drawn under a pointer at rest: its card once the pointer moves)
+        // (DESIGN.md 44.8) and the card shown put away: its item is no longer under the pointer -- the list moved under
+        // it (an app's row come into the Apps part above), the row it was of drawn elsewhere, not gone
+        if (hover.shown) cardHide();
         return;
       }
       hoverTo(from, k);

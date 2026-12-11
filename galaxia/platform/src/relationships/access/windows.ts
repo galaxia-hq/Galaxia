@@ -212,8 +212,8 @@ export class Answers {
           tasks: this.d.tasks.of(group),
         };
       },
-      link: (group: string, instance: string, agent: string, move = false) =>
-        this.d.links.link(group, instance, agent, move),
+      link: (group: string, instance: string, agent: string, move = false, file = false) =>
+        this.d.links.link(group, instance, agent, move, file),
       unlink: (group: string, instance: string, agent: string) => this.d.links.unlink(group, instance, agent),
       untask: (group: string, items: string[]) => this.d.links.untask(group, items),
       attach: (group: string, instance: string, channel: string, by: string) =>

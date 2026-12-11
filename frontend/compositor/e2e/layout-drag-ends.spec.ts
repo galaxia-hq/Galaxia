@@ -24,7 +24,7 @@ const notes = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepa
  * where the pointer is. The pointer's id kept on the page (`__pointer`), for the test to take its capture away. */
 async function dragging(page: Page) {
   await open(page);
-  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
+  const claude = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE });
   await claude.click();
   await addNotepad(page, claude);
   await expect(notes(page)).toHaveCount(1);
@@ -128,7 +128,7 @@ test("a bar's drag kept going while the keys go into a frame of the page's", asy
  * Chat's frame (`__pointer`). */
 async function paneDragging(page: Page) {
   await open(page);
-  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
+  const claude = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE });
   await claude.click();
   await addNotepad(page, claude);
   await expect(notes(page)).toHaveCount(1);
@@ -206,7 +206,7 @@ test("a row dragged out of the Sidebar ends at the desktop app's word that the b
 }) => {
   const desktop = await desktopApp(page);
   await open(page);
-  const rowOf = (text: string) => side(page).locator("#agents .agent", { hasText: text });
+  const rowOf = (text: string) => side(page).locator("#agents .agent:not([data-of-app])", { hasText: text });
   await rowOf(CLAUDE).click();
   const here = page.locator("#pane-here"),
     h = await box(here),

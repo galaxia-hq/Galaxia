@@ -184,9 +184,9 @@ test("folds the latest reply to its first line, and keeps it so across views; an
   await expect(reply).toHaveAttribute("open", "");
   await mainDot(page, 15);
   // another actor, then this one again: as at first
-  await side(page).locator("#agents .agent", { hasText: CODEX }).click();
+  await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX }).click();
   await expect(turn(page, 8)).toContainText("Spawn one subagent");
-  await side(page).locator("#agents .agent", { hasText: CLAUDE }).click();
+  await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE }).click();
   await expect(turn(page, 15)).toContainText("probe-greet");
   await expect(reply).toHaveAttribute("open", "");
 });
@@ -443,11 +443,11 @@ test("an actor shown before is drawn at once when picked again, while its loads 
   await openActor(page, CLAUDE);
   await expect(latest.locator(".fl-finished .now")).toHaveText("Done");
   const claude = await latest.textContent();
-  await side(page).locator("#agents .agent", { hasText: CODEX }).click();
+  await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX }).click();
   await expect(latest).not.toHaveText(claude!);
   await expect(chat(page).locator("#main")).not.toContainText("Loading…");
   held = true;
-  await side(page).locator("#agents .agent", { hasText: CLAUDE }).click();
+  await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE }).click();
   await expect(latest).toHaveText(claude!, { timeout: 1000 });
   await expect(chat(page).locator("#main")).not.toContainText("Loading…");
 });

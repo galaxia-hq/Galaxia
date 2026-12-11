@@ -91,7 +91,7 @@ const wrongs = (page: Page) =>
   page.evaluate(() => (window as unknown as { elementsSeen: () => string[] }).elementsSeen());
 
 const BESIDE = process.platform === "darwin" ? "Meta" : "Control";
-const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
+const row = (page: Page, text: string) => side(page).locator("#agents .agent:not([data-of-app])", { hasText: text });
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 const shownPanes = (page: Page) => page.locator("#panes > .pane:not(.lay-held)");
 const besidePane = (page: Page) => page.locator("#panes > .pane:not(#pane-here):not(.lay-held)").first();

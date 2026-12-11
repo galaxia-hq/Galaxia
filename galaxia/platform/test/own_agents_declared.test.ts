@@ -27,11 +27,12 @@ function made() {
     ofInstance: (instance: string) => [...rows].filter(([, [, i]]) => i === instance).map(([a]) => a),
   } as unknown as OwnAgents;
   const attached: string[] = [];
+  const linked: unknown[][] = [];
   const places = {
-    link: async () => true,
+    link: async (...args: unknown[]) => (linked.push(args), true),
     attach: async (_g: string, i: string, c: string, by: string) => void attached.push(`${i} ${c} ${by}`),
   } as unknown as AppPlaces;
-  return { messenger: new Messenger(agents, own, () => places), asked, rows, attached };
+  return { messenger: new Messenger(agents, own, () => places), asked, rows, attached, linked };
 }
 
 describe("own_agents.ts: an app's [[agents]] (1.17)", () => {
@@ -42,7 +43,7 @@ describe("own_agents.ts: an app's [[agents]] (1.17)", () => {
   });
 
   it("makes each for a new instance, at its folder, named as its entry says, the instance's own", async () => {
-    const { messenger, asked, rows, attached } = made();
+    const { messenger, asked, rows, attached, linked } = made();
     const got = await messenger.declared(inst("d1", "desk", { folder: "/w/paper" }), desk);
     assert.deepEqual(got, ["a1", "a2"]);
     const starts = asked.filter(([op]) => op === "start").map(([, a]) => a.spec as Record<string, unknown>);
@@ -66,6 +67,14 @@ describe("own_agents.ts: an app's [[agents]] (1.17)", () => {
       ],
     );
     assert.deepEqual(attached, ["d1 a1 app", "d1 a2 app"]);
+    // (DESIGN.md 44.8) made by the app: filed in the App agents folder (`file`)
+    assert.deepEqual(
+      linked.map((a) => [a[2], a[4]]),
+      [
+        ["a1", true],
+        ["a2", true],
+      ],
+    );
   });
 
   it("makes them in the home folder for an instance with none, or on another machine", async () => {

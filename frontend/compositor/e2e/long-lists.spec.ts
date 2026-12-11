@@ -147,7 +147,7 @@ test("a conversation of thousands of turns: part of it on the page, the end foll
   await page.setViewportSize({ width: 1300, height: 900 });
 
   // the first turn picked, from the minimized pane's card: every turn from it on in the list, only part on the page
-  const row = side(page).locator("#agents .agent", { hasText: CLAUDE });
+  const row = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE });
   await addNotepad(page, row);
   await chat(page).locator("button[aria-label='Minimize the chat']:visible").first().click();
   const line = chat(page).locator("#main > .chat.mini .mini-hist .mh-row").first();

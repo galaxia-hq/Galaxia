@@ -11,7 +11,7 @@ import { side } from "./sidebar";
 
 const BESIDE = process.platform === "darwin" ? "Meta" : "Control";
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
-const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
+const row = (page: Page, text: string) => side(page).locator("#agents .agent:not([data-of-app])", { hasText: text });
 const shownPanes = (page: Page) => page.locator("#panes > .pane:not(.lay-held)");
 const box = (page: Page) => chat(page).locator("#composer-text");
 /** The box of the pane beside the page's own (shown, or held while its tab is left). */

@@ -17,6 +17,7 @@ export {
   sidebarMenu as sideMenu,
   sidebarBox as sideBox,
   folderLine,
+  openAppLines,
 } from "../../../galaxia/testing/e2e/sidebar";
 import { SIDEBAR as SIDEBAR_FRAME, sidebarRows as sideRows } from "../../../galaxia/testing/e2e/sidebar";
 

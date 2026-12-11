@@ -81,5 +81,5 @@ test("an app named from its row and its card, its panel told; nothing typed: its
   await expect.poll(named).toBe("");
   await expect(row.locator(".name")).toHaveText(title);
   await expect(pane).not.toHaveAttribute("aria-label", /Groceries/);
-  await expect(side(page).locator("#agents .agent", { hasText: CLAUDE })).toHaveCount(1); // the actors as they were
+  await expect(side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE })).toHaveCount(1); // the actors as they were
 });

@@ -8,7 +8,7 @@ import { CLAUDE, CODEX, open } from "./home";
 import { side } from "./sidebar";
 
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
-const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
+const row = (page: Page, text: string) => side(page).locator("#agents .agent:not([data-of-app])", { hasText: text });
 const frame = (page: Page) => page.locator("#pane-here iframe.app-frame");
 
 /** From now, each opacity the page's own pane's Chat frame is given, in order ("": its own again) -> a read of them. */

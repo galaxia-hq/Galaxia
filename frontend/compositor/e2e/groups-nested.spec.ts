@@ -82,7 +82,7 @@ test("a folder holds every group's actors: each drawn where it is filed, its gro
   await expect(claude).toBeVisible(); // demo's own, beside them: Work starts things in demo, its group not said
   await expect(groupSaid(claude)).toHaveCount(0);
   for (const text of [LAB_ACTOR, ALONE_ACTOR])
-    await expect(side(page).locator("#agents .agent", { hasText: text })).toHaveCount(1); // not at the top too
+    await expect(side(page).locator("#agents .agent:not([data-of-app])", { hasText: text })).toHaveCount(1); // not at the top too
   // nothing else of groups in the list: no marks, no switches on a folder or a row; no group setting on Work's line
   await expect(
     side(page).locator("#agents :is(.g-mark, .alone-mark, .group-btn, .act.own, .act.above, .guest-of)"),

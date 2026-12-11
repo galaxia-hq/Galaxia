@@ -11,7 +11,7 @@ import { appOrigin, expect, galaxiaHeld, test } from "./test";
 const KEPT = "ag-platform-side-app";
 const side = (page: Page) => page.locator("#slot-side > .app-pane[data-app=sidebar] > iframe");
 const rows = (page: Page) =>
-  page.frameLocator("#slot-side > .app-pane[data-app=sidebar] > iframe").locator("#agents .agent");
+  page.frameLocator("#slot-side > .app-pane[data-app=sidebar] > iframe").locator("#agents .agent:not([data-of-app])");
 
 /** The page opened with the Sidebar's list, its rows drawn: what it placed kept from now. */
 async function openFramed(page: Page) {

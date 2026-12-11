@@ -29,7 +29,8 @@ async function openBeacon(page: Page): Promise<{ pane: Locator; panel: FrameLoca
   await expect(panel.locator("body[data-ready='1']")).toHaveCount(1);
   return { pane, panel };
 }
-const actorRow = (page: Page, name: string) => side(page).locator("#agents .agent").filter({ hasText: name }).first();
+const actorRow = (page: Page, name: string) =>
+  side(page).locator("#agents .agent:not([data-of-app])").filter({ hasText: name }).first();
 
 test("the command palette lists every command an app puts there, and runs the one picked; its status item too", async ({
   page,

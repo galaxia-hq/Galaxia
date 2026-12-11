@@ -226,5 +226,5 @@ test("with the start group one of the home's groups, the Sidebar's head + is tha
   await expect(fresh).toBeVisible();
   await expect(fresh.locator(".row-sub")).toHaveCount(0); // demo's, what the top starts things in: not said
   await expect(folderLine(page, GATHERER)).toBeVisible(); // demo's folder, as it was
-  await expect(side(page).locator("#agents .agent", { hasText: CLAUDE })).toHaveCount(1);
+  await expect(side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE })).toHaveCount(1);
 });

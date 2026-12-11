@@ -137,6 +137,10 @@ export interface ListHost extends PageParts {
   openFolder(id: number): void;
   toggleFolder(id: number): void;
   toggleFold(name: string, key: string): void;
+  /** (DESIGN.md 44.8) the Apps part folded to its line, or open */
+  toggleApps(): void;
+  /** (44.8) an app's several windows listed under its line, or folded (`key`: its openKey) */
+  toggleAppKind(key: string): void;
   /** a closed line's Show more: its next CLOSED_PAGE actors listed (`key`: its box's) */
   foldMore(key: string): void;
   pick(gname: string, c: string, ev: AnyEvent): void;

@@ -12,7 +12,7 @@ const beside = process.platform === "darwin" ? "Meta" : "Control";
 // Claude, with a Notepad in its task: the Notepad's panel, up
 async function withNotepad(page: Page) {
   await open(page);
-  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
+  const claude = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE });
   await claude.click();
   await addNotepad(page, claude);
   const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
@@ -64,9 +64,9 @@ test("a row's drop-down closes on a press in an app's panel", async ({ page }) =
 
 test("Settings closes on a press in another actor's pane", async ({ page }) => {
   await open(page);
-  await side(page).locator("#agents .agent", { hasText: CLAUDE }).click();
+  await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE }).click();
   await side(page)
-    .locator("#agents .agent", { hasText: CODEX })
+    .locator("#agents .agent:not([data-of-app])", { hasText: CODEX })
     .click({ modifiers: [beside] });
   const codex = page.locator("#panes > .pane").nth(1);
   await expect(codex).toHaveCount(1);

@@ -22,7 +22,7 @@ const talk = (page: Page, at: At = chat) => at(page).locator("#main .fl-talk");
 const beside: At = (page) => paneChat(page.locator("#panes > .pane:not(#pane-here):not(.lay-held)").first());
 const BESIDE = process.platform === "darwin" ? "Meta" : "Control";
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
-const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
+const row = (page: Page, text: string) => side(page).locator("#agents .agent:not([data-of-app])", { hasText: text });
 
 interface Place {
   fromEnd: number;

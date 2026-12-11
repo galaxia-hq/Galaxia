@@ -6,14 +6,14 @@
 import type { Page } from "@playwright/test";
 import { expect, isPageOwn, pageRouted, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
-import { side } from "./sidebar";
+import { openAppLines, side } from "./sidebar";
 
 const LATE_MS = 1500;
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 const shown = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])");
 const at = (page: Page, folder: string) => page.locator(`#top-row > .app-pane[aria-label="Notepad · ${folder}"]`);
 const beside = process.platform === "darwin" ? "Meta" : "Control";
-const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
+const row = (page: Page, text: string) => side(page).locator("#agents .agent:not([data-of-app])", { hasText: text });
 const current = (page: Page, text: string) => row(page, text).locator(".a-main");
 
 test(`a lone app's row clicked, then "+" at once, its group's apps read late: the new tab shows no panel`, async ({
@@ -27,6 +27,7 @@ test(`a lone app's row clicked, then "+" at once, its group's apps read late: th
   }
   await pageRouted(page);
   await open(page);
+  await openAppLines(page, side(page).locator("#agents .agent.app-row", { hasText: "k1" })); // (DESIGN.md 44.8: several Notepads under one line)
   const lone = (folder: string) => side(page).locator("#agents .agent.app-row", { hasText: folder });
   await lone("k1").click();
   await expect(at(page, "k1")).toBeVisible();

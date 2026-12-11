@@ -7,7 +7,8 @@ import { key } from "@galaxia/ui/home/keys";
 import type { TreeFolder } from "@galaxia/ui/home/list";
 import type { ListHost } from "./host";
 import { AskClose, FoldMark, FolderBox, StateChips, useFilled } from "./Parts";
-import { CLOSED_PAGE, type FoldNode, type FolderNode, type Node } from "./rows";
+import { Html } from "../page/PageNode";
+import { CLOSED_PAGE, type AppKindNode, type FoldNode, type FolderNode, type Node } from "./rows";
 import { FolderActs } from "./Menus";
 import { ActorRowView, AppRowView, TaskRowView } from "./RowViews";
 
@@ -62,7 +63,53 @@ export function NodeView({ host, n }: { host: ListHost; n: Node }) {
       return <TaskRowView host={host} r={n} />;
     case "app":
       return <AppRowView host={host} r={n} />;
+    case "app-kind":
+      return <AppKind host={host} n={n} />;
   }
+}
+
+/** (DESIGN.md 44.8) An app with several windows: its line -- the most pressing of their states, its name, how many,
+ * its icon -- a button listing them under it, or folding them; under it, its windows, set in (folded: those shown). */
+function AppKind({ host, n }: { host: ListHost; n: AppKindNode }) {
+  const st = n.status;
+  return (
+    <>
+      <div className="agent app-kind" data-key={n.key}>
+        <button
+          className="a-main"
+          type="button"
+          aria-expanded={n.open ? "true" : "false"}
+          title={
+            host.hovers() ? undefined : `${n.label}: ${n.n} windows · click to ${n.open ? "fold them" : "list them"}`
+          }
+          onClick={() => host.toggleAppKind(n.openKey)}
+        >
+          {st ? (
+            <span className={`dot ${st[0]}`} aria-label={st[1]} />
+          ) : (
+            <span className="dot-none" aria-hidden="true" />
+          )}
+          <div>
+            <div className="name">
+              {n.label}
+              <span className="kind-n">{n.n}</span>
+              <span className="kind-caret" aria-hidden="true">
+                ▶
+              </span>
+            </div>
+          </div>
+          <span className="a-face">
+            <Html node={host.appFace(n.face)} />
+          </span>
+        </button>
+      </div>
+      {n.kids.length ? (
+        <div className={"f-kids kind-kids" + (n.open ? "" : " peek")}>
+          <Kids host={host} kids={n.kids} />
+        </div>
+      ) : null}
+    </>
+  );
 }
 export const Kids = ({ host, kids }: { host: ListHost; kids: Node[] }) =>
   kids.map((k) => <NodeView key={k.key} host={host} n={k} />);

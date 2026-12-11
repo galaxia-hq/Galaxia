@@ -106,7 +106,7 @@ test("in the home's one database, a task moved with its app to another group is 
   await open(page);
   const task = (g: string) => side(page).locator(`#agents .agent.task[data-key="${g}/task:1"]`);
   await expect(task(GATHERER).locator(".app-face")).toHaveCount(1); // the Notepad in it: its face the task's
-  const rows = side(page).locator("#agents .agent", { hasText: new RegExp(`${CLAUDE}|${APP}`) });
+  const rows = side(page).locator("#agents .agent:not([data-of-app])", { hasText: new RegExp(`${CLAUDE}|${APP}`) });
   await expect(rows).toHaveCount(1);
 
   // everything in demo's folder put in lab: in Manage groups' Folders, its "Put everything in it in…", asked first

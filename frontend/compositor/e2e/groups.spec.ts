@@ -28,7 +28,7 @@ const WORK = 7;
 type Agent = { channel: string; harness?: string; [k: string]: unknown };
 type Group = { name: string; agents: Agent[]; [k: string]: unknown };
 
-const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
+const row = (page: Page, text: string) => side(page).locator("#agents .agent:not([data-of-app])", { hasText: text });
 /** What a folder's line has under it, open: its box. */
 const kidsOf = (line: Locator) => line.locator("xpath=following-sibling::*[1][contains(@class,'f-kids')]");
 /** A row's group, said under its name. */
@@ -360,18 +360,19 @@ for (const mode of ["many", "one"])
     await open(page);
     const work = folderLine(page, "Work");
     await work.locator(".fbtn").click(); // opened: what is in it shown
-    const shopping = kidsOf(work).locator(".agent.app-row", { hasText: "Shopping list" });
+    // (DESIGN.md 44.8) the app in the list's Apps part, in no folder, no group said there; its actor in Work
+    const shopping = side(page).locator("#apps-part .agent.app-row", { hasText: "Shopping list" });
     await shopping.click(); // its pane open
     const frame = page.locator("#top-row .app-frame"); // (its pane's, above the actors': not an agent pane's, Chat's)
     await expect(frame).toHaveAttribute("src", new RegExp(`gatherer=${GATHERER}&instance=n1`));
-    await expect(groupSaid(shopping)).toHaveCount(0); // in demo's folder
+    await expect(groupSaid(shopping)).toHaveCount(0);
+    await expect(groupSaid(kidsOf(work).locator(".agent", { hasText: CLAUDE }))).toHaveCount(0); // in demo's folder
     await drag(page, work, folderLine(page, "Reading")); // at once, nothing asked
     await expect.poll(() => asked).toEqual([{ call: "tree.move", to: `folder:${READING}`, nodes: [`folder:${WORK}`] }]);
     await expect(question(page)).toHaveCount(0);
     await expect(kidsOf(folderLine(page, "Reading")).locator(".folder-line", { hasText: "Work" })).toBeVisible();
-    await expect(shopping).toHaveAttribute("data-key", `${GATHERER}/app:n1`); // demo's still, said so there
-    await expect(groupSaid(shopping)).toHaveText(GATHERER);
-    await expect(groupSaid(kidsOf(work).locator(".agent", { hasText: CLAUDE }))).toHaveText(GATHERER);
+    await expect(shopping).toHaveAttribute("data-key", `${GATHERER}/app:n1`); // demo's still
+    await expect(groupSaid(kidsOf(work).locator(".agent", { hasText: CLAUDE }))).toHaveText(GATHERER); // said so there
     await expect(frame).toHaveCount(1); // the same pane, not opened again for lab: its app is demo's still
     await expect(frame).toHaveAttribute("src", new RegExp(`gatherer=${GATHERER}&instance=n1`));
   });

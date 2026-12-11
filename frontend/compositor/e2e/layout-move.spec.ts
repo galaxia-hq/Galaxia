@@ -35,7 +35,7 @@ const leftOf = (b: { x: number; y: number; width: number; height: number }) => (
 // turns shown), the grip there
 async function claudeAndNotepad(page: Page) {
   await open(page);
-  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
+  const claude = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE });
   await claude.click();
   await addNotepad(page, claude);
   const notes = page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])");
@@ -53,7 +53,7 @@ test("a pane dragged by its grip onto the left of its task's app: the two side b
     return h.x + h.width <= a.x + 1 && Math.abs(h.y - a.y) < 1 && Math.abs(h.height - a.height) < 1;
   };
   await expect.poll(sideBySide).toBe(true);
-  await side(page).locator("#agents .agent", { hasText: CODEX }).click(); // another task, then back: as it was left
+  await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX }).click(); // another task, then back: as it was left
   await expect(notes).toHaveCount(0);
   await claude.click();
   await expect(notes).toHaveCount(1);
@@ -120,7 +120,7 @@ test("a task opened beside another is a block of its own: its panels together, n
 }) => {
   const { notes, here } = await claudeAndNotepad(page);
   await side(page)
-    .locator("#agents .agent", { hasText: CODEX })
+    .locator("#agents .agent:not([data-of-app])", { hasText: CODEX })
     .click({ modifiers: [beside] });
   const other = page.locator("#panes > .pane").nth(1);
   await expect(other).toHaveCount(1);
@@ -177,7 +177,7 @@ test("the apps' panels kept in this browser all come back, the page loaded again
   await taskHome(page, false);
   const routed = await galaxiaRouted(page); // (the page's own connection: the Notepad's word followed on it)
   await open(page);
-  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
+  const claude = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE });
   await claude.click();
   await addNotepad(page, claude);
   const notes = page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])");

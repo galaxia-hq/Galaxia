@@ -90,7 +90,7 @@ const focused = (page: Page) =>
 
 test("a row pressed in the list as the places out of sight load keeps the keyboard", async ({ page }) => {
   const { go, coming } = await openHeld(page);
-  const at = await placeOf(side(page).locator("#agents .agent").first());
+  const at = await placeOf(side(page).locator("#agents .agent:not([data-of-app])").first());
   go();
   await coming;
   await press(page, at);

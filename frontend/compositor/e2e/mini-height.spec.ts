@@ -55,7 +55,7 @@ test("a minimized pane grows with what grows in its strip -- lines typed, a ques
   await openActor(page, CLAUDE);
   await expect.poll(() => homes.sent()).toBe(true);
   homes.again();
-  await addNotepad(page, side(page).locator("#agents .agent", { hasText: CLAUDE }));
+  await addNotepad(page, side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE }));
   await chat(page).locator("button[aria-label='Minimize the chat']:visible").first().click();
   await expect(chat(page).locator("#main > .chat.mini")).toHaveCount(1);
   await expect.poll(async () => (await sizes(page)).top).toBe(0);

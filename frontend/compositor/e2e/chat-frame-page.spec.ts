@@ -64,7 +64,9 @@ test("an actor whose harness has a turn ag has not stored yet is running in the 
   );
   await openActor(page, CLAUDE);
   await expect(chat(page).locator("#main")).toContainText("Ahoy, Bob!");
-  const dot = side(page).locator("#agents .agent", { hasText: CLAUDE }).locator(":scope > .a-main > .dot");
+  const dot = side(page)
+    .locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE })
+    .locator(":scope > .a-main > .dot");
   await expect(dot).not.toHaveAttribute("aria-label", "Running");
   opening = true; // the harness has the message
   views.again();
@@ -89,7 +91,7 @@ test("at a phone's width the pane is laid out for it, as the page is, and back w
 test("a press in a pane marks it in focus as it comes, in its frame and on the page", async ({ page, browserName }) => {
   await openActor(page, CODEX);
   await side(page)
-    .locator("#agents .agent", { hasText: CLAUDE })
+    .locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE })
     .click({ modifiers: [BESIDE] });
   const panes = page.locator("#panes > .pane");
   await expect(panes).toHaveCount(2);

@@ -74,7 +74,7 @@ test("keeps actors in folders: made from the list's head, filled by dragging, ne
   await open(page);
   const demo = await groupFolder(page);
   const [claudeCh, codexCh] = [await channelOf(page, "claude"), await channelOf(page, "codex")];
-  const row = (text: string) => side(page).locator("#agents .agent", { hasText: text });
+  const row = (text: string) => side(page).locator("#agents .agent:not([data-of-app])", { hasText: text });
   const line = (name: string) => folderLine(page, name);
   const box = side(page).locator("#agents .folder-box");
   try {
@@ -241,7 +241,7 @@ test("lists a closed saved actor in its folder's saved line, folded till opened"
 test("moves several actors at once: Shift+click selects them, the bar under the list moves them", async ({ page }) => {
   await open(page);
   const [claudeCh, codexCh] = [await channelOf(page, "claude"), await channelOf(page, "codex")];
-  const row = (text: string) => side(page).locator("#agents .agent", { hasText: text });
+  const row = (text: string) => side(page).locator("#agents .agent:not([data-of-app])", { hasText: text });
   const bar = side(page).locator("#pick-bar");
   const menu = popupPage(page).locator(".row-menu[role=menu]");
   const batch = await newFolder(page, "Batch");

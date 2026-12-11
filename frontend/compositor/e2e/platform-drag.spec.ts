@@ -93,7 +93,7 @@ test("an actor's row dragged from the list onto a panel that takes drops: the pa
 }) => {
   await open(page);
   const { pane, panel } = await openBeacon(page);
-  const row = side(page).locator("#agents .agent").filter({ hasText: CLAUDE }).first();
+  const row = side(page).locator("#agents .agent:not([data-of-app])").filter({ hasText: CLAUDE }).first();
   const a = (await row.boundingBox())!,
     b = (await pane.boundingBox())!;
   await page.mouse.move(a.x + 40, a.y + a.height / 2);

@@ -64,7 +64,9 @@ test("an app opens above the panes, with no agent attached, its panel on an orig
   // its tab left showing nothing, its new-tab page: Claude, the first tab's, not brought into it (one task, one tab)
   await expect(newTabBox(page)).toBeVisible();
   await expect(page.locator("#pane-here")).toBeHidden();
-  await expect(side(page).locator("#agents .agent", { hasText: CLAUDE }).locator(".tab-no")).toHaveText("1");
+  await expect(
+    side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE }).locator(".tab-no"),
+  ).toHaveText("1");
 });
 
 test("a note the user adds in the panel is stored, comes back as an event, and is told to the agents", async ({
@@ -136,7 +138,7 @@ test("the panel follows the actor in focus, and the agents attached to it", asyn
   await openActor(page, CLAUDE);
   const { panel, instance } = await openNotepad(page); // in a tab of its own, Claude's left in the first
   await side(page)
-    .locator("#agents .agent", { hasText: CODEX })
+    .locator("#agents .agent:not([data-of-app])", { hasText: CODEX })
     .click({ modifiers: [beside] });
   await expect(page.locator("#pane-here")).toBeVisible(); // Codex under it, in this page's own pane
   await expect(page.locator("#panes > .pane")).toHaveCount(1);
@@ -236,7 +238,9 @@ test("an app's panel is kept in this browser", async ({ page }) => {
   // its tab shown as it was left, the app alone: the actor the page opens on by itself not put beside it
   await expect(page.locator("#pane-here")).toBeHidden();
   await expect(page.locator(".lay-tabs:visible .lay-tab")).toHaveCount(2);
-  await expect(side(page).locator("#agents .agent", { hasText: CODEX }).locator(".tab-no")).toHaveCount(0);
+  await expect(
+    side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX }).locator(".tab-no"),
+  ).toHaveCount(0);
 });
 
 test("an app opened shows the actor it is attached to below it", async ({ page }) => {
@@ -252,9 +256,9 @@ test("an app opened shows the actor it is attached to below it", async ({ page }
   await raise(); // its own instance, no agent attached: the panes as they were
   const there = page.locator("#top-row > .app-pane[aria-label='Notepad · attached']");
   await expect(there).toHaveCount(1);
-  await expect(side(page).locator("#agents .agent:has(> .a-main[aria-current=true])", { hasText: CLAUDE })).toHaveCount(
-    1,
-  );
+  await expect(
+    side(page).locator("#agents .agent:not([data-of-app]):has(> .a-main[aria-current=true])", { hasText: CLAUDE }),
+  ).toHaveCount(1);
   const theirs = await instanceOf(there);
   await attachTo(page, GATHERER, theirs, CODEX_CHANNEL); // Codex attached to it
   await expect(there.frameLocator("iframe").locator("#agents")).toHaveText(CODEX_CHANNEL);
@@ -266,9 +270,9 @@ test("an app opened shows the actor it is attached to below it", async ({ page }
   // panel asked, goes out of sight with that task (kept for its tab: features/layout/panes.js's keepForTab)
   await raise().catch(() => null);
   await expect(there).toHaveCount(1);
-  await expect(side(page).locator("#agents .agent:has(> .a-main[aria-current=true])", { hasText: CODEX })).toHaveCount(
-    1,
-  );
+  await expect(
+    side(page).locator("#agents .agent:not([data-of-app]):has(> .a-main[aria-current=true])", { hasText: CODEX }),
+  ).toHaveCount(1);
   await expect(page.locator("#top-row > .app-pane:not([hidden])")).toHaveCount(1);
   await attachTo(page, GATHERER, theirs, CODEX_CHANNEL, false); // detached again
   await expect(there.frameLocator("iframe").locator("#agents")).toHaveText("none");

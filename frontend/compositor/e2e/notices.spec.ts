@@ -276,7 +276,7 @@ test("a task shows its app's notification as its state, where it ranks first", a
   await attachTo(page, GATHERER, instance, CLAUDE_CHANNEL); // the actor attached: the two one task
   const task = side(page).locator("#agents .agent.task");
   await expect(task).toHaveCount(1);
-  await side(page).locator("#agents .agent", { hasText: CODEX }).click(); // another task shown: its panel put away
+  await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX }).click(); // another task shown: its panel put away
   await expect(page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])")).toHaveCount(0); // (kept for its tab, out of sight)
   await expect(task.locator(":scope > .a-main > .dot.notified")).toHaveCount(0);
   await notify(page, instance, { title: "Your turn" });
@@ -307,14 +307,16 @@ test("an actor that comes to wait for you, or stops on an error, pops up -- unle
   await page.waitForTimeout(300);
   await expect(pops(page)).toHaveCount(1);
   await pop.locator(".pop-open").click(); // shows the actor
-  await expect(side(page).locator("#agents .agent:has(> .a-main[aria-current=true])")).toContainText(CODEX);
+  await expect(side(page).locator("#agents .agent:not([data-of-app]):has(> .a-main[aria-current=true])")).toContainText(
+    CODEX,
+  );
   // now in front of the reader: its error is not popped up
   codex = { status: "error", stopped: { kind: "error", at: 2, text: "Overloaded" } };
   homes.again();
   await page.waitForTimeout(400);
   await expect(pops(page, ".error")).toHaveCount(0);
   // another shown, and actors' pop-ups turned off: nothing more
-  await side(page).locator("#agents .agent", { hasText: CLAUDE }).click();
+  await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE }).click();
   await page.locator("#about-btn").click();
   await heed(page, "actors:off");
   await expect(page.locator('[data-heed="actors:off"]')).toHaveAttribute("aria-pressed", "true");

@@ -25,9 +25,9 @@ test("the History view lists the actor's history", async ({ page }) => {
 
 test("two panes on History, side by side: each its own rows picked, its own panel", async ({ page }) => {
   await open(page);
-  await side(page).locator("#agents .agent", { hasText: CLAUDE }).click();
+  await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE }).click();
   await side(page)
-    .locator("#agents .agent", { hasText: CODEX })
+    .locator("#agents .agent:not([data-of-app])", { hasText: CODEX })
     .click({ modifiers: [beside] });
   const second = page.locator("#panes > .pane").nth(1);
   await expect(second).toHaveCount(1);
@@ -212,7 +212,7 @@ test("the actor's detail followed only while Details or Messages shows it: Detai
   expect(followed(CLAUDE_CHANNEL)).toBe(2);
   expect((await said()).filter((t) => t !== "Loading\u2026")).toEqual([]);
   // another actor shown in the pane, Details open: its own detail followed and drawn, never the last one's
-  await side(page).locator("#agents .agent", { hasText: CODEX }).click();
+  await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX }).click();
   await expect(chat(page).locator(".drawer .agent-own")).toContainText("Codex");
   expect(followed(CODEX_CHANNEL)).toBe(1);
   // the Messages view, picked in Details: shown, Details closed, its rows drawn

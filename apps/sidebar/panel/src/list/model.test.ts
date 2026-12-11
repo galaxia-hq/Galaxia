@@ -1,5 +1,5 @@
-// The list's view-model: what aside#agents draws, in its order, from a home and what is shown -- one tree from the
-// list's top (step 35), whatever group each row is in.
+// The list's view-model: what aside#agents draws, in its order, from a home and what is shown -- (DESIGN.md 44.8) its
+// Apps part, every app open, over one tree from the list's top (step 35) of its agents, whatever group each row is in.
 import { describe, expect, it } from "vitest";
 import { buildList, type ActorRow, type FolderNode, type FoldNode, type Node } from "./model";
 import type { AppRow, ListView } from "./rows";
@@ -13,10 +13,16 @@ function outline(n: Node): unknown {
       return [n.key, n.kids ? n.kids.map(outline) : n.peek.map(outline)];
     case "fold":
       return [n.says, n.kids.map(outline)];
+    case "app-kind":
+      return [n.key, n.kids.map(outline)];
     default:
       return n.key;
   }
 }
+/** (44.8) The Apps part's rows with an app's several windows as their own rows (its line's kids). */
+const flat = (ns: readonly Node[]): Node[] => ns.flatMap((n) => (n.kind === "app-kind" ? n.kids : [n]));
+/** (44.8) The test's Notepads listed under their line. */
+const pads = { appKindsOpen: new Set(["notepad"]) };
 const folder = (id: number, name: string, more: Record<string, unknown> = {}) => ({
   id,
   parent: null,
@@ -45,24 +51,34 @@ describe("the list", () => {
   };
   const apps = { g: [app("g", "i1"), app("g", "i2")] };
 
-  it("draws the top's group coordinator agent first, then its open rows, apps, its folds, a task once -- its folders last", () => {
+  it("(44.8) draws the apps in the Apps part, an app with its own agents as its task; under it the top's agents, its folders last", () => {
     const m = buildList(ctxOf(home, { apps }), viewOf());
-    expect(m.top.map(outline)).toEqual([
-      "g/crew",
-      "g/new",
-      "g/task:9",
-      "g/old",
-      "g/app:i2", // the apps: after the open actors (i1 is in the task)
-      ["1 saved", []],
-      ["1 closed", []],
-      ["folder:1", []], // (step 35) under the top's rows, as under the group boxes'; folded: none of it open in a pane
-    ]);
-    expect(m.top[2]).toMatchObject({
+    // two Notepads: one line, as the Dock has them -- folded at first, the most pressing of their states said on it
+    expect(m.apps!.rows.map(outline)).toEqual([["app-kind:notepad", []]]);
+    expect(m.apps!.rows[0]).toMatchObject({ kind: "app-kind", label: "Notepad", n: 2, open: false });
+    expect(m.apps!.rows[0]).toMatchObject({ status: ["asking", "Waiting for you"] });
+    expect(m.apps).toMatchObject({ folded: false, closed: null, count: 2 });
+    const listed = buildList(ctxOf(home, { apps }), viewOf(pads)).apps!;
+    expect(listed.rows.map(outline)).toEqual([["app-kind:notepad", ["g/task:9", "g/app:i2"]]]); // (by what each says)
+    expect(flat(listed.rows)[0]).toMatchObject({
       kind: "task",
+      group: "Apps",
       first: "t1",
       what: "2 actors, 1 app",
       status: ["asking", "Waiting for you"],
     });
+    expect(m.top.map(outline)).toEqual([
+      "g/crew",
+      "g/new",
+      "g/t1", // an app's own agents: each its own row, as any agent
+      "g/t2",
+      "g/old",
+      ["1 saved", []],
+      ["1 closed", []],
+      ["folder:1", []], // (step 35) under the top's rows, as under the group boxes'; folded: none of it open in a pane
+    ]);
+    expect(m.top[2]).toMatchObject({ kind: "actor", task: "g\u0000t9", ofApp: true, saved: false });
+    expect(m.top[1]).toMatchObject({ ofApp: false });
     expect(m.top[0]).toMatchObject({ group: "Coordinator agent", coordinator: true });
     expect(m.totals).toMatchObject({ asking: 1, running: 1 });
     expect(m.empty).toBeNull();
@@ -127,9 +143,9 @@ describe("the list", () => {
     expect(top.map(outline)).toEqual([
       "g/crew",
       "g/new",
-      "g/task:9",
+      "g/t1",
+      "g/t2",
       "g/old",
-      "g/app:i2",
       ["1 saved", ["g/kept"]], // folded, but open in a pane
       ["1 closed", ["g/shut"]],
       ["folder:1", ["g/inf"]],
@@ -194,18 +210,18 @@ describe("the list", () => {
       },
       { apps: { g: [app("g", "a1")], default: [app("default", "a2")] } },
     );
-    const list = buildList(ctx, viewOf({ foldersOpen: new Set(["1"]) }));
-    expect(list.top.map(outline)).toEqual([
-      "default/d1",
-      "g/g1",
-      "default/app:a2",
-      ["folder:1", ["g/g2", "default/d2", "g/app:a1"]],
-    ]);
-    const paper = list.top[3] as FolderNode;
+    const list = buildList(ctx, viewOf({ foldersOpen: new Set(["1"]), ...pads }));
+    expect(list.top.map(outline)).toEqual(["default/d1", "g/g1", ["folder:1", ["g/g2", "default/d2"]]]);
+    const paper = list.top[2] as FolderNode;
     expect(paper).toMatchObject({ setting: "Lab", g: { name: "g" } }); // its own setting, said by its name; its "+"'s
     const said = (n: Node) => (n as ActorRow).groupSaid;
-    expect(paper.kids!.map(said)).toEqual([undefined, "default", undefined]); // in Paper (Lab's): default's said
-    expect(list.top.slice(0, 3).map(said)).toEqual([undefined, "Lab", undefined]); // at the top (default's): Lab's said
+    expect(paper.kids!.map(said)).toEqual([undefined, "default"]); // in Paper (Lab's): default's said
+    expect(list.top.slice(0, 2).map(said)).toEqual([undefined, "Lab"]); // at the top (default's): Lab's said
+    // (44.8) the apps in the Apps part, wherever they are filed, no group said (the app's card says it)
+    expect(flat(list.apps!.rows).map((r) => [r.key, (r as AppRow).groupSaid])).toEqual([
+      ["default/app:a2", undefined],
+      ["g/app:a1", undefined], // (two Notepads: by their keys)
+    ]);
     expect(list.top.map((n) => n.key)).not.toContain("g"); // no group box
   });
 
@@ -220,7 +236,8 @@ describe("the list", () => {
         },
       },
     );
-    const rows = buildList(ctx, viewOf()).top as ActorRow[];
+    const m = buildList(ctx, viewOf(pads));
+    const rows = [...m.top, ...flat(m.apps!.rows)] as ActorRow[];
     expect(rows.map((r) => [r.key, r.onInstance ?? null])).toEqual([
       ["g/a", "mac-client"],
       ["g/b", null],
@@ -242,7 +259,7 @@ describe("the list", () => {
         },
       },
     );
-    const rows = buildList(ctx, viewOf()).top as AppRow[];
+    const rows = flat(buildList(ctx, viewOf(pads)).apps!.rows) as AppRow[];
     expect(rows.map((r) => [r.key, r.peer ?? null])).toEqual([
       ["g/app:p1", { name: "b", down: false }],
       ["g/app:p2", { name: "b", down: true }],
@@ -327,7 +344,7 @@ describe("the list", () => {
     expect(buildList(back, viewOf()).top.map(outline)).toEqual(["g/crew", ["1 closed", []]]);
   });
 
-  it("draws a coordinator agent sharing a task with apps as that task's row, first, marked", () => {
+  it("(44.8) draws a coordinator agent sharing a task with apps as its own row, first; the task, marked, in the Apps part", () => {
     const crew = actor("g", "crew", { role: "coordinator" });
     const ctx = ctxOf(
       {
@@ -337,9 +354,10 @@ describe("the list", () => {
       },
       { apps: { g: [app("g", "i1"), app("g", "i2")] } },
     );
-    const top = buildList(ctx, viewOf()).top;
-    expect(top.map(outline)).toEqual(["g/task:7", "g/a1", "g/app:i2"]); // its app with it, not on its own
-    expect(top[0]).toMatchObject({ kind: "task", coordinator: true, what: "1 actor, 1 app" });
+    const m = buildList(ctx, viewOf(pads));
+    expect(m.top.map(outline)).toEqual(["g/crew", "g/a1"]);
+    expect(flat(m.apps!.rows).map(outline)).toEqual(["g/task:7", "g/app:i2"]); // its app with it, not on its own
+    expect(flat(m.apps!.rows)[0]).toMatchObject({ kind: "task", coordinator: true, what: "1 actor, 1 app" });
   });
 
   it("shows a closed folder in its parent's closed line, all it holds under it once opened", () => {
@@ -380,13 +398,21 @@ describe("the list", () => {
       },
       { apps: { g: [executor("x1"), executor("x2"), executor("x3"), pad] } },
     );
-    const top = buildList(ctx, viewOf()).top;
-    // the agent and its executor alone: its own row, its task's key still its task's; two agents: a task of two
-    // actors, no app said; an agent and an app with a panel: a task
-    expect(top.map(outline)).toEqual(["g/solo", "g/task:2", "g/task:3"]);
-    expect(top[0]).toMatchObject({ kind: "actor", task: "g\u0000t1", label: { text: "No message yet" } });
-    expect(top[1]).toMatchObject({ kind: "task", what: "2 actors" });
-    expect(top[2]).toMatchObject({ kind: "task", what: "1 actor, 1 app" });
+    const m = buildList(ctx, viewOf());
+    // (44.8) every agent its own row, its task's key still its task's; an agent with its executor alone, nothing in the
+    // Apps part; two agents with an app with no panel, their task there after the apps with one, its faces (no app shown)
+    expect(m.top.map(outline)).toEqual(["g/solo", "g/d1", "g/d2", "g/pd"]);
+    expect(m.top[0]).toMatchObject({
+      kind: "actor",
+      task: "g\u0000t1",
+      ofApp: false,
+      label: { text: "No message yet" },
+    });
+    expect(m.top[1]).toMatchObject({ kind: "actor", task: "g\u0000t2", ofApp: false });
+    expect(m.top[3]).toMatchObject({ kind: "actor", task: "g\u0000t3", ofApp: true });
+    expect(m.apps!.rows.map(outline)).toEqual(["g/task:3", "g/task:2"]);
+    expect(m.apps!.rows[0]).toMatchObject({ kind: "task", what: "1 actor, 1 app" });
+    expect(m.apps!.rows[1]).toMatchObject({ kind: "task", what: "2 actors", apps: [] });
   });
 
   it("puts the form for a new actor under the line of the folder it starts in, or at the top", () => {

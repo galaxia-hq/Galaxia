@@ -1,6 +1,7 @@
 // THE RAIL'S VIEW-MODEL (the list folded to a rail of tiles), from the same derivations and view as the list's (model.ts):
-// one tree from the list's top (step 35), the coordinator agents over its folders at their tops: its saved and closed
-// lines first, then its folders (open in place, or folded to their names and counts), its actors, its apps. Only what
+// (DESIGN.md 44.8) the apps open first, then one tree from the list's top (step 35) of the agents, the coordinator agents
+// over its folders at their tops: its saved and closed lines first, then its folders (open in place, or folded to their
+// names and counts), its actors. Only what
 // the reader checks at the rail's foot (RailView's `show`): unchecked, only the folders with an actor not closed in them
 // (a busy folder open unless the reader folded it there), and no saved or closed lines. Drilled into a folder (RailView's
 // `at`): only the tree from there. The view draws it as it is (Rail.tsx); nothing here touches the page.
@@ -12,8 +13,9 @@ import { startsIn } from "./folder-groups";
 import { crewAt } from "./groups";
 import { boxKey, closedListed, folderKey, type ListView } from "./rows";
 import { appStatusOf, closeHow, crewShut, groupOf, isCoordinator, savedAs, statusOf } from "./status";
+import { appEntries, byApp, ordered, pressing, type AppEntry } from "./apps-part";
 import {
-  appTaskOf,
+  appShown,
   taskActors,
   taskApps,
   taskById,
@@ -21,13 +23,10 @@ import {
   taskLead,
   taskMembers,
   taskName,
-  soleActor,
-  taskOf,
   taskStatus,
 } from "./tasks";
 import {
   actorsWithin,
-  appFolder,
   boxGroups,
   closedKids,
   closedSays,
@@ -43,7 +42,19 @@ import {
   type Tally,
 } from "./tree";
 import type { Actor, AppItem, Gatherer, ListCtx, Task } from "./types";
-import type { BoxView, RActor, RApp, RailModel, RailView, RFolder, RHere, RNode, RTask, RTile } from "./rail-rows";
+import type {
+  BoxView,
+  RActor,
+  RApp,
+  RAppKind,
+  RailModel,
+  RailView,
+  RFolder,
+  RHere,
+  RNode,
+  RTask,
+  RTile,
+} from "./rail-rows";
 
 export * from "./rail-rows";
 
@@ -56,8 +67,6 @@ export function buildRail(ctx: ListCtx, view: ListView, rv: RailView): RailModel
 }
 
 class RailBuilder {
-  /** each task's tile drawn once, where its first item comes */
-  private tasksDrawn = new Set<number>();
   private busy = { busy: new Set<number>(), kept: new Set<number>() };
   constructor(
     private ctx: ListCtx,
@@ -74,9 +83,10 @@ class RailBuilder {
     const nodes: RNode[] = [];
     if (here && here.hidden !== "hidden") nodes.push(this.here(here));
     else nodes.push(...this.box(null, this.viewOf()));
+    const apps = here && here.hidden !== "hidden" ? [] : this.appTiles(); // (drilled in: that folder's agents alone)
     const any = ctx.home.gatherers.some((g) => g.agents.length) || nodes.length > 0;
     if (!nodes.length) nodes.push({ kind: "none", key: "none", text: any ? "Nothing open here" : "No actors yet" });
-    return { nodes, foot: any, forget, show: rv.show };
+    return { apps, nodes, foot: any || apps.length > 0, forget, show: rv.show };
   }
 
   // -- what is busy: an actor not closed, saved or not
@@ -125,8 +135,8 @@ class RailBuilder {
   }
 
   /** A box (`id` null: the list's top): its saved and closed lines first, then an open coordinator agent over a group or
-   * everything filed there, its folders, its actors open, its apps -- at the list's top its folders last, as the list
-   * has them (step 35). */
+   * everything filed there, its folders, its actors open -- at the list's top its folders last, as the list has them
+   * (step 35); its agents alone (44.8: the apps are over them). */
   private box(id: number | null, v: BoxView): RNode[] {
     const { ctx, view } = this;
     const lines: RNode[] = [],
@@ -177,9 +187,7 @@ class RailBuilder {
     }
     // an open coordinator agent over a group or everything filed here: at the box's top, above its folders; at the list's
     // top, its rows above its folders
-    return id === null
-      ? [...lines, ...crews, ...open, ...this.appsIn(id), ...folders]
-      : [...lines, ...crews, ...folders, ...open, ...this.appsIn(id)];
+    return id === null ? [...lines, ...crews, ...open, ...folders] : [...lines, ...crews, ...folders, ...open];
   }
   /** What an open folder shows: its coordinator agent first (a lead too, step 26), then its box. */
   private folderBox(f: TreeFolder, v: BoxView): RNode[] {
@@ -267,30 +275,44 @@ class RailBuilder {
   }
 
   // -- tiles
-  /** An actor's tile, or its task's -- once, where the first of its items comes. A task that shows it alone (step
-   * 25.3: it and its own executor, which has no panel) is its own tile. */
+  /** An actor's tile (DESIGN.md 44.8: an app's own agent too, its app over the agents). */
   private rowsOf(g: Gatherer, a: Actor): RTile[] {
-    const id = taskOf(this.ctx, a);
-    return id === null || soleActor(this.ctx, g, id) ? [this.actor(g, a)] : this.taskOnce(g, id);
+    return [this.actor(g, a)];
   }
-  private taskOnce(g: Gatherer, id: number): RTile[] {
-    if (this.tasksDrawn.has(id)) return [];
-    this.tasksDrawn.add(id);
-    return [this.task(g, taskById(this.ctx, id)!)];
-  }
-  /** The apps of a box, after its actors -- every group's: each in no task its own tile, and each task of apps only --
-   * not Galaxia's own (first party: Settings: the page's, model.ts's appRowsIn). */
-  private appsIn(id: number | null): RTile[] {
-    const { ctx } = this,
-      out: RTile[] = [];
-    for (const g of ctx.home.gatherers)
-      for (const o of ctx.apps(g.name)) {
-        if (o.app.first_party || appFolder(ctx, o.id) !== id) continue;
-        const t = appTaskOf(ctx, o.id);
-        if (t === null) out.push(this.app(g, o));
-        else if (!taskMembers(ctx, g, t).length) out.push(...this.taskOnce(g, t));
-      }
-    return out;
+  /** (DESIGN.md 44.8) The rail's apps, over its agents: the Apps part's open (apps-part.ts) -- an app with its own agents
+   * its task's tile, drawn as its app -- not those whose agents are all closed; in the list's order, an app's several
+   * windows under one tile (its windows' tiles after it while open: the list's own `appKindsOpen`). */
+  private appTiles(): (RTile | RAppKind)[] {
+    const { ctx, view } = this;
+    const tileOf = (e: AppEntry): RTile =>
+      e.task === null ? this.app(e.g, e.o!) : this.task(e.g, taskById(ctx, e.task)!);
+    const said = (t: RTile): string => (t.kind === "task" ? t.name : t.kind === "app" ? appShown(t.o) : "");
+    const first = (ps: [AppEntry, RTile][]) => ps[0][0].o!; // (several: of an app with a panel, byApp)
+    const shown = (t: RTile): boolean =>
+      t.kind === "app" ? t.chosen || t.shown : t.kind === "task" ? t.current || t.open : false;
+    const pairs = ordered(
+      appEntries(ctx).filter((e) => !e.closed),
+      tileOf,
+      said,
+      (t) => t.key,
+    );
+    return byApp(pairs).map((ps): RTile | RAppKind => {
+      if (ps.length === 1) return ps[0][1];
+      const tiles = ps.map(([, t]) => t),
+        openKey = first(ps).app.name,
+        open = view.appKindsOpen.has(openKey);
+      return {
+        kind: "app-kind",
+        key: `k:${openKey}`,
+        openKey,
+        label: first(ps).app.label,
+        face: first(ps),
+        n: tiles.length,
+        open,
+        status: pressing(tiles.map((t) => (t.kind === "task" ? t.status : t.kind === "app" ? t.told : null))),
+        kids: open ? tiles : tiles.filter(shown),
+      };
+    });
   }
   actor(g: Gatherer, a: Actor): RActor {
     const { ctx, view } = this;

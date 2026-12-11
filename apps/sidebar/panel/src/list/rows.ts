@@ -71,6 +71,10 @@ export interface ListView {
   appPanels: ReadonlySet<string>;
   /** where a task is open in the screen tabs */
   tab(k: string | null): TabAt | null;
+  /** (DESIGN.md 44.8) the Apps part folded to its line */
+  appsFolded: boolean;
+  /** (44.8) the apps whose windows are listed under their line, by its openKey */
+  appKindsOpen: ReadonlySet<string>;
 }
 
 export interface ActorRow {
@@ -104,6 +108,8 @@ export interface ActorRow {
   /** its task's key (its own, in none) */
   task: string;
   tab: TabAt | null;
+  /** (DESIGN.md 44.4, 44.8) an app's own agent: it goes with its app, so no bookmark (one saved before keeps its own) */
+  ofApp: boolean;
   /** (step 35) its group's title, said faintly beside it where it differs from what starts where it is (saysGroup) */
   groupSaid?: string;
   /** (step 34c) the Galaxia instance its run is on, where it is not this one (a client's name) */
@@ -221,13 +227,47 @@ export interface FolderNewNode {
   kind: "folder-new";
   key: string;
 }
-export type Node = Row | FolderNode | FoldNode | FolderNewNode;
+/** (DESIGN.md 44.8) An app with several windows open, one line as the Dock has it: its icon, its name, how many; its
+ * windows under it while open -- folded, those of them shown. An app with one window is that window's row. */
+export interface AppKindNode {
+  kind: "app-kind";
+  key: string;
+  /** what keeps it open (ListView's appKindsOpen): its app's name; in the Apps part's closed line, "closed:" before it */
+  openKey: string;
+  /** its app's label */
+  label: string;
+  /** its first window: its icon is the app's */
+  face: AppItem;
+  /** how many windows */
+  n: number;
+  open: boolean;
+  /** the most pressing of its windows' states (waiting on the reader, stopped on an error, a notice, at work); none */
+  status: Status | null;
+  kids: Row[];
+}
+export type Node = Row | FolderNode | FoldNode | FolderNewNode | AppKindNode;
 
 /** A hidden folder, in the list's line of them: shown again from there. */
 export interface HiddenRow {
   f: TreeFolder;
   title: string;
 }
+/** (DESIGN.md 44.8) The list's Apps part, over its agents: every app open (apps-part.ts), its line folding it. */
+export interface AppsPart {
+  folded: boolean;
+  /** its apps open, each a row (an app with its own agents, its task's: drawn as its app), an app's several windows
+   * under its line (AppKindNode); folded, the rows of those shown */
+  rows: Node[];
+  /** its line of apps whose agents are all closed; none: no such app */
+  closed: FoldNode | null;
+  /** how many apps it lists open */
+  count: number;
+}
+/** The key the Apps part's closed line is kept open by (its foldKey). */
+export const APPS_KEY = "apps";
+/** The group the Apps part's rows are listed under (their data-group). */
+export const APPS_GROUP = "Apps";
+
 export interface ListModel {
   home: string;
   merged: boolean;
@@ -236,7 +276,9 @@ export interface ListModel {
   /** (step 35) what the list says while it waits to be made plain folders (the home's `list_update`): updating; past
    * the start's minute, why it can't be yet, where the log says so, and that moving and filing wait meanwhile */
   wait: string | null;
-  /** the list's top: its folders, its rows, its folds -- every group's (step 35) */
+  /** (DESIGN.md 44.8) its Apps part, over the agents; none: no app open */
+  apps: AppsPart | null;
+  /** the list's top: its folders, its rows, its folds -- every group's (step 35) -- agents only (44.8) */
   top: Node[];
   /** the form for a new actor open at the list's top */
   adding: boolean;

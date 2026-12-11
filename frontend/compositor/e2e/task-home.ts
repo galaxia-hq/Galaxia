@@ -7,7 +7,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, homeStill, listedAs, pageHomeRouted } from "./test";
 import { GATHERER } from "./home";
 import { panelRouted } from "./panel-as";
-import { popupPage, side } from "./sidebar";
+import { openAppLines, popupPage, side } from "./sidebar";
 
 export type Agent = {
   harness?: string;
@@ -92,7 +92,8 @@ export async function addNotepad(page: Page, row: Locator) {
   } else {
     const name = ((await row.first().locator(".name").first().textContent()) || "").trim();
     await withAgents(page, [k]);
-    shown = side(page).locator("#agents .agent.task", { hasText: name }).first(); // (its row a task's now)
+    shown = side(page).locator("#agents .agent.task", { hasText: name }).first(); // (its task's row, in Apps)
+    await openAppLines(page, shown); // (DESIGN.md 44.8: with another Notepad, the two folded under their app's line)
     await expect(shown).toHaveCount(1);
   }
   await shown.click();

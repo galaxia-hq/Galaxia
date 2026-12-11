@@ -36,7 +36,17 @@ import {
 import { aloneMenu, aloneOpening } from "./group-moves";
 import type { ListHost } from "./host";
 import { L, S, snap } from "./link";
-import { CTX, foldMore, renderAgents, setHidden, setSaved, toggleFold, togglePick } from "./list";
+import {
+  CTX,
+  foldMore,
+  renderAgents,
+  setHidden,
+  setSaved,
+  toggleAppKind,
+  toggleApps,
+  toggleFold,
+  togglePick,
+} from "./list";
 import { listButtonsInfo, setListHidden, setListMode } from "./modes";
 import { listDrawing } from "./mount";
 import { endRename, nameBox, nameNote, startItemRename, startRename } from "./naming";
@@ -145,6 +155,8 @@ export const LIST_HOST: ListHost = {
   contributionIcon: (name, size) => contributions.icon(name, size),
   toggleFolder,
   toggleFold,
+  toggleApps,
+  toggleAppKind,
   foldMore,
   openFolder: (id) => {
     if (!isOpenFolder(id)) toggleFolder(id);

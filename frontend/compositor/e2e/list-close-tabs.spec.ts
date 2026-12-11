@@ -13,7 +13,7 @@ import { side } from "./sidebar";
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const beside = process.platform === "darwin" ? "Meta" : "Control";
-const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
+const row = (page: Page, text: string) => side(page).locator("#agents .agent:not([data-of-app])", { hasText: text });
 const mark = (page: Page, text: string) => row(page, text).locator(".tab-no");
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 const panes = (page: Page) => page.locator("#panes > .pane:not(.lay-away)");

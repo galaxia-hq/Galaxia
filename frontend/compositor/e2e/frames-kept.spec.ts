@@ -73,7 +73,7 @@ async function moved(page: Page): Promise<string[]> {
     .map((s) => `${s.name}: ${s.loads} loads, ${s.moves} moves`);
 }
 
-const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
+const row = (page: Page, text: string) => side(page).locator("#agents .agent:not([data-of-app])", { hasText: text });
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 const box = async (page: Page, sel: string) => (await page.locator(sel).boundingBox())!;
 

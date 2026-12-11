@@ -26,7 +26,7 @@ const chip = (page: Page, which: "in" | "group" | "dir" | "on") =>
   launcher(page).locator(`.nt-chip[data-pop="nt:${which}"] .val`);
 const chipButton = (page: Page, which: "in" | "group" | "dir" | "on") =>
   launcher(page).locator(`.nt-chip[data-pop="nt:${which}"]`);
-const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
+const row = (page: Page, text: string) => side(page).locator("#agents .agent:not([data-of-app])", { hasText: text });
 const menuItem = (page: Page, text: string) =>
   launcher(page)
     .locator(".row-menu[role=menu] [role=menuitem]")

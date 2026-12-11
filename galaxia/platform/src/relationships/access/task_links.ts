@@ -12,15 +12,20 @@
 // the task is (`ownOnly`): the migration of the tasks the reader once made, and the rule kept after. An agent's own
 // executor (step 25) is in no task: its window's `agent` says whose it is.
 //
-//     link(g, instance, channel, move)   an app's own agent put with its instance: the app, in no task, put in the
+//     link(g, instance, channel, move, file)
+//                                        an app's own agent put with its instance: the app, in no task, put in the
 //                                        agent's -- a task of the two, the agent in none -- else the agent, in none,
 //                                        put in the app's; both in tasks already, the agent moved to the app's only
-//                                        when `move`, else nothing -> whether the two are in one task now, attached
+//                                        when `move`, else nothing -> whether the two are in one task now, attached.
+//                                        (DESIGN.md 44.8) `file`: one the app made itself -- a task of the two made
+//                                        now is filed in the App agents folder (tree/app_agents.ts)
 //     closed(g, instance)                an app's instance closed: out of its task
 //     onLoad(g)                          the host's records of a gatherer read: a gatherer agent's attachments dropped;
 //                                        once, the items sharing an app made one task (tasks.ts's `group`, what was
 //                                        kept before apps were items); every task an app and its own agents alone
-//                                        (`ownOnly`); every attachment of an agent to an app outside its task dropped
+//                                        (`ownOnly`); every attachment of an agent to an app outside its task dropped;
+//                                        once, its tasks filed nowhere put in the App agents folder (tasks.ts's
+//                                        `appAgents`)
 //
 // An instance of an app every agent of its group may use (its manifest's `access = "group"`) is in no task either
 // (`taskable`): one found in a task is taken out of it as its group is read. A gatherer's own agent (a coordinator:
@@ -31,6 +36,7 @@ import type { Agents, Row } from "../agent_calls.ts";
 import type { AppPolicy } from "./placing.ts";
 import type { Host } from "../apps_seen.ts";
 import { appItem, appOf, type Tasks } from "../tasks.ts";
+import { taskNode } from "../tree/nodes.ts";
 
 export class TaskLinks {
   private host: () => Host | null;
@@ -168,7 +174,7 @@ export class TaskLinks {
 
   /** An agent to be attached to an app's instance (module doc) -> whether they are in one task now, attached. An app
    * every agent of the group may use: never (it is in no task), whoever asks. */
-  async link(gatherer: string, instance: string, channel: string, move = false): Promise<boolean> {
+  async link(gatherer: string, instance: string, channel: string, move = false, file = false): Promise<boolean> {
     if (!channel || (await this.coordinator(channel)) || !(await this.taskable(gatherer, appItem(instance))))
       return false;
     const item = appItem(instance);
@@ -179,10 +185,26 @@ export class TaskLinks {
       await this.host()?.attach(gatherer, instance, channel, "task");
       return true;
     }
-    if (its === null) await this.change(gatherer, () => this.tasks.add(gatherer, channel, [item]));
-    else if (mine === null || move) await this.change(gatherer, () => this.tasks.add(gatherer, item, [channel]));
+    if (its === null) {
+      await this.change(gatherer, () => this.tasks.add(gatherer, channel, [item]));
+      if (file && mine === null) this.toAppAgents(gatherer, item); // (a task of the two, made now)
+    } else if (mine === null || move) await this.change(gatherer, () => this.tasks.add(gatherer, item, [channel]));
     else return false;
     return true;
+  }
+
+  /** (DESIGN.md 44.8) The task `item` is in put in the App agents folder, the page told. */
+  private toAppAgents(gatherer: string, item: string): void {
+    const tid = this.tasks.of(gatherer).tasked[item];
+    if (tid !== undefined && this.tasks.appAgents.file(taskNode(tid))) this.ring();
+  }
+
+  /** (DESIGN.md 44.8) Once for a group, as its records are first read after the update: its tasks filed nowhere (at
+   * the list's top) put in the App agents folder (tree/app_agents.ts's `migrate`), the page told -> how many. */
+  appAgentsOnce(gatherer: string): number {
+    const n = this.tasks.appAgents.migrate(gatherer);
+    if (n > 0) this.ring();
+    return n;
   }
 
   /** A channel and the other its session is known by (its own id, the one it was started under). */
@@ -256,6 +278,7 @@ export class TaskLinks {
     if (loose.length) await this.change(gatherer, () => this.tasks.takeOut(gatherer, loose)); // a group's app, in a
     //                                                                                          task from before: out
     await this.ownOnly(gatherer);
+    this.appAgentsOnce(gatherer);
     await this.strays(gatherer);
   }
 

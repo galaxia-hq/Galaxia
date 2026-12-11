@@ -176,6 +176,7 @@ export function ActorRowView({ host, r }: { host: ListHost; r: ActorRow }) {
     "data-group": r.group,
     "data-open": r.open ? "true" : undefined,
     "data-current": current ? "true" : undefined,
+    "data-of-app": r.ofApp ? "true" : undefined, // (DESIGN.md 44.8: an app's own agent, its app in the Apps part)
   } as const;
   const title = hovers
     ? undefined
@@ -208,6 +209,9 @@ export function ActorRowView({ host, r }: { host: ListHost; r: ActorRow }) {
             host.togglePick(g, a);
             return;
           }
+          // (DESIGN.md 44.8) its card put away, as a task's or an app's row's click does: an app's own agent opens its
+          // app's panel beside the list, which a card left up would cover (a native page hidden under it)
+          host.cardHide(ev);
           host.pick(g.name, a.channel, ev);
         }}
         onContextMenu={(ev) => host.pickBeside(g.name, a.channel, ev)}
@@ -220,7 +224,7 @@ export function ActorRowView({ host, r }: { host: ListHost; r: ActorRow }) {
       >
         {kids}
       </button>
-      {acts(offeredButton(host, g, a, cls), actorSave(host, g, a, r.saved), close)}
+      {acts(offeredButton(host, g, a, cls), r.ofApp && !r.saved ? null : actorSave(host, g, a, r.saved), close)}
       {check}
     </div>
   );

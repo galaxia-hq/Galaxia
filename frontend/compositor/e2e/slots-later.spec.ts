@@ -28,7 +28,7 @@ async function holdChat(page: Page): Promise<() => void> {
 /** The page opened on the first actor's pane (Chat's): the actor shown, as the page starts next time. */
 async function openOnActor(page: Page) {
   await open(page);
-  await side(page).locator("#agents .agent").first().click();
+  await side(page).locator("#agents .agent:not([data-of-app])").first().click();
   await expect(page.locator("#pane-here iframe.app-frame")).toHaveCount(1);
 }
 

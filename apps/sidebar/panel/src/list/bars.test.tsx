@@ -46,7 +46,7 @@ describe("the list's head", () => {
     const h = host();
     const { container } = render(<HeadParts host={h} merged={true} />);
     expect([...container.children].map((n) => n.tagName.toLowerCase() + "." + n.className)).toEqual([
-      "h2.",
+      "h2.vh", // (DESIGN.md 44.8: its title a screen reader's, the parts titled under it)
       "button.gf-new",
       "button.act start new-actor new-more alone-new", // a group's "+" (Menus.tsx's PlusMenu), its own class besides
       "span.list-btns",

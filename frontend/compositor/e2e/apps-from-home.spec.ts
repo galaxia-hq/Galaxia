@@ -35,7 +35,7 @@ test("an app opened, renamed, given an agent and closed elsewhere is in the list
   const claude = home.gatherers
     .find((g: { name: string }) => g.name === GATHERER)
     .agents.find((a: { name?: string; harness: string }) => a.harness === "claude").channel as string;
-  await expect(side(page).locator("#agents .agent", { hasText: CLAUDE })).toHaveCount(1);
+  await expect(side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE })).toHaveCount(1);
   await page.waitForTimeout(2500); // (past the 2 s a group's apps were read again in, as the list was drawn)
   const before = { sidebar: asked.sidebar.length, page: asked.page.length };
 
@@ -54,7 +54,7 @@ test("an app opened, renamed, given an agent and closed elsewhere is in the list
   await expect(side(page).locator("#agents .agent.app-row")).toHaveCount(0); // not a row of its own
   await request.post("/api/apps/close", { data: { gatherer: GATHERER, instance: id } });
   await expect(side(page).locator("#agents .agent.task .app-face")).toHaveCount(0); // closed: gone
-  await expect(side(page).locator("#agents .agent", { hasText: "Named elsewhere" })).toHaveCount(0);
+  await expect(side(page).locator("#agents .agent:not([data-of-app])", { hasText: "Named elsewhere" })).toHaveCount(0);
 
   expect(asked.sidebar.slice(before.sidebar)).toEqual([]); // (the home's, each time)
   expect(asked.page.slice(before.page)).toEqual([]);

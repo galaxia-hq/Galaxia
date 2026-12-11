@@ -29,7 +29,7 @@ test("draws the home from the data inside it", async ({ page }) => {
   const list = page.frameLocator(SIDE).locator("#agents");
   await expect(list).toContainText(GATHERER);
   await expect(list).toContainText(CLAUDE);
-  await expect(page.locator("#agents .agent")).toHaveCount(0); // the page's own list: none, the Sidebar's alone
+  await expect(page.locator("#agents .agent:not([data-of-app])")).toHaveCount(0); // the page's own list: none, the Sidebar's alone
   await expect(page).toHaveScreenshot("snapshot.png", { mask: [page.locator("#home")] });
 });
 
@@ -39,7 +39,7 @@ test("the Sidebar in a snapshot: a row's card, as a snapshot's; a row pressed sh
   await page.clock.setFixedTime(new Date(NOW * 1000));
   await page.goto("file://" + file);
   const side = page.frameLocator(SIDE);
-  const row = side.locator("#agents .agent", { hasText: CLAUDE });
+  const row = side.locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE });
   await row.hover();
   const card = popupPage(page).locator(".actor-card");
   await expect(card).toContainText(CLAUDE);
@@ -58,5 +58,5 @@ test("the Sidebar in a snapshot: a row's card, as a snapshot's; a row pressed sh
   await expect.poll(async () => (await page.locator(SIDE).boundingBox())!.width).toBeLessThan(frame.width / 2);
   await side.locator(".list-top .lb-fold").click();
   await expect(page.locator("html")).not.toHaveClass(/list-folded/);
-  await expect(side.locator("#agents .agent", { hasText: CLAUDE })).toBeVisible();
+  await expect(side.locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE })).toBeVisible();
 });

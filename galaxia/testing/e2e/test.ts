@@ -7,8 +7,8 @@
 // helper of the test's asked to have undone (`atEnd`). All of it whether the test passed or not: one that failed half
 // way must not leave the home changed under the tests after it.
 import { isPageOwn, pageRouted } from "./connection";
-import { sidebar, sidebarPopupPage } from "./sidebar";
-import type { Tree } from "./tree";
+import { openAppLines, sidebar, sidebarPopupPage } from "./sidebar";
+import { treeCall, type Tree } from "./tree";
 import {
   expect,
   test as base,
@@ -141,6 +141,11 @@ async function clearApps(page: Page) {
     await page.request.post("/_test/untask", {
       data: { gatherer: g, items },
     });
+  // (DESIGN.md 44.8) the App agents folder an app made for its own agents, those apps closed: gone, as the home began
+  const after = (await (await page.request.get("/api/home")).json()) as Home;
+  for (const n of after.nodes || [])
+    if (n.kind === "folder" && n.parent === null && n.name === "App agents")
+      await treeCall(page, "tree.remove", { node: n.id }).catch(() => {});
 }
 
 type Home = {
@@ -277,6 +282,7 @@ export async function panelMenu(page: Page, pane: Locator): Promise<Locator> {
  * task's row hovered in turn, the pointer coming from off the list, till the card that has it). Throws where neither
  * is (yet): panelMenu looks again. */
 async function appRow(page: Page, id: string): Promise<Locator> {
+  await openAppLines(page); // (DESIGN.md 44.8: an app's several windows folded under its line)
   const own = sidebar(page).locator(`#agents .app-row[data-instance="${id}"]`);
   if (await own.count()) return own;
   const tasks = sidebar(page).locator("#agents .agent.task");

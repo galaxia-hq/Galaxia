@@ -16431,6 +16431,58 @@ differs: it is an agent of the instance's own, in its group, sharing context as 
   Mail's triage and Paper news's picks onto jobs is the apps' own change, after this lands; their manifests then say
   galaxia = "1.19".
 
+##### As built (44.8): the list split into Apps and Agents, and the App agents folder
+
+The sidebar gives apps a flat list and agents a folder tree. An agent appears in the tree and in the hover card for
+its app. The App agents folder is the default for agents an app creates. An agent the user starts when opening a
+Browser, DocWriter or LaTeX stays where the user started it.
+
+- **The list** (apps/sidebar/panel/src/list): its **Apps** part first -- every app open, in no folder (apps-part.ts's
+  `appEntries`): an app with its own agents as its task's row, drawn as its app (44.4), its hover card listing its
+  agents, each a click away; any other as its own row; Galaxia's own (first party) and those with no panel (an agent's
+  own executor) left out; the same app's together, by what each says. **An app with several windows is one line** with
+  its icon, its name, a window count and the most pressing of its windows'
+  states (one waiting on the reader, stopped on an error, with a notice, at work); pressed, its windows listed under it,
+  set in, or folded again (kept in this browser, `ag-platform-app-kinds-open`, by the app's name; in the closed line,
+  "closed:" before it); folded, a window open or selected stays in view under it. The Apps heading folds the section,
+  kept in the browser (`ag-platform-apps-folded`). Open or selected apps stay visible. An app whose agents are all
+  closed is in the section's closed line ("N closed", folded at first, keyed as `apps`). An app remains visible when
+  its folder is hidden. The row shows an app's group when it differs from the list's start group.
+- An app with no panel and two agents or more of its own (no window to show) is in the Apps part too, after those with
+  one: its task's row with its agents' faces, as a task was drawn, so they can be opened together; an agent with its own
+  executor alone is not (25.3). The browser tests use Pair to cover this case.
+- Then **Agents**: the tree as before, its rows agents only -- every agent its own row, an app's own agents too (no
+  task row in the tree; `rowsOf` an actor's row always), marked `data-of-app`. An app's own agent shows no bookmark, as
+  in a task's card (44.4), unless saved before (`ofApp`). A click on an agent's row puts its card away, as a task's or
+  an app's row's does: an app's own agent opens its app's panel beside the list, which the card would cover. And a
+  row drawn under a resting pointer (the list moved under it: an app's row come into the Apps part above) puts the
+  card shown away, its item no longer under the pointer (hover-card.ts's `pointer`). The folded rail the same: the apps' tiles over a rule -- an app's several
+  windows one tile with how many on it, their tiles after it while open -- then the agents' tree; drilled into a
+  folder, its agents alone.
+- **The App agents folder** (platform: relationships/tree/app_agents.ts): a folder of the list where the task of an
+  agent an app makes is filed as the app makes it -- its [[agents]] as an instance opens, or one its backend starts
+  (agents.start, a job's too: 44.7) -- own_agents.ts's `declared` and `start` linking with `file` (task_links.ts's
+  `link`: a task of the two made now is put there; an agent joining its app's task goes where that task is). Not
+  `startWithAgent` (the user's pick), adoptions, or the tests' /_test/attach. Kept by node in `app_agents_folder`; made
+  at the list's top, named "App agents", first among the top's folders (its `pos` below every other's), as the first
+  such agent is filed; a folder of the reader's at the top named so (any case) is taken as it; deleted, a new one made
+  for the next; closed, opened again by a filing. It is no group's (step 35): filing changes no one's context. The
+  reader moves an app's agent out of it as any agent (its task, the app and its agents, with it: 44.4), and it stays
+  the app's -- in its card, closed with it.
+- **Once for a group** (`app_agents_filed`, as its records are first read after the update: task_links.ts's
+  `onLoad`, after `ownOnly`): each of its tasks at the list's top holding an app and an agent -- an app's agents the
+  reader filed nowhere -- put in the folder; one in a folder stays, the reader filed it there. Older records do not
+  distinguish agents started by an app from agents started by the reader, so this rule uses the task's location.
+  Migration runs once the tree has been untied.
+- **Tests:** app_agents.test.ts ("the App agents folder": made at the top first of its folders, kept, opened again;
+  the user's pick and a task the reader moved left where they are; made again once deleted; the reader's own of that
+  name taken; once for a group, those in a folder left), own_agents_declared.test.ts (`file` for [[agents]]); the
+  Sidebar's model, rail, apps-part and React tests (the parts, the fold, an app's line, the closed line, every agent its
+  own row). The browser tests reach the rows as the list had them -- `#agents .agent:not([data-of-app])`, an app's own
+  agent by its app's row -- where they meant that, `openActor` the actor's own row, and `openAppLines` (galaxia/testing's
+  sidebar.ts) where an app's several windows are folded under its line; those about where a task is filed or what a
+  task's row holds (tasks, groups, groups-app-agents, card-at-rest, coordinator-folders) say the new list.
+
 #### Step 45: Galaxia instances on other machines, the plan
 
 **Why** (the user's, 2026-12-10: "build the deferred steps, i.e. instances on other machines, such as your VM"; the

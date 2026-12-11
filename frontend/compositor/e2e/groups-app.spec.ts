@@ -118,7 +118,7 @@ test("Manage groups, drawn out of sight, takes no keys as the home changes: the 
   const focused = () =>
     page.evaluate(() => (document.activeElement?.closest(".app-pane") as HTMLElement | null)?.dataset.app ?? null);
   // the keys in the Sidebar's frame (its list pressed)
-  await side(page).locator("#agents .agent").first().click();
+  await side(page).locator("#agents .agent:not([data-of-app])").first().click();
   await expect.poll(focused).toBe("sidebar");
   try {
     // a row of Manage groups made, then taken out, as the home changes -- the panel out of sight all along (each

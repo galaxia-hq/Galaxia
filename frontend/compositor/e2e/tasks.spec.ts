@@ -23,7 +23,9 @@ test("a task is one row, its actors' faces at its right; opened, its actors side
   await expect(row).toHaveCount(1);
   await expect(row.locator(".name")).toHaveText("Parser work");
   await expect(row.locator(".t-face")).toHaveCount(2);
-  await expect(side(page).locator("#agents .agent:not(.task)", { hasText: CLAUDE })).toHaveCount(0); // in it, not a row
+  // (DESIGN.md 44.8) its row in the Apps part; its actors each their own row too, under Agents
+  await expect(row.locator("xpath=ancestor::*[@id='apps-part']")).toHaveCount(1);
+  await expect(side(page).locator("#agents .agent:not(.task)", { hasText: CLAUDE })).toHaveCount(1);
 
   await row.click(); // opened: both, side by side, the task the one shown
   await expect(page.locator("#panes > .pane")).toHaveCount(2); // this page's own pane, and one beside it
@@ -76,22 +78,22 @@ test("a task's card lists its actors and its app; the app closed from there, its
 test("an app's panel closed in a task stays closed when the task is opened again", async ({ page }) => {
   await taskHome(page, false); // each actor a task of its own
   await open(page);
-  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
+  const claude = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE });
   await claude.click();
   await addNotepad(page, claude); // Claude and Notepad: one task, its row Claude's
   const notes = page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])");
   await expect(notes).toHaveCount(1);
   await expect(taskRow(page)).toHaveCount(1);
-  await side(page).locator("#agents .agent", { hasText: CODEX }).click(); // another task: Claude's Notepad goes with its own
+  await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX }).click(); // another task: Claude's Notepad goes with its own
   await expect(notes).toHaveCount(0);
   await claude.click(); // back: as it was left, Notepad with it
   await expect(notes).toHaveCount(1);
   await closePanel(page, notes); // closed in it
-  await side(page).locator("#agents .agent", { hasText: CODEX }).click();
+  await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX }).click();
   await claude.click(); // back again: as it was left, Notepad closed
-  await expect(side(page).locator("#agents .agent:has(> .a-main[aria-current=true])", { hasText: CLAUDE })).toHaveCount(
-    1,
-  );
+  await expect(
+    side(page).locator("#agents .agent:not([data-of-app]):has(> .a-main[aria-current=true])", { hasText: CLAUDE }),
+  ).toHaveCount(1);
   await page.waitForTimeout(1500); // what the task opens comes after a read of its apps: none came
   await expect(notes).toHaveCount(0);
 });
@@ -105,7 +107,8 @@ test("in the folded rail, a task is one tile: its lead's face, and how many it h
   await expect(tile).toHaveCount(1);
   await expect(tile.locator(".r-group > .logo")).toHaveCount(1); // one face: its lead's
   await expect(tile.locator(".r-many")).toHaveText("2"); // and how many it holds
-  await expect(rail.locator(".r-actor:not(.r-task)")).toHaveCount(0); // its actors in it, not tiles of their own
+  await expect(rail.locator(".r-apps .r-task")).toHaveCount(1); // (DESIGN.md 44.8) over the agents' tiles
+  await expect(rail.locator(".r-actor:not(.r-task)")).toHaveCount(2); // its actors, each a tile of its own too
   const [group, face, count] = [
     await tile.locator(".r-group").boundingBox(),
     await tile.locator(".r-group > .logo").boundingBox(),
@@ -262,7 +265,7 @@ test("an app in no task is a row of its own, its face lined up with the actors';
     [avatar.x, avatar.width, avatar.height].map(Math.round),
   );
   const asked = await listCalls(page, () => PASS, /^tree\./);
-  await drag(page, app, side(page).locator("#agents .agent", { hasText: CODEX })); // dropped on an actor: nothing asked
+  await drag(page, app, side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX })); // dropped on an actor: nothing asked
   await page.waitForTimeout(500);
   expect(asked).toEqual([]);
   await expect(taskRow(page)).toHaveCount(0);
@@ -285,11 +288,13 @@ test("a task dragged onto a folder goes in it whole: every actor in it filed the
         return [filed[claudeCh], filed[codexCh]];
       })
       .toEqual([fid, fid]);
-    const task = side(page).locator(`#agents .folder-line[data-key="folder:${fid}"] + .f-kids .agent.task`, {
-      hasText: "Parser work",
+    // (DESIGN.md 44.8) its actors, each its own row, in it -- its row stays in the Apps part
+    const claude = side(page).locator(`#agents .folder-line[data-key="folder:${fid}"] + .f-kids .agent`, {
+      hasText: CLAUDE,
     });
-    await expect(task).toHaveCount(1); // the task, in it
-    await expect(task.locator(".row-group")).toHaveText(GATHERER); // still the test group's, said under its name
+    await expect(claude).toHaveCount(1);
+    await expect(claude.locator(".row-group")).toHaveText(GATHERER); // still the test group's, said under its name
+    await expect(side(page).locator("#apps-part .agent.task", { hasText: "Parser work" })).toHaveCount(1);
   } finally {
     await noFolders(page);
   }
@@ -301,8 +306,8 @@ test("⌘/Ctrl+click on a task opens it whole beside the one shown: its actor an
   const beside = process.platform === "darwin" ? "Meta" : "Control";
   await taskHome(page, false); // each actor a task of its own
   await open(page);
-  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
-  const codex = side(page).locator("#agents .agent", { hasText: CODEX });
+  const claude = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE });
+  const codex = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX });
   const notes = page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])");
   const panes = page.locator("#panes > .pane");
   await codex.click();
@@ -314,9 +319,9 @@ test("⌘/Ctrl+click on a task opens it whole beside the one shown: its actor an
   await codex.click({ modifiers: [beside] }); // Codex's task beside Claude's: Codex in a pane of its own, its Notepad above
   await expect(panes).toHaveCount(2);
   await expect(notes).toHaveCount(1);
-  await expect(side(page).locator("#agents .agent:has(> .a-main[aria-current=true])", { hasText: CODEX })).toHaveCount(
-    1,
-  );
+  await expect(
+    side(page).locator("#agents .agent:not([data-of-app]):has(> .a-main[aria-current=true])", { hasText: CODEX }),
+  ).toHaveCount(1);
   await expect(claude).toHaveAttribute("data-open", "true"); // Claude's still open, beside
 });
 
@@ -325,7 +330,7 @@ test("the actor the page opens on, given an app since, gets it once clicked, and
 }) => {
   await taskHome(page, false);
   await open(page);
-  const shown = side(page).locator("#agents .agent:has(> .a-main[aria-current=true])");
+  const shown = side(page).locator("#agents .agent:not([data-of-app]):has(> .a-main[aria-current=true])");
   await expect(shown).toHaveCount(1); // the one the page opened on: its apps not opened with it
   const channel = ((await shown.getAttribute("data-key")) || "").split("/").pop();
   const list = await panelRouted(page, "sidebar");
@@ -349,8 +354,8 @@ test("an app is selected as an actor is: one thing selected, the panes below lef
   const beside = process.platform === "darwin" ? "Meta" : "Control";
   await taskHome(page, false); // each actor a task of its own
   await open(page);
-  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
-  const codex = side(page).locator("#agents .agent", { hasText: CODEX });
+  const claude = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE });
+  const codex = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX });
   const notes = page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])");
   const panes = page.locator("#panes > .pane");
   await claude.click();

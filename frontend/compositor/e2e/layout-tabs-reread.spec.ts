@@ -13,7 +13,7 @@ import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { addNotepad } from "./task-home";
 import { side } from "./sidebar";
 
-const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
+const row = (page: Page, text: string) => side(page).locator("#agents .agent:not([data-of-app])", { hasText: text });
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 const notes = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]");
 /** Each tab's tasks, as the page keeps them in this browser. */

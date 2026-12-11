@@ -24,13 +24,13 @@ const middle = (b: Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
 // Claude and a Notepad, one task (two panels: under a strip), and Codex beside it (⌘+click: a task of one pane)
 async function twoTasks(page: Page) {
   await open(page);
-  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
+  const claude = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE });
   await claude.click();
   await addNotepad(page, claude);
   const notes = page.locator("#top-row > .app-pane[data-app=notepad]");
   await expect(notes).toHaveCount(1);
   await side(page)
-    .locator("#agents .agent", { hasText: CODEX })
+    .locator("#agents .agent:not([data-of-app])", { hasText: CODEX })
     .click({ modifiers: [beside] });
   const codex = page.locator("#panes > .pane").nth(1);
   await expect(codex).toHaveCount(1);
@@ -49,7 +49,7 @@ test("with other tasks shown, a task of two panels or more is under a strip with
   expect(s.width).toBeCloseTo(n.width, 0);
   expect(h.x).toBeCloseTo(s.x, 0);
   await side(page)
-    .locator("#agents .agent", { hasText: CLAUDE })
+    .locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE })
     .click({ modifiers: ["Alt"] }); // Claude's task alone: no strip
   await expect(strip).toHaveCount(0);
 });
@@ -61,14 +61,15 @@ test("a task's card head's × closes the task here, its agents going on; the las
   await strip.locator(".lay-sclose").click(); // Claude's task: its Notepad and its pane closed, Codex left
   await expect(notes).toHaveCount(0);
   await expect(codex).toHaveCount(0); // (Codex now in this page's own pane)
-  await expect(side(page).locator("#agents .agent", { hasText: CODEX }).locator(".a-main")).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
-  await expect(side(page).locator("#agents .agent", { hasText: CLAUDE }).locator(".tab-no")).toHaveCount(0); // open nowhere
-  await expect(side(page).locator("#agents .agent", { hasText: CLAUDE })).toHaveCount(1); // still listed, as it was
+  await expect(
+    side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX }).locator(".a-main"),
+  ).toHaveAttribute("aria-current", "true");
+  await expect(
+    side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE }).locator(".tab-no"),
+  ).toHaveCount(0); // open nowhere
+  await expect(side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE })).toHaveCount(1); // still listed, as it was
   await side(page)
-    .locator("#agents .agent", { hasText: CLAUDE })
+    .locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE })
     .click({ modifiers: [beside] }); // beside again
   await expect(notes).toHaveCount(1); // as it was left: its Notepad back
   await strip.locator(".lay-sclose").click();

@@ -12,13 +12,13 @@ import { CLAUDE, CODEX, GATHERER, open, settledBox } from "./home";
 import { launcher } from "./launcher";
 import { appsSlow } from "./list-calls";
 import { addNotepad } from "./task-home";
-import { side } from "./sidebar";
+import { openAppLines, side } from "./sidebar";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 // an actor's latest activity after any the server has kept as looked at (by an earlier test, or try, of this run)
 const later = () => Date.now() / 1000;
 const beside = process.platform === "darwin" ? "Meta" : "Control";
-const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
+const row = (page: Page, text: string) => side(page).locator("#agents .agent:not([data-of-app])", { hasText: text });
 const mark = (page: Page, text: string) => row(page, text).locator(".tab-no");
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 const notes = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])"); // in sight (one kept for another tab: hidden)
@@ -296,6 +296,7 @@ async function twoTasks(page: Page) {
   await row(page, CLAUDE).click();
   await addNotepad(page, row(page, CLAUDE));
   await expect(notes(page)).toHaveCount(1);
+  await openAppLines(page); // (DESIGN.md 44.8: with another Notepad, the two folded under their app's line)
   await row(page, CODEX).click({ modifiers: [beside] });
   await expect(frame(page)).toHaveCount(1);
   await expect(tabs(page)).toHaveCount(1);
@@ -455,6 +456,7 @@ async function twoAppTabs(page: Page, claude = ["a"]): Promise<Record<string, st
   }
   await galaxiaRouted(page); // (the page's own connection routed from its start: the list's reads changed later)
   await open(page);
+  await openAppLines(page, row(page, CLAUDE)); // (DESIGN.md 44.8: their Notepads folded under their app's line)
   await row(page, CLAUDE).click();
   await expect(notes(page)).toHaveCount(claude.length);
   await row(page, CODEX).click();

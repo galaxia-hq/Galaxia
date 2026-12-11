@@ -65,6 +65,24 @@ export function toggleFold(group: string, name: string): void {
   prefs.keep(FOLD_KEYS[group as Fold], [...open]);
   renderAgents();
 }
+// (DESIGN.md 44.8) The Apps part folded to its line, or open (at first), kept in this browser.
+const APPS_FOLDED_KEY = "ag-platform-apps-folded";
+export let appsFolded = prefs.json(APPS_FOLDED_KEY) === true;
+export function toggleApps(): void {
+  appsFolded = !appsFolded;
+  prefs.keep(APPS_FOLDED_KEY, appsFolded);
+  renderAgents();
+}
+// (44.8) The apps whose several windows are listed under their line (rows.ts's AppKindNode's openKey): folded at first,
+// kept in this browser.
+const APP_KINDS_KEY = "ag-platform-app-kinds-open";
+export const appKindsOpen = setOf<string>(APP_KINDS_KEY);
+export function toggleAppKind(k: string): void {
+  if (appKindsOpen.has(k)) appKindsOpen.delete(k);
+  else appKindsOpen.add(k);
+  prefs.keep(APP_KINDS_KEY, [...appKindsOpen]);
+  renderAgents();
+}
 // Each closed line's Show more pressed, so many times since it was opened (rows.ts's closedListed), by its box's key: in
 // this page only -- a reload lists each line's newest again.
 const closedPages = new Map<string, number>();
@@ -183,6 +201,8 @@ export function listView(): ListView {
     selectedTask: L.panes.selectedTask(),
     appPanels: appPanels(),
     tab: tabAt,
+    appsFolded,
+    appKindsOpen,
   };
 }
 // Where a row's task is OPEN (features/layout/show.ts's screen tabs): its tab's number, for a screen reader only

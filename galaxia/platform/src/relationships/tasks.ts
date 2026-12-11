@@ -25,6 +25,7 @@ import { DROP, has, type Store } from "../shared/store.ts";
 import { cut, oneLine, quoted, textOf } from "../shared/text.ts";
 import { sortedStrings } from "../shared/order.ts";
 import { TaskError } from "./errors.ts";
+import { AppAgents } from "./tree/app_agents.ts";
 import {
   groupNode,
   kindOf,
@@ -107,11 +108,14 @@ export class Tasks {
   private store: Store;
   private nodes: Nodes;
   private clock: () => number;
+  /** (DESIGN.md 44.8) the App agents folder, where the task of an agent an app makes is filed as the app makes it */
+  readonly appAgents: AppAgents;
 
   constructor(store: Store, now: () => number) {
     this.store = store;
     this.clock = now;
     this.nodes = nodesOf(store, now);
+    this.appAgents = new AppAgents(store, now);
     // the other group's own items were grouped, or not, on their own
     store.declare({ name: "tasks_grouped", owner: OWNER, statements: [GROUPED], merged: DROP });
     store.declare({ name: "tasks_left", owner: OWNER, statements: [LEFT], merged: DROP });

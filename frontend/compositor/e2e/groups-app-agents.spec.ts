@@ -83,12 +83,16 @@ test("an app's own agent and its window, one task, its group's only one of the a
     /^tree\./,
   );
   await open(page);
-  const task = side(page).locator(`#agents .agent.task[data-key="${GATHERER}/task:1"]`);
-  await expect(kidsOf(folderLine(page, GATHERER)).locator(".agent.task")).toHaveCount(1); // in demo's folder
+  // (DESIGN.md 44.8) the app with its agent: its row in the Apps part, its face the app's; the agent's own row in demo's
+  // folder, where the two are filed
+  const task = side(page).locator(`#apps-part .agent.task[data-key="${GATHERER}/task:1"]`);
+  const agent = side(page).locator(`#agents .agent[data-key="${GATHERER}/${state.claude}"]`);
   await expect(task).toContainText(CLAUDE);
   await expect(task.locator(".app-face")).toHaveCount(1); // its window in it: its face the task's
   await expect(side(page).locator("#agents .agent.app-row")).toHaveCount(0); // not a row of its own
-  await drag(page, task, side(page).locator("#agents .aside-head h2")); // at once, nothing asked
+  await expect(kidsOf(folderLine(page, GATHERER)).locator(".agent", { hasText: CLAUDE })).toHaveCount(1);
+  await expect(agent).toHaveAttribute("data-of-app", "true");
+  await drag(page, task, side(page).locator("#agents .aside-head")); // at once, nothing asked
   await expect.poll(() => asked.length).toBe(1);
   expect(asked[0]).toEqual({
     call: "tree.move",
@@ -98,9 +102,9 @@ test("an app's own agent and its window, one task, its group's only one of the a
   });
   expect(asked[0].items).toHaveLength(2);
   await expect(question(page)).toHaveCount(0);
-  await expect(kidsOf(folderLine(page, GATHERER)).locator(".agent.task")).toHaveCount(0); // out of it
-  const top = side(page).locator(`#agents > .agent.task[data-key="${GATHERER}/task:1"]`); // at the list's top: demo's
-  await expect(top.locator(".app-face")).toHaveCount(1); // with its window
+  await expect(kidsOf(folderLine(page, GATHERER)).locator(".agent", { hasText: CLAUDE })).toHaveCount(0); // out of it
+  const top = side(page).locator(`#agents > .agent[data-key="${GATHERER}/${state.claude}"]`); // at the list's top: demo's
   await expect(top.locator(".row-sub .row-group")).toHaveText(GATHERER); // the top starts things in "default"
+  await expect(task.locator(".app-face")).toHaveCount(1); // its app's row as it was, in the Apps part
   await expect(side(page).locator("#agents .agent.app-row")).toHaveCount(0);
 });

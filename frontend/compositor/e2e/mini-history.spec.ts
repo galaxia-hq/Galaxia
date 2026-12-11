@@ -29,7 +29,7 @@ test("a minimized pane shows its last message and reply; hovered, the whole conv
   page,
 }) => {
   await open(page);
-  const codex = side(page).locator("#agents .agent", { hasText: CODEX });
+  const codex = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX });
   await codex.click();
   await addNotepad(page, codex);
   await expect(notes(page)).toHaveCount(1);
@@ -95,7 +95,7 @@ test("a minimized pane's card scrolled by other than a wheel, a press, a key or 
   page,
 }) => {
   await open(page);
-  const codex = side(page).locator("#agents .agent", { hasText: CODEX });
+  const codex = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX });
   await codex.click();
   await addNotepad(page, codex);
   await expect(notes(page)).toHaveCount(1);
@@ -125,7 +125,7 @@ test("a minimized pane's card, opened again for the same line, keeps its place: 
   page,
 }) => {
   await open(page);
-  const codex = side(page).locator("#agents .agent", { hasText: CODEX });
+  const codex = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX });
   await codex.click();
   await addNotepad(page, codex);
   await expect(notes(page)).toHaveCount(1);
@@ -159,7 +159,7 @@ test("a minimized pane's line drawn anew before its card opens: the card over th
     return v;
   });
   await open(page);
-  const codex = side(page).locator("#agents .agent", { hasText: CODEX });
+  const codex = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX });
   await codex.click();
   await addNotepad(page, codex);
   await minimize(here(page)).click();

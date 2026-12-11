@@ -311,8 +311,8 @@ export class Messenger {
     }
     this.own.put(agent, instance.app, instance.id); // the instance's own agent
     const places = this.places();
-    if (await places.link(instance.gatherer, instance.id, agent))
-      await places.attach(instance.gatherer, instance.id, agent, "app"); // the app and its agent: one task
+    if (await places.link(instance.gatherer, instance.id, agent, false, true))
+      await places.attach(instance.gatherer, instance.id, agent, "app"); // the app and its agent: one task, in App agents
     if (machinePart) await withExecutor(places, instance.gatherer, agent, cwd); // (in that task: before its message)
     void named(this.agents, instance.gatherer, agent, name);
     await this.send(instance.gatherer, agent, text, instance.app, said);
@@ -335,8 +335,8 @@ export class Messenger {
         this.own.put(agent, instance.app, instance.id); // the instance's own agent
         await this.agents.call("rename", { agent, name, group: instance.gatherer }).catch(() => undefined); // (now)
         const places = this.places();
-        if (await places.link(instance.gatherer, instance.id, agent))
-          await places.attach(instance.gatherer, instance.id, agent, "app");
+        if (await places.link(instance.gatherer, instance.id, agent, false, true))
+          await places.attach(instance.gatherer, instance.id, agent, "app"); // (one task, in App agents: 44.8)
         if (machinePart) await withExecutor(places, instance.gatherer, agent, cwd);
         made.push(agent);
       } catch (err) {

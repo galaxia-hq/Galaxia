@@ -94,7 +94,7 @@ test("a bar dragged: each panel laid out to its pane as the bar goes, its frame 
   page,
 }) => {
   await open(page);
-  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
+  const claude = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE });
   await claude.click();
   await addNotepad(page, claude);
   await expect(notes(page)).toHaveCount(1);

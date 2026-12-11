@@ -137,8 +137,9 @@ export interface AppPlaces {
     attached: Record<string, string[]>;
     tasks: unknown;
   }>;
-  /** the instance and agent `agent` in one task, if either is in none (task_links.py's `link`): whether they are */
-  link(gatherer: string, instance: string, agent: string, move?: boolean): Promise<boolean>;
+  /** the instance and agent `agent` in one task, if either is in none (task_links.py's `link`): whether they are.
+   * `file`: (DESIGN.md 44.8) an agent the app made itself, its task made now filed in the App agents folder */
+  link(gatherer: string, instance: string, agent: string, move?: boolean, file?: boolean): Promise<boolean>;
   /** (a test's alone: the control route /_test/detach, DESIGN.md step 44) agent `agent` taken back out of the instance's
    * task, detached from it (task_links.ts's `unlink`) */
   unlink(gatherer: string, instance: string, agent: string): Promise<void>;

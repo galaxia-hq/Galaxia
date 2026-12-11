@@ -27,7 +27,7 @@ test("a coordinator agent counted in the top bar waiting, failed, at work and fi
   const show = async (to: Record<string, unknown>) => {
     codex = { ...to, user_turn_last: to.last }; // what it did, in a turn the reader opened
     homes.again();
-    await expect(side(page).locator("#agents .agent", { hasText: CODEX })).toHaveClass(
+    await expect(side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX })).toHaveClass(
       to.role ? /coordinator/ : /^(?!.*coordinator)/,
     );
   };
@@ -53,7 +53,7 @@ test("a coordinator agent counted in the top bar waiting, failed, at work and fi
     await expect.poll(() => count(cls)).toBe(before);
   }
   // done since the reader looked at it, out of sight (the other actor shown): finished, counted
-  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
+  const claude = side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE });
   await claude.click();
   await expect(claude.locator(".a-main")).toHaveAttribute("aria-current", "true");
   const finished = await count("finished");

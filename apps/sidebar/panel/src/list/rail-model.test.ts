@@ -1,5 +1,5 @@
-// The rail's view-model: what nav#rail draws, in its order, from a home, the list's view and the rail's own -- one tree
-// from the list's top, as the list's (step 35).
+// The rail's view-model: what nav#rail draws, in its order, from a home, the list's view and the rail's own -- (DESIGN.md
+// 44.8) the apps open, then one tree from the list's top of the agents, as the list's (step 35).
 import { describe, expect, it } from "vitest";
 import { buildRail, type RailView, type RNode } from "./rail-model";
 import { appListedOf } from "../core/api/testing";
@@ -13,6 +13,8 @@ function outline(n: RNode): unknown {
       return [n.key, n.kids.map(outline)];
     case "fold":
       return `[${n.says}]`;
+    case "app-kind":
+      return [n.key, n.kids.map(outline)];
     case "none":
       return `(${n.text})`;
     default:
@@ -47,28 +49,30 @@ describe("the rail", () => {
       filed: { busy: 3, shut: 2 },
     },
     saved: { g: { kept: "2026-01-01" } },
-    tasks: { tasks: [{ id: 9, name: null }], tasked: { t1: 9, t2: 9 } },
+    tasks: { tasks: [{ id: 9, name: null }], tasked: { t1: 9, t2: 9, "app:i1": 9 } }, // (i1's own agents)
   };
   const apps = { g: [app("g", "i1")] };
 
-  it("draws the top: its busy folders open, its tiles -- its group's coordinator agent first, a task once -- then its apps", () => {
+  it("(44.8) draws the apps over the agents; the top: its busy folders open, its tiles -- its coordinator agent first", () => {
     const m = buildRail(ctxOf(home, { apps }), viewOf(), railOf());
+    expect(m.apps.map(outline)).toEqual(["t:g/9"]); // i1 and its own agents: its task's tile, drawn as its app
     expect(m.nodes.map(outline)).toEqual([
       "a:g/crew", // its group's coordinator agent, at the top's top
       "a:g/idle",
-      "t:g/9",
-      "o:g/i1",
+      "a:g/t1", // an app's own agents: each its own tile, as any agent
+      "a:g/t2",
       // (step 35) the top's folders under its tiles -- busy, open; Quiet (only a closed actor in it) left out, as are
       // the saved and closed lines
       ["f:1", [["f:3", ["a:g/busy"]]]],
     ]);
     expect(m.foot).toBe(true);
-    expect(m.nodes.find((n) => n.kind === "task")).toMatchObject({
-      n: 2,
+    expect(m.apps[0]).toMatchObject({
+      n: 3,
       dot: true,
-      what: "2 actors",
+      what: "2 actors, 1 app",
       first: "t1",
-      face: t1,
+      face: null,
+      faceApp: { id: "i1" },
     });
     expect(m.nodes[4]).toMatchObject({ card: "\u0000folder:1", g: { name: "g" } });
   });
@@ -89,7 +93,11 @@ describe("the rail", () => {
       },
       { apps: { g: [executor] } },
     );
-    expect(buildRail(ctx, viewOf(), railOf()).nodes.map(outline)).toEqual(["a:g/solo", "t:g/9"]);
+    const m = buildRail(ctx, viewOf(), railOf());
+    expect(m.nodes.map(outline)).toEqual(["a:g/solo", "a:g/t1", "a:g/t2"]);
+    // (an executor: no panel, no tile; t1 and t2's task, of an app with none, its tile over the agents, their faces)
+    expect(m.apps.map(outline)).toEqual(["t:g/9"]);
+    expect(m.apps[0]).toMatchObject({ faceApp: null, face: t1, n: 2 });
   });
 
   it("draws an app with its own agents as its app's face alone: no agent's face, no count of what it holds", () => {
@@ -101,7 +109,7 @@ describe("the rail", () => {
       },
       { apps: { g: [mail] } },
     );
-    const tile = buildRail(ctx, viewOf(), railOf()).nodes.find((n) => n.kind === "task");
+    const tile = buildRail(ctx, viewOf(), railOf()).apps.find((n) => n.kind === "task");
     expect(tile).toMatchObject({ face: null, faceApp: { id: "m1" }, n: 3, dot: true });
   });
 
@@ -114,8 +122,8 @@ describe("the rail", () => {
       "[1 saved]",
       "a:g/crew",
       "a:g/idle",
-      "t:g/9",
-      "o:g/i1",
+      "a:g/t1",
+      "a:g/t2",
       ["f:1", []],
       ["f:2", []],
     ]);
@@ -131,8 +139,31 @@ describe("the rail", () => {
       viewOf({ foldOpen: { Closed: new Set(["top"]), Saved: new Set() } }),
       railOf({ show }),
     );
-    // (shut is in its folder)
-    expect(m.nodes.map(outline)).toEqual(["[1 closed]", "a:g/crew", "a:g/idle", "o:g/i1"]);
+    // (shut is in its folder; t1 and t2 gone, i1 an app of its own again)
+    expect(m.nodes.map(outline)).toEqual(["[1 closed]", "a:g/crew", "a:g/idle"]);
+    expect(m.apps.map(outline)).toEqual(["o:g/i1"]);
+  });
+
+  it("(44.8) draws an app's several windows as one tile, how many on it, their tiles after it while open", () => {
+    const two = { g: [app("g", "i1"), app("g", "i2", { title: "Docs" })] };
+    const folded = buildRail(ctxOf(home, { apps: two }), viewOf(), railOf());
+    expect(folded.apps.map(outline)).toEqual([["k:notepad", []]]);
+    expect(folded.apps[0]).toMatchObject({
+      kind: "app-kind",
+      n: 2,
+      label: "Notepad",
+      status: ["asking", "Waiting for you"],
+    });
+    const open = buildRail(ctxOf(home, { apps: two }), viewOf({ appKindsOpen: new Set(["notepad"]) }), railOf());
+    expect(open.apps.map(outline)).toEqual([["k:notepad", ["o:g/i2", "t:g/9"]]]); // (Docs, then the task's name)
+  });
+
+  it("(44.8) leaves out an app whose agents are all closed", () => {
+    const done = {
+      ...home,
+      gatherers: [gatherer("g", [crew, { ...t1, status: "closed" }, { ...t2, status: "closed" }])],
+    };
+    expect(buildRail(ctxOf(done, { apps }), viewOf(), railOf()).apps).toEqual([]);
   });
 
   it("lists a closed line's newest 20 open, its Show more under them", () => {
@@ -153,6 +184,7 @@ describe("the rail", () => {
   it("drilled into a folder: the path over it, Up to the folder it is in, then what is in it", () => {
     const m = buildRail(ctxOf(home, { apps }), viewOf(), railOf({ at: { f: 3 } }));
     expect(m.nodes.map(outline)).toEqual([["here:3", ["a:g/busy"]]]);
+    expect(m.apps).toEqual([]); // (44.8: drilled in, that folder's agents alone)
     expect(m.nodes[0]).toMatchObject({
       name: "Inner",
       up: "Up: Busy",

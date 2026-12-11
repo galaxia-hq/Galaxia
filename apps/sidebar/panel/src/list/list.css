@@ -340,3 +340,33 @@ button.agent-group.fold-more { text-transform: none; letter-spacing: 0; font-wei
 .f-group { margin-left: 6px; color: var(--muted); opacity: .75; font-size: var(--fs-label); white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .f-group::before { content: "· "; }
+
+/* (DESIGN.md 44.8) THE LIST'S PARTS: "Apps" -- a button folding every app open, its caret and how many -- and "Agents" over
+   the tree of folders and agents, both quiet headings as a fold's line is; a rule between them */
+.list-part { display: flex; align-items: center; gap: 6px; width: 100%; margin: 0; padding: 8px 16px 3px 12px; border: 0;
+  background: none; font-family: inherit; font-size: var(--fs-label); font-weight: 600; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--muted); text-align: left; }
+button.list-part { cursor: pointer; }
+button.list-part:hover { color: var(--ink-2); }
+button.list-part:focus-visible { outline: 2px solid var(--axis); outline-offset: -2px; }
+.list-part .caret { width: 10px; flex: none; font-size: 9px; text-align: center; transition: transform .15s; }
+.list-part[aria-expanded="true"] .caret { transform: rotate(90deg); }
+.list-part .part-n { font-weight: 500; letter-spacing: 0; opacity: .8; }
+.list-part.agents-part { margin-top: 6px; padding-top: 10px; padding-left: 28px; border-top: 1px solid var(--grid); }
+.list-part.agents-part.first { margin-top: 0; border-top: 0; padding-top: 4px; }
+/* the head's title, for a screen reader only: its buttons at its right still */
+.aside-head h2.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.aside-head > h2.vh + * { margin-left: auto; }
+.apps-part { padding-bottom: 2px; }
+/* an app with several windows: one line as the Dock has it -- its name, how many (a quiet pill), a caret turned down
+   while its windows are listed under it, set in */
+.app-kind .name { display: flex; align-items: center; gap: 7px; }
+.app-kind .kind-n { font-size: var(--fs-label); font-weight: 500; color: var(--ink-2); background: var(--wash); border-radius: 8px;
+  padding: 0 6px; line-height: 16px; }
+.app-kind .kind-caret { font-size: 8px; color: var(--muted); transition: transform .15s; }
+.app-kind .a-main[aria-expanded="true"] .kind-caret { transform: rotate(90deg); }
+.f-kids.kind-kids { margin-left: 22px; }
+/* the folded rail's apps, over its agents, a rule under them; an app's several windows' tiles after its tile, set in */
+.rail .r-apps { padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--grid); }
+.rail .r-kind-kids { margin-left: 6px; padding-left: 4px; border-left: 1px solid var(--grid); }
+.rail .r-kind-kids.peek { border-left-style: dashed; }

@@ -40,7 +40,9 @@ async function actorAtWork(page: Page, asking: boolean) {
   await openActor(page, CLAUDE);
   await expect.poll(() => homes.sent()).toBe(true);
   homes.again();
-  const dot = side(page).locator("#agents .agent", { hasText: CLAUDE }).locator(":scope > .a-main > .dot");
+  const dot = side(page)
+    .locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE })
+    .locator(":scope > .a-main > .dot");
   await expect(dot).toHaveAttribute("aria-label", asking ? "Waiting for you" : "Running");
   return () => calls.made("agents.interrupt").map((a) => a.channel);
 }

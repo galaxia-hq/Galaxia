@@ -15,7 +15,7 @@ test("each app's panel is in a process of its own: one busy holds up neither the
   test.setTimeout(60_000);
   await page.goto("/?sidebar");
   const side = page.frameLocator("#slot-side iframe");
-  await expect(side.locator("#agents .agent").first()).toBeVisible();
+  await expect(side.locator("#agents .agent:not([data-of-app])").first()).toBeVisible();
   const chat = page.frameLocator("#pane-here iframe.app-frame");
   await expect(chat.locator("#main")).toBeVisible();
   // every panel's frame a target of its own: in another process than the page's

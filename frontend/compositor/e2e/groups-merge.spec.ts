@@ -90,9 +90,9 @@ test("Manage groups: a group's Merge into… asks first -- nothing moves in the 
   await open(page);
   for (const actor of [CLAUDE, CODEX])
     merged.push(
-      (await side(page).locator("#agents .agent", { hasText: actor }).getAttribute("data-key"))!.slice(
-        GATHERER.length + 1,
-      ),
+      (await side(page)
+        .locator("#agents .agent:not([data-of-app])", { hasText: actor })
+        .getAttribute("data-key"))!.slice(GATHERER.length + 1),
     );
   await manage(page);
   const merge = mgRow(page, GATHERER).locator("select.mg-merge");

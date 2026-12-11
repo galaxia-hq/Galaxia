@@ -49,7 +49,7 @@ test("an agent's card shows its Chat and its executor; its executor picked onto 
     },
   });
   await open(page);
-  const row = side(page).locator("#agents .agent").filter({ hasText: CLAUDE });
+  const row = side(page).locator("#agents .agent:not([data-of-app])").filter({ hasText: CLAUDE });
   await row.hover();
   const card = sideCard(page);
   await expect(card).toBeVisible();

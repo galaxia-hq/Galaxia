@@ -229,7 +229,7 @@ test("narrowed to a phone's width, the new tab's frame is not left drawn under t
   await longHome(page);
   await newTab(page, { width: 1300, height: 800 });
   await page.setViewportSize({ width: 740, height: 800 }); // (the work area no longer placed: heads.ts's NARROW)
-  await side(page).locator("#agents .agent", { hasText: CLAUDE }).click();
+  await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE }).click();
   await expect(page.locator("#pane-here")).toBeVisible();
   await expect(page.locator(".work > .lay-empty")).toBeHidden(); // (it was: 150px of it, an iframe's own height)
 });
