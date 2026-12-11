@@ -2,7 +2,7 @@
 // line as the Dock has them -- folded, those shown -- and its closed line, grouped the same.
 import { describe, expect, it } from "vitest";
 import { buildList, type Node } from "./model";
-import { appListedOf } from "../core/api/testing";
+import { appListedOf, appNoticesOf, noticeOf } from "../core/api/testing";
 import { actor, app, ctxOf, gatherer, viewOf } from "./testing";
 
 /** A node, as its key, and what is in it. */
@@ -61,5 +61,30 @@ describe("the Apps part", () => {
     expect(outline(all.closed!)).toEqual(["2 closed", [["app-kind:closed:browser", ["g/task:1", "g/task:2"]]]]);
     const shut = buildList(ctx, viewOf({ foldOpen: { Closed: new Set(["apps"]), Saved: new Set() } })).apps!;
     expect(outline(shut.closed!)).toEqual(["2 closed", [["app-kind:closed:browser", []]]]);
+  });
+
+  it("shows a filed app's notification in Apps while its agent and folder show agent status", () => {
+    const agent = actor("g", "own", { status: "idle" });
+    const group = gatherer("g", [agent], {
+      apps: { i1: appNoticesOf({ last: 50, notices: [noticeOf({ title: "New message" })] }) },
+    });
+    const model = buildList(
+      ctxOf(
+        {
+          gatherers: [group],
+          tree: { folders: [{ id: 1, parent: null, name: "App agents" }], filed: { own: 1, "app:i1": 1 } },
+          tasks: { tasks: [{ id: 9, name: null }], tasked: { own: 9, "app:i1": 9 } },
+        },
+        { apps: { g: [app("g", "i1")] } },
+      ),
+      viewOf({ foldersOpen: new Set(["1"]) }),
+    );
+
+    expect(model.apps?.rows[0]).toMatchObject({ kind: "task", status: ["notified", "Notification"] });
+    expect(model.top[0]).toMatchObject({
+      kind: "folder",
+      tally: { notified: 0, idle: 1 },
+      kids: [{ kind: "actor", status: ["idle", "Idle"] }],
+    });
   });
 });

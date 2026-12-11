@@ -105,30 +105,15 @@ export const actorsWithin = <G extends Group>(ctx: Ctx<G>, id: number | null): M
  * instance with notifications), whether or not the caller has read the group's apps. */
 export const appsNotified = (ctx: Ctx, g: Group): number =>
   Object.keys(g.apps || {}).filter((id) => appStatusOf(ctx, g.name, id)).length;
-/** How many apps in folder `inside` (its folders' too) have a notification the reader has not seen: from the caller's
- * apps, which say where each is. */
-export const appsNotifiedIn = (ctx: Ctx, inside: number): number =>
-  ctx.home.gatherers.reduce(
-    (n, g) =>
-      n +
-      ctx.apps(g.name).filter((o) => {
-        if (!appStatusOf(ctx, g.name, o.id)) return false;
-        const f = appFolder(ctx, o.id);
-        return f !== null && within(ctx, f, inside);
-      }).length,
-    0,
-  );
-
-/** What a folder holds, its folders' too: how many of its actors do what, as the top bar counts them (status.ts's
- * `countState`) -- the coordinator agents over it and over its folders among them; how many apps have a notification;
- * how many actors are open, saved (closed), closed. */
+/** Status counts for agents in a folder and its subfolders, including their coordinator agents.
+ * App notifications are shown on app rows. */
 export interface Tally extends States {
   open: number;
   saved: number;
   closed: number;
 }
 export function folderTally(ctx: Ctx, id: number): Tally {
-  const t = { ...noStates(), notified: appsNotifiedIn(ctx, id), open: 0, saved: 0, closed: 0 };
+  const t = { ...noStates(), open: 0, saved: 0, closed: 0 };
   const crews = membersOf(ctx).filter(({ a }) => {
     const over = crewFolder(a);
     return over !== null && within(ctx, over, id);
