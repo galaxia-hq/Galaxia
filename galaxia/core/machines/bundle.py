@@ -142,7 +142,9 @@ def _answer(lines: _Lines, want: str, noise: List[bytes]) -> Dict[str, Any]:
             raise Failed("it printed what no loader does: " + b"\n".join(noise)[-300:].decode("utf-8", "replace"))
 
 
-def start(wfd: int, rfd: int, home: str, token: Optional[str], wait: float = START_WAIT, instance: bool = False
+def start(wfd: int, rfd: int, home: str, token: Optional[str], wait: float = START_WAIT, instance: bool = False,
+          server: Optional[str] = None, route: Optional[Dict[str, Any]] = None, stage: bool = False,
+          connect_only: bool = False
           ) -> Tuple[Dict[str, Any], bytes, Dict[str, Any]]:
     """Over the pipe to a machine's reach (`wfd` its stdin, `rfd` its stdout), the loader sent and answered, the
     bundle sent where it has not this version, the far end started -> (its hello, what came after it -- the link's
@@ -155,7 +157,9 @@ def start(wfd: int, rfd: int, home: str, token: Optional[str], wait: float = STA
     said = _answer(lines, "loader", noise)
     asked: Dict[str, Any] = {"home": home, "version": ver, "token": token}
     if instance:
-        asked["instance"] = True
+        asked.update(instance=True, server=server, route=route, stage=stage)
+    elif connect_only:
+        asked["connect_only"] = True
     _write(wfd, (json.dumps(asked) + "\n").encode())
     have = _answer(lines, "have", noise)
     if not have["have"]:

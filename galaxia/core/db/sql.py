@@ -27,7 +27,7 @@ READS = frozenset(("SELECT", "VALUES", "EXPLAIN", "PRAGMA", ""))
 #: Statements that end a transaction by committing it
 ENDS = frozenset(("COMMIT", "END"))
 
-_LEAD = re.compile(r"(?:\s+|--[^\n]*(?:\n|$)|/\*.*?(?:\*/|$))*", re.S)
+_LEAD = re.compile(r"(?:[\s;]+|--[^\n]*(?:\n|$)|/\*.*?(?:\*/|$))*", re.S)
 _WORD = re.compile(r"[A-Za-z]+")
 _NAMED = re.compile(r"\s*(?:SAVEPOINT\s+)?(\"[^\"]*\"|`[^`]*`|\[[^\]]*\]|[A-Za-z_][A-Za-z0-9_]*)", re.I)
 

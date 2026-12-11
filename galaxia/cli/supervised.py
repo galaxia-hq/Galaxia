@@ -240,8 +240,9 @@ def declared(home: str, live_updates: bool = True, host: str = "127.0.0.1", port
     own = [machines.declared(), agents.declared(live_updates), context.declared(home=home),
            web(home, host, port, list(passed or []), cwd or os.getcwd(), env)]
     if homes.copied(home):                          # (step 45, R3: on another machine than its server's -- its "log"
-        from galaxia.core.db import copy            # the copy service: the server's databases copied here)
-        return [copy.declared(), *own]
+        from galaxia.core.db import copy
+        from . import server
+        return own if server.moved_source(homes.data(home)) else [copy.declared(), *own]
     return own if homes.is_instance(home) else [*server_declared(), *own]
 
 
@@ -249,6 +250,10 @@ def outside(home: str) -> List[Any]:
     """What the home's services may need of another supervisor's: an instance's, its server's (`server_declared`);
     a whole home's, nothing."""
     from galaxia.core import home as homes
+    from . import server
+    if homes.copied(home) and server.moved_source(homes.data(home)):
+        from galaxia.core.db import copy
+        return [copy.declared()]
     return server_declared() if homes.split_here(home) and not homes.is_server(home) else []
 
 
@@ -287,6 +292,9 @@ def log_service(client: Any, home: str, env: Dict[str, str], cwd: str) -> bool:
         from . import server
         return server.ensure(homes.data(home))
     if homes.copied(home):                          # (step 45, R3: its "log" the copy service, here)
+        from . import server
+        if server.moved_source(homes.data(home)):
+            return server.ensure_moved_source(homes.data(home))
         from galaxia.core.db import copy
         got = services.ensure(copy.declared(), home, client, env, cwd)
     else:
@@ -353,12 +361,19 @@ def start(home: str, rest: List[str], show: str = "") -> int:
     from galaxia.agents.service import files as agent_service
     from galaxia.core import home as homes, services
     from galaxia.core.clients import supervisor as sv
+    from . import server, split
+
     host, port, opened, passed = _options(rest)
     try:
         show = where_shown(show, opened)
     except ValueError as exc:
         say(str(exc))
         return 2
+    try:
+        split.initialize_fresh(home)
+    except (OSError, ValueError, homes.UsersHome) as exc:
+        say(str(exc))
+        return 1
     if homes.is_server(home):
         say(f"{home} is a server's folder (role.json): `galaxia server start --folder {home}` runs it; `galaxia start` "
             "runs a home, or the instance beside it")
@@ -370,10 +385,11 @@ def start(home: str, rest: List[str], show: str = "") -> int:
         say(f"an agent service runs for {home} outside a supervisor (pid {alone}): stop it first (python -m "
             f"galaxia.agents.service --home {home} --stop -- its agents end), then start again")
         return 1
-    os.makedirs(home, exist_ok=True)
-    if homes.split_here(home):                      # (A HOME SPLIT: its server first, the log service its agents need)
-        from . import server
+    if homes.split_here(home):
         if not server.ensure(homes.data(home)):
+            return 1
+    elif homes.copied(home) and server.moved_source(homes.data(home)):
+        if not server.ensure_moved_source(homes.data(home)):
             return 1
     if pid is None:
         try:
@@ -514,6 +530,11 @@ def restart(home: str, what: List[str], host: Optional[str], port: Optional[int]
                 if not got.answers:
                     code = 1
             elif name == "log":
+                from . import server as data_server
+                if homes.copied(home) and data_server.moved_source(homes.data(home)):
+                    if not data_server.ensure_moved_source(homes.data(home), restart=True):
+                        code = 1
+                    continue
                 got = services.restart(_declared_named(home, "log"), home, client, env, cwd, wait=AGENTS_WAIT)
                 if got.answers:
                     say("the log service runs again: writes waited for it")

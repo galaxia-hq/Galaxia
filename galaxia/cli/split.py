@@ -25,8 +25,11 @@ Only what Galaxia's database service serves moves; the apps' own data (apps/<nam
 galaxia.db (galaxia.db.v<N>-backup and the like) stay where they are.
 """
 
+import fcntl
+import json
 import os
-from typing import Callable, List, Optional, Protocol, Tuple
+from contextlib import contextmanager
+from typing import Callable, Iterator, List, Optional, Protocol, Tuple
 
 from galaxia.core import home as homes
 
@@ -46,6 +49,48 @@ class Live(Protocol):
     def start_data(self, folder: str) -> None: ...               # ... and started: a server's folder its own supervisor
 
     def restart_instance(self, home: str) -> None: ...           # agents, context and web started again
+
+
+@contextmanager
+def _locked_directory(folder: str) -> Iterator[None]:
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
+def initialize_fresh(home: str) -> None:
+    """Give an unused home its own data server before any services start."""
+    home = homes.refused(os.path.realpath(home))
+    with _locked_directory(home):
+        # The CLI can configure the model and the desktop can open its log
+        # before the first start. A used home has other files or runtime state.
+        contents = set(os.listdir(home))
+        if contents - {"config.toml", "plugins", homes.RUN, "logs"}:
+            return
+        for name, allowed in ((homes.RUN, set()), ("logs", {"desktop.log"})):
+            if name in contents:
+                path = os.path.join(home, name)
+                if not os.path.isdir(path) or set(os.listdir(path)) - allowed:
+                    return
+        folder = homes.refused(homes.server_folder(home))
+        with _locked_directory(folder):
+            contents = os.listdir(folder)
+            if not contents:
+                homes.mark_server(folder, initial_instance=home)
+            else:
+                # The role is written first. After an interruption only the
+                # home that reserved this otherwise-empty server can resume.
+                role_path = os.path.join(folder, homes.ROLE_FILE)
+                if contents != [homes.ROLE_FILE] or not homes.is_server(folder):
+                    raise ValueError(f"{folder} is in use; choose a different home with --home")
+                with open(role_path, encoding="utf-8") as marker:
+                    if json.load(marker).get("initial_instance") != home:
+                        raise ValueError(f"{folder} is in use; choose a different home with --home")
+            homes.point_data(home, folder)
 
 
 def _present(folder: str) -> List[str]:

@@ -154,6 +154,7 @@ class Client:
             if why:
                 link.close("refused")
                 raise Mismatch(why, {"server": self.server})
+            link.data["server"] = self.server
             self._link = link
             return link
 
@@ -200,9 +201,9 @@ class Client:
     # -- asking
 
     def _ask(self, op: str, args: Optional[Mapping[str, Any]], key: Optional[str], lane: Optional[str],
-             tell: bool = False) -> "tuple[Link, Waiting]":
+             tell: bool = False, connection: Optional[Link] = None) -> "tuple[Link, Waiting]":
         body = frames.dumps(args) if args else b""
-        link = self.connect()
+        link = connection if connection is not None else self.connect()
         return link, link.ask(op, body, key=key, lane=lane, tell=tell)
 
     def _first(self, link: Link, waiting: Waiting, op: str, timeout: Optional[float]) -> Header:
@@ -216,9 +217,10 @@ class Client:
         return header
 
     def call(self, op: str, args: Optional[Mapping[str, Any]] = None, *, key: Optional[str] = None,
-             lane: Optional[str] = None, timeout: Optional[float] = None) -> Any:
+             lane: Optional[str] = None, timeout: Optional[float] = None,
+             connection: Optional[Link] = None) -> Any:
         """`op` asked with `args` (module doc): its answer's value, or a Feed."""
-        link, waiting = self._ask(op, args, key, lane)
+        link, waiting = self._ask(op, args, key, lane, connection=connection)
         header = self._first(link, waiting, op, timeout)
         body: bytes = header.pop("_body")
         if header.get("feed"):

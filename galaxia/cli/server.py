@@ -61,6 +61,7 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from galaxia.core import home as homes
 
+STANDBY_SERVICE = "server-standby"
 STOP_WAIT = 60.0            # how long its supervisor's end is waited for (`stop`)
 #: the words `lines` says a service by, by its kind (as `galaxia status` says them: platform.py)
 WORDS = {"log_service": "log service", "machines": "machines"}
@@ -101,9 +102,16 @@ def connected(folder: str) -> Iterator[Tuple[Any, Dict[str, str]]]:
     """(module doc) The server's supervisor's client, and the environment its services run in (`galaxia start`'s, its
     home the folder) -- the supervisor started first where it does not run. ServerError: no server's folder, or its
     supervisor did not start."""
+    _check(folder)
+    with _data_supervisor(folder) as running:
+        yield running
+
+
+@contextlib.contextmanager
+def _data_supervisor(folder: str) -> Iterator[Tuple[Any, Dict[str, str]]]:
     from galaxia.core.clients import supervisor as sv
     from . import supervised
-    _check(folder)
+
     env = supervised._env(folder)
     if sv.running(folder) is None:
         try:
@@ -120,28 +128,38 @@ def connected(folder: str) -> Iterator[Tuple[Any, Dict[str, str]]]:
 def start(folder: str) -> List[Any]:
     """The server running (module doc): its supervisor, unless it runs, then its services in the order of their needs,
     each unless it runs, from the folder -> each one's Ensured (core/services')."""
+    with connected(folder) as (client, env):
+        return _start_services(folder, client, env)
+
+
+def _start_services(folder: str, client: Any, env: Dict[str, str]) -> List[Any]:
     from galaxia.core import services
     from galaxia.core.machines import service as machines
     from . import supervised
-    with connected(folder) as (client, env):
-        listed = supervised.declared(folder)
-        got = services.start_all(listed, folder, client, env, folder)
-        if machines.SERVER_NAME not in {s.name for s in listed} \
-                and any(p["name"] == machines.SERVER_NAME and p["state"] != "exited" for p in client.list()):
-            services.stop(machines.server_declared(), client)       # (step 45: no instance listed now)
-            say(f"the server at {folder}: stopped its machines service -- it lists no Galaxia instance on another "
-                "machine now")
-        return got
+
+    listed = supervised.declared(folder)
+    got = services.start_all(listed, folder, client, env, folder)
+    if machines.SERVER_NAME not in {s.name for s in listed} \
+            and any(p["name"] == machines.SERVER_NAME and p["state"] != "exited" for p in client.list()):
+        services.stop(machines.server_declared(), client)
+        say(f"the server at {folder}: stopped its machines service -- it lists no Galaxia instance on another "
+            "machine now")
+    return got
 
 
 def ensure(folder: str) -> bool:
     """`start`, said: what it started (and where), and what does not answer -> whether every service answers."""
-    from galaxia.core.clients import supervisor as sv
     try:
         got = start(folder)
     except ServerError as exc:
         say(str(exc))
         return False
+    return _report_start(folder, got)
+
+
+def _report_start(folder: str, got: List[Any]) -> bool:
+    from galaxia.core.clients import supervisor as sv
+
     for e in got:
         if not e.answers:
             say(e.said)
@@ -149,6 +167,56 @@ def ensure(folder: str) -> bool:
     if started:
         say(f"the server at {folder}: started {', '.join(started)} (its supervisor pid {sv.running(folder)})")
     return all(e.answers for e in got)
+
+
+def run_foreground(folder: str) -> int:
+    """Keep the data supervisor attached to a service manager's process."""
+    import signal
+    import subprocess
+
+    from galaxia.core.clients import supervisor as sv
+    from . import supervised
+
+    _check(folder)
+    if sv.running(folder) is not None:
+        raise ServerError(f"the data supervisor for {folder} already runs")
+    stopping = False
+
+    def request_stop(_number: int, _frame: Any) -> None:
+        nonlocal stopping
+        stopping = True
+
+    handlers = {number: signal.signal(number, request_stop) for number in (signal.SIGTERM, signal.SIGINT)}
+    try:
+        env = supervised._env(folder)
+        proc = sv.start(folder, watch_stdin=True, env=env)
+        try:
+            if sv.running(folder) != proc.pid:
+                raise ServerError(f"the data supervisor for {folder} was started by another process")
+            if stopping:
+                return 0
+            with contextlib.closing(sv.connect(folder)) as client:
+                if not _report_start(folder, _start_services(folder, client, env)):
+                    return 1
+            while not stopping:
+                try:
+                    proc.wait(timeout=0.25)
+                except subprocess.TimeoutExpired:
+                    continue
+                if not stopping:
+                    say(f"the data supervisor for {folder} exited (status {proc.returncode})")
+                    return 1
+            return 0
+        finally:
+            if proc.stdin is not None:
+                proc.stdin.close()
+            try:
+                proc.wait(timeout=STOP_WAIT)
+            except subprocess.TimeoutExpired:
+                raise ServerError(f"the data supervisor for {folder} did not stop in {STOP_WAIT:g} s") from None
+    finally:
+        for number, handler in handlers.items():
+            signal.signal(number, handler)
 
 
 def stop(folder: str, wait: float = STOP_WAIT) -> bool:
@@ -183,6 +251,8 @@ def lines(folder: str) -> List[str]:
     """What runs at the server's folder, for a terminal: the folder and its supervisor, then each of its services (as
     `galaxia status` says a home's: "absent" where it does not run)."""
     from . import supervised
+    if moved_source(folder):
+        return moved_status(folder)[1]
     held = supervised.status(folder)
     if held is None:
         return [f"server:        {folder}  (not running: galaxia server start)"] + remote_lines(folder)
@@ -418,10 +488,352 @@ def remote(folder: str, start: bool = True) -> Any:
     return remotes.Remote(folder, ensure=ensured, instances=Instances(folder))
 
 
+def start_standby(home: str) -> None:
+    """Keep a whole copy under its supervisor while the source remains writable."""
+    from galaxia.core import services
+    from galaxia.core.clients import supervisor as sv
+    from galaxia.core.db import write_gate
+    from . import supervised
+
+    if not homes.copied(home) or write_gate.read_state(homes.data(home))[0] == "staged":
+        raise ServerError("the standby must have a copy role and no promotion in progress")
+    if any(os.path.exists(path) for path in (homes.db_socket(home), homes.log_socket(home))):
+        raise ServerError("the standby already has a data service")
+    declared = services.Service(STANDBY_SERVICE, "galaxia.core.db.copy", "", args=("--standby",), answers="none")
+    env = supervised._env(home)
+    if sv.running(home) is None:
+        sv.start(home, env=env)
+    with contextlib.closing(sv.connect(home)) as client:
+        started = services.ensure(declared, home, client, env, home)
+        if not started.answers:
+            raise ServerError(started.said)
+
+
+def promote_standby(home: str, move: str, copy_id: str, former_home: str, *, export_socket: str = "") -> str:
+    """Make a caught-up standby writable using the fenced source's export socket."""
+    from galaxia.core.clients import supervisor as sv
+    from galaxia.core.db import copy, server_move, write_gate
+    from galaxia.core.machines import endpoints
+
+    data = homes.data(home)
+    if write_gate.read_state(data) == ("open", move) and homes.is_server(data):
+        endpoints.release_copy_router(data)
+        return data
+    with write_gate.connect(home, socket=export_socket or write_gate.upstream_export_socket(home)) as source:
+        destination = source.call("target", {"move": move})
+        role = copy.role(data)
+        if role is not None and role["copy"] != destination:
+            raise ServerError("the source is fenced for a different replica")
+        if not server_move.caught_up(home, source.call("checkpoints", {"move": move})):
+            raise ServerError("the destination does not have all four frozen source positions")
+        # A prepared standby has its own replication supervisor. A former
+        # server already has a running replica on the data supervisor.
+        reusing = moved_source(data)
+        owner = data if reusing else home
+        service_name = copy.NAME if reusing else STANDBY_SERVICE
+        if sv.running(owner) is not None:
+            with contextlib.closing(sv.connect(owner)) as client:
+                process = next((p for p in client.list() if p["name"] == service_name), None)
+                if process is not None and process["state"] != "exited":
+                    client.stop(service_name)
+                    if client.wait(service_name, 20.0) is None:
+                        raise ServerError("standby replication did not stop")
+        result = server_move.promote(source, home, move, former=(copy_id, former_home))
+        endpoints.release_copy_router(data)
+        return result
+
+
+def stage_source_route(folder: str, machine: str, sockets: Dict[str, str]) -> None:
+    from galaxia.core.machines import endpoints
+
+    _check(folder)
+    endpoints.save_data_route(folder, machine, sockets)
+    with _data_supervisor(folder) as (client, env):
+        _ensure_source_route(folder, client, env)
+
+
+def moved_source(folder: str) -> bool:
+    """This local replica's log and database run in its own data supervisor."""
+    from galaxia.core.db import copy
+    from galaxia.core.machines import endpoints
+
+    return os.path.isfile(os.path.join(folder, endpoints.DATA_ROUTE)) and copy.role(folder) is not None
+
+
+def moved_status(folder: str) -> Tuple[bool, List[str]]:
+    """Identify the current server and report the former source's replication progress."""
+    from galaxia.core.db import copy, server_move, write_gate
+    from galaxia.core.machines import endpoints, remote
+    from galaxia.utils import rpc
+
+    role = copy.role(folder)
+    if role is None:
+        raise ServerError("the local replica has no copy role")
+    phase, move = write_gate.read_state(folder)
+    records = remote.kept(folder)
+    destination = next((row["machine"] for row in records.values() if row.get("copy") == move), "")
+    server = f"{destination}: {role['server']}" if destination else str(role["server"])
+    out = [f"server:        {server}", f"local replica: {folder}"]
+    if phase != "fenced":
+        return False, [*out, "  the former source has no matching fence"]
+    path = endpoints.data_socket_paths(folder)["control"]
+    try:
+        with rpc.Client(path, interface=write_gate.NAME, version="1.0", timeout=1, connect_wait=0.3) as connection:
+            remote_state = connection.call("status")
+            if remote_state["phase"] == "open" and remote_state["move"] != move:
+                return False, [*out, "  link:          the server is open for a different move"]
+            try:
+                local_positions = copy.standby_positions(folder)
+                remote_positions = connection.call("replica_positions", {"copy": role["copy"]})
+            except (OSError, rpc.Error) as exc:
+                lag = [f"  replication:   positions unavailable ({exc})"]
+            else:
+                lag = []
+                if server_move.matches(local_positions, remote_positions):
+                    lag.append("  replication:   caught up at the time of the check")
+                else:
+                    for rel, local in local_positions.items():
+                        upstream = remote_positions[rel]
+                        if local is None:
+                            lag.append(f"  {rel}: no whole copy position yet")
+                        elif any(local[key] != upstream[key] for key in ("seq", "events", "schema")):
+                            info = f"change position {local['seq']} / {upstream['seq']}"
+                            if rel == homes.LOG_DB:
+                                info += f", last event row {local['events']} / {upstream['events']}"
+                            if local["schema"] != upstream["schema"]:
+                                info += f", schema version {local['schema']} / {upstream['schema']}"
+                            lag.append(f"  {rel}: {info}")
+    except (OSError, rpc.Error):
+        return False, [*out, "  link:          unavailable"]
+    out.append(f"  link:          connected (remote server writes {remote_state['phase']})")
+    local_ready = rpc.ping(homes.db_socket(folder), timeout=0.3) is not None
+    out.append("  local copy:    " + ("serving" if local_ready else "not serving"))
+    return local_ready and remote_state["phase"] == "open", [*out, *lag]
+
+
+def start_moved_server(folder: str) -> bool:
+    """Restart the moved authority, then bring up the local replica."""
+    from galaxia.core.db import copy, write_gate
+    from galaxia.core.machines import remote as remotes
+
+    with _switch_lock(folder):
+        role = copy.role(folder)
+        phase, move = write_gate.read_state(folder)
+        record = next((row for row in remotes.kept(folder).values() if row.get("copy") == move), None)
+        if phase != "fenced" or role is None or role.get("copy") != f"former-{move}" or record is None:
+            raise ServerError("the local replica has no matching server move")
+        try:
+            remotes.Remote(folder).start_moved_server(record, str(role["server"]), move)
+        except remotes.RemoteError as exc:
+            raise ServerError(str(exc)) from None
+        return ensure_moved_source(folder)
+
+
+def _ensure_source_route(folder: str, client: Any, env: Dict[str, str]) -> None:
+    from galaxia.core import services
+    from galaxia.core.db import write_gate
+    from galaxia.core.machines import endpoints
+    from galaxia.core.machines.service import server_declared
+
+    route = endpoints.data_route(folder)
+    if route is None:
+        raise ServerError("the outgoing server route has not been staged")
+    machine = services.ensure(server_declared(), folder, client, env, folder)
+    if not machine.answers:
+        raise ServerError(machine.said)
+    running = next((p for p in client.list() if p["name"] == endpoints.DATA_JOB), None)
+    if running is None or running["state"] == "exited":
+        client.start(endpoints.data_job(folder, homes.machine_socket(folder, route["machine"]), route["sockets"]))
+    deadline = time.monotonic() + write_gate.HOLD
+    while not all(os.path.exists(path) for path in endpoints.data_socket_paths(folder).values()):
+        if time.monotonic() >= deadline:
+            raise ServerError("the outgoing server sockets did not start")
+        time.sleep(0.05)
+
+
+def ensure_moved_source(folder: str, restart: bool = False) -> bool:
+    """Restore the moved server's local sockets and replica at startup."""
+    from galaxia.core import services
+    from galaxia.core.db import copy, write_gate
+    from galaxia.core.machines import endpoints
+    from galaxia.utils import rpc
+
+    try:
+        with _data_supervisor(folder) as (client, env):
+            _ensure_source_route(folder, client, env)
+            endpoints.activate_data(folder)
+            service = services.restart if restart else services.ensure
+            ready = service(copy.declared(), folder, client, env, folder, wait=write_gate.HOLD)
+            if not ready.answers:
+                raise ServerError(ready.said)
+    except (OSError, ValueError, rpc.Error, ServerError) as exc:
+        say(str(exc))
+        return False
+    return True
+
+
+def reconnect_source(folder: str, destination: str, copy_id: str, move: str, positions: Dict[str, Any]) -> None:
+    """Replace the fenced source's listeners with a local copy and the new router link.
+
+    The outgoing endpoints must already run under this folder's supervisor.
+    Keep that supervisor alive and stop only the source's router and data services.
+    """
+    from galaxia.core import services
+    from galaxia.core.db import copy, server_move, write_gate
+    from galaxia.core.machines import endpoints
+    from . import supervised
+
+    if write_gate.read_state(folder) != ("fenced", move):
+        raise ServerError("the old server must be fenced for this move")
+    paths = endpoints.data_socket_paths(folder)
+    with _data_supervisor(folder) as (client, env):
+        _ensure_source_route(folder, client, env)
+        with write_gate.connect(folder, socket=paths["control"]) as replacement:
+            status = replacement.call("status")
+            if (status["phase"], status["move"]) != ("open", move):
+                raise ServerError("the replacement server is not open for this move")
+            replacement.call("require_copy", {"copy": copy_id, "folder": destination})
+            if homes.is_server(folder):
+                for declared in [supervised.router_declared(), *reversed(supervised.server_declared())]:
+                    services.stop(declared, client)
+            role = copy.role(folder)
+            if role is None or (role.get("server"), role.get("copy")) != (destination, copy_id):
+                server_move.reuse_as_copy(folder, replacement, destination, copy_id, move, positions)
+            endpoints.activate_data(folder)
+            ready = services.ensure(copy.declared(), folder, client, env, folder, wait=write_gate.HOLD)
+            if not ready.answers:
+                raise ServerError(ready.said)
+
+
+@contextlib.contextmanager
+def _switch_lock(folder: str) -> Iterator[None]:
+    import fcntl
+
+    with open(os.path.join(folder, "server-switch.lock"), "a", encoding="utf-8") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ServerError("a server switch or remote instance operation is already running") from None
+        yield
+
+
+def switch_standby(folder: str, name: str) -> None:
+    """Switch a server after its independently hosted instances acknowledge their routes."""
+    if not moved_source(folder):
+        _check(folder)
+    with _switch_lock(folder):
+        _switch_standby(folder, name)
+
+
+def abort_switch(folder: str, name: str) -> None:
+    """Release a pause left by an interrupted switch before write authority passed."""
+    from galaxia.core.db import write_gate
+
+    _check(folder)
+    with _switch_lock(folder):
+        record = remote(folder, start=False).find(name)
+        if not record.get("standby"):
+            raise ServerError(f"{name} is not a server standby")
+        if not ensure(folder):
+            raise ServerError("the source data service could not start")
+        with write_gate.connect(folder) as source:
+            source.call("resume", {"move": str(record["copy"])})
+
+
+def _switch_standby(folder: str, name: str) -> None:
+    from galaxia.core import services
+    from galaxia.core.db import copy, server_move, write_gate
+    from galaxia.core.machines import endpoints, machines_client, remote as remotes, service, store
+    from galaxia.utils import rpc
+
+    operation = remote(folder, start=False)
+    record = operation.find(name)
+    if not record.get("standby") or record.get("scope") != "whole":
+        raise ServerError(f"{name} is not a whole server standby")
+    move = str(record["copy"])
+    replacement_copy = f"former-{move}"
+    if moved_source(folder):
+        role = copy.role(folder)
+        if write_gate.read_state(folder) != ("fenced", move) or not role or role["copy"] != replacement_copy:
+            raise ServerError("this server already moved to a different standby")
+        if not ensure_moved_source(folder):
+            raise ServerError("the local replica could not restart")
+        return
+    _check(folder)
+
+    unready = operation.unstaged_instances(record)
+    if unready:
+        raise ServerError("these instances have no staged route to the replacement: " + ", ".join(unready))
+    if not ensure(folder):
+        raise ServerError("the source data service could not start")
+
+    route = operation.standby_route(record)
+    destination = route["folder"]
+    link = f"move-{move[:12]}"
+    endpoints.save_data_route(folder, link, route["sockets"])
+    with _data_supervisor(folder) as (client, env):
+        declared = service.server_declared()
+        machine = services.ensure(declared, folder, client, env, folder)
+        if not machine.answers:
+            raise ServerError(machine.said)
+        machines = machines_client.connect(machine.socket)
+        with contextlib.closing(machines.rpc):
+            entries = {entry["name"]: entry for entry in store.load(folder)}
+            found = entries.get(link)
+            if found is None:
+                machines.add(link, record["reach"], destination)
+            elif found["reach"] != record["reach"] or found["home"] != destination or store.instance(found):
+                raise ServerError("the staged machine link points to a different server")
+            _ensure_source_route(folder, client, env)
+            deadline = time.monotonic() + write_gate.HOLD
+            while True:
+                state = machines.state(link)[0]
+                if state["state"] == "reachable" and state.get("pid"):
+                    break
+                if time.monotonic() >= deadline:
+                    raise ServerError("the outgoing machine link did not reach the standby")
+                time.sleep(0.1)
+
+    try:
+        with write_gate.connect(folder) as source:
+            positions = server_move.fence_source(source, move, os.path.realpath(folder), move,
+                                                 lambda: operation.standby_positions(name))
+        operation.activate_standby(record, move, replacement_copy, folder)
+        reconnect_source(folder, destination, replacement_copy, move, positions)
+    except (OSError, ValueError, rpc.Error, remotes.RemoteError, ServerError) as exc:
+        if write_gate.read_state(folder) == ("fenced", move):
+            raise ServerError(f"{exc}. The source is fenced. Retry the switch to the same standby.") from None
+        raise
+
+
 def _remote(args: Any, home: str, folder: str) -> int:
     """`galaxia server add --on | remove | update` (module doc)."""
     from galaxia.core.machines import remote as remotes
     try:
+        if args.what == "standby":
+            if not args.path or not args.on or not args.whole or args.groups or args.port is not None or args.no_start:
+                say("standby: give a new folder on --on <machine> and pass --whole to copy every group's data")
+                return 2
+            operation = remote(folder)
+            got = operation.add(args.path, args.on, "whole", name=args.name, code=args.code, near=home, standby=True)
+            say(f"standby {got['name']} on {got['machine']} is copying. "
+                f"See its positions with galaxia server standby-status {got['name']}.")
+            operation.stage_replicas(str(got["name"]))
+            return 0
+        if args.what == "stage-replicas":
+            if not args.path:
+                say("stage-replicas: give the standby's name")
+                return 2
+            remote(folder, start=False).stage_replicas(args.path)
+            say("replica routes staged")
+            return 0
+        if args.what == "standby-status":
+            if not args.path:
+                say("standby-status: give the standby's name")
+                return 2
+            import json
+            print(json.dumps(remote(folder, start=False).standby_positions(args.path), indent=2))
+            return 0
         if args.what == "add":
             scope = remotes.scope_of([g for g in (args.groups or "").split(",") if g.strip()], args.whole)
             say(f"making a Galaxia instance of the server at {folder} on {args.on}, at {args.path} there")
@@ -454,13 +866,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         prog="galaxia server", description="A split home's server: the folder holding the home's data, run by a "
         "supervisor of its own with the log service (and the database service in it) and db-watch alone (DESIGN.md, "
         "step 42). Its instance -- the home -- runs the rest: `galaxia start` starts its server first.")
-    ap.add_argument("what", choices=("start", "stop", "status", "split", "join", "add", "remove", "update"),
-                    help="start: its supervisor and services, each unless it runs; stop: them ended (the instance's "
+    ap.add_argument("what", choices=("start", "run", "stop", "status", "split", "join", "add", "remove", "update", "standby", "standby-status", "stage-replicas", "switch", "abort-switch"),
+                    help="start: its supervisor and services, each unless it runs; run: keep the data supervisor in the "
+                         "foreground for a service manager; stop: them ended (the instance's "
                          "agents go on; refused while other instances use it, unless --force); status: what runs "
                          "there; split: a whole home's data moved to a server's folder beside it, the home its "
                          "instance; join: the data moved back, the home whole again; add: another instance of the "
                          "server, in a new folder (the path), started -- with --on, on another machine; remove, "
-                         "update: an instance on another machine, by its name")
+                         "update: an instance on another machine, by its name; standby: prepare a whole server "
+                         "copy in a new folder on another machine; standby-status: show its applied positions; "
+                         "switch: transfer this server to a prepared standby by name; "
+                         "abort-switch: resume writes after an interrupted switch before the source is fenced")
     ap.add_argument("path", nargs="?", help="add: the new instance's folder (with --on: its home there); remove, "
                                             "update: the instance's name")
     ap.add_argument("--on", help="add: the machine the instance is made on (one `galaxia machines list` lists)")
@@ -482,6 +898,27 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--home", help="Galaxia's home (default: GALAXIA_HOME, or ~/.galaxia)")
     args = ap.parse_args(sys.argv[1:] if argv is None else argv)
     home = os.path.abspath(os.path.expanduser(args.home)) if args.home else homes.galaxia_home()
+    if args.what in ("switch", "abort-switch"):
+        from galaxia.core.clients import supervisor as sv
+        from galaxia.core.machines.remote import RemoteError
+        from galaxia.utils import rpc
+        if not args.path:
+            say(f"{args.what}: give the standby's name")
+            return 2
+        folder = os.path.realpath(os.path.expanduser(args.folder)) if args.folder else homes.data(home)
+        try:
+            if args.what == "abort-switch":
+                abort_switch(folder, args.path)
+            else:
+                switch_standby(folder, args.path)
+        except (ServerError, RemoteError, OSError, ValueError, rpc.Error, sv.Refused) as exc:
+            say(str(exc))
+            return 1
+        if args.what == "abort-switch":
+            say("writes resumed on the source server")
+        else:
+            say(f"the server moved to {args.path}; its local replica is ready")
+        return 0
     if args.what in ("split", "join"):
         from . import split
         try:
@@ -493,9 +930,27 @@ def main(argv: Optional[List[str]] = None) -> int:
                 f"what runs")
             return 1
     try:
+        if args.what in ("start", "status"):
+            folder = os.path.realpath(os.path.expanduser(args.folder)) if args.folder else homes.data(home)
+            if moved_source(folder):
+                if args.what == "start":
+                    return 0 if start_moved_server(folder) else 1
+                ready, status = moved_status(folder)
+                print("\n".join(status))
+                return 0 if ready else 1
         folder = folder_of(home, args.folder)
-        if args.what in ("remove", "update") or (args.what == "add" and args.on):
+        if args.what == "standby-status":
             return _remote(args, home, folder)
+        if args.what in ("remove", "update", "standby", "stage-replicas") or (args.what == "add" and args.on):
+            from galaxia.core.db import write_gate
+
+            # Keep the registered destinations stable from the preflight
+            # through the fence and activation.
+            with _switch_lock(folder):
+                _check(folder)
+                if write_gate.read_state(folder)[0] != "open":
+                    raise ServerError("the data server is held by a server move")
+                return _remote(args, home, folder)
         if args.groups or args.whole or args.name or args.code:
             say("--groups, --whole, --name and --code go with --on: an instance on another machine")
             return 2
@@ -508,6 +963,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.what == "status":
             print("\n".join(lines(folder)))
             return 0 if runs(folder) else 1
+        if args.what == "run":
+            return run_foreground(folder)
         if args.what == "start":
             from galaxia.core.clients import supervisor as sv
             ran = runs(folder)

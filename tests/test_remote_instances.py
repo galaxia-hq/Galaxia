@@ -51,6 +51,8 @@ class Played(run.Runner):
     PLAYED = {"check": servers.CHECK, "install": servers.INSTALL, "build": servers.BUILD, "start": servers.START,
               "stop": servers.STOP, "running": servers.RUNNING, "backends": servers.BACKENDS}
 
+    PLAYED.update(standby=remote.STANDBY, standby_status=remote.STANDBY_STATUS)
+
     def __init__(self, fail=(), running=False, node="22.22.0"):
         self.fail, self.running, self.node = set(fail), running, node
         self.ran = []                       # (what, its arguments)
@@ -71,6 +73,8 @@ class Played(run.Runner):
             return f"{self.node}\n3.11.9\n{os.path.expanduser('~')}\n".encode()
         if what == "start":
             return ("galaxia: started\n" + json.dumps(ADDRESS) + "\n").encode()
+        if what == "standby_status":
+            return b'{"log.db": null, "galaxia.db": {"seq": 1}}\n'
         if what == "running":
             return b"running\n" if self.running else b"stopped\n"
         if what == "backends":
@@ -135,6 +139,21 @@ class Case(unittest.TestCase):
 
 
 class AddTest(Case):
+    def test_standby_uses_replication_without_installing_the_platform(self):
+        r, record = self.added(scope="whole", start=True, standby=True, listing=Up(self.srv))
+        self.assertTrue(record["standby"])
+        self.assertEqual(changes.copies(self.srv)[record["copy"]]["scope"], "whole")
+        self.assertEqual(self.runner.did("standby"), [[self.code, self.home]])
+        self.assertEqual(self.runner.did("build"), [])
+        self.assertEqual(self.runner.did("start"), [])
+        self.assertEqual(r.standby_positions("i"), {"log.db": None, "galaxia.db": {"seq": 1}})
+        self.assertIn("standby:", remote.lines(r.status())[0])
+        self.assertEqual(r.plan(self.src, "future"), [])
+        with self.assertRaisesRegex(remote.RemoteError, "is a server standby"):
+            r.update("i")
+        r.remove("i", purge=True)
+        self.nothing_made()
+
     def test_add_makes_its_home_a_copys_data_folder_lists_its_link_and_copy_and_keeps_it(self):
         r, rec = self.added()
         self.assertEqual((rec["name"], rec["link"], rec["machine"], rec["home"], rec["code"]),

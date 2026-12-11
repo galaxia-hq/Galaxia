@@ -220,8 +220,11 @@ def point_data(home: str, folder: Optional[str]) -> None:
     _write_json(path, {"folder": os.path.abspath(os.path.expanduser(folder))})
 
 
-def mark_server(folder: str) -> None:
-    _write_json(os.path.join(folder, ROLE_FILE), {"role": SERVER_ROLE})
+def mark_server(folder: str, *, initial_instance: Optional[str] = None) -> None:
+    role = {"role": SERVER_ROLE}
+    if initial_instance is not None:
+        role["initial_instance"] = initial_instance
+    _write_json(os.path.join(folder, ROLE_FILE), role)
 
 
 def server_folder(home: str) -> str:

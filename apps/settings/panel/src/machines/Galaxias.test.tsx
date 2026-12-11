@@ -296,6 +296,50 @@ afterEach(() => {
 });
 
 describe("the page", () => {
+  it("prepares a server copy and waits for a separate switch click", async () => {
+    let standbys: { name: string; machine: string; folder: string }[] = [];
+    let staged = false;
+    const fake = page({
+      "machines.starting": (args: { path?: string }) => ({
+        available: true,
+        standbys,
+        ready: args.path === "galaxia-standby" && staged,
+        can_stage: args.path === "galaxia-standby" && !staged,
+        why: "",
+      }),
+      "machines.start": (args: { what: string }) => {
+        if (args.what === "prepare-move") {
+          standbys = [{ name: "galaxia-standby", machine: "vm", folder: "/vm/galaxia-standby" }];
+        }
+        if (args.what === "stage-replicas") staged = true;
+        return {};
+      },
+    });
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Move server…" }));
+    await settle();
+    expect(fake.made("machines.start")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Prepare" }));
+    await settle();
+    expect(fake.made("machines.start")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move server…" }));
+    await settle();
+    let move = screen.getByRole("group", { name: "Move server" });
+    expect(within(move).getByRole<HTMLButtonElement>("button", { name: "Switch now" }).disabled).toBe(true);
+    fireEvent.click(within(move).getByRole("button", { name: "Retry replica connections" }));
+    await settle();
+    expect(fake.made("machines.start")).toHaveLength(2);
+    fireEvent.click(within(move).getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move server…" }));
+    await settle();
+    move = screen.getByRole("group", { name: "Move server" });
+    expect(within(move).getByRole("status").textContent).toContain("pauses writes from every instance");
+    fireEvent.click(within(move).getByRole("button", { name: "Switch now" }));
+    await settle();
+    expect(fake.made("machines.start")).toHaveLength(3);
+  });
+
   it("offers no Open on a client whose server was found stopped: its server is started first (the user's)", async () => {
     const found = FOUND.map((f) =>
       f.machine === "vm"

@@ -101,13 +101,15 @@ def _pid_file(home):
         return {}
 
 
-def supervisor(home, token=None, wait=START_WAIT):
+def supervisor(home, token=None, wait=START_WAIT, *, connect_only=False):
     """`home`'s supervisor: the one that runs, else one started now -- detached (a session of its own: the pipe's end
     is not its), its owner's token `token` where given, its log logs/supervisor.log -> (its pid file's {pid, socket,
     protocol, ...}, whether it was started now). RuntimeError where it does not start."""
     pid = running(home)
     if pid is not None and pid > 0 and os.path.exists(_pid_file(home).get("socket") or ""):
         return _pid_file(home), False
+    if connect_only:
+        raise RuntimeError(f"waiting for the data supervisor at {home}")
     run = os.path.join(home, RUN)
     os.makedirs(run, mode=0o700, exist_ok=True)
     os.makedirs(os.path.join(home, LOGS), exist_ok=True)
@@ -154,12 +156,16 @@ def _owner_token(home):
 class FarEnd:
     """What `serve` runs: the supervisor kept, the channels connected."""
 
-    def __init__(self, home, token=None):
-        self.home, self.token = home, token
+    def __init__(self, home, token=None, *, connect_only=False):
+        self.home, self.token, self.connect_only = home, token, connect_only
 
     def supervisor_socket(self):
         """The supervisor's socket -- one started again if it has ended meanwhile, with the owner's token it had."""
-        info, started = supervisor(self.home, self.token)
+        info, started = supervisor(self.home, self.token, connect_only=self.connect_only)
+        if self.connect_only and _owner_token(self.home) != self.token:
+            # This link authenticated with the previous supervisor. Open a
+            # new link so the near end gets the current supervisor's token.
+            raise RuntimeError("the data supervisor changed")
         if started:
             say(f"started the supervisor again (pid {info.get('pid')})")
         return info.get("socket") or ""
@@ -169,16 +175,17 @@ class FarEnd:
 
 
 def serve(home, token=None, rfd=0, wfd=1, leftover=b"", version=None, ping=channels.PING, dead=channels.DEAD,
-          instance=False):
+          instance=False, server=None, route=None, stage=False, connect_only=False):
     """The far end (module doc), until the pipe is gone -> why it ended. `instance` (R1): the home is a Galaxia
     instance of the near end's server's (module doc, A GALAXIA INSTANCE)."""
     home = os.path.abspath(os.path.expanduser(home))
     if instance:
-        return _instance(home, rfd, wfd, leftover, version, ping, dead)
-    os.makedirs(home, mode=0o700, exist_ok=True)
-    info, started = supervisor(home, token)
+        return _instance(home, rfd, wfd, leftover, version, ping, dead, server, route, stage)
+    if not connect_only:
+        os.makedirs(home, mode=0o700, exist_ok=True)
+    info, started = supervisor(home, token, connect_only=connect_only)
     owner = _owner_token(home)
-    far = FarEnd(home, owner or token)
+    far = FarEnd(home, owner or token, connect_only=connect_only)
     hello = {"version": version, "home": home, "pid": info.get("pid"), "protocol": info.get("protocol"),
              "started": started, "token": owner, "python": list(sys.version_info[:3]),
              "machine": os.uname().nodename}
@@ -259,12 +266,20 @@ def _is_server(folder):
         return False
 
 
-def _server_sockets(data, mux):
+def _standby(data):
+    try:
+        with open(os.path.join(data, ROLE_FILE), encoding="utf-8") as fh:
+            return json.load(fh).get("standby") is True
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def _server_sockets(data, mux, sockets):
     """The server's sockets listened on in the data folder `data` (module doc), each connection a channel back over
     `mux` -> their listeners. OSError: one could not listen (those made closed again)."""
     made = []
     try:
-        for name, file in SERVER_SOCKETS:
+        for name, file in sockets:
             path = socket_path(data, file)
             folder = os.path.dirname(path)
             if os.path.realpath(folder) != os.path.realpath(tempfile.gettempdir()):
@@ -279,7 +294,66 @@ def _server_sockets(data, mux):
     return made
 
 
-def _instance(home, rfd, wfd, leftover, version, ping, dead):
+def _route_file(data, name, value):
+    fd, temporary = tempfile.mkstemp(prefix=".server-route-", dir=data)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            json.dump(value, file)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary, os.path.join(data, name))
+        directory = os.open(data, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def _instance_listeners(data, mux, sockets, server, route, stage):
+    """Save a route without disturbing the old listeners, or install a previously saved route."""
+    os.makedirs(data, mode=0o700, exist_ok=True)
+    with open(os.path.join(data, "server-route.lock"), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            with open(os.path.join(data, ROLE_FILE), encoding="utf-8") as file:
+                role = json.load(file)
+        except FileNotFoundError:
+            role = {}
+        if role.get("role") == SERVER_ROLE:
+            raise ValueError(f"{data} is already a server")
+        if route is None:
+            if role.get("server_move"):
+                raise ValueError("this replica already uses a different server")
+            return _server_sockets(data, mux, sockets)
+
+        move = route["move"]
+        if (role.get("role"), role.get("copy")) != ("copy", route["copy"]) or role.get("standby"):
+            raise ValueError("the destination reached a different replica")
+        if not isinstance(move, str) or not move or not all(c in "0123456789abcdefghijklmnopqrstuvwxyz-" for c in move):
+            raise ValueError("invalid server move ID")
+        name = f"server-route-{move}.json"
+        if stage:
+            if role["server"] != route["source"] or server != route["destination"]:
+                raise ValueError("the replica belongs to a different source")
+            _route_file(data, name, route)
+            return []
+
+        with open(os.path.join(data, name), encoding="utf-8") as file:
+            if json.load(file) != route:
+                raise ValueError("the replica did not acknowledge this route")
+        if server != route["destination"]:
+            raise ValueError("the route belongs to a different replacement")
+        if (role["server"], role.get("server_move")) != (server, move):
+            if role["server"] != route["source"]:
+                raise ValueError("the replica already uses a different server")
+            _route_file(data, ROLE_FILE, dict(role, server=server, server_move=move))
+        return _server_sockets(data, mux, sockets)
+
+
+def _instance(home, rfd, wfd, leftover, version, ping, dead, server=None, route=None, stage=False):
     """The far end on a link to a Galaxia instance (module doc), until the pipe is gone -> why it ended."""
     if not os.path.isdir(home):
         raise ValueError(f"no Galaxia instance at {home}: its folder is not there")
@@ -289,16 +363,21 @@ def _instance(home, rfd, wfd, leftover, version, ping, dead):
                          "data in a folder of its own")
     pid = running(home)
     mux = channels.Mux(rfd, wfd, opener=None, leftover=leftover, ping=ping, dead=dead, first=2, name="attach")
-    listeners = _server_sockets(data, mux)
+    sockets = SERVER_SOCKETS
+    if _standby(data):
+        sockets += (("handoff", "upstream/server-handoff.sock"), ("move-probe", "upstream/server-move-probe.sock"))
+    listeners = _instance_listeners(data, mux, sockets, server, route, stage)
     try:
         hello = {"version": version, "home": home, "pid": pid if pid and pid > 0 else None, "protocol": None,
                  "started": False, "token": None, "python": list(sys.version_info[:3]),
                  "machine": os.uname().nodename,
                  "instance": {"data": data, "sockets": {name: listener.path for (name, _), listener
-                                                        in zip(SERVER_SOCKETS, listeners)}}}
+                                                        in zip(sockets, listeners)}}}
         out = channels.frame({"hello": hello})
         while out:
             out = out[os.write(wfd, out):]
+        if stage:
+            return "route saved"
         say(f"serving the server's database, log and router for the Galaxia instance at {home}, in {data}")
         mux.run()
     finally:

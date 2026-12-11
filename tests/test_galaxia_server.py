@@ -86,6 +86,46 @@ class Split(unittest.TestCase):
             client.close()
 
 
+class ForegroundTest(Split):
+    def foreground(self):
+        proc = subprocess.Popen([sys.executable, "-P", "-m", "galaxia.cli", "--home", self.home, "server", "run"],
+                                cwd=self.tmp, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                text=True, env=self.env)
+
+        def cleanup():
+            if proc.poll() is None:
+                proc.terminate()
+            proc.communicate(timeout=30)
+
+        self.addCleanup(cleanup)
+        self.assertTrue(until(lambda: server.runs(self.folder) or proc.poll() is not None))
+        self.assertIsNone(proc.poll(), f"server run exited with {proc.returncode}")
+        return proc
+
+    def test_owns_only_the_data_supervisor_until_terminated(self):
+        client = sv.start(self.home, watch_stdin=True, env=dict(self.env, GALAXIA_HOME=self.home))
+        self.supervisors.append(client)
+        first = self.foreground()
+        data_pid = sv.running(self.folder)
+        self.assertIsNotNone(data_pid)
+        self.assertNotEqual(data_pid, client.pid)
+
+        duplicate = self.galaxia("server", "run")
+        self.assertEqual(duplicate.returncode, 1, duplicate.stderr)
+        self.assertIn("already runs", duplicate.stderr)
+
+        first.terminate()
+        self.assertEqual(first.wait(timeout=30), 0)
+        self.assertIsNone(sv.running(self.folder))
+        self.assertEqual(sv.running(self.home), client.pid)
+
+        second = self.foreground()
+        self.assertNotEqual(sv.running(self.folder), data_pid)
+        self.assertTrue(server.stop(self.folder, wait=15))
+        self.assertEqual(second.wait(timeout=30), 1)
+        self.assertEqual(sv.running(self.home), client.pid)
+
+
 class DeclaredTest(Split):
     def test_the_services_by_the_homes_role(self):
         whole = os.path.join(self.tmp, "w")

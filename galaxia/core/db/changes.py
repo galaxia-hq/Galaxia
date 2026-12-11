@@ -51,6 +51,7 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, cast
 from galaxia.core.db.sql import value_out
 
 COPIES_FILE = "copies.json"
+FILES = ("log.db", "galaxia.db", os.path.join("agents", "agents.db"), os.path.join("agents", "context.db"))
 CHANGES = "_db_changes"
 PRUNED = "_db_changes_pruned"
 TRIGGER = "_db_changes_"                # each table's triggers: <TRIGGER><table>_i, _u, _d
@@ -288,11 +289,15 @@ def _whole(conn: sqlite3.Connection, table: str, pk: Optional[List[str]], cond: 
 
 def position(conn: sqlite3.Connection, log: bool) -> Dict[str, Any]:
     """The database's position now: {seq, events, schema}."""
-    seq = conn.execute(f"SELECT max(seq) FROM {CHANGES}").fetchone()[0] if recorded(conn) else None
+    seq = 0
+    if recorded(conn):
+        latest = conn.execute(f"SELECT max(seq) FROM {CHANGES}").fetchone()[0]
+        pruned = conn.execute(f"SELECT max(through) FROM {PRUNED}").fetchone()[0]
+        seq = max(latest or 0, pruned or 0)
     events = None
     if log and conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (EVENTS,)).fetchone():
         events = conn.execute(f"SELECT max(row_id) FROM {EVENTS}").fetchone()[0]
-    return {"seq": seq or 0, "events": events or 0, "schema": conn.execute("PRAGMA schema_version").fetchone()[0]}
+    return {"seq": seq, "events": events or 0, "schema": conn.execute("PRAGMA schema_version").fetchone()[0]}
 
 
 def changes(conn: sqlite3.Connection, since: Dict[str, Any], log: bool = False,

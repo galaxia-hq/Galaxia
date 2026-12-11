@@ -21,8 +21,30 @@ export class LogService implements LogCalls {
     this.client = LogClient.connect(home.logSocket, { connectMs: 2000 }); // (log.json names no callers)
   }
 
-  call(op: string, args: Record<string, unknown> = {}): Promise<unknown> {
-    return this.client.rpc.call(op, args, WRITES.has(op) ? { timeoutMs: WRITE_WAIT_MS } : {});
+  async call(op: string, args: Record<string, unknown> = {}): Promise<unknown> {
+    if (!WRITES.has(op)) return this.client.rpc.call(op, args);
+    let until: number | undefined;
+    for (;;) {
+      if (until !== undefined) {
+        try {
+          await this.client.rpc.ping({ timeoutMs: 500 });
+        } catch (err) {
+          if (performance.now() >= until) throw err;
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          continue;
+        }
+      }
+      try {
+        return await this.client.rpc.call(op, args, { timeoutMs: WRITE_WAIT_MS });
+      } catch (err) {
+        // Replay only after the server explicitly said it did not admit this write.
+        if (!(err instanceof RpcError) || err.kind !== "refused" || err.details.server_move !== true) throw err;
+        until ??= performance.now() + 30_000;
+        const left = until - performance.now();
+        if (left <= 0) throw err;
+        await new Promise((resolve) => setTimeout(resolve, Math.min(left, 100)));
+      }
+    }
   }
 
   async feed(op: string, args: Record<string, unknown> = {}): Promise<Feed> {

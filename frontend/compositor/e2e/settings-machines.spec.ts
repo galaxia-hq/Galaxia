@@ -220,3 +220,55 @@ test("adding a container on a machine with a folder copied in: the job's steps, 
   expect(state.asked[2]).toEqual(["machines.delete", { name: "c2" }]);
   await expect(machinesPage(page).locator('.mc-job[data-machine="c2"]')).toContainText("galaxia-c2 deleted");
 });
+
+test("Settings prepares a server move before enabling the switch", async ({ page }) => {
+  let prepared = false;
+  let paused = false;
+  let ready = false;
+  const calls = await holdCalls(page, {
+    "machines.list": () => [LOCAL, VM],
+    "machines.details": () => [known("vm", { made: true, kind: "gcloud" })],
+    "machines.jobs": () => [],
+    "machines.starting": () => ({
+      available: true,
+      ready,
+      can_resume: paused,
+      why: "",
+      standbys: prepared ? [{ name: "standby", machine: "vm", folder: "/home/u/standby" }] : [],
+    }),
+    "machines.start": (args) => {
+      if (args.what === "prepare-move") prepared = true;
+      if (args.what === "abort-move") paused = false;
+      return null;
+    },
+  });
+  await open(page);
+  await openSettings(page);
+  await settings(page).locator("#nav-galaxias").click();
+  const panel = settings(page).locator("#part-galaxias");
+  await panel.getByRole("button", { name: "Move server…" }).click();
+  const move = panel.getByRole("group", { name: "Move server" });
+  await expect(move).toContainText("Preparation copies every group and its history.");
+  await expect(move.getByRole("combobox")).toHaveValue("vm");
+  await move.getByLabel("New folder on the destination").fill("/home/u/standby");
+  await move.getByRole("button", { name: "Prepare", exact: true }).click();
+  const switchNow = move.getByRole("button", { name: "Switch now" });
+  await expect(switchNow).toBeDisabled();
+  expect(calls.filter((c) => c.call === "machines.start").map((c) => c.args)).toEqual([
+    { what: "prepare-move", machine: "vm", folder: "/home/u/standby" },
+  ]);
+  await expect(move.getByRole("button", { name: "Resume source writes" })).toHaveCount(0);
+  paused = true;
+  await move.getByRole("button", { name: "Resume source writes" }).click();
+  await expect(move.getByRole("button", { name: "Resume source writes" })).toHaveCount(0);
+  ready = true;
+  await expect(switchNow).toBeEnabled();
+  await switchNow.click();
+  await expect
+    .poll(() => calls.filter((c) => c.call === "machines.start").map((c) => c.args))
+    .toEqual([
+      { what: "prepare-move", machine: "vm", folder: "/home/u/standby" },
+      { what: "abort-move", machine: "local", path: "standby" },
+      { what: "switch-move", machine: "local", path: "standby" },
+    ]);
+});

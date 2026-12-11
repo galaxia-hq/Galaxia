@@ -457,9 +457,17 @@ export class SyncDb {
   }
 
   private ask(op: string, args: Record<string, unknown>, waitMs?: number): unknown {
-    const a = this.bridge.connected(op, args, this.wait, waitMs, this.file);
+    let a = this.bridge.connected(op, args, this.wait, waitMs, this.file);
+    const until = performance.now() + 30_000;
+    while (a.error === "refused" && a.details?.server_move === true) {
+      const left = until - performance.now();
+      if (left <= 0) break;
+      sleep(Math.min(left, 100));
+      a = this.bridge.connected(op, args, this.wait, Math.max(0, until - performance.now()), this.file);
+    }
     if (a.stuck) throw new Stuck(a.lost ?? "");
     if (a.lost !== undefined) throw new Lost(a.lost);
+    if (a.error === "lost") throw new Lost(a.message || "the upstream connection ended");
     if (a.error !== undefined) {
       const d = a.details || {};
       if (d.sqlite)

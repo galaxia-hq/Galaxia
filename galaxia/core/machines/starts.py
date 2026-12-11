@@ -102,6 +102,19 @@ def _port(port: Any) -> int:
     return got
 
 
+def prepare_move(home: str, machine: str, folder: str) -> Dict[str, Any]:
+    argv = ["server", "standby", "--home", home, "--on", machine, "--whole", "--", folder]
+    return {"what": "prepare-move", "machine": machine, "folder": folder, "port": None,
+            "argv": [*_galaxia_here(), *argv], "command": said(["galaxia", *argv])}
+
+
+def switch_move(home: str, name: str, what: str = "switch-move") -> Dict[str, Any]:
+    command = {"switch-move": "switch", "abort-move": "abort-switch", "stage-replicas": "stage-replicas"}[what]
+    argv = ["server", command, "--home", home, "--", name]
+    return {"what": what, "machine": store.LOCAL, "folder": home, "port": None,
+            "argv": [*_galaxia_here(), *argv], "command": said(["galaxia", *argv])}
+
+
 def server_here(folder: str, port: Any) -> Dict[str, Any]:
     real = os.path.abspath(os.path.expanduser((folder or "").strip()))
     if not (folder or "").strip():

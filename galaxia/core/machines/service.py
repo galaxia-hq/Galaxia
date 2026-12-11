@@ -230,6 +230,13 @@ class Machine:
         self._set(tries=self.current()["tries"] + 1, next=None)
         logs = os.path.join(homes.logs(self.owner.home), "machines")
         os.makedirs(logs, exist_ok=True)
+        route = self.replica_route()
+        from . import endpoints
+
+        outgoing = endpoints.data_route(self.owner.home) if not self.instance else None
+        connect_only = outgoing is not None and outgoing["machine"] == self.name
+        if route and not self.replacement_is_open(route):
+            return "the new server has not opened this replica's route"
         argv = bundle.command(self.entry["reach"])
         with open(os.path.join(logs, f"{self.name}.log"), "ab") as log:
             log.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} machines: {' '.join(argv[:-4])} ...\n".encode())
@@ -245,7 +252,9 @@ class Machine:
         try:
             hello, leftover, done = bundle.start(proc.stdin.fileno(), proc.stdout.fileno(), self.entry["home"],
                                                  None if self.instance else self.owner.owner_token(),
-                                                 instance=self.instance)
+                                                 instance=self.instance,
+                                                 server=self.owner.home if self.instance else None, route=route,
+                                                 connect_only=connect_only)
         except bundle.Failed as exc:
             self._end(proc)
             code = proc.poll()
@@ -280,6 +289,20 @@ class Machine:
         if proc.poll():
             why += f" (its reach ended: {proc.poll()})"
         return why
+
+    def replica_route(self) -> Optional[Dict[str, Any]]:
+        if not self.instance:
+            return None
+        from . import remote
+
+        return next((entry.get("move_route") for entry in remote.kept(self.owner.home).values()
+                     if entry.get("link") == self.name and entry.get("home") == self.entry["home"]), None)
+
+    def replacement_is_open(self, route: Dict[str, Any]) -> bool:
+        from galaxia.core.db import write_gate
+
+        phase, move = write_gate.read_state(self.owner.home)
+        return phase in ("open", "paused") and move == route["move"]
 
     def _end(self, proc: subprocess.Popen) -> None:
         """Its reach ended: its stdin closed (the far end's pipe's end), then SIGTERM, then SIGKILL -- each to its
@@ -331,11 +354,33 @@ class Machine:
             say(f"{self.name}: refused a channel to the server's {name!r}: it is not listed as a Galaxia instance")
             raise OSError(errno.EPERM, f"{self.name} is not listed as a Galaxia instance of this server: none of the "
                                        "server's sockets is reached from it")
-        if not isinstance(name, str) or name not in SERVER_SOCKETS:
+        if not isinstance(name, str) or (name not in SERVER_SOCKETS and name not in ("handoff", "move-probe")):
             raise OSError(errno.EINVAL, f"an instance reaches the server's database, log and router, not {name!r}")
         if self.stopped.is_set():
             raise OSError(errno.ECONNREFUSED, f"{self.name} is no longer listed")
-        where, what = SERVER_SOCKETS[name]
+        if name in ("handoff", "move-probe"):
+            from galaxia.core.db import write_gate
+            from . import remote
+
+            home = self.owner.home
+            phase, move = write_gate.read_state(home)
+            selected = write_gate.destination(home) if phase == "fenced" else move
+            listed = any(row.get("standby") is True
+                         and (phase == "open" or row.get("copy") == selected)
+                         and row.get("link") == self.name and row.get("home") == self.entry["home"]
+                         for row in remote.kept(home).values())
+            if phase not in ("open", "paused", "fenced") or not listed:
+                raise OSError(errno.EPERM, "handoff is available only to the source's prepared standby")
+            if name == "handoff":
+                if phase != "fenced":
+                    raise OSError(errno.EPERM, "the source must be fenced before exporting its data")
+                where, what = write_gate.export_socket, "server handoff"
+            else:
+                where, what = write_gate.probe_socket, "server move probe"
+        else:
+            if not homes.is_server(self.owner.home):
+                raise OSError(errno.ECONNREFUSED, "this machine no longer serves that replica")
+            where, what = SERVER_SOCKETS[name]
         path = where(self.owner.home)
         try:
             return channels.connect({"path": path})
@@ -669,6 +714,29 @@ class Machines:
                 raise rpc.NotFound(f"no machine {machine} is listed")
             if machine != store.LOCAL:
                 self._no_instance(machine, "what starts there")
+            if what in ("prepare-move", "switch-move", "abort-move", "stage-replicas"):
+                from galaxia.cli.server import moved_source
+
+                folder_here = homes.data(self.home)
+                local_server = homes.split_here(self.home) and homes.is_server(folder_here)
+                if not local_server and not (what == "switch-move" and moved_source(folder_here)):
+                    raise ValueError("moving requires a local split Galaxia server")
+                if what == "prepare-move":
+                    if machine == store.LOCAL or not (folder or "").strip():
+                        raise ValueError("choose another machine and a new folder there")
+                    return starts.prepare_move(self.home, machine, str(folder).strip())
+                if machine != store.LOCAL or not path:
+                    raise ValueError("choose a standby of this server")
+                if what == "stage-replicas":
+                    return starts.switch_move(self.home, path, what)
+                status = self._move_status(path)
+                if what == "abort-move":
+                    if not status.get("can_resume"):
+                        raise ValueError("the source has no matching pause to release")
+                    return starts.switch_move(self.home, path, what)
+                if not status["ready"]:
+                    raise ValueError(status["why"] or "the standby is still copying")
+                return starts.switch_move(self.home, path)
             if what == "server" and machine == store.LOCAL:
                 return starts.server_here(folder or "", port)
             if what == "server":
@@ -690,9 +758,59 @@ class Machines:
         except ValueError as exc:
             raise rpc.Invalid(str(exc)) from None
 
+    def _move_status(self, name: Optional[str]) -> Dict[str, Any]:
+        from galaxia.cli.server import moved_source
+        from galaxia.core.db import client as db, copy, write_gate
+        from . import remote
+
+        folder = homes.data(self.home)
+        moved = moved_source(folder)
+        if not moved and not (homes.split_here(self.home) and homes.is_server(folder)):
+            return {"available": False, "ready": False, "why": "This Galaxia has no local data server.", "standbys": []}
+        if moved:
+            phase, move = write_gate.read_state(folder)
+            role = copy.role(folder)
+            record = next((row for row in remote.kept(folder).values() if row.get("copy") == move), None)
+            if phase != "fenced" or not record or not role or role["copy"] != f"former-{move}":
+                return {"available": False, "ready": False, "why": "The local replica has no matching move.", "standbys": []}
+            if db.wait_for(homes.db_socket(folder), 0.3) and os.path.exists(homes.router_socket(folder)):
+                return {"available": False, "ready": False, "why": f"Server moved to {record['machine']}.", "standbys": []}
+            standby = {"name": record["name"], "machine": record["machine"], "folder": record["home"]}
+            return {"available": True, "ready": name == record["name"], "standbys": [standby],
+                    "why": "Retry connecting the local replica to the new server."}
+        mover = remote.Remote(folder)
+        standbys = [{"name": key, "machine": row["machine"], "folder": row["home"]}
+                    for key, row in remote.kept(folder).items() if row.get("standby")]
+        result: Dict[str, Any] = {"available": True, "standbys": standbys, "ready": False, "why": ""}
+        if name:
+            try:
+                record = mover.find(name)
+                if not record.get("standby"):
+                    return result
+                state = write_gate.read_state(folder)
+                move = str(record["copy"])
+                result["can_resume"] = state == ("paused", move)
+                unready = mover.unstaged_instances(record)
+                if unready:
+                    result["can_stage"] = state[0] == "open" and any(
+                        row["name"] in unready for row in mover.replica_routes(record))
+                    result["why"] = "Instances without a route to the new server: " + ", ".join(unready)
+                    return result
+                # A switch can be retried even if promotion already stopped replication.
+                if state == ("fenced", move):
+                    result["ready"] = True
+                else:
+                    positions = mover.standby_positions(name)
+                    result["ready"] = all(positions.get(path) is not None for path in copy.FILES)
+            except (remote.RemoteError, ValueError, OSError) as exc:
+                result["why"] = str(exc)
+        return result
+
     def starting(self, what: str, machine: str, path: Optional[str] = None, folder: Optional[str] = None,
                  port: Optional[int] = None) -> Dict[str, Any]:
         """What starting it would run -- the machine, the folder, the port, the exact command -- running nothing."""
+        if what == "move-status":
+            return self._move_status(path)
         plan = self._plan(what, machine, path, folder, port)
         return {k: plan[k] for k in ("what", "machine", "folder", "port", "command")}
 
@@ -702,6 +820,20 @@ class Machines:
         plan = self._plan(what, machine, path, folder, port)
         if what == "server" and machine != store.LOCAL:
             return self.served.serve(machine, plan["folder"], plan["port"])
+        titles = {"prepare-move": "Preparing a server move", "switch-move": "Switching the data server",
+                  "abort-move": "Resuming writes on the source server",
+                  "stage-replicas": "Preparing routes for replicas"}
+        if what in titles:
+            title = titles[what]
+
+            def move(job: Any) -> None:
+                job.step(title)
+                code, tail = starts.run_here(plan["argv"], None, starts.WAIT * 4)
+                if code != 0:
+                    raise rpc.Refused(tail or f"server move exited with code {code}")
+                job.said(tail)
+
+            return self.work._job(what, str(plan["machine"]), title, move)
         titles = {"server": f"Starting a server in {plan['folder']}",
                   "found": f"Starting the server in {plan['folder']}",
                   "client": f"Making this machine a client, in {plan['folder']}"}

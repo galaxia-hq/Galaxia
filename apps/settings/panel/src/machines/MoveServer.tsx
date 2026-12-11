@@ -1,0 +1,152 @@
+import { useEffect, useState } from "react";
+import { nameOf, reachable } from "./model";
+import { begin, serverMoveStatus, useMachines, type ServerMoveStatus } from "./store";
+import { LOCAL, type Machine } from "./types";
+
+export function MoveServer({ all }: { all: Machine[] }) {
+  const { jobs } = useMachines();
+  const [open, setOpen] = useState(false);
+  const [status, setStatus] = useState<ServerMoveStatus | null>(null);
+  const [machine, setMachine] = useState("");
+  const [folder, setFolder] = useState("~/.galaxia-standby");
+  const [standby, setStandby] = useState("");
+  const [error, setError] = useState("");
+  const running = jobs.some(
+    (j) => j.state === "running" && ["prepare-move", "switch-move", "abort-move", "stage-replicas"].includes(j.what),
+  );
+  const destinations = all.filter((m) => !m.local && m.listed && !m.dialed && reachable(m));
+  const target = destinations.find((m) => m.name === machine) ?? destinations[0];
+  const selected = status?.standbys.find((s) => s.name === standby);
+
+  useEffect(() => {
+    if (!open) return;
+    let closed = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const read = async () => {
+      try {
+        const next = await serverMoveStatus(standby);
+        if (closed) return;
+        setStatus(next);
+        setError("");
+        if (!standby && next.standbys.length === 1) setStandby(next.standbys[0].name);
+      } catch (err) {
+        if (!closed) setError(err instanceof Error ? err.message : String(err));
+      } finally {
+        if (!closed) timer = setTimeout(() => void read(), 2500);
+      }
+    };
+    void read();
+    return () => {
+      closed = true;
+      clearTimeout(timer);
+    };
+  }, [open, standby, running]);
+
+  if (!open)
+    return (
+      <button type="button" className="mc-btn" onClick={() => setOpen(true)}>
+        Move server…
+      </button>
+    );
+
+  return (
+    <div className="mc-ask" role="group" aria-label="Move server">
+      {error ? <span role="alert">{error}</span> : null}
+      {!status && !error ? <span role="status">Checking server…</span> : null}
+      {status && !status.available ? <span>{status.why}</span> : null}
+      {status?.available && status.standbys.length === 0 ? (
+        <>
+          <label className="mc-field">
+            <span>Destination</span>
+            <select value={target?.name ?? ""} onChange={(e) => setMachine(e.currentTarget.value)} disabled={running}>
+              {!target ? <option value="">No reachable machines</option> : null}
+              {destinations.map((m) => (
+                <option key={m.name} value={m.name}>
+                  {nameOf(m)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="mc-field">
+            <span>New folder on the destination</span>
+            <input value={folder} onChange={(e) => setFolder(e.currentTarget.value)} disabled={running} />
+          </label>
+          <span>Preparation copies every group and its history. You can keep working during the copy.</span>
+          <button
+            type="button"
+            className="mc-btn primary"
+            disabled={running || !target || !folder.trim()}
+            onClick={() => {
+              if (target) void begin({ what: "prepare-move", machine: target.name, folder });
+            }}
+          >
+            Prepare
+          </button>
+        </>
+      ) : null}
+      {status?.available && status.standbys.length > 0 ? (
+        <>
+          <label className="mc-field">
+            <span>Prepared destination</span>
+            <select
+              value={standby}
+              disabled={running}
+              onChange={(e) => {
+                setStatus({ ...status, ready: false, can_resume: false, can_stage: false, why: "" });
+                setStandby(e.currentTarget.value);
+              }}
+            >
+              <option value="">Choose a standby</option>
+              {status.standbys.map((s) => (
+                <option key={s.name} value={s.name}>
+                  {s.machine} · {s.folder}
+                </option>
+              ))}
+            </select>
+          </label>
+          {selected ? (
+            <span role="status">
+              {status.can_resume
+                ? "Source writes are paused. Resume them here or retry the switch when the standby is ready."
+                : status.why ||
+                  (status.ready
+                    ? "Switching pauses writes from every instance. Agents and terminals stay open."
+                    : "Copying the server…")}
+            </span>
+          ) : null}
+          <button
+            type="button"
+            className="mc-btn primary"
+            disabled={running || !selected || !status.ready || !!error}
+            onClick={() => void begin({ what: "switch-move", machine: LOCAL, path: standby })}
+          >
+            Switch now
+          </button>
+          {selected && status.can_stage ? (
+            <button
+              type="button"
+              className="mc-btn"
+              disabled={running || !!error}
+              onClick={() => void begin({ what: "stage-replicas", machine: LOCAL, path: standby })}
+            >
+              Retry replica connections
+            </button>
+          ) : null}
+          {selected && status.can_resume && !running ? (
+            <button
+              type="button"
+              className="mc-btn"
+              disabled={!!error}
+              onClick={() => void begin({ what: "abort-move", machine: LOCAL, path: standby })}
+            >
+              Resume source writes
+            </button>
+          ) : null}
+        </>
+      ) : null}
+      <button type="button" className="mc-btn" onClick={() => setOpen(false)}>
+        Close
+      </button>
+    </div>
+  );
+}

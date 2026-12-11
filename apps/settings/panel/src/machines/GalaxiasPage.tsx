@@ -8,12 +8,13 @@ import { AddClientHere, AddClientOfThis, NewServer, OpenIt, RemoveClient, StartI
 import { cards, unread, type InstanceRow, type ServerCard } from "./galaxias";
 import { Jobs } from "./Jobs";
 import { nameOf } from "./model";
+import { MoveServer } from "./MoveServer";
 import { FoldersPart } from "./OnMachine";
 import { look, showing, useMachines } from "./store";
 import { LOCAL, type Machine } from "./types";
 
 /** The jobs a start runs: Galaxias' own (a start, step 27's serve). */
-const STARTS = new Set(["start", "serve"]);
+const STARTS = new Set(["start", "serve", "prepare-move", "switch-move"]);
 
 export function GalaxiasPage() {
   const s = useMachines();
@@ -98,6 +99,7 @@ function Card({ c, all }: { c: ServerCard; all: Machine[] }) {
   return (
     <section className={`mc-server${c.mine ? " mc-this" : ""}`} aria-label={c.head.name}>
       <Row r={c.head} tag={c.mine ? "this page" : null} all={all} />
+      {c.mine ? <MoveServer all={all} /> : null}
       <div className="mc-clients" aria-label="Its clients">
         {c.clients.map((r) => (
           <Row key={r.key} r={r} tag={null} all={all} />

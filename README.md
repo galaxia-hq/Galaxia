@@ -83,6 +83,9 @@ galaxia start                                            # opens http://127.0.0.
 galaxia start desktop                                    # or in the desktop app
 ```
 
+A new local setup runs the client in `~/.galaxia` and the data server in `~/.galaxia-server`, each with its own
+supervisor. An existing combined setup can adopt this layout with `galaxia server split`.
+
 The first start also installs Galaxia's [apps](#apps) in the background. Then start an agent: a new tab shows a box
 that says **Message a new actor**. Type what you want done and press Enter. Each agent Galaxia runs is called an
 *actor*, and under the box you choose:

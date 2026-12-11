@@ -28,13 +28,15 @@ is down is closed at once; the endpoint stays, and carries again once the link i
 port.
 """
 
+import argparse
 import json
 import os
 import signal
 import socket
 import sys
+import tempfile
 import threading
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 if not __package__:              # run as a script
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
@@ -46,6 +48,8 @@ SERVER_DIR = os.path.join(homes.RUN, homes.SERVER_RUN)
 SAID = homes.ENDPOINTS_SAID
 CHUNK = 64 * 1024
 TOKEN_ENV = "GALAXIA_SUPERVISOR_TOKEN"
+DATA_JOB = "server-move-endpoints"
+DATA_ROUTE = "server-route.json"
 
 
 def say(text: str) -> None:
@@ -93,7 +97,8 @@ class Endpoint:
         self.lock = threading.Lock()
         self.stopped = threading.Event()
         os.makedirs(os.path.dirname(here), mode=0o700, exist_ok=True)
-        os.chmod(os.path.dirname(here), 0o700)
+        if os.path.realpath(os.path.dirname(here)) != os.path.realpath(tempfile.gettempdir()):
+            os.chmod(os.path.dirname(here), 0o700)
         try:
             os.unlink(here)
         except FileNotFoundError:
@@ -105,13 +110,17 @@ class Endpoint:
         finally:
             os.umask(old)
         os.chmod(here, 0o600)
+        self.inode = os.stat(here).st_ino
         self.sock.listen(16)
+        self.sock.settimeout(0.5)
         threading.Thread(target=self._accept, name=f"endpoint-{name}", daemon=True).start()
 
     def _accept(self) -> None:
         while not self.stopped.is_set():
             try:
                 conn, _ = self.sock.accept()
+            except socket.timeout:
+                continue
             except OSError:
                 break
             threading.Thread(target=self._carry, args=(conn,), name=f"endpoint-{self.name}-carry",
@@ -125,6 +134,10 @@ class Endpoint:
             conn.close()
             return
         with self.lock:
+            if self.stopped.is_set():
+                conn.close()
+                up.close()
+                return
             self.live += [conn, up]
         back = threading.Thread(target=_pump, args=(up, conn), daemon=True)
         back.start()
@@ -144,7 +157,8 @@ class Endpoint:
         except OSError:
             pass
         try:
-            os.unlink(self.here)
+            if os.lstat(self.here).st_ino == self.inode:
+                os.unlink(self.here)
         except OSError:
             pass
         with self.lock:
@@ -179,18 +193,138 @@ def serve(folder: str, server: str, token: str, carried: Optional[Dict[str, str]
     return made
 
 
+def data_socket_paths(home: str) -> Dict[str, str]:
+    """An outgoing link's endpoints, staged away from the current server's listeners."""
+    return {name: homes.socket_path(homes.data(home), f"upstream/move-{name}.sock")
+            for name in ("db", "log", "router", "control")}
+
+
+def activate_data(home: str) -> None:
+    """Use the prepared link at the copy and router socket addresses.
+
+    Call after the former router is stopped. Only install absent links, so a
+    retry finishes a partial switch without replacing any live service.
+    """
+    from galaxia.core.db.write_gate import sync_directory
+
+    staged = data_socket_paths(home)
+    active = {"db": homes.upstream_db_socket(home), "log": homes.upstream_log_socket(home),
+              "router": homes.router_socket(home)}
+    for name, path in active.items():
+        if os.path.lexists(path) and not (os.path.islink(path) and os.readlink(path) == staged[name]):
+            raise FileExistsError(f"cannot replace the existing {name} listener at {path}")
+    for name, path in active.items():
+        if not os.path.islink(path):
+            os.symlink(staged[name], path)
+        sync_directory(os.path.dirname(path))
+
+
+def release_copy_router(data: str) -> None:
+    """Free the path where a former replica's newly promoted router must bind."""
+    from galaxia.core.db.write_gate import sync_directory
+
+    router = homes.router_socket(data)
+    if os.path.islink(router) and os.readlink(router) == data_socket_paths(data)["router"]:
+        os.unlink(router)
+        sync_directory(os.path.dirname(router))
+
+
+def _check_data_route(home: str, machine: Any, sockets: Any) -> None:
+    if (not isinstance(machine, str) or not machine or not isinstance(sockets, dict)
+            or sockets.keys() != data_socket_paths(home).keys()
+            or any(not isinstance(path, str) or not os.path.isabs(path) for path in sockets.values())):
+        raise ValueError("a data route needs a machine and four absolute socket paths")
+
+
+def data_route(home: str) -> Optional[Dict[str, Any]]:
+    path = os.path.join(home, DATA_ROUTE)
+    try:
+        with open(path, encoding="utf-8") as file:
+            route = json.load(file)
+    except FileNotFoundError:
+        return None
+    if not isinstance(route, dict):
+        raise ValueError(f"invalid server route in {path}")
+    _check_data_route(home, route.get("machine"), route.get("sockets"))
+    return route
+
+
+def save_data_route(home: str, machine: str, sockets: Dict[str, str]) -> None:
+    """Save the old server's outgoing link before switching its addresses."""
+    from galaxia.core.db.write_gate import sync_directory
+
+    _check_data_route(home, machine, sockets)
+    current = data_route(home)
+    route = {"machine": machine, "sockets": sockets}
+    if current == route:
+        return
+    if current is not None:
+        raise ValueError("a different server route is already staged")
+    fd, temp = tempfile.mkstemp(prefix=f".{DATA_ROUTE}.", dir=home)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            json.dump(route, file)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temp, os.path.join(home, DATA_ROUTE))
+        sync_directory(home)
+    finally:
+        if os.path.exists(temp):
+            os.unlink(temp)
+
+
+def serve_data(home: str, remote: Dict[str, str], link: str, token: str) -> List[Endpoint]:
+    """Carry the future server's sockets through an already configured, outgoing machine link."""
+    local = data_socket_paths(home)
+    if remote.keys() != local.keys() or any(not os.path.isabs(path) for path in remote.values()):
+        raise ValueError("the future server must name absolute database, log, router and control sockets")
+    if set(local.values()) & set(remote.values()):
+        raise ValueError("a forwarded socket may not point to itself")
+    made: List[Endpoint] = []
+    try:
+        for name, here in local.items():
+            made.append(Endpoint(name, here, remote[name], link, token))
+    except BaseException:
+        for endpoint in made:
+            endpoint.close()
+        raise
+    return made
+
+
+def data_job(home: str, link: str, remote: Dict[str, str]) -> Dict[str, Any]:
+    """The data endpoints run under the local supervisor with its machine-connect permission."""
+    checkout = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    return {
+        "name": DATA_JOB,
+        "argv": [sys.executable, "-P", "-m", "galaxia.core.machines.endpoints", "--data",
+                 home, link, json.dumps(remote)],
+        "cwd": home,
+        "env": {"PYTHONPATH": checkout},
+        "output": "log",
+        "log": os.path.join(homes.logs(home), "server-move-endpoints.log"),
+        "restart": "always", "client": True, "connect": True,
+    }
+
+
 def main(argv: Optional[List[str]] = None) -> int:
-    args = list(sys.argv[1:] if argv is None else argv)
-    if len(args) not in (2, 3):
-        print("usage: python -m galaxia.core.machines.endpoints FOLDER SERVER [LINK]", file=sys.stderr)
-        return 2
-    folder, server = os.path.abspath(args[0]), args[1]
-    link = args[2] if len(args) == 3 else None
+    parser = argparse.ArgumentParser(prog="python -m galaxia.core.machines.endpoints")
+    parser.add_argument("--data", action="store_true", help="stage the future server's data endpoints")
+    parser.add_argument("folder")
+    parser.add_argument("server_or_link")
+    parser.add_argument("link_or_sockets", nargs="?")
+    args = parser.parse_args(argv)
+    folder = os.path.abspath(args.folder)
     token = os.environ.get(TOKEN_ENV, "")
     if not token:
-        print(f"endpoints: no {TOKEN_ENV}: run it as a client of the client's supervisor", file=sys.stderr)
+        print(f"endpoints: no {TOKEN_ENV}: run it as a client of the local supervisor", file=sys.stderr)
         return 2
-    made = serve(folder, server, token, link=link)
+    if args.data:
+        remote = json.loads(args.link_or_sockets or "{}")
+        if not isinstance(remote, dict) or any(not isinstance(path, str) for path in remote.values()):
+            parser.error("the server sockets must be a JSON object mapping names to paths")
+        made = serve_data(folder, remote, args.server_or_link, token)
+    else:
+        made = serve(folder, args.server_or_link, token, link=args.link_or_sockets)
     say(", ".join(f"{e.name} at {e.here} -> {e.there}" for e in made))
     done = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: done.set())
@@ -198,10 +332,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     done.wait()
     for e in made:
         e.close()
-    try:                                    # (none served now: none said)
-        os.remove(os.path.join(folder, "windows", server, "node", SERVER_DIR, SAID))
-    except OSError:
-        pass
+    if not args.data:
+        try:                                # (none served now: none said)
+            os.remove(os.path.join(folder, "windows", args.server_or_link, "node", SERVER_DIR, SAID))
+        except OSError:
+            pass
     return 0
 
 

@@ -11,7 +11,7 @@ import { galaxia } from "../galaxia";
 import { brief, DIAGNOSE, fieldsOf, startOf, type HomeRead } from "./diagnose";
 import { hereOf, type Here } from "./galaxias";
 import { createArgs, machinesOf, runningOn, troubled, type Kind } from "./model";
-import type { Details, Found, Job, Listed, Machine, Server } from "./types";
+import { LOCAL, type Details, type Found, type Job, type Listed, type Machine, type Server } from "./types";
 
 interface MachinesState {
   machines: Machine[] | null;
@@ -344,7 +344,7 @@ async function loadLocalFolders(): Promise<void> {
 /** A start asked: a new server on `machine` (its home `folder`), the server found stopped at `path`, or this machine a
  * client of the server found at `path` (in `folder`). */
 export interface StartAsk {
-  what: "server" | "found" | "client";
+  what: "server" | "found" | "client" | "prepare-move" | "switch-move" | "abort-move" | "stage-replicas";
   machine: string;
   path?: string;
   folder?: string;
@@ -375,6 +375,23 @@ export async function plan(a: StartAsk): Promise<Planned | null> {
     set({ error: `Can't start it: ${said(e)}` });
     return null;
   }
+}
+
+export interface ServerMoveStatus {
+  available: boolean;
+  ready: boolean;
+  can_resume?: boolean;
+  can_stage?: boolean;
+  why: string;
+  standbys: { name: string; machine: string; folder: string }[];
+}
+
+export async function serverMoveStatus(name: string): Promise<ServerMoveStatus> {
+  return (await galaxia().system.machines.starting(
+    "move-status",
+    LOCAL,
+    name ? { path: name } : {},
+  )) as unknown as ServerMoveStatus;
 }
 
 let started = false;

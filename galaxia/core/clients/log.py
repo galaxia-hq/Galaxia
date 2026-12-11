@@ -38,6 +38,7 @@ CALL_WAIT = 60.0            # how long a call waits for its answer (a commit wai
 #: is sent again -- a request answered too late is still committed (utils/rpc's server runs it on), and a writer that
 #: tries again (the agent service's writer, `RETRY_FOR`) would write an event with no id twice.
 WRITE_WAIT = 120.0
+MOVE_WAIT = 30.0            # only for writes the service said it refused during a cutover
 WRITES = frozenset({"open", "declare", "insert", "withdraw", "counts"})
 INTERFACE, VERSION = "log", "2.0"      # log.json's (log_client.py's: named here, so a writer loads no more)
 #: The errors that say the service was not there for the request (nothing known to be written): LogDown.
@@ -73,18 +74,40 @@ class Client:
     def call(self, op: str, timeout: Optional[float] = None, **args: Any) -> Dict[str, Any]:
         if timeout is None:
             timeout = WRITE_WAIT if op in WRITES else CALL_WAIT
-        if not self.rpc.connected and not os.path.exists(self.path):     # (no socket at all: told at once)
-            raise LogDown(f"the log service does not answer at {self.path}: no socket")
-        try:
-            return self.rpc.call(op, args, timeout=timeout)
-        except rpc.TimedOut:
-            raise LogDown(f"the log service did not answer {op} in {timeout:g} s") from None
-        except DOWN as exc:
-            raise LogDown(f"the log service does not answer at {self.path}: {exc.message}") from None
-        except rpc.Error as exc:
-            if exc.kind not in rpc.KINDS:              # (no error of this protocol's: one of before refusing a hello)
-                raise LogDown(f"the log service at {self.path} speaks another protocol: {exc.message}") from None
-            raise LogRefused(exc.message) from None
+        move_until: Optional[float] = None
+        while True:
+            if not self.rpc.connected and not os.path.exists(self.path):
+                if move_until is not None and time.monotonic() < move_until:
+                    time.sleep(0.1)
+                    continue
+                raise LogDown(f"the log service does not answer at {self.path}: no socket")
+            try:
+                if move_until is not None:
+                    # Reconnecting is safe. Once a write was sent and its answer
+                    # was lost, its result is uncertain and it must not be replayed.
+                    self.rpc.connect()
+            except (rpc.Unavailable, OSError):
+                if move_until is not None and time.monotonic() < move_until:
+                    time.sleep(0.1)
+                    continue
+                raise LogDown(f"the log service does not answer at {self.path}") from None
+            try:
+                return self.rpc.call(op, args, timeout=timeout)
+            except rpc.TimedOut:
+                raise LogDown(f"the log service did not answer {op} in {timeout:g} s") from None
+            except DOWN as exc:
+                raise LogDown(f"the log service does not answer at {self.path}: {exc.message}") from None
+            except rpc.Error as exc:
+                if exc.kind == "refused" and exc.details.get("server_move") is True and op in WRITES:
+                    if move_until is None:
+                        move_until = time.monotonic() + MOVE_WAIT
+                    left = move_until - time.monotonic()
+                    if left > 0:
+                        time.sleep(min(left, 0.1))
+                        continue
+                if exc.kind not in rpc.KINDS:
+                    raise LogDown(f"the log service at {self.path} speaks another protocol: {exc.message}") from None
+                raise LogRefused(exc.message) from None
 
     def close(self) -> None:
         self.rpc.close()

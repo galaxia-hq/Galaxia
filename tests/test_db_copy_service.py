@@ -15,6 +15,7 @@ import tempfile
 import threading
 import time
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -40,6 +41,39 @@ def _wait(cond, seconds=10.0):
             pass
         time.sleep(0.05)
     return cond()
+
+
+class CopySettle(unittest.TestCase):
+    def test_failed_pull_does_not_settle_a_write(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        svc = SimpleNamespace(
+            stopping=threading.Event(),
+            data=tmp.name,
+            up=SimpleNamespace(there=lambda path: path),
+        )
+        replica = copy.Copy(svc, "unused-replica.db")
+        failed = threading.Event()
+        recovered = threading.Event()
+
+        def pull():
+            if not recovered.is_set():
+                failed.set()
+                raise copy.Unreached("test connection dropped")
+
+        with mock.patch.object(replica, "pull", side_effect=pull), mock.patch.object(copy, "RETRY", 0.01):
+            thread = threading.Thread(target=replica.run)
+            thread.start()
+            try:
+                self.assertFalse(replica.settle(wait=0.2))
+                self.assertTrue(failed.is_set())
+                recovered.set()
+                self.assertTrue(replica.settle(wait=2.0))
+            finally:
+                svc.stopping.set()
+                replica.want()
+                thread.join(2.0)
+                self.assertFalse(thread.is_alive())
 
 
 class CopyBed(unittest.TestCase):
@@ -72,6 +106,9 @@ class CopyBed(unittest.TestCase):
         copy.mark(self.data, self.server, "vm1")
         self.link_upstream()
         self.stopping = threading.Event()
+        self.start_copy()
+
+    def start_copy(self):
         self.running = copy.serve(self.home, self.stopping, wait_ready=30.0)
         self.addCleanup(self.running.stop)
 
@@ -130,6 +167,74 @@ class CopyBed(unittest.TestCase):
 
     def names(self, conn):
         return [r[0] for r in conn.execute("SELECT name FROM folders ORDER BY id")]
+
+
+class StandbyBed(CopyBed):
+    def start_copy(self):
+        self.standby = copy.standby(self.home, self.stopping)
+        self.replica = self.standby.__enter__()
+        self.addCleanup(self.standby.__exit__, None, None, None)
+
+
+class Standby(StandbyBed):
+    def test_keeps_all_databases_without_serving_requests(self):
+        self.assertTrue(_wait(lambda: all(c.ready.is_set() for c in self.replica.copies.values())))
+        positions = copy.standby_positions(self.home)
+        self.assertEqual(set(positions), set(copy.FILES))
+        for rel, pos in positions.items():
+            with self.subTest(database=rel):
+                self.assertEqual(pos["scope"], "whole")
+        self.assertFalse(os.path.lexists(homes.db_socket(self.home)))
+        self.assertFalse(os.path.lexists(homes.log_socket(self.home)))
+        self.there().execute("INSERT INTO folders(group_name, name) VALUES ('another-group', 'from server')")
+        reader = sqlite3.connect(os.path.join(self.data, "galaxia.db"))
+        self.addCleanup(reader.close)
+        self.assertTrue(_wait(lambda: self.names(reader) == ["first", "from server"]))
+        latest = copy.standby_positions(self.home)["galaxia.db"]
+        self.assertGreater(latest["seq"], positions["galaxia.db"]["seq"])
+        with self.assertRaisesRegex(RuntimeError, "already has a log or copy service"):
+            with copy.standby(self.home, threading.Event()):
+                self.fail("a second set of replication workers started")
+
+
+class SupervisedStandby(CopyBed):
+    def start_copy(self):
+        from galaxia.cli.server import start_standby
+        from galaxia.core.clients import supervisor as sv
+
+        def stop():
+            if sv.running(self.home) is not None:
+                client = sv.connect(self.home)
+                try:
+                    client.shutdown()
+                finally:
+                    client.close()
+                self.assertTrue(_wait(lambda: sv.running(self.home) is None))
+
+        self.addCleanup(stop)
+        start_standby(self.home)
+        start_standby(self.home)
+
+    def test_service_advances_replication_without_listening_for_writes(self):
+        self.assertTrue(_wait(lambda: all(copy.standby_positions(self.home).values())))
+        with sqlite3.connect(os.path.join(self.data, "galaxia.db")) as reader:
+            self.there().execute("INSERT INTO folders(group_name, name) VALUES ('g', 'after startup')")
+            self.assertTrue(_wait(lambda: self.names(reader) == ["first", "after startup"]))
+        self.assertFalse(os.path.lexists(homes.db_socket(self.home)))
+        self.assertFalse(os.path.lexists(homes.log_socket(self.home)))
+
+
+class FilteredStandby(StandbyBed):
+    SCOPE = {"groups": ["g"]}
+
+    def test_refuses_filtered_snapshot(self):
+        self.assertTrue(_wait(lambda: all(c.error for c in self.replica.copies.values())))
+        for rel, c in self.replica.copies.items():
+            with self.subTest(database=rel):
+                self.assertIn("requires a whole copy", c.error)
+                self.assertFalse(c.ready.is_set())
+                self.assertFalse(os.path.exists(c.path))
+        self.assertEqual(copy.standby_positions(self.home), dict.fromkeys(copy.FILES))
 
 
 class CopyService(CopyBed):
@@ -196,8 +301,18 @@ class CopyService(CopyBed):
     def test_the_server_gone_reads_go_on_writes_refused_then_back(self):
         r = self.here(read_only=True)
         w = self.here()
+        lc = log_client.Client(homes.log_socket(self.home))
+        self.addCleanup(lc.close)
+        log = homes.log_db(self.home)
+        lc.call("insert", db=log, add_types=True,
+                events=[{"type": "group", "payload": {"group": "g"}, "properties": {"channel": "offline"}}])
+        row = lc.call("insert", db=log, add_types=True,
+                      events=[{"type": "user_message", "payload": {}, "text": "available offline",
+                               "properties": {"channel": "offline"}}])["rows"][0]
         self.stop_server()
         self.assertEqual(self.names(r), ["first"])                                      # (the copy, as it was)
+        self.assertEqual(lc.call("body", db=log, row=row)["text"], "available offline")
+        self.assertEqual(len(lc.call("query", db=log, types=["user_message"])["rows"]), 1)
         with self.assertRaises(sqlite3.OperationalError) as said:
             w.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'while gone')")
         self.assertIn("not reached from this machine", str(said.exception))

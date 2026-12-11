@@ -36,6 +36,8 @@ class Writes:
         conn.set_authorizer(self._authorize)
 
     def _authorize(self, action: int, table: Any, column: Any, db: Any, trigger: Any) -> int:
+        if action == sqlite3.SQLITE_ATTACH:
+            return sqlite3.SQLITE_DENY
         if action in WRITES and db == MAIN:
             self.wanted.append(str(table))
             return sqlite3.SQLITE_DENY

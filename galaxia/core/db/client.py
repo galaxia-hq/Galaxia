@@ -52,6 +52,7 @@ _schema_epoch = 0                       # moved on by `schema_may_change`: every
 INTERFACE, VERSION = "db", "1.0"        # db.json's
 CONNECT_WAIT = 0.5                      # how long one connect is tried for
 RECONNECT_WAIT = 3.0                    # how long a statement waits for the service to answer again: then DbDown
+MOVE_WAIT = 30.0                       # only for writes the service explicitly refused during a cutover
 OUTCOME_WAIT = 30.0                     # how long a lost write's outcome is waited for (the supervisor restarting it)
 STATEMENT_WAIT = 24 * 3600.0            # a statement's answer waited for: a long one (VACUUM, a migration) runs on
 
@@ -140,22 +141,32 @@ def _call(c: rpc.Client, sock: str, op: str, args: Dict[str, Any], wait: float =
           timeout: Optional[float] = None) -> Any:
     """`op` answered: connected first (waited for, `wait` seconds); its errors as sqlite3's, or _Lost/_Gone/
     _RolledBack (module doc)."""
-    _connected(c, sock, wait)
-    try:
-        return c.call(op, args, timeout=timeout)
-    except rpc.Refused as exc:
-        d = exc.details
-        if d.get("sqlite"):
-            raise _SQLITE.get(str(d["sqlite"]), sqlite3.OperationalError)(exc.message) from None
-        if d.get("lost"):
-            raise _Gone(exc.message) from None
-        if d.get("rolled_back"):
-            raise _RolledBack(exc.message) from None
-        raise sqlite3.OperationalError(f"the database service refused {op}: {exc.message}") from None
-    except (rpc.Lost, rpc.Unavailable) as exc:
-        raise _Lost(exc.message or exc.kind) from None
-    except rpc.Error as exc:
-        raise sqlite3.OperationalError(f"the database service: {exc.kind}: {exc.message}") from None
+    move_until: Optional[float] = None
+    while True:
+        connect_wait = wait if move_until is None else max(0.0, move_until - time.monotonic())
+        _connected(c, sock, connect_wait)
+        try:
+            return c.call(op, args, timeout=timeout)
+        except rpc.Refused as exc:
+            d = exc.details
+            if d.get("server_move") is True:
+                if move_until is None:
+                    move_until = time.monotonic() + MOVE_WAIT
+                left = move_until - time.monotonic()
+                if left > 0:
+                    time.sleep(min(left, 0.1))
+                    continue
+            if d.get("sqlite"):
+                raise _SQLITE.get(str(d["sqlite"]), sqlite3.OperationalError)(exc.message) from None
+            if d.get("lost"):
+                raise _Gone(exc.message) from None
+            if d.get("rolled_back"):
+                raise _RolledBack(exc.message) from None
+            raise sqlite3.OperationalError(f"the database service refused {op}: {exc.message}") from None
+        except (rpc.Lost, rpc.Unavailable) as exc:
+            raise _Lost(exc.message or exc.kind) from None
+        except rpc.Error as exc:
+            raise sqlite3.OperationalError(f"the database service: {exc.kind}: {exc.message}") from None
 
 
 def _params(p: Any) -> Any:

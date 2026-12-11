@@ -47,6 +47,7 @@ import time
 from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence
 
 from galaxia.core import home as homes
+from galaxia.core.db import write_gate
 from galaxia.core.log import schema, store
 from galaxia.core.services import Service as Declared
 from galaxia.utils import rpc
@@ -397,11 +398,10 @@ def _reader(path: str, *, memory_temp: bool = False) -> sqlite3.Connection:
     return conn
 
 
-def _body(path: str, req: dict) -> dict:
+def _body(conn: sqlite3.Connection, req: dict) -> dict:
     row = req.get("row")
     if not isinstance(row, int):
         raise Refused("no row")
-    conn = _reader(path, memory_temp=True)
     names = schema.property_names(conn)
     r = conn.execute("SELECT e.row_id, t.name, e.event_id, e.payload_json, e.text, e.tokens, e.inserted_at"
                      + "".join(f", e.{schema.column(n)}" for n in names)
@@ -413,9 +413,8 @@ def _body(path: str, req: dict) -> dict:
             "inserted_at": r[6], "properties": {n: v for n, v in zip(names, r[7:]) if v is not None}}
 
 
-def _query(path: str, req: dict) -> dict:
+def _query(conn: sqlite3.Connection, req: dict) -> dict:
     from galaxia.core.log import query
-    conn = _reader(path)
     after = req.get("after") if isinstance(req.get("after"), int) else 0
     limit = req.get("limit") if isinstance(req.get("limit"), int) and req["limit"] > 0 else 500
     types = req.get("types") if isinstance(req.get("types"), list) else None
@@ -423,6 +422,11 @@ def _query(path: str, req: dict) -> dict:
     rows = query.rows(conn, after=after, types=types, match=match, limit=min(limit, 5000),
                       withdrawn=bool(req.get("withdrawn")))
     return {"rows": rows}
+
+
+def read(conn: sqlite3.Connection, op: str, req: Dict[str, Any]) -> Dict[str, Any]:
+    """Answer a log read against the supplied SQLite connection."""
+    return _body(conn, req) if op == "body" else _query(conn, req)
 
 
 # -------------------------------------------------------------------------------------------- the service
@@ -463,8 +467,9 @@ class Follower:
 class Service:
     """The service's state: its databases, its followers, its counts (module doc)."""
 
-    def __init__(self, home: str):
+    def __init__(self, home: str, gate: Optional[write_gate.Gate] = None):
         self.home = home
+        self.gate = gate if gate is not None else write_gate.Gate(home)
         self.real = os.path.realpath(home)
         self.databases: Dict[str, Database] = {}
         self.named: Dict[str, Database] = {}             # each path a writer gave, once found in the home: its database
@@ -514,13 +519,26 @@ class Service:
     def submit(self, op: str, req: dict, reply: Callable[[dict], None]) -> None:
         """A write (open, declare, insert, withdraw, counts) queued on its database: `reply` told its answer -- or
         {"error"} -- once committed."""
-        self.database(req).submit(Pending(op, req, reply))
+        self.gate.enter()
+        admitted = True
+
+        def completed(result: dict) -> None:
+            nonlocal admitted
+            if admitted:
+                admitted = False
+                self.gate.leave()
+            reply(result)
+
+        try:
+            self.database(req).submit(Pending(op, req, completed))
+        except BaseException:
+            if admitted:
+                self.gate.leave()
+            raise
 
     def read(self, op: str, req: dict) -> dict:
         """A read (body, query), answered here and now."""
-        if op == "body":
-            return _body(self.database(req).path, req)
-        return _query(self.database(req).path, req)
+        return read(_reader(self.database(req).path, memory_temp=op == "body"), op, req)
 
     def stop(self) -> None:
         with self.lock:
@@ -560,6 +578,8 @@ class Handlers:
                 request.answer(result)
         try:
             self.service.submit(op, req, reply)
+        except rpc.Refused:
+            raise
         except Exception as exc:  # noqa: BLE001 - said as the service of before said it
             raise rpc.Refused(_words(exc)) from None
         return request.later()
@@ -674,8 +694,15 @@ def serve(home: str, path: Optional[str] = None, parent: Optional[int] = None) -
         return 3
     path = path or homes.log_socket(home)
     service = Service(home)
-    server = rpc.Server(path, interface(), Handlers(service), name="log", hello={"schema": schema.VERSION},
+    server = rpc.Server(path, interface(), Handlers(service), name="log",
+                        hello={"schema": schema.VERSION, "data_folder": os.path.realpath(home)},
                         check_args=False)          # (its arguments checked by the service, as they always were)
+    control = write_gate.serve(service.gate)
+    if homes.is_server(home):
+        handoff = write_gate.serve(service.gate, export=True)
+        probe = write_gate.serve_probe(service.gate)
+    else:
+        handoff = probe = None
     listener = _listen(path)
     inode = os.stat(path).st_ino
     server.inode = inode                            # (listened on here: its socket's stop and its home's seen)
@@ -692,7 +719,7 @@ def serve(home: str, path: Optional[str] = None, parent: Optional[int] = None) -
     say(f"serving {path} for {home} (log {interface().version}; read schema {schema.VERSION}): the home's one "
         f"writer of events")
     from galaxia.core.db import server as db_server   # (step 38) the database service, in this process: its socket
-    db = db_server.Beside(home, stop, say)            # beside this one, run/db.sock -- a fault of its never the log's
+    db = db_server.Beside(home, stop, say, service.gate)            # beside this one, run/db.sock -- a fault of its never the log's
     while not stop.is_set():
         try:
             sock, _ = listener.accept()
@@ -711,6 +738,11 @@ def serve(home: str, path: Optional[str] = None, parent: Optional[int] = None) -
         server.adopt(sock)
     say("stopping: what is queued committed first")
     listener.close()
+    control.stop(1.0)
+    if handoff is not None:
+        handoff.stop(1.0)
+    if probe is not None:
+        probe.stop(1.0)
     db.stop()                                       # (its sessions closed: their open transactions rolled back)
     try:
         if os.stat(path).st_ino == inode:

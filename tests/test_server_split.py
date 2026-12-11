@@ -62,6 +62,56 @@ def _rows(path):
         conn.close()
 
 
+class FreshHomeTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = os.path.join(os.path.realpath(self.tmp.name), "h")
+        self.server = homes.server_folder(self.home)
+
+    def test_start_initializes_a_separate_server_before_launching_services(self):
+        with mock.patch.object(server, "ensure", return_value=False) as ensure:
+            self.assertEqual(supervised.start(self.home, ["--no-open"]), 1)
+            ensure.assert_called_once_with(self.server)
+        self.assertEqual(homes.data(self.home), self.server)
+        self.assertTrue(homes.is_server(self.server))
+        self.assertFalse(os.path.exists(homes.log_db(self.server)))
+
+    def test_initialize_accepts_model_setup_and_the_desktop_log(self):
+        from galaxia.agents.context.building import Home
+
+        Home(self.home).ensure()
+        logs = os.path.join(self.home, "logs")
+        os.mkdir(logs)
+        with open(os.path.join(logs, "desktop.log"), "w"):
+            pass
+        split.initialize_fresh(self.home)
+        self.assertEqual(homes.data(self.home), self.server)
+        self.assertTrue(os.path.isfile(os.path.join(self.home, "config.toml")))
+
+    def test_initialize_resumes_after_the_server_was_marked(self):
+        with mock.patch.object(homes, "point_data", side_effect=OSError("interrupted startup")):
+            with self.assertRaisesRegex(OSError, "interrupted startup"):
+                split.initialize_fresh(self.home)
+        self.assertTrue(homes.is_server(self.server))
+        split.initialize_fresh(self.home)
+        self.assertEqual(homes.data(self.home), self.server)
+
+    def test_initialize_leaves_existing_data_in_place(self):
+        _db(homes.log_db(self.home), [1])
+        split.initialize_fresh(self.home)
+        self.assertEqual(homes.data(self.home), self.home)
+        self.assertFalse(os.path.exists(self.server))
+        self.assertEqual(_rows(homes.log_db(self.home)), [1])
+
+    def test_initialize_refuses_a_different_server(self):
+        homes.mark_server(self.server)
+        with self.assertRaisesRegex(ValueError, "is in use"):
+            split.initialize_fresh(self.home)
+        self.assertEqual(homes.data(self.home), self.home)
+        self.assertTrue(homes.is_server(self.server))
+
+
 class SplitFilesTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

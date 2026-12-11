@@ -63,12 +63,14 @@ import sqlite3
 import threading
 import time
 import zlib
+from contextlib import nullcontext
 from typing import Any, Callable, Deque, Dict, Iterator, List, Optional, Sequence, Set, Tuple, cast
 from urllib.parse import quote
 
 from galaxia.core import home as homes
 from galaxia.core.db import changes as recording
 from galaxia.core.db import scope as scopes
+from galaxia.core.db.write_gate import Gate
 from galaxia.core.db.overlay import Writes
 from galaxia.core.db.sql import DML, ENDS, READS, keyword, savepoint_name, statements, value_in, value_out
 from galaxia.utils import rpc
@@ -172,16 +174,19 @@ class Database:
         with self.cond:
             if self.holder is s:
                 return
+            self.service.gate.check_open()
             self.queue.append(s)
             asked = time.monotonic()
             end = asked + timeout
             try:
                 while self.holder is not None or self.queue[0] is not s:
+                    self.service.gate.check_open()
                     left = end - time.monotonic()
                     if left <= 0:
                         stats["turns_refused"] += 1
                         raise sqlite3.OperationalError("database is locked")
                     self.cond.wait(min(left, 1.0))
+                self.service.gate.enter()
                 self.holder = s
                 s.holding_since = time.monotonic()
                 waited = s.holding_since - asked
@@ -199,6 +204,7 @@ class Database:
         with self.cond:
             if self.holder is s:
                 self.holder = None
+                self.service.gate.leave()
                 self.cond.notify_all()
 
     def waiting(self) -> int:
@@ -217,9 +223,10 @@ class Session:
     """One SQLite connection a client opened (module doc)."""
 
     def __init__(self, service: "Service", sid: int, db: Database, write: bool, attach: Sequence[Any], long: str,
-                 timeout: float, name: str, overlay: bool = False):
+                 timeout: float, name: str, overlay: bool = False, writable: bool = False):
         self.service, self.id, self.db, self.write, self.long, self.timeout, self.name = \
             service, sid, db, write, long, timeout, name
+        self.writable = writable
         if overlay and write:
             raise rpc.Invalid("an overlay session is read only: its writes go to copies (overlay.py)")
         self.lock = threading.Lock()                    # one statement at a time
@@ -241,6 +248,10 @@ class Session:
                 self.conn.execute(f"ATTACH DATABASE ? AS {alias}", (_uri(other.path, not a.get("write")),))
             #: (step 38.4) its writes kept apart, in copies of the tables in its temp schema (overlay.py)
             self.overlay: Optional[Writes] = Writes(self.conn) if overlay else None
+            if not writable and not overlay:
+                # Configured attachments above are opened read-only. SQL cannot
+                # attach a writable file through an already-read-only session.
+                self.conn.set_authorizer(_read_only_attach)
             if write and not db.commits_ready:         # (the writes' records' table made as the first write session
                 self._commits_table()                   # opens, not at a first write: what a client reads of the
                 db.commits_ready = True                 # file's schema then stays as it is: step 38.4)
@@ -271,7 +282,7 @@ class Session:
                 return self._begin(sql, params, txid, kw, page)
             if self.write and kw in DML:
                 return self._alone(sql, params, many, txid)
-            if self.write and kw not in READS:          # a schema statement, a VACUUM, ...: the turn while it runs
+            if self.writable and kw not in READS:          # a schema statement, a VACUUM, ...: the turn while it runs
                 self._take()
                 try:
                     out = self._answer(self._exec(sql, params, many), None)
@@ -279,6 +290,10 @@ class Session:
                     if not conn.in_transaction:
                         self._ended(None)
                 return out
+            if self.writable and kw == "PRAGMA":
+                # Some PRAGMAs change the file as their result is consumed.
+                with self.service.gate.writing():
+                    return self._answer(self._exec(sql, params, many), None)
             return self._answer(self._exec(sql, params, many), page)
         ends = kw in ENDS or (kw == "RELEASE" and self.opened_by is not None
                               and savepoint_name(sql) == self.opened_by)
@@ -302,7 +317,7 @@ class Session:
 
     def _begin(self, sql: str, params: Any, txid: Optional[str], kw: str, page: int) -> Dict[str, Any]:
         conn = self.conn
-        if self.write:
+        if self.writable:
             self._take()
         try:
             cur = self._exec(sql, params, False)
@@ -354,12 +369,12 @@ class Session:
 
     def _script(self, sql: str) -> Dict[str, Any]:
         conn = self.conn
-        if self.write and not self.holding:
+        if self.writable and not self.holding:
             self._take()
         before = conn.total_changes
         try:
             for statement in statements(sql):           # (one by one in the session's own transaction: never the
-                conn.execute(statement)                 # COMMIT executescript makes first -- a client wanting that,
+                self._exec(statement, None, False)      # COMMIT executescript makes first -- a client wanting that,
         finally:                                        # Python's, sends it: client.py's script_of_cursor)
             if not conn.in_transaction:
                 self._ended(None)
@@ -381,6 +396,15 @@ class Session:
         args = (sql,) if params is None else (sql, params_in(params))
         if self.overlay is not None:
             return cast(sqlite3.Cursor, self.overlay.again(self.conn.execute, *args))
+        if not self.writable and keyword(sql) == "VACUUM":
+            # VACUUM INTO attaches its output internally. Some readers use
+            # it for a backup before migrating a database.
+            with self.service.gate.writing():
+                self.conn.set_authorizer(None)
+                try:
+                    return self.conn.execute(*args)
+                finally:
+                    self.conn.set_authorizer(_read_only_attach)
         return self.conn.execute(*args)
 
     def _answer(self, cur: sqlite3.Cursor, page: Optional[int]) -> Dict[str, Any]:
@@ -502,6 +526,10 @@ class Session:
             self.conn.close()
 
 
+def _read_only_attach(op: int, _arg: Any, _other: Any, _db: Any, _source: Any) -> int:
+    return sqlite3.SQLITE_DENY if op == sqlite3.SQLITE_ATTACH else sqlite3.SQLITE_OK
+
+
 def _hung_up() -> bool:
     request = rpc.current()
     return request is not None and request.stopped()
@@ -544,8 +572,9 @@ class Follower:
 class Service:
     """The service's state (module doc)."""
 
-    def __init__(self, home: str, stopping: threading.Event):
+    def __init__(self, home: str, stopping: threading.Event, gate: Optional[Gate] = None):
         self.home, self.stopping = home, stopping
+        self.gate = gate if gate is not None else Gate(home)
         self.real = os.path.realpath(home)
         self.lock = threading.Lock()
         self.databases: Dict[str, Database] = {}
@@ -588,7 +617,9 @@ class Service:
              overlay: bool = False) -> Session:
         d = self.database(db)
         sid = next(self.ids)
-        s = Session(self, sid, d, write, attach, long, timeout, name, overlay)
+        writable = write or any(isinstance(a, dict) and cast(Dict[str, Any], a).get("write") for a in attach)
+        with self.gate.writing() if writable else nullcontext():
+            s = Session(self, sid, d, write, attach, long, timeout, name, overlay, writable)
         with self.lock:
             self.sessions[sid] = s
         self.stats["sessions"] += 1
@@ -775,11 +806,13 @@ class Service:
         first = True
         while not self.stopping.is_set():
             try:
-                self._copies_once(first)
-                first = False
-                if self.recording and time.monotonic() - pruned >= PRUNE_TICK:
-                    pruned = time.monotonic()
-                    self._prune()
+                with self.gate.writing(required=False) as admitted:
+                    if admitted:
+                        self._copies_once(first)
+                        first = False
+                        if self.recording and time.monotonic() - pruned >= PRUNE_TICK:
+                            pruned = time.monotonic()
+                            self._prune()
             except Exception as exc:  # noqa: BLE001 - never the log's trouble, nor the service's end
                 self._said_once("copies", exc)
             self.copies_rung.wait(COPIES_TICK)
@@ -824,6 +857,12 @@ class Service:
         look -- a home's first platform makes galaxia.db): its copy is never told `fresh` for want of them."""
         if not os.path.exists(path):
             return
+        with self.gate.writing(required=False) as admitted:
+            if admitted:
+                self._record_now(path)
+        self.database(path)
+
+    def _record_now(self, path: str) -> None:
         conn = sqlite3.connect(path, timeout=10.0, isolation_level=None)
         try:
             if not recording.recorded(conn) or recording.missing(conn):
@@ -832,7 +871,6 @@ class Service:
                     say(f"{os.path.basename(path)}: changes recorded for {', '.join(new)} (a copy asked)")
         finally:
             conn.close()
-        self.database(path)
 
     def _copy(self, copy: str) -> Dict[str, Any]:
         listed = recording.copies(self.home)
@@ -975,7 +1013,12 @@ class Service:
         target = os.path.abspath(to)
         if not os.path.realpath(os.path.dirname(target)).startswith(self.real):
             raise rpc.Refused(f"a backup goes in this home ({self.home}): not {target}")
-        src = sqlite3.connect(_uri(d.path, True), uri=True, timeout=8.0)
+        with self.gate.writing():
+            return self._backup(d.path, target)
+
+    @staticmethod
+    def _backup(source: str, target: str) -> Dict[str, Any]:
+        src = sqlite3.connect(_uri(source, True), uri=True, timeout=8.0)
         try:
             dst = sqlite3.connect(target)
             try:
@@ -1190,7 +1233,8 @@ def _more_files() -> None:
 
 def _serve(service: Service, path: str) -> Running:
     _more_files()
-    server = rpc.Server(path, interface(), Handlers(service), name=NAME, on_closed=service.hung_up)
+    server = rpc.Server(path, interface(), Handlers(service), name=NAME, on_closed=service.hung_up,
+                        hello={"data_folder": service.real})
     server.start()
     service.sent_cleared()
     for target, name in ((service.watch, "db-watch"), (service.monitor, "db-monitor"), (service.copies, "db-copies")):
@@ -1198,9 +1242,10 @@ def _serve(service: Service, path: str) -> Running:
     return Running(service, server, path)
 
 
-def start(home: str, stopping: Optional[threading.Event] = None, path: Optional[str] = None) -> Running:
+def start(home: str, stopping: Optional[threading.Event] = None, path: Optional[str] = None,
+          gate: Optional[Gate] = None) -> Running:
     """The database service for `home` on `path` (its db socket by default), answering from now on (module doc)."""
-    service = Service(home, stopping or threading.Event())
+    service = Service(home, stopping or threading.Event(), gate)
     homes.run(home, make=True)
     path = path or homes.db_socket(home)
     running = _serve(service, path)
@@ -1214,8 +1259,9 @@ class Beside:
     tried again every DB_RETRY seconds while the log goes on; its own stop, set by `stop()` alone, so nothing of it
     ends the log. An error in a session is that session's answer (rpc's); one in its threads said and gone past."""
 
-    def __init__(self, home: str, log_stopping: threading.Event, said: Callable[[str], None]):
-        self.home, self.said = home, said
+    def __init__(self, home: str, log_stopping: threading.Event, said: Callable[[str], None],
+                 gate: Optional[Gate] = None):
+        self.home, self.said, self.gate = home, said, gate
         self.stopping = threading.Event()               # its own: the log's stop is not handed to it
         self.log_stopping = log_stopping
         self.running: Optional[Running] = None
@@ -1226,7 +1272,7 @@ class Beside:
 
     def _try(self, first: bool = False) -> bool:
         try:
-            running = start(self.home, self.stopping)
+            running = start(self.home, self.stopping, gate=self.gate)
         except Exception as exc:  # noqa: BLE001 - whatever it is, the log goes on
             why = f"{type(exc).__name__}: {exc}"
             if first or why != self.last:

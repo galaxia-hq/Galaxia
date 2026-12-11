@@ -124,6 +124,7 @@ print(json.dumps({"home": look(home), "code": dict(look(code), mark=read(os.path
 #: something
 MAKE = r"""import json, os, sys
 code, home, server, data = sys.argv[1:5]
+standby = sys.argv[5:] == ['standby']
 sys.path.insert(0, code)
 from galaxia.core import home as g
 if os.path.lexists(home) and (not os.path.isdir(home) or os.listdir(home)):
@@ -143,12 +144,117 @@ def write(path, value):
         fh.write("\n")
     os.replace(tmp, path)
 write(os.path.join(home, "data.json"), {"folder": data})
-write(os.path.join(folder, "role.json"), {"role": "copy", "server": server, "copy": copy})
+role = {"role": "copy", "server": server, "copy": copy}
+if standby:
+    role["standby"] = True
+write(os.path.join(folder, "role.json"), role)
 if os.path.realpath(g.data(home)) != os.path.realpath(folder):
     print("its data.json does not name %s" % folder)
     sys.exit(4)
 print(json.dumps({"copy": copy, "data": folder, "made": made}))
 """
+STANDBY = r"""set -eu
+cd "$1"
+GALAXIA_HOME="$2" .venv/bin/python -c '
+import sys
+from galaxia.cli.server import start_standby
+start_standby(sys.argv[1])
+' "$2"
+"""
+STANDBY_STATUS = r"""set -eu
+cd "$1"
+GALAXIA_HOME="$2" .venv/bin/python -m galaxia.core.db.copy --home "$2" --standby-status
+"""
+
+STANDBY_ROUTE = r"""set -eu
+cd "$1"
+GALAXIA_HOME="$2" .venv/bin/python -c '
+import json, os, sys
+from galaxia.cli.server import _data_supervisor
+from galaxia.core import home
+from galaxia.core.db import copy, write_gate
+from galaxia.utils import rpc
+from galaxia.core.machines import remote
+standby, move, source, replicas = sys.argv[1:]
+folder = os.path.realpath(home.data(standby))
+state = write_gate.read_state(folder)
+if not home.is_server(folder):
+    if state != ("staged", move):
+        role = copy.role(folder)
+        if not role or (role["copy"], role["server"]) != (move, source):
+            raise SystemExit("the standby is registered with a different source")
+    if not os.path.exists(write_gate.upstream_export_socket(standby)):
+        raise SystemExit("the standby has no handoff connection to its source")
+    try:
+        with rpc.Client(write_gate.upstream_probe_socket(standby), interface=write_gate.NAME,
+                        version="1.0", timeout=3, connect_wait=1) as connection:
+            if connection.call("check_standby", {"move": move, "folder": source}) != {"move": move}:
+                raise ValueError("the source did not identify this standby")
+    except (OSError, ValueError, rpc.Error) as exc:
+        raise SystemExit("the standby has no handoff connection to its source: " + str(exc))
+elif state not in (("open", move), ("staged", move)):
+    raise SystemExit("the destination already serves a different server")
+remote.check_replica_routes(folder, move, json.loads(replicas))
+with _data_supervisor(folder):
+    print(json.dumps({"folder": folder, "sockets": {
+        "db": home.db_socket(folder), "log": home.log_socket(folder),
+        "router": home.router_socket(folder), "control": write_gate.socket_path(folder)}}))
+' "$2" "$3" "$4" "$5"
+"""
+REPLICA_CAPABILITY = r"""set -eu
+cd "$1"
+GALAXIA_HOME="$2" .venv/bin/python -c '
+import os, sys
+from galaxia.core import home
+from galaxia.core.db import copy
+from galaxia.utils import rpc
+path = home.db_socket(sys.argv[1])
+if getattr(copy, "REPLICA_ROUTE_VERSION", None) != 1:
+    raise SystemExit("update this replica before preparing its server route")
+if os.path.exists(path):
+    hello = rpc.ping(path, 2)
+    if not hello or hello.get("replica_server_move") != copy.REPLICA_ROUTE_VERSION:
+        raise SystemExit("restart the updated replica copy service before preparing its server route")
+' "$2"
+"""
+STAGE_REPLICAS = r"""set -eu
+cd "$1"
+GALAXIA_HOME="$2" .venv/bin/python -c '
+import json, sys
+from galaxia.core.machines import remote
+print(json.dumps(remote.stage_replica_routes(sys.argv[1], sys.argv[2], sys.argv[3], json.loads(sys.argv[4]))))
+' "$2" "$3" "$4" "$5"
+"""
+START_MOVED_SERVER = r"""set -eu
+cd "$1"
+GALAXIA_HOME="$2" .venv/bin/python -c '
+import os, sys
+from galaxia.cli import server
+from galaxia.core import home
+from galaxia.core.db import write_gate
+folder, move = sys.argv[2:]
+if os.path.realpath(home.data(sys.argv[1])) != folder or not home.is_server(folder):
+    raise SystemExit("the remote folder is not the replacement server")
+if write_gate.read_state(folder) != ("open", move):
+    raise SystemExit("the remote server is not open for this move")
+if not server.ensure(folder):
+    raise SystemExit(1)
+' "$2" "$3" "$4"
+"""
+ACTIVATE_STANDBY = r"""set -eu
+cd "$1"
+GALAXIA_HOME="$2" .venv/bin/python -c '
+import sys
+from galaxia.cli import server
+from galaxia.core import home
+from galaxia.core.machines import remote
+remote.install_replica_routes(home.data(sys.argv[1]), sys.argv[2])
+folder = server.promote_standby(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4])
+if not server.ensure(folder):
+    raise SystemExit(1)
+' "$2" "$3" "$4" "$5"
+"""
+
 #: Python run there: the first port free from $1 on 127.0.0.1 -> it
 PORT = r"""import socket, sys
 first = int(sys.argv[1])
@@ -271,13 +377,19 @@ def _read(path: str) -> Dict[str, Any]:
     return got if isinstance(got, dict) else {}
 
 
-def _write(path: str, value: Dict[str, Any]) -> None:
+def _write(path: str, value: Dict[str, Any], *, durable: bool = False) -> None:
     tmp = f"{path}.{os.getpid()}.tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
         json.dump(value, fh, indent=1, sort_keys=True)
         fh.write("\n")
+        if durable:
+            fh.flush()
+            os.fsync(fh.fileno())
     os.replace(tmp, path)
+    if durable:
+        from galaxia.core.db.write_gate import sync_directory
+        sync_directory(os.path.dirname(path))
 
 
 def kept(server: str) -> Dict[str, Dict[str, Any]]:
@@ -286,13 +398,13 @@ def kept(server: str) -> Dict[str, Dict[str, Any]]:
     return {str(k): dict(v) for k, v in got.items() if isinstance(v, dict)} if isinstance(got, dict) else {}
 
 
-def _keep(server: str, record: Dict[str, Any]) -> None:
+def _keep(server: str, record: Dict[str, Any], *, durable: bool = False) -> None:
     with _locked(server):
         path = os.path.join(server, FILE)
         whole = _read(path)
         listed = dict(whole.get("instances") or {})
         listed[record["name"]] = record
-        _write(path, {**whole, "instances": listed})
+        _write(path, {**whole, "instances": listed}, durable=durable)
 
 
 def _drop(server: str, name: str) -> bool:
@@ -306,6 +418,97 @@ def _drop(server: str, name: str) -> bool:
         return True
 
 
+def replica_routes_file(folder: str, move: str) -> str:
+    if not store.NAME.fullmatch(move):
+        raise ValueError("invalid server move ID")
+    return os.path.join(folder, f"server-replicas-{move}.json")
+
+
+def _existing_replica_links(folder: str, replicas: List[Dict[str, Any]]) -> set[str]:
+    """Identify routes already installed by a previous promotion attempt."""
+    machines = {entry["name"]: entry for entry in store.load(folder)}
+    found: set[str] = set()
+    for replica in replicas:
+        link = replica["link"]
+        existing = machines.get(link)
+        if existing is None:
+            continue
+        if not store.instance(existing) or existing["home"] != replica["home"] or existing["reach"] != replica["reach"]:
+            raise RemoteError(f"the standby already uses the link {link} for a different machine or instance")
+        found.add(link)
+    return found
+
+
+def check_replica_routes(folder: str, move: str, replicas: List[Dict[str, Any]]) -> None:
+    if _read(replica_routes_file(folder, move)).get("replicas", []) != replicas:
+        raise RemoteError("the standby has not saved routes for all independent replicas")
+    _existing_replica_links(folder, replicas)
+
+
+def stage_replica_routes(home: str, move: str, source: str, replicas: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Verify from the standby that it will be able to reconnect its independent replicas."""
+    import subprocess
+
+    from galaxia.core.db import copy
+    from . import bundle
+
+    folder = os.path.realpath(homes.data(home))
+    role = copy.role(folder)
+    if not role or (role.get("copy"), role.get("server"), role.get("standby")) != (move, source, True):
+        raise RemoteError("the standby belongs to another source")
+    path = replica_routes_file(folder, move)
+    old = _read(path).get("replicas", [])
+    ready: List[Dict[str, Any]] = []
+    problems: Dict[str, str] = {}
+    for entry in replicas:
+        if entry not in old:
+            transport = K.transport_of(entry["reach"])
+            command = ["sh", "-c", REPLICA_CAPABILITY, "sh", entry["code"], entry["home"]]
+            try:
+                checked = run.Runner().run(K.there(transport, command), timeout=run.PROBE_WAIT)
+            except (OSError, rpc.Error) as exc:
+                problems[entry["name"]] = str(exc)
+                continue
+            if not checked.ok:
+                problems[entry["name"]] = servers._said(checked)
+                continue
+            route = {"source": source, "destination": folder, "move": move, "copy": entry["copy"]}
+            try:
+                with subprocess.Popen(bundle.command(entry["reach"]), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                      stderr=subprocess.DEVNULL, cwd=folder, start_new_session=True) as proc:
+                    try:
+                        assert proc.stdin is not None and proc.stdout is not None
+                        bundle.start(proc.stdin.fileno(), proc.stdout.fileno(), entry["home"], None,
+                                     wait=run.PROBE_WAIT, instance=True, server=folder, route=route, stage=True)
+                    finally:
+                        run.Runner._end(proc)
+            except (bundle.Failed, OSError, ValueError) as exc:
+                problems[entry["name"]] = str(exc)
+                continue
+        ready.append(entry)
+    _write(path, {"source": source, "replicas": ready}, durable=True)
+    return {"replicas": ready, "problems": problems}
+
+
+def install_replica_routes(folder: str, move: str) -> None:
+    """Give the promoted server the registrations its machine service will reconnect."""
+    manifest = _read(replica_routes_file(folder, move))
+    replicas = manifest.get("replicas", [])
+    installed = _existing_replica_links(folder, replicas)
+    for entry in replicas:
+        route = {"source": manifest["source"], "destination": os.path.realpath(folder),
+                 "move": move, "copy": entry["copy"]}
+        _keep(folder, dict(entry, move_route=route), durable=True)
+        if entry["link"] not in installed:
+            store.add(folder, entry["link"], entry["reach"], entry["home"], instance=True)
+    if replicas:
+        from galaxia.core.db.write_gate import sync_directory
+
+        with open(homes.machines_file(folder), "rb") as file:
+            os.fsync(file.fileno())
+        sync_directory(folder)
+
+
 def list_copy(server: str, copy: str, entry: Dict[str, Any]) -> None:
     """The copy listed in the server's copies.json (R2's: the database service records changes while one is)."""
     with _locked(server):
@@ -314,6 +517,12 @@ def list_copy(server: str, copy: str, entry: Dict[str, Any]) -> None:
         copies = dict(whole.get("copies") or {})
         copies[copy] = dict(entry)
         _write(path, {**whole, "copies": copies})
+
+
+def replace_copies(server: str, copies: Dict[str, Any]) -> None:
+    """Install the fenced source's replica registry before opening the replacement."""
+    with _locked(server):
+        _write(os.path.join(server, COPIES_FILE), {"copies": copies}, durable=True)
 
 
 def unlist_copy(server: str, copy: str) -> bool:
@@ -570,8 +779,11 @@ class Remote:
     # -- adding
 
     def add(self, home: str, machine: str, scope: Any, port: Optional[int] = None, name: Optional[str] = None,
-            code: Optional[str] = None, start: bool = True, near: Optional[str] = None) -> Dict[str, Any]:
+            code: Optional[str] = None, start: bool = True, near: Optional[str] = None,
+            standby: bool = False) -> Dict[str, Any]:
         """(ADDING) -> its record."""
+        if standby and (scope != "whole" or port is not None or not start):
+            raise RemoteError("a standby starts immediately with a whole copy and no platform port")
         if scope != "whole":
             groups = scope.get("groups") if isinstance(scope, dict) else None
             scope = scope_of([str(g) for g in groups] if isinstance(groups, list) else None, False)
@@ -603,7 +815,7 @@ class Remote:
         source = self.source
         undo: List[Tuple[str, Callable[[], str]]] = []
         try:
-            record = self._add(undo, home, machine, reach, transport, scope, port, name, link, code, start, source)
+            record = self._add(undo, home, machine, reach, transport, scope, port, name, link, code, start, source, standby)
         except BaseException as exc:
             why = exc.message if isinstance(exc, rpc.Error) else str(exc)
             if undo:
@@ -624,7 +836,7 @@ class Remote:
 
     def _add(self, undo: List[Tuple[str, Callable[[], str]]], home: str, machine: str, reach: List[str],
              transport: K.Transport, scope: Any, port: Optional[int], name: str, link: str, code: str, start: bool,
-             source: str) -> Dict[str, Any]:
+             source: str, standby: bool) -> Dict[str, Any]:
         job = self.job
         job.step(f"Checking {machine}: Node, Python and the folders there")
         ran = self._script(transport, servers.CHECK, [], run.PROBE_WAIT)
@@ -632,7 +844,7 @@ class Remote:
             raise RemoteError(f"{machine} could not be asked: {servers._said(ran)}")
         lines = (ran.out or b"").decode("utf-8", "replace").splitlines() + ["", "", ""]
         node, python, home_dir = lines[0].strip(), lines[1].strip(), lines[2].strip()
-        if _version(node)[:2] < servers.NODE:
+        if not standby and _version(node)[:2] < servers.NODE:
             raise RemoteError(f"Node there is {node or 'not installed'}: Galaxia's platform needs "
                               f"{'.'.join(map(str, servers.NODE))} or newer")
         if _version(python)[:2] < servers.PYTHON:
@@ -681,13 +893,15 @@ class Remote:
         ran = self._script(transport, servers.INSTALL, [code], servers.INSTALL_WAIT)
         if not ran.ok:
             raise RemoteError(f"installing Galaxia there failed: {servers._said(ran)}")
-        job.step("Building its page there (a few minutes)")
-        ran = self._script(transport, servers.BUILD, [code], servers.BUILD_WAIT)
-        if not ran.ok:
-            raise RemoteError(f"building Galaxia's page there failed: {servers._said(ran)}")
+        if not standby:
+            job.step("Building its page there (a few minutes)")
+            ran = self._script(transport, servers.BUILD, [code], servers.BUILD_WAIT)
+            if not ran.ok:
+                raise RemoteError(f"building Galaxia's page there failed: {servers._said(ran)}")
 
         job.step(f"Making the instance's home {home} there")
-        ran = self._python(transport, MAKE, [code, home, self.server, DATA], run.PROBE_WAIT)
+        ran = self._python(transport, MAKE, [code, home, self.server, DATA, *(["standby"] if standby else [])],
+                           run.PROBE_WAIT)
         made = _json_line(ran) if ran.ok else None
         if made is None or not made.get("copy"):
             raise RemoteError(f"its home could not be made there: {servers._said(ran)}")
@@ -707,6 +921,8 @@ class Remote:
                                   "updated": time.time(), "address": None,
                                   "backends": {n: a["code"] for n, a in (servers._shipped_codes(source) or {}).items()
                                                if a.get("code")}}
+        if standby:
+            record["standby"] = True
         _keep(self.server, record)
         undo.append(("its record", lambda: "dropped" if _drop(self.server, name) else "not kept"))
         job.said(f"machines.json lists {link}; copies.json lists its copy, holding {scope_said(scope)}")
@@ -736,6 +952,16 @@ class Remote:
                                   "server through it")
             time.sleep(0.5)
         job.said("up")
+        if record.get("standby"):
+            job.step(f"Starting standby replication on {record['machine']}")
+            if undo is not None:
+                undo.append(("standby there", lambda: self._stop(transport, record)[1]))
+            ran = self._script(transport, STANDBY, [record["code"], record["home"]], servers.START_WAIT)
+            if not ran.ok:
+                raise RemoteError(f"the standby did not start: {servers._said(ran)}")
+            record = dict(record, started=time.time())
+            _keep(self.server, record)
+            return record
         port = record.get("port")
         if not port:
             ran = self._python(transport, PORT, [str(DEFAULT_PORT)], run.PROBE_WAIT)
@@ -825,6 +1051,82 @@ class Remote:
                  + ("" if made.get("code") or shared else f"; {record['code']} stays: this instance did not make it"))
         return record
 
+    def replica_routes(self, standby: Dict[str, Any]) -> List[Dict[str, Any]]:
+        return [row for name, row in sorted(kept(self.server).items())
+                if name != standby["name"] and not row.get("standby")]
+
+    def unstaged_instances(self, record: Dict[str, Any]) -> List[str]:
+        """Check that every copy has an acknowledged connection from the replacement."""
+        from galaxia.core.db import changes
+
+        replicas = self.replica_routes(record)
+        registered = {row["link"] for row in replicas} | {record["link"]}
+        acknowledged = record.get("staged_instances", [])
+        unready = {row["name"] for row in replicas if row not in acknowledged}
+        unready.update(row["name"] for row in kept(self.server).values()
+                       if row.get("standby") and row["name"] != record["name"])
+        unready.update(entry["name"] for entry in store.instances(self.server) if entry["name"] not in registered)
+        if changes.copies(self.server).keys() - ({record["copy"]} | {row["copy"] for row in replicas}) and not unready:
+            unready.add("an additional replica in copies.json")
+        return sorted(unready)
+
+    def stage_replicas(self, name: str) -> None:
+        record = self.find(name)
+        if not record.get("standby"):
+            raise RemoteError(f"{name} is not a server standby")
+        replicas = self.replica_routes(record)
+        if not replicas and not record.get("staged_instances"):
+            return
+        transport = K.transport_of(record["reach"])
+        ran = self._script(transport, STAGE_REPLICAS, [record["code"], record["home"], str(record["copy"]),
+                           os.path.realpath(self.server), json.dumps(replicas)], servers.START_WAIT)
+        got = _json_line(ran) if ran.ok else None
+        if got is None:
+            raise RemoteError(f"replica routes could not be staged: {servers._said(ran)}")
+        _keep(self.server, dict(record, staged_instances=got["replicas"]), durable=True)
+        if got["problems"]:
+            details = ", ".join(f"{key}: {problem}" for key, problem in got["problems"].items())
+            raise RemoteError(f"replica routes could not be staged: {details}")
+
+
+    def standby_positions(self, name: str) -> Dict[str, Any]:
+        record = self.find(name)
+        if not record.get("standby"):
+            raise RemoteError(f"{name} is not a server standby")
+        transport = K.transport_of(record["reach"])
+        ran = self._script(transport, STANDBY_STATUS, [record["code"], record["home"]], run.PROBE_WAIT)
+        got = _json_line(ran) if ran.ok else None
+        if got is None:
+            raise RemoteError(f"the standby positions could not be read: {servers._said(ran)}")
+        return got
+
+    def standby_route(self, record: Dict[str, Any]) -> Dict[str, Any]:
+        """Identify the server listeners while the standby only replicates."""
+        transport = K.transport_of(record["reach"])
+        ran = self._script(transport, STANDBY_ROUTE,
+                           [record["code"], record["home"], str(record["copy"]), os.path.realpath(self.server),
+                            json.dumps(self.replica_routes(record))], run.PROBE_WAIT)
+        got = _json_line(ran) if ran.ok else None
+        if not got or not isinstance(got.get("folder"), str) or not isinstance(got.get("sockets"), dict):
+            raise RemoteError(f"the standby route could not be prepared: {servers._said(ran)}")
+        return got
+
+    def start_moved_server(self, record: Dict[str, Any], folder: str, move: str) -> None:
+        transport = K.transport_of(record["reach"])
+        ran = self._script(transport, START_MOVED_SERVER, [record["code"], record["home"], folder, move],
+                           servers.START_WAIT)
+        if not ran.ok:
+            raise RemoteError(f"the moved server could not start: {servers._said(ran)}")
+
+    def activate_standby(self, record: Dict[str, Any], move: str, copy: str, source: str) -> None:
+        """Make the fenced destination authoritative and list the former source's replica."""
+        transport = K.transport_of(record["reach"])
+        ran = self._script(transport, ACTIVATE_STANDBY, [record["code"], record["home"], move, copy, source],
+                           servers.START_WAIT)
+        if not ran.ok:
+            raise RemoteError(f"the replacement's services did not start: {servers._said(ran)}")
+
+
     def _forget(self, instance: str) -> Optional[Dict[str, Any]]:
         """Its row in the server's instances dropped (`instances`: Instances) -> the row, None where there was none or it
         could not be dropped (said: the rest of the removal goes on)."""
@@ -862,7 +1164,8 @@ class Remote:
         out = []
         for name, record in sorted(kept(self.server).items()):
             state = self.listing.state(str(record.get("link")))
-            out.append({**{k: record.get(k) for k in ("name", "machine", "link", "home", "code", "port", "commit",
+            out.append({**({"standby": True} if record.get("standby") else {}),
+                        **{k: record.get(k) for k in ("name", "machine", "link", "home", "code", "port", "commit",
                                                      "address")},
                         "listed": record.get("link") in listed, "copied": str(record.get("copy")) in copies,
                         "scope": (copies.get(str(record.get("copy"))) or {}).get("scope", record.get("scope")),
@@ -878,6 +1181,8 @@ class Remote:
         "full" (its supervisor's code changed: `why`; not updated), "unreachable" (its link down: `why`)."""
         out = []
         for name, record in sorted(kept(self.server).items()):
+            if record.get("standby"):
+                continue
             item: Dict[str, Any] = {k: record.get(k) for k in ("name", "machine", "link", "home", "code", "port",
                                                                   "commit")}
             item.update(target=target, restarts=[], why="")
@@ -988,6 +1293,8 @@ class Remote:
         supervisor's change refused while it runs, unless `full`: stopped there and started again, every agent of it
         ending -- started there where it doesn't run -> its record."""
         record = self.find(name)
+        if record.get("standby"):
+            raise RemoteError(f"{name} is a server standby. Prepare a new standby to use a different Galaxia build.")
         job, name = self.job, record["name"]
         transport = K.transport_of(record.get("reach") or [])
         job.step(f"Asking whether it runs there ({record['home']} on {record['machine']})")
@@ -1038,8 +1345,11 @@ def lines(status: List[Dict[str, Any]]) -> List[str]:
         link = ("up" if s.get("link_state") == "reachable" else
                 "down (the server's machines service doesn't run)" if s.get("link_state") is None else
                 f"down ({s.get('link_state')}{': ' + str(s['why']) if s.get('why') else ''})")
-        out.append(f"  instance:      {s['name']} on {s['machine']}  {s['home']}"
-                   + (f"  port {s['port']}" if s.get("port") else "  (not started)"))
+        label = "standby" if s.get("standby") else "instance"
+        port = f"  port {s['port']}" if s.get("port") else ""
+        if not port and label == "instance":
+            port = "  (not started)"
+        out.append(f"  {label + ':':<15}{s['name']} on {s['machine']}  {s['home']}{port}")
         out.append(f"                 its link {s['link']}: {link}; holds {scope_said(s.get('scope'))}"
                    + (f"; at {str(s['commit'])[:8]}" if s.get("commit") else "")
                    + ("" if s.get("listed") else "; NOT in machines.json")

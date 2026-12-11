@@ -20,6 +20,10 @@ it pruned, a channel gone out of its scope, its scope changed -- made again from
 closed first (their clients open again), so nothing of the old one stays. A database's pull is one at a time; a write's
 answer waits for a pull begun after it (`settle`): what any process here reads next has it.
 
+STANDBY (`--standby`): run only the replication workers for a prepared copy home. Require a whole copy and keep
+the databases current without serving database or log requests. A later cutover can check the committed positions
+kept in each database.
+
 THE DATABASE SOCKET (db.json, as server.py answers it). A session opened to read -- nothing it attaches opened to
 write -- is the copy's own (server.py's Service over this folder: its follow, its overlay, its pages). A session opened
 to write is the server's: opened there, each statement passed on, its answer passed back; a statement that leaves it
@@ -43,6 +47,7 @@ service need -- in its own supervisor (galaxia/cli/supervised.py).
 
 import argparse
 import base64
+import fcntl
 import itertools
 import json
 import os
@@ -52,24 +57,31 @@ import sys
 import threading
 import time
 import zlib
-from typing import Any, Dict, Iterator, List, Optional, cast
+from contextlib import closing, contextmanager
+from pathlib import Path
+from typing import Any, Dict, Generator, Iterator, List, Optional, cast
 
 from galaxia.core import home as homes
 from galaxia.core.db import changes
 from galaxia.core.db import server as dbs
+from galaxia.core.db import write_gate
 from galaxia.core.db.sql import READS, keyword
+from galaxia.core.log import query as log_query
+from galaxia.core.log import service as log_service
 from galaxia.utils import rpc
+from galaxia.utils.rpc.link import Link
 
 NAME = "log"                        # (an instance whose data is a copy: what its services need of "log" is this)
 ROLE = "copy"
 LOG = "copy-service.log"
-FILES = ("log.db", "galaxia.db", os.path.join("agents", "agents.db"), os.path.join("agents", "context.db"))
+FILES = changes.FILES
 PULL_EVERY = 5.0                    # a copy pulled at least this often, whatever the server's follow said
 SETTLE_WAIT = 30.0                  # how long a write's answer waits for its copy, at most
 RETRY = 2.0                         # seconds between tries of a server not reached
 PIECE = 4 * 1024 * 1024
 UPSTREAM_WAIT = 120.0               # a statement passed on to the server: its answer waited for (a long one runs on)
 LOG_VERSION = "2.0"
+REPLICA_ROUTE_VERSION = 1           # a running copy can follow a replacement without restarting
 
 
 def say(text: str) -> None:
@@ -111,33 +123,60 @@ class Upstream:
     """The server's database and log services, over the link (module doc, WHERE)."""
 
     def __init__(self, home: str, data: str, server: str, copy: str):
-        self.data, self.server, self.copy = os.path.realpath(data), server.rstrip("/"), copy
+        self.data, self.initial_server, self.copy = os.path.realpath(data), server.rstrip("/"), copy
         self.db = rpc.Client(homes.upstream_db_socket(home), interface="db", version="1.2", lazy=True,
                              timeout=UPSTREAM_WAIT, name="copy-upstream-db")
         self.log = rpc.Client(homes.upstream_log_socket(home), interface="log", version=LOG_VERSION, lazy=True,
                               timeout=UPSTREAM_WAIT, name="copy-upstream-log")
 
-    def there(self, path: Any) -> Any:
+    @property
+    def server(self) -> str:
+        current = role(self.data)
+        if current and current.get("server_move"):
+            return str(current["server"]).rstrip("/")
+        return self.initial_server
+
+    def there(self, path: Any, server: str) -> Any:
         """A path here -- a file of the data folder -- as the server names it."""
         if not isinstance(path, str) or not path:
             return path
         real = os.path.realpath(path)
         if real == self.data or real.startswith(self.data + os.sep):
-            return self.server + real[len(self.data):]
+            return server + real[len(self.data):]
         return path
 
-    def here(self, path: Any) -> Any:
+    def here(self, path: Any, connection: Link) -> Any:
         """A path there -- a file of the server's folder -- as this copy names it."""
         if not isinstance(path, str) or not path:
             return path
-        if path == self.server or path.startswith(self.server + "/"):
-            return self.data + path[len(self.server):].replace("/", os.sep)
+        server = self.server_on(connection)
+        if path == server or path.startswith(server + "/"):
+            return self.data + path[len(server):].replace("/", os.sep)
         return path
 
-    def call(self, client: rpc.Client, op: str, args: Dict[str, Any], what: str = "database service") -> Any:
+    def server_on(self, connection: Link) -> str:
+        said = connection.data["server"].get("data_folder")
+        return str(said).rstrip("/") if isinstance(said, str) and said else self.server
+
+    def request(self, client: rpc.Client, op: str, args: Dict[str, Any], connection: Optional[Link] = None) -> Any:
+        link = connection if connection is not None else client.connect()
+        server = self.server_on(link)
+        paths = dict(args)
+        if "db" in args:
+            paths["db"] = self.there(args["db"], server)
+        if "attach" in args:
+            paths["attach"] = [dict(a, db=self.there(a.get("db"), server)) for a in args["attach"]]
+        if "dbs" in args:
+            paths["dbs"] = [self.there(db, server) for db in args["dbs"]]
+        return client.call(op, paths, connection=link)
+
+    def call(self, client: rpc.Client, op: str, args: Dict[str, Any], what: str = "database service",
+             *, connection: Optional[Link] = None) -> Any:
         try:
-            return client.call(op, args)
+            return self.request(client, op, args, connection)
         except (rpc.Unavailable, rpc.Lost, OSError) as exc:
+            if connection is not None:
+                raise rpc.Lost(f"the write session's upstream connection was lost: {exc}") from None
             raise _down(what, exc) from None
         except rpc.Error as exc:
             if exc.kind in ("refused", "invalid", "not_found", "mismatch", "timed_out"):
@@ -152,33 +191,48 @@ class Upstream:
                 pass
 
 
+def applied_position(path: str) -> Optional[Dict[str, Any]]:
+    """The last replication position committed to this file, if it has one."""
+    try:
+        conn = sqlite3.connect(Path(path).absolute().as_uri() + "?mode=ro", uri=True, timeout=5.0)
+    except sqlite3.Error:
+        return None
+    try:
+        return changes.held(conn)
+    finally:
+        conn.close()
+
+
+def standby_positions(home: str) -> Dict[str, Optional[Dict[str, Any]]]:
+    """Each whole database's applied position. A missing or filtered file has no standby position."""
+    data = homes.data(home)
+    if role(data) is None:
+        raise RuntimeError(f"{data} is not a copy's data folder")
+    result: Dict[str, Optional[Dict[str, Any]]] = {}
+    for rel in FILES:
+        pos = applied_position(os.path.join(data, rel))
+        result[rel] = pos if pos is not None and pos.get("scope") == "whole" else None
+    return result
+
+
 class Copy:
     """One database's copy (module doc, THE COPIES): its pulls, one at a time, on a thread of its own."""
 
     def __init__(self, svc: "CopyService", rel: str):
         self.svc, self.rel = svc, rel
         self.path = os.path.join(svc.data, rel)
-        self.there = svc.up.there(self.path)
         self.log = os.path.basename(rel) == homes.LOG_DB
         self.cond = threading.Condition()
         self.started = 0                            # pulls begun
-        self.done = 0                               # pulls ended (each, whatever came of it)
+        self.done = 0                               # last pull to complete successfully
         self.wanted = False
         self.error: Optional[str] = None
         self.ready = threading.Event()              # it has been made: a copy is there to read
         self.conn: Optional[sqlite3.Connection] = None
-        if os.path.exists(self.path) and self._held() is not None:
-            self.ready.set()
-
-    def _held(self) -> Optional[Dict[str, Any]]:
-        try:
-            c = sqlite3.connect(f"file:{self.path}?mode=ro", uri=True, timeout=5.0)
-        except sqlite3.Error:
-            return None
-        try:
-            return changes.held(c)
-        finally:
-            c.close()
+        if os.path.exists(self.path):
+            held = applied_position(self.path)
+            if held is not None and (not svc.standby or held.get("scope") == "whole"):
+                self.ready.set()
 
     def writer(self) -> sqlite3.Connection:
         if self.conn is None:
@@ -194,7 +248,7 @@ class Copy:
             self.cond.notify_all()
 
     def settle(self, wait: float = SETTLE_WAIT) -> bool:
-        """Answered once a pull begun after now has ended (module doc): what was committed before is here -> whether
+        """Answered once a pull begun after now succeeds (module doc): what was committed before is here -> whether
         it was, within `wait` seconds."""
         end = time.monotonic() + wait
         with self.cond:
@@ -221,19 +275,20 @@ class Copy:
                 n = self.started
             try:
                 self.pull()
-                if self.error:
-                    say(f"{self.rel}: kept again")
-                self.error = None
             except Unreached as exc:
                 self._failed(f"the server not reached ({exc})")
             except Exception as exc:  # noqa: BLE001 - said, and tried again
                 self._failed(f"{type(exc).__name__}: {exc}")
-            finally:
+            else:
+                if self.error:
+                    say(f"{self.rel}: kept again")
+                self.error = None
                 with self.cond:
-                    self.done = max(self.done, n)
+                    self.done = n
                     self.cond.notify_all()
-            if self.error:
-                self.svc.stopping.wait(RETRY)
+                continue
+            self.want()
+            self.svc.stopping.wait(RETRY)
 
     def _failed(self, why: str) -> None:
         if why != self.error:
@@ -242,7 +297,7 @@ class Copy:
 
     def _ask(self, op: str, args: Dict[str, Any]) -> Any:
         try:
-            return self.svc.up.db.call(op, args)
+            return self.svc.up.request(self.svc.up.db, op, args)
         except (rpc.Unavailable, rpc.Lost, OSError) as exc:
             raise Unreached(getattr(exc, "message", None) or str(exc)) from None
 
@@ -255,11 +310,12 @@ class Copy:
         while True:
             since = dict(changes.held(conn) or {})
             since["whole"] = whole
-            got = self._ask("changes", {"db": self.there, "copy": self.svc.copy, "since": since})
+            got = self._ask("changes", {"db": self.path, "copy": self.svc.copy, "since": since})
             ans = json.loads(zlib.decompress(base64.b64decode(got["z"]))) if "z" in got else got
             if ans.get("fresh"):
                 self.refill(ans.get("why") or "the server said so")
                 return
+            self.svc.check_scope(ans)
             conn.execute("BEGIN IMMEDIATE")
             try:
                 whole = changes.apply(conn, ans, self.log)
@@ -274,7 +330,7 @@ class Copy:
         """The copy made (again) from the server's snapshot (module doc)."""
         say(f"{self.rel}: a copy made from the server's -- {why}")
         t0 = time.monotonic()
-        snap = self._ask("snapshot", {"db": self.there, "copy": self.svc.copy})
+        snap = self._ask("snapshot", {"db": self.path, "copy": self.svc.copy})
         tmp = self.path + ".copying"
         for p in (tmp, tmp + "-journal"):
             if os.path.exists(p):
@@ -282,6 +338,7 @@ class Copy:
         os.makedirs(os.path.dirname(tmp), exist_ok=True)
         size = 0
         try:
+            self.svc.check_scope(snap["position"])
             with open(tmp, "wb") as f:
                 offset = 0
                 while True:
@@ -321,8 +378,8 @@ class Copy:
 class Proxied:
     """A write session, the server's (module doc, THE DATABASE SOCKET)."""
 
-    def __init__(self, up_session: int, dbs: List[str]):
-        self.up, self.dbs = up_session, dbs
+    def __init__(self, up_session: int, dbs: List[str], connection: Link):
+        self.up, self.dbs, self.connection = up_session, dbs, connection
         self.changes: Optional[int] = None          # its total of changes as last answered
         self.in_tx = False
 
@@ -351,13 +408,16 @@ class DbHandlers(dbs.Handlers):
             self.svc.ready_for(db)
             return super().open(db, write, attach, long, timeout, name, overlay)
         up = self.svc.up
-        got = up.call(up.db, "open", {"db": up.there(db), "write": write,
-                                      "attach": [dict(a, db=up.there(a.get("db"))) for a in attached],
-                                      "long": long, "timeout": timeout, "name": name or "copy"})
+        try:
+            connection = up.db.connect()
+        except (rpc.Unavailable, rpc.Lost, OSError) as exc:
+            raise _down("database service", exc) from None
+        got = up.call(up.db, "open", {"db": db, "write": write, "attach": attached,
+                                      "long": long, "timeout": timeout, "name": name or "copy"}, connection=connection)
         written = [db] if write else []
         written += [str(a.get("db")) for a in attached if a.get("write")]
         sid = next(self.ids)
-        self._proxied_of()[sid] = Proxied(int(got["session"]), written)
+        self._proxied_of()[sid] = Proxied(int(got["session"]), written, connection)
         return {"session": sid, "db": db, "write": bool(got.get("write"))}
 
     def run(self, session: int, sql: str, params: Any = None, many: bool = False, script: bool = False,
@@ -369,7 +429,8 @@ class DbHandlers(dbs.Handlers):
             raise rpc.Refused("an in-place VACUUM is made on the server", {"sqlite": "OperationalError"})
         up = self.svc.up
         got = cast(Dict[str, Any], up.call(up.db, "run", {"session": p.up, "sql": sql, "params": params, "many": many,
-                                                          "script": script, "txid": txid, "page": page}))
+                                                          "script": script, "txid": txid, "page": page},
+                                          connection=p.connection))
         total = got.get("changes")
         moved = p.changes is None and keyword(sql) not in READS or (total is not None and total != p.changes)
         p.changes = total if isinstance(total, int) else p.changes
@@ -384,14 +445,15 @@ class DbHandlers(dbs.Handlers):
         if p is None:
             return super().more(session, cursor, page)
         up = self.svc.up
-        return cast(Dict[str, Any], up.call(up.db, "more", {"session": p.up, "cursor": cursor, "page": page}))
+        return cast(Dict[str, Any], up.call(up.db, "more", {"session": p.up, "cursor": cursor, "page": page},
+                                          connection=p.connection))
 
     def forget(self, session: int, cursor: int) -> None:
         p = self._proxied_of().get(session)
         if p is None:
             return super().forget(session, cursor)
         try:
-            self.svc.up.db.call("forget", {"session": p.up, "cursor": cursor})
+            self.svc.up.db.call("forget", {"session": p.up, "cursor": cursor}, connection=p.connection)
         except (rpc.Error, OSError):
             pass
 
@@ -400,13 +462,13 @@ class DbHandlers(dbs.Handlers):
         if p is None:
             return super().close(session)
         try:
-            self.svc.up.db.call("close", {"session": p.up})
+            self.svc.up.db.call("close", {"session": p.up}, connection=p.connection)
         except (rpc.Error, OSError):
             pass
 
     def committed(self, db: str, txid: str, wait: float = dbs.SETTLE_WAIT) -> Dict[str, Any]:
         up = self.svc.up
-        got = cast(Dict[str, Any], up.call(up.db, "committed", {"db": up.there(db), "txid": txid, "wait": wait}))
+        got = cast(Dict[str, Any], up.call(up.db, "committed", {"db": db, "txid": txid, "wait": wait}))
         if got.get("committed"):
             self.svc.settle(db)
         return got
@@ -426,7 +488,7 @@ class DbHandlers(dbs.Handlers):
         proxied = cast(Dict[int, Proxied], link.data.pop("copy_sessions", None) or {})
         for p in proxied.values():
             try:
-                self.svc.up.db.call("close", {"session": p.up})
+                self.svc.up.db.call("close", {"session": p.up}, connection=p.connection)
             except (rpc.Error, OSError):
                 pass
         self.service.hung_up(link)
@@ -445,7 +507,7 @@ class LogHandlers:
         def work() -> None:
             up = self.svc.up
             try:
-                got = up.call(up.log, op, dict(args, db=up.there(args.get("db"))), "log service")
+                got = up.call(up.log, op, args, "log service")
                 self.svc.settle(args.get("db"))
             except rpc.Error as exc:
                 if request is not None:
@@ -459,7 +521,7 @@ class LogHandlers:
                 request.answer(got)
         if request is None:
             up = self.svc.up
-            return up.call(up.log, op, dict(args, db=up.there(args.get("db"))), "log service")
+            return up.call(up.log, op, args, "log service")
         threading.Thread(target=work, name=f"copy-log-{op}", daemon=True).start()
         return later
 
@@ -481,22 +543,35 @@ class LogHandlers:
     def counts(self, db: str, counts: Any = None, properties: Any = None, tag: Any = None) -> Any:
         return self._write("counts", {"db": db, "counts": counts, "properties": properties, "tag": tag})
 
+    def _read(self, db: str, op: str, args: Dict[str, Any]) -> Any:
+        local = self.svc.copy_of(db)
+        if local is None or not local.log:
+            up = self.svc.up
+            return up.call(up.log, op, dict(args, db=db), "log service")
+        self.svc.ready_for(db)
+        # A refill can swap the SQLite file, so each query opens it afresh.
+        with self.svc.swapping:
+            try:
+                with closing(log_query.connect(local.path)) as conn:
+                    return log_service.read(conn, op, args)
+            except (sqlite3.Error, log_service.Refused) as exc:
+                raise rpc.Refused(str(exc)) from None
+
     def body(self, db: str, row: Any) -> Any:
-        up = self.svc.up
-        return up.call(up.log, "body", {"db": up.there(db), "row": row}, "log service")
+        return self._read(db, "body", {"row": row})
 
     def query(self, db: str, after: Any = 0, types: Any = None, match: Any = None, limit: Any = 500,
               withdrawn: bool = False) -> Any:
-        up = self.svc.up
-        return up.call(up.log, "query", {"db": up.there(db), "after": after, "types": types, "match": match,
-                                         "limit": limit, "withdrawn": withdrawn}, "log service")
+        return self._read(db, "query", {"after": after, "types": types, "match": match, "limit": limit,
+                                       "withdrawn": withdrawn})
 
     def follow(self) -> Iterator[Dict[str, Any]]:
         """The server's feed, each change passed on once the copy has it (module doc)."""
         request = rpc.current()
         up = self.svc.up
         try:
-            feed = up.log.call("follow", {})
+            connection = up.log.connect()
+            feed = up.request(up.log, "follow", {}, connection)
         except (rpc.Error, OSError) as exc:
             raise _down("log service", exc) from None
         try:
@@ -504,7 +579,7 @@ class LogHandlers:
                 if request is not None and request.stopped():
                     return
                 change = dict(cast(Dict[str, Any], item))
-                change["db"] = up.here(change.get("db"))
+                change["db"] = up.here(change.get("db"), connection)
                 self.svc.settle(change["db"])
                 yield change
         except (rpc.Lost, rpc.Unavailable, OSError):
@@ -522,19 +597,25 @@ class LogHandlers:
 class CopyService:
     """The service (module doc): its copies, their pulls, the server's follow, and the two sockets."""
 
-    def __init__(self, home: str, stopping: threading.Event):
-        self.home, self.stopping = home, stopping
+    def __init__(self, home: str, stopping: threading.Event, standby: bool = False):
+        self.home, self.stopping, self.standby = home, stopping, standby
         self.data = os.path.realpath(homes.data(home))
         said = role(self.data)
         if said is None:
             raise RuntimeError(f"{self.data} is not a copy's data folder (its role.json says no copy): `galaxia server "
                                "add --on` makes one")
+        if said.get("standby") is True and not standby:
+            raise RuntimeError("a prepared server standby only serves replication until promoted")
         self.copy = str(said.get("copy") or "")
         self.up = Upstream(home, self.data, str(said.get("server") or ""), self.copy)
         self.copies = {rel: Copy(self, rel) for rel in FILES}
         self.by_path = {os.path.realpath(c.path): c for c in self.copies.values()}
         self.local = dbs.Service(self.data, stopping)
         self.swapping = threading.Lock()
+
+    def check_scope(self, position: Dict[str, Any]) -> None:
+        if self.standby and position.get("scope") != "whole":
+            raise RuntimeError("a server standby requires a whole copy")
 
     def copy_of(self, db: Any) -> Optional[Copy]:
         if not isinstance(db, str):
@@ -587,14 +668,15 @@ class CopyService:
         said = False
         while not self.stopping.is_set():
             try:
-                feed = self.up.db.call("follow", {"dbs": [c.there for c in self.copies.values()]})
+                connection = self.up.db.connect()
+                feed = self.up.request(self.up.db, "follow", {"dbs": [c.path for c in self.copies.values()]}, connection)
                 if said:
                     say("the server reached again: following it")
                 said = False
                 for item in feed:
                     if self.stopping.is_set():
                         break
-                    c = self.copy_of(self.up.here(cast(Dict[str, Any], item).get("db")))
+                    c = self.copy_of(self.up.here(cast(Dict[str, Any], item).get("db"), connection))
                     if c is not None:
                         c.want()
             except (rpc.Error, OSError) as exc:
@@ -636,6 +718,7 @@ def serve(home: str, stopping: Optional[threading.Event] = None, wait_ready: flo
     svc.start()
     homes.run(svc.data, make=True)
     db_server = rpc.Server(homes.db_socket(home), dbs.interface(), DbHandlers(svc.local, svc), name="copy-db",
+                           hello={"replica_server_move": REPLICA_ROUTE_VERSION},
                            on_closed=lambda link: DbHandlers(svc.local, svc).hung_up(link))
     db_server.start()
     for t in (svc.local.watch, svc.local.monitor):
@@ -661,6 +744,32 @@ def serve(home: str, stopping: Optional[threading.Event] = None, wait_ready: flo
     return Running()
 
 
+@contextmanager
+def standby(home: str, stopping: threading.Event) -> Generator[CopyService, None, None]:
+    """Keep a whole copy current without running any request handlers."""
+    with copy_lock(home):
+        if write_gate.read_state(homes.data(home))[0] == "staged":
+            raise RuntimeError("finish the staged server promotion before starting replication here")
+        svc = CopyService(home, stopping, standby=True)
+        svc.start()
+        try:
+            yield svc
+        finally:
+            svc.stop()
+
+
+@contextmanager
+def copy_lock(home: str) -> Generator[None, None, None]:
+    """Allow only one service to write the copy files."""
+    homes.run(homes.data(home), make=True)
+    with open(homes.log_lock(home), "a", encoding="utf-8") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise RuntimeError(f"the data folder for {home} already has a log or copy service") from None
+        yield
+
+
 def declared() -> Any:
     """The copy service as core/services runs it on an instance whose data is a copy: its "log" (module doc)."""
     from galaxia.core.services import Service as Declared
@@ -671,6 +780,9 @@ def declared() -> Any:
 def main(argv: Optional[List[str]] = None) -> int:
     a = argparse.ArgumentParser(prog="galaxia.core.db.copy")
     a.add_argument("--home", required=True)
+    mode = a.add_mutually_exclusive_group()
+    mode.add_argument("--standby", action="store_true", help="keep a whole copy without serving requests")
+    mode.add_argument("--standby-status", action="store_true", help="report the standby's applied positions as JSON")
     a.add_argument("--socket", help=argparse.SUPPRESS)
     a.add_argument("--parent", type=int, default=0)
     args = a.parse_args(argv)
@@ -680,15 +792,28 @@ def main(argv: Optional[List[str]] = None) -> int:
         stopping.set()
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, stop)
+    def wait() -> None:
+        while not stopping.wait(0.5):
+            if args.parent and os.getppid() != args.parent:
+                break
+
+    home = os.path.abspath(args.home)
     try:
-        running = serve(os.path.abspath(args.home), stopping, wait_ready=3600.0)
+        if args.standby_status:
+            print(json.dumps(standby_positions(home)))
+        elif args.standby:
+            with standby(home, stopping):
+                wait()
+        else:
+            with copy_lock(home):
+                running = serve(home, stopping, wait_ready=3600.0)
+                try:
+                    wait()
+                finally:
+                    running.stop()
     except RuntimeError as exc:
         print(f"copy service: {exc}", file=sys.stderr)
         return 2
-    while not stopping.wait(0.5):
-        if args.parent and os.getppid() != args.parent:
-            break
-    running.stop()
     return 0
 
 

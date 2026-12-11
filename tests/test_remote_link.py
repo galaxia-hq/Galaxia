@@ -24,6 +24,8 @@ import time
 import types
 import unittest
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -34,8 +36,9 @@ from galaxia.core import home as homes  # noqa: E402
 from galaxia.core.clients import log as log_client  # noqa: E402
 from galaxia.core.clients import supervisor as sv  # noqa: E402
 from galaxia.core.db import client as db_client  # noqa: E402
+from galaxia.core.db import changes, copy, server_move, write_gate  # noqa: E402
 from galaxia.core.link import attach  # noqa: E402
-from galaxia.core.machines import machines_client, service, store  # noqa: E402
+from galaxia.core.machines import endpoints, machines_client, remote, service, store  # noqa: E402
 from galaxia.core.router.link import RouterLink  # noqa: E402
 from galaxia.utils import rpc  # noqa: E402
 
@@ -67,7 +70,15 @@ def stop_supervisor(folder):
     if pid is None:
         return
     try:
-        server.stop(folder, wait=20) if homes.is_server(folder) else sv.connect(folder).shutdown()
+        if homes.is_server(folder):
+            server.stop(folder, wait=20)
+        else:
+            client = sv.connect(folder)
+            try:
+                client.shutdown()
+            finally:
+                client.close()
+            until(lambda: sv.running(folder) is None, 20)
     except Exception:  # noqa: BLE001
         pass
     if sv.running(folder) is not None and pid > 0:
@@ -190,6 +201,322 @@ class Remote(unittest.TestCase):
         self.closing.append(link.close)
         self.assertTrue(until(lambda: link.connected, 20), f"{instance} did not join the router at {socket}")
         return link
+
+
+class PreparedStandbyLink(Remote):
+    def test_handoff_promotes_a_linked_standby_and_reconnects_the_old_source(self):
+        from test_db_copy_service import CopyBed
+
+        self.server = self.srv
+        os.makedirs(os.path.join(self.srv, "agents"))
+        CopyBed.make_databases(self)
+        copy.mark(self.data, self.srv, "standby1")
+        role = copy.role(self.data)
+        assert role is not None
+        with open(os.path.join(self.data, homes.ROLE_FILE), "w") as marker:
+            json.dump(dict(role, standby=True), marker)
+        remote.list_copy(self.srv, "standby1", {"scope": "whole"})
+        code = os.path.join(self.tmp, "code")
+        os.makedirs(os.path.join(code, ".venv", "bin"))
+        os.symlink(PY, os.path.join(code, ".venv", "bin", "python"))
+        os.symlink(os.path.join(ROOT, "galaxia"), os.path.join(code, "galaxia"))
+        remote._keep(self.srv, {"name": "standby", "standby": True, "link": "vm", "machine": "vm",
+                                "copy": "standby1", "home": self.inst, "reach": [PY, "-"],
+                                "code": code, "scope": "whole"})
+        store.add(self.srv, "vm", [PY, "-"], self.inst, instance=True)
+        self.assertTrue(server.ensure(self.srv))
+        machines = machines_client.connect(homes.socket_path(self.srv, service.SOCKET))
+        self.closing.append(machines.rpc.close)
+        self.assertTrue(until(lambda: machines.state("vm")[0]["state"] == "reachable", 25), machines.state("vm"))
+        path = write_gate.upstream_export_socket(self.inst)
+        self.assertTrue(os.path.exists(path))
+        probe_path = write_gate.upstream_probe_socket(self.inst)
+        probe = write_gate.connect(self.inst, socket=probe_path)
+        self.closing.append(probe.close)
+        self.assertEqual(probe.call("check_standby", {"move": "standby1", "folder": self.srv}),
+                         {"move": "standby1"})
+        with self.assertRaisesRegex(rpc.Refused, "not registered"):
+            probe.call("check_standby", {"move": "other", "folder": self.srv})
+        with self.assertRaises(rpc.Error):
+            write_gate.connect(self.inst, socket=path).close()
+
+        server.start_standby(self.inst)
+        self.assertTrue(until(lambda: all(copy.standby_positions(self.inst).values()), 20))
+        homes.point_data(self.tmp, self.srv)
+        second = os.path.join(self.tmp, "second")
+        os.makedirs(second)
+        homes.point_data(second, self.srv)
+        local = self.router_link(homes.router_socket(self.tmp), "old-side", [])
+        other = self.router_link(homes.router_socket(second), "other-side", [])
+        self.closing.append(lambda: stop_supervisor(self.data))
+        settings = service.Machines(self.tmp)
+        self.closing.append(settings.close)
+        with self.assertRaisesRegex(rpc.Invalid, "no matching pause"):
+            settings.starting("abort-move", store.LOCAL, path="standby")
+        gone = os.path.join(self.tmp, "handoff-away.sock")
+        os.rename(probe_path, gone)
+        os.symlink(homes.db_socket(self.srv), probe_path)
+        try:
+            with self.assertRaisesRegex(remote.RemoteError, "no handoff connection"):
+                server.switch_standby(self.srv, "standby")
+            self.assertEqual(write_gate.read_state(self.srv), ("open", ""))
+        finally:
+            os.unlink(probe_path)
+            os.rename(gone, probe_path)
+        with write_gate.connect(self.srv) as source:
+            self.assertTrue(source.call("pause", {"move": "standby1", "wait": 1})["drained"])
+        status = settings.starting("move-status", store.LOCAL, path="standby")
+        self.assertTrue(status["can_resume"])
+        abort = settings.starting("abort-move", store.LOCAL, path="standby")
+        self.assertIn("server abort-switch", abort["command"])
+        self.assertEqual(server.main(["abort-switch", "standby", "--folder", self.srv, "--home", self.tmp]), 0)
+        self.assertEqual(write_gate.read_state(self.srv), ("open", ""))
+        other.close()
+        remote.list_copy(self.srv, "other-copy", {"scope": "whole"})
+        with self.assertRaisesRegex(server.ServerError, "no staged route"):
+            server.switch_standby(self.srv, "standby")
+        self.assertEqual(write_gate.read_state(self.srv), ("open", ""))
+        self.assertTrue(remote.unlist_copy(self.srv, "other-copy"))
+
+        replica = instance_home(self.tmp, "remote")
+        replica_data = homes.data(replica)
+        copy.mark(replica_data, self.srv, "remote1")
+        remote.list_copy(self.srv, "remote1", {"scope": {"groups": ["g"]}})
+        offline = os.path.join(self.tmp, "replica-offline")
+        reach = ["/bin/sh", "-c", f'test ! -e "{offline}" || exit 71; exec /bin/sh -c "$*"', "scratch", PY, "-"]
+        remote._keep(self.srv, {"name": "remote", "link": "remote", "machine": "remote",
+                                "copy": "remote1", "home": replica, "reach": reach, "code": code,
+                                "scope": {"groups": ["g"]}})
+        machines.add("remote", reach, replica, instance=True)
+        self.assertTrue(until(lambda: machines.state("remote")[0]["state"] == "reachable", 15))
+        replica_service = copy.serve(replica, threading.Event(), wait_ready=20)
+        self.closing.append(replica_service.stop)
+        replica_path = os.path.join(replica_data, "galaxia.db")
+        with self.assertRaisesRegex(server.ServerError, "no staged route.*remote"):
+            server.switch_standby(self.srv, "standby")
+        operation = server.remote(self.srv)
+        operation.stage_replicas("standby")
+        self.assertEqual(operation.unstaged_instances(operation.find("standby")), [])
+        store.add(self.data, "remote", [PY, "-"], self.inst, instance=True)
+        try:
+            with self.assertRaisesRegex(remote.RemoteError, "standby already uses the link remote"):
+                server.switch_standby(self.srv, "standby")
+            self.assertEqual(write_gate.read_state(self.srv), ("open", ""))
+        finally:
+            store.remove(self.data, "remote")
+        replica_writer = db_client.connect(replica_path, socket=homes.db_socket(replica), isolation_level=None)
+        self.closing.append(replica_writer.close)
+        replica_writer.execute("UPDATE folders SET name = 'first' WHERE id = 1")
+        with open(offline, "w"):
+            pass
+        self.assertTrue(machines.remove("remote"))
+        machines.add("remote", reach, replica, instance=True)
+        self.assertTrue(until(lambda: not os.path.exists(homes.upstream_db_socket(replica)), 10))
+        operation.stage_replicas("standby")  # The saved acknowledgement remains valid while offline.
+
+        log_path = homes.log_db(self.srv)
+        log = log_client.Client(homes.log_socket(self.srv))
+        self.closing.append(log.close)
+        refused = threading.Event()
+        log_call = log.rpc.call
+
+        def observe(op, *args, **kw):
+            try:
+                return log_call(op, *args, **kw)
+            except rpc.Refused as exc:
+                if op == "insert" and exc.details.get("server_move") is True:
+                    refused.set()
+                raise
+
+        activate = remote.Remote.activate_standby
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            writes = []
+
+            def before_activate(operation, record, move, copy_id, source):
+                with self.assertRaises(rpc.Error):
+                    probe.call("checkpoints", {"move": move})
+                with write_gate.connect(self.inst, socket=path) as exporter:
+                    self.assertEqual(exporter.call("target", {"move": move}), "standby1")
+                    with self.assertRaises(rpc.Error):
+                        exporter.call("resume", {"move": move})
+                pending = pool.submit(log.call, "insert", db=log_path, add_types=True,
+                                      events=[{"type": "user_message", "payload": {}, "text": "held during switch"}])
+                writes.append(pending)
+                self.assertTrue(refused.wait(5))
+                self.assertFalse(pending.done())
+                activate(operation, record, move, copy_id, source)
+
+            cli = ["switch", "standby", "--folder", self.srv, "--home", self.tmp]
+            with patch.object(log.rpc, "call", observe), patch.object(remote.Remote, "activate_standby", before_activate):
+                self.assertEqual(server.main(cli), 0)
+            self.assertEqual(len(writes[0].result(timeout=10)["rows"]), 1)
+            self.assertEqual(server.main(cli), 0)
+        self.assertEqual(write_gate.read_state(self.srv), ("fenced", "standby1"))
+        self.assertEqual(write_gate.read_state(self.data), ("open", "standby1"))
+
+        self.assertEqual(copy.role(replica_data)["server"], self.srv)
+        os.unlink(offline)
+        self.assertTrue(until(lambda: copy.role(replica_data)["server"] == self.data, 30))
+        replica_router = self.router_link(homes.router_socket(replica), "independent", [])
+        self.assertEqual(replica_router.call("old-side", "probe", {}).get("by"), "old-side")
+        replica_writer.execute("UPDATE folders SET name = 'replica rejoined' WHERE id = 1")
+        with db_client.connect(replica_path, socket=homes.db_socket(replica), read_only=True) as reader:
+            self.assertEqual(reader.execute("SELECT name FROM folders").fetchall(), [("replica rejoined",)])
+        self.assertEqual(changes.copies(self.data)["remote1"]["scope"], {"groups": ["g"]})
+        ready, status = server.moved_status(self.srv)
+        self.assertTrue(ready, status)
+        self.assertIn(f"server:        vm: {self.data}", status)
+        self.assertIn(f"local replica: {self.srv}", status)
+        self.assertTrue(until(lambda: "  replication:   caught up at the time of the check"
+                              in server.moved_status(self.srv)[1], 10))
+
+        local_path = os.path.join(self.srv, "galaxia.db")
+        with db_client.connect(local_path, socket=homes.db_socket(self.srv), isolation_level=None) as writer:
+            writer.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'after switch')")
+        for folder in (self.srv, self.data):
+            path = os.path.join(folder, "galaxia.db")
+            with db_client.connect(path, socket=homes.db_socket(folder), read_only=True) as reader:
+                names = reader.execute("SELECT name FROM folders ORDER BY id").fetchall()
+                self.assertEqual(names, [("replica rejoined",), ("after switch",)])
+            with log_client.Client(homes.log_socket(folder)).rpc as reader:
+                rows = reader.call("query", {"db": homes.log_db(folder)})["rows"]
+                self.assertEqual([row["text"] for row in rows], ["held during switch"])
+
+        self.assertTrue(until(lambda: local.connected, 10))
+        observed = []
+        self.router_link(homes.router_socket(self.data), "new-side", observed)
+        self.assertEqual(local.call("new-side", "probe", {"side": "old"}).get("by"), "new-side")
+        self.assertEqual(observed, [("old-side", "probe", {"side": "old"})])
+        rejoined = self.router_link(homes.router_socket(second), "other-side", [])
+        self.assertEqual(rejoined.call("new-side", "probe", {"side": "rejoined"}).get("by"), "new-side")
+        with db_client.connect(local_path, socket=homes.db_socket(second), isolation_level=None) as writer:
+            writer.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'after reconnect')")
+        with db_client.connect(os.path.join(self.data, "galaxia.db"), socket=homes.db_socket(self.data),
+                               read_only=True) as reader:
+            self.assertEqual(reader.execute("SELECT name FROM folders ORDER BY id DESC LIMIT 1").fetchone(),
+                             ("after reconnect",))
+
+        stop_supervisor(self.srv)
+        self.assertTrue(until(lambda: sv.running(self.srv) is None))
+        self.assertTrue(server.moved_source(self.srv))
+        ready, status = server.moved_status(self.srv)
+        self.assertFalse(ready, status)
+        self.assertIn("  link:          unavailable", status)
+        self.assertTrue(server.ensure_moved_source(self.srv))
+        self.assertTrue(until(lambda: local.connected, 10))
+        self.assertEqual(local.call("new-side", "probe", {"side": "restarted"}).get("by"), "new-side")
+        with db_client.connect(local_path, socket=homes.db_socket(self.srv), isolation_level=None) as writer:
+            writer.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'after restart')")
+        with log_client.Client(homes.log_socket(self.srv)).rpc as reader:
+            self.assertEqual([row["text"] for row in reader.call("query", {"db": log_path})["rows"]],
+                             ["held during switch"])
+
+        stop_supervisor(self.data)
+        self.assertTrue(until(lambda: sv.running(self.data) is None))
+        self.assertFalse(server.moved_status(self.srv)[0])
+        start = ["start", "--folder", self.srv, "--home", self.tmp]
+        with patch.object(remote.Remote, "start_moved_server", side_effect=remote.RemoteError("the VM is offline")):
+            with patch.object(server, "say") as say:
+                self.assertEqual(server.main(start), 1)
+                say.assert_called_once_with("the VM is offline")
+        self.assertEqual(write_gate.read_state(self.srv), ("fenced", "standby1"))
+        self.assertEqual(server.main(start), 0)
+        self.assertTrue(server.moved_status(self.srv)[0])
+        self.assertEqual(write_gate.read_state(self.srv), ("fenced", "standby1"))
+        self.assertTrue(until(lambda: local.connected and replica_router.connected, 15))
+
+    def test_promotes_the_live_former_source_copy(self):
+        from test_db_copy_service import CopyBed
+
+        self.server = self.srv
+        os.makedirs(os.path.join(self.srv, "agents"))
+        CopyBed.make_databases(self)
+        copy.mark(self.data, self.srv, "standby1")
+        with open(os.path.join(self.data, homes.ROLE_FILE), "w") as marker:
+            json.dump({"role": "copy", "copy": "standby1", "server": self.srv, "standby": True}, marker)
+        remote.list_copy(self.srv, "standby1", {"scope": "whole"})
+        code = os.path.join(self.tmp, "code")
+        os.makedirs(os.path.join(code, ".venv", "bin"))
+        os.symlink(PY, os.path.join(code, ".venv", "bin", "python"))
+        os.symlink(os.path.join(ROOT, "galaxia"), os.path.join(code, "galaxia"))
+        remote._keep(self.srv, {"name": "standby", "standby": True, "link": "vm", "machine": "vm",
+                                "copy": "standby1", "home": self.inst, "reach": [PY, "-"],
+                                "code": code, "scope": "whole"})
+        store.add(self.srv, "vm", [PY, "-"], self.inst, instance=True)
+        self.assertTrue(server.ensure(self.srv))
+        self.closing.append(lambda: stop_supervisor(self.data))
+        server.start_standby(self.inst)
+        self.assertTrue(until(lambda: all(copy.standby_positions(self.inst).values()), 20))
+        homes.point_data(self.tmp, self.srv)
+        local = self.router_link(homes.router_socket(self.tmp), "old-side", [])
+        server.switch_standby(self.srv, "standby")
+        self.assertTrue(until(lambda: local.connected and server.moved_status(self.srv)[0], 15))
+        local_path = os.path.join(self.srv, "galaxia.db")
+        with db_client.connect(local_path, home=self.tmp, isolation_level=None) as writer:
+            writer.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'after forward move')")
+        returned = "return1"
+        with write_gate.connect(self.srv, socket=endpoints.data_socket_paths(self.srv)["control"]) as current:
+            server_move.fence_source(current, "former-standby1", self.data, returned,
+                                     lambda: copy.standby_positions(self.srv))
+        self.assertEqual(server.promote_standby(self.srv, returned, "former-return1", self.data,
+                                                export_socket=write_gate.export_socket(self.data)), self.srv)
+        self.assertTrue(server.ensure(self.srv))
+        self.assertEqual(write_gate.read_state(self.srv), ("open", returned))
+        self.assertEqual(write_gate.read_state(self.data), ("fenced", returned))
+        self.assertFalse(os.path.islink(homes.router_socket(self.srv)))
+        self.assertTrue(until(lambda: local.connected, 15))
+        with db_client.connect(local_path, home=self.tmp, isolation_level=None) as writer:
+            writer.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'after return')")
+            self.assertEqual(writer.execute("SELECT name FROM folders ORDER BY id DESC LIMIT 2").fetchall(),
+                             [("after return",), ("after forward move",)])
+
+class OutgoingServerLink(Remote):
+    def test_instance_dials_server_and_stages_its_endpoints(self):
+        sv.start(self.inst, env=ENV)
+        machines = service.Machines(self.inst)
+        self.closing.append(machines.close)
+        machines.add("vm", [PY, "-"], self.srv)
+        self.assertTrue(until(lambda: machines.state("vm")[0]["state"] == "reachable", 20))
+        remote = {"db": homes.db_socket(self.srv), "log": homes.log_socket(self.srv),
+                  "router": homes.router_socket(self.srv), "control": write_gate.socket_path(self.srv)}
+        paths = endpoints.data_socket_paths(self.inst)
+        owner = sv.connect(self.inst)
+        self.closing.append(owner.close)
+        owner.start(endpoints.data_job(self.inst, homes.machine_socket(self.inst, "vm"), remote))
+        self.assertTrue(until(lambda: all(os.path.exists(path) for path in paths.values()), 10))
+        self.assertFalse(set(paths.values()) & set(self.sockets().values()))
+        # A write or router client can use the normal paths once cutover starts.
+        endpoints.activate_data(self.inst)
+        endpoints.activate_data(self.inst)
+        self.assertEqual(os.readlink(homes.upstream_db_socket(self.inst)), paths["db"])
+
+        db = os.path.join(self.srv, "galaxia.db")
+        conn = db_client.connect(db, socket=homes.upstream_db_socket(self.inst))
+        self.closing.append(conn.close)
+        self.assertEqual(conn.execute("SELECT 42").fetchone()[0], 42)
+
+        log = log_client.Client(homes.upstream_log_socket(self.inst))
+        self.closing.append(log.close)
+        log.call("open", db=homes.log_db(self.srv), create=True)
+        self.assertEqual(log.call("query", db=homes.log_db(self.srv))["rows"], [])
+
+        observed = []
+        routed = self.router_link(homes.router_socket(self.inst), "outgoing", observed)
+        server_side = self.router_link(homes.router_socket(self.srv), "server-side", observed)
+        self.assertEqual(routed.call("server-side", "ping"), {"by": "server-side", "op": "ping", "args": {}})
+
+        def phase():
+            with rpc.Client(paths["control"], interface=write_gate.NAME, version="1.0", timeout=2) as control:
+                return control.call("status")["phase"]
+
+        self.assertEqual(phase(), "open")
+        machines.remove("vm")
+        with self.assertRaises((rpc.Lost, rpc.Unavailable)):
+            phase()
+        self.assertTrue(all(os.path.exists(path) for path in paths.values()))
+        machines.add("vm", [PY, "-"], self.srv)
+        self.assertTrue(until(lambda: machines.state("vm")[0]["state"] == "reachable", 20))
+        self.assertEqual(phase(), "open")
 
 
 class LinkTest(Remote):

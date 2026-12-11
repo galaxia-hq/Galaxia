@@ -23,6 +23,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from galaxia.core import home as homes
 from galaxia.core.clients import log as log_client
+from galaxia.core.db import write_gate
 
 NO_LOG = "no database for gatherer"
 LOG_DOWN = "the log service does not answer"     # what a write it could not reach says: held and tried again (app_host)
@@ -85,9 +86,15 @@ class Writes:
 
     def socket(self) -> Optional[str]:
         path = homes.log_socket(self.home)
-        if self.service is not None:
-            return path if self.service else None
-        return path if os.path.exists(path) else None
+        if self.service is True or (self.service is None and os.path.exists(path)):
+            return path
+        data = homes.data(self.home)
+        if (homes.is_instance(self.home) or homes.is_server(data)
+                or os.path.lexists(os.path.join(data, write_gate.FILE))):
+            # A managed server or replica must use its service even between
+            # listeners. A local SQLite fallback would bypass write authority.
+            return path
+        return None
 
     def insert(self, group: str, events: Sequence[Dict[str, Any]], properties: Optional[Dict[str, Any]] = None,
                types: Sequence[Any] = (), tag: Optional[Dict[str, Any]] = None,

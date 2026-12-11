@@ -74,7 +74,19 @@ export interface Asking {
 /** An add or a remove -- or (step 27) a Galaxia home started or stopped on a machine -- as it goes. */
 export interface Job {
   id: string;
-  what: "add" | "remove" | "serve" | "unserve" | "start" | "lend" | "unlend" | "join";
+  what:
+    | "add"
+    | "remove"
+    | "serve"
+    | "unserve"
+    | "start"
+    | "lend"
+    | "unlend"
+    | "join"
+    | "prepare-move"
+    | "switch-move"
+    | "abort-move"
+    | "stage-replicas";
   machine: string;
   title: string;
   state: "running" | "done" | "failed";

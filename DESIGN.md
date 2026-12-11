@@ -16742,3 +16742,31 @@ shared_settings). Now (galaxia/core/db/scope.py's RULES; tests/test_db_copy_othe
   - `server update` refusing a supervisor's change unless --full, and starting one not running;
   - with a real server: its machines service holding the link once add lists it (the far end's upstream db.sock in the
     instance's data folder), status saying it up, remove taking the link away and the service stopped.
+
+##### Moving the data server
+
+Settings → Galaxias → **Move server** prepares a whole standby on a configured machine.
+The CLI uses the same operation, `galaxia server standby <folder> --on <machine> --whole`.
+Preparation keeps copies of all four databases current while the source remains writable.
+
+**Switch now** pauses new writes at the source log and database services while in-flight
+writes drain. Reads remain available. Once all four standby positions match, the source
+persists its fence and the destination becomes writable. The former source reuses its
+databases as a replica. Local instances sharing its socket paths reconnect through the
+outgoing link, including when they start after the switch.
+
+**Resume source writes** releases a matching pause before the source is fenced. After the
+fence, retry the same switch to complete promotion and reconnect the old source. The CLI
+commands are `galaxia server abort-switch <standby>` and `galaxia server switch <standby>`.
+
+Before the pause, the standby verifies its connection to the source and saves a route
+on each independently hosted replica. Each replica must be reachable from the destination
+using its configured transport and must acknowledge the route before the switch. It can
+go offline after acknowledging. Conflicting link names on the destination block the
+switch before writes pause. The replacement keeps replica IDs and group scopes and
+reconnects those instances directly. Settings can retry staging a route, as can the CLI
+with `galaxia server stage-replicas <standby>`.
+From the former server's machine, `galaxia server status` shows the replacement,
+the state of the link, and the local and remote replication positions. `galaxia server start`
+can restart the verified replacement and its local replica after an outage.
+The switch starts from a split local server. Moving back through Settings and the CLI is pending.
