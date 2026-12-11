@@ -11,6 +11,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { appsEnv, NO_NOTES_APP, NOTES_APP } from "./apps.ts";
 import { platformShown, sidebar, sidebarPopupPage } from "./page.ts";
+import { configureHome } from "./home.ts";
 import { portsOf } from "./ports.ts";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -58,13 +59,7 @@ test.beforeAll(async () => {
   scratch = mkdtempSync("/tmp/agw-");
   home = path.join(scratch, "home");
   mkdirSync(home);
-  execFileSync(PYTHON, ["-c", [
-    "import os",
-    "from galaxia.agents.context.building import home",
-    "h = home(); h.ensure()",
-    "p = os.path.join(h.root, 'config.toml'); s = open(p).read()",
-    "open(p, 'w').write(s.replace('model = \"\"', 'model = \"claude-code/haiku\"', 1))",
-  ].join("\n")], { cwd: REPO, env: { ...env(), GALAXIA_HOME: home } });
+  configureHome(PYTHON, REPO, env(), home);
   port = await ports.platform();
   ports.keepApps(home);
   platform = spawn(PYTHON, ["-m", "galaxia.testing.serve", "--home", home, "--as-is", "--port", String(port)], {

@@ -14,6 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
 import { actorRow, appWindow, platformShown } from "./page.ts";
+import { configureHome } from "./home.ts";
 import { portsOf } from "./ports.ts";
 import { systemCall } from "./system.ts";
 
@@ -145,20 +146,7 @@ test.beforeAll(async () => {
   const root = path.join(scratch, "site");
   mkdirSync(home);
   mkdirSync(root);
-  execFileSync(
-    PYTHON,
-    [
-      "-c",
-      [
-        "import os",
-        "from galaxia.agents.context.building import home",
-        "h = home(); h.ensure()",
-        "p = os.path.join(h.root, 'config.toml'); s = open(p).read()",
-        "open(p, 'w').write(s.replace('model = \"\"', 'model = \"claude-code/haiku\"', 1) + '\\n[platform]\\nchat = \"headless\"\\n')",
-      ].join("\n"),
-    ],
-    { cwd: REPO, env: { ...env(), GALAXIA_HOME: home } },
-  );
+  configureHome(PYTHON, REPO, env(), home, true);
   liveServer = http.createServer((req, res) => {
     const [where, n] = (req.url || "/").split("?");
     if (where === "/poll") {

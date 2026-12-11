@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { closePanel as closePanelOf } from "../../../galaxia/testing/e2e/test.ts";
 import { appsEnv, BROWSER_APP, FRONT, NO_BROWSER_APP, NOT_FRONT } from "./apps.ts";
 import { actorRow, appWindow, chat, ONE_PROCESS, platformShown, sidebarPopupPage } from "./page.ts";
+import { configureHome } from "./home.ts";
 import { portsOf } from "./ports.ts";
 import { systemCall } from "./system.ts";
 
@@ -209,13 +210,7 @@ test.beforeAll(async () => {
   // ag's own config for a new home, with: no harness started by a view (headless chat); a model set, so no Settings
   // panel opens over a fresh home's page. And gatherer g's database, as its first agent's first call makes it: what
   // the Browser tells its agent is kept there (a gatherer with none holds it until it has one).
-  execFileSync(PYTHON, ["-c", [
-    "import os",
-    "from galaxia.agents.context.building import home",
-    "h = home(); h.ensure()",
-    "p = os.path.join(h.root, 'config.toml'); s = open(p).read()",
-    "open(p, 'w').write(s.replace('model = \"\"', 'model = \"claude-code/haiku\"', 1) + '\\n[platform]\\nchat = \"headless\"\\n')",
-  ].join("\n")], { cwd: REPO, env: { ...env(), GALAXIA_HOME: home } });
+  configureHome(PYTHON, REPO, env(), home, true);
   for (const [name, text] of [["index.html", SHOP], ["login.html", LOGIN], ["popup.html", POPUP], ["dialogs.html", DIALOGS],
     ["red.html", RED], ["notes.txt", "the notes\n"]])
     writeFileSync(path.join(root, name), text);

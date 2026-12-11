@@ -118,7 +118,7 @@ class Session:
         from galaxia.agents.service import where
         self._paths = paths.TRACE_DIR, paths.HOME, where.home()      # put back as it closes, as HomeBase does
         with contextlib.redirect_stderr(io.StringIO()):
-            homes.build(self.home, "g", homes.TEST_ACTORS, cwd=self.work)
+            homes.build(self.home, "g", homes.TEST_ACTORS, cwd=self.work, with_harnesses=False)
         from galaxia.testing import Platform
         self.d = Platform(apps=list(apps), live_updates=live_updates, home=self.home)
         self.norm = Norm({self.home: "<home>", self.work: "<work>", self.tmp: "<tmp>", ROOT: "<repo>",

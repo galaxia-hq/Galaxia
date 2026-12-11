@@ -102,10 +102,11 @@ def point_at(home: str) -> None:
 
 
 def build(home: str, group: str = GATHERER, actors: Sequence[Actor] = ACTORS, cwd: str = CWD,
-          split: bool = False) -> str:
+          split: bool = False, *, with_harnesses: bool = True) -> str:
     """The home (module doc), made at `home`, the platform's and the agent layer's paths pointed at it. `split`: its
     data in a server's folder of its own, <home>-server, made beside it (a folder that does not exist yet either) and
-    marked so, the home's data.json naming it -- before anything is built, so every database is made there."""
+    marked so, the home's data.json naming it -- before anything is built, so every database is made there.
+    Conformance tests can leave the harness settings out to exercise the settings UI before they are written."""
     from galaxia.agents.context.store import paths
 
     os.makedirs(home)
@@ -116,10 +117,22 @@ def build(home: str, group: str = GATHERER, actors: Sequence[Actor] = ACTORS, cw
     # A model set, as `ag model` sets it (else the page opens its settings by itself, to ask for one) -- its CLIs never
     # found (NO_MODEL_CLI), so no test reaches a real model; written by the agent layer's settings, through ag's home.
     from galaxia.agents.context import building as ag_home
-    ag_home.set_table_keys(ag_home.Home(paths.HOME).config_path, "context.model", {
+    config = ag_home.Home(paths.HOME).config_path
+    ag_home.set_table_keys(config, "context.model", {
         "model": "claude-code/sonnet", "claude_command": NO_MODEL_CLI, "codex_command": NO_MODEL_CLI})
+    if with_harnesses:
+        set_harnesses(config)
     _avatars()
     return home
+
+
+def set_harnesses(config: str) -> None:
+    """Make Claude Code and Codex discoverable in a test home. The stub handles launches. Each configured command
+    satisfies the executable check and fails immediately if called directly."""
+    from galaxia.agents.context import building as ag_home
+
+    for name in ("claude", "codex"):
+        ag_home.set_table_keys(config, f"harnesses.{name}", {"command": "/usr/bin/false"})
 
 
 def make_split(home: str) -> str:

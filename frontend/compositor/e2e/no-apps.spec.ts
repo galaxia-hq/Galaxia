@@ -6,7 +6,6 @@
 import type { Page } from "@playwright/test";
 import { chat, expect, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, openActor } from "./home";
-import { claudeRuns } from "./app-home";
 import { newTabBox } from "./launcher";
 import { openSettings, settings } from "./settings-app";
 import { popupPage, side, folderLine } from "./sidebar";
@@ -61,9 +60,6 @@ test("no app here but Galaxia's own: the server says so, and the page lists its 
 });
 
 test("the group's menu offers no app, and Settings' Apps shows none installed but Galaxia's own", async ({ page }) => {
-  // a harness runs here, whatever the machine has (CI: none): with no app and no harness there is nothing to start, and
-  // the group's "+" is a button that says so, with no menu
-  await claudeRuns(page);
   await open(page);
   const row = folderLine(page, GATHERER);
   await row.hover();

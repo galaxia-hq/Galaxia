@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { closePanel, panelMenu } from "../../../galaxia/testing/e2e/test.ts";
 import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
 import { appWindow, chat, headFree, ONE_PROCESS, platformShown, sidebar, sidebarPopupPage } from "./page.ts";
+import { configureHome } from "./home.ts";
 import { portsOf } from "./ports.ts";
 import { systemCall } from "./system.ts";
 
@@ -198,20 +199,7 @@ test.beforeAll(async () => {
   const root = path.join(scratch, "site");
   mkdirSync(home);
   mkdirSync(root);
-  execFileSync(
-    PYTHON,
-    [
-      "-c",
-      [
-        "import os",
-        "from galaxia.agents.context.building import home",
-        "h = home(); h.ensure()",
-        "p = os.path.join(h.root, 'config.toml'); s = open(p).read()",
-        "open(p, 'w').write(s.replace('model = \"\"', 'model = \"claude-code/haiku\"', 1) + '\\n[platform]\\nchat = \"headless\"\\n')",
-      ].join("\n"),
-    ],
-    { cwd: REPO, env: { ...env(), GALAXIA_HOME: home } },
-  );
+  configureHome(PYTHON, REPO, env(), home, true);
   siteServer = http.createServer((_req, res) => {
     res.setHeader("content-type", "text/html");
     res.end("<!doctype html><title>One</title><h1>One</h1>");

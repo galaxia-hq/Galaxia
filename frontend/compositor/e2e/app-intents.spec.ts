@@ -7,13 +7,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { closePanel, expect, oneProcess, test } from "./test";
 import { CLAUDE, openActor, GATHERER } from "./home";
-import { appPane, appPanel, claudeRuns, project, raise } from "./app-home";
+import { appPane, appPanel, project, raise } from "./app-home";
 import { popupPage, folderLine } from "./sidebar";
 
 oneProcess(); // (Esc in a popup of the Sidebar's, which closes it: e2e/test.ts)
 
 test("the menu lists each app once: one with an agent of its own with its box, the others alone", async ({ page }) => {
-  await claudeRuns(page); // so the apps with an agent of their own are offered at all
   await openActor(page, CLAUDE);
   const row = folderLine(page, GATHERER);
   await row.hover();

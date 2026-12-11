@@ -34,6 +34,7 @@ from galaxia.agents.model.ports import Contributions, ToolServer  # noqa: E402
 from galaxia.agents.execution import harnesses  # noqa: E402
 from galaxia.agents.execution.harnesses.base import Box  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
+from galaxia.testing.home import set_harnesses  # noqa: E402
 from galaxia.agents.knowledge.agents.agents import session_of  # noqa: E402
 
 # A fake `ag`: writes its arguments, then each message it is sent, to $FAKE_AG_LOG; headless, speaks Claude Code's
@@ -146,6 +147,7 @@ class SessionsBase(unittest.TestCase):
         os.makedirs(platform_home.HOME, exist_ok=True)
         with open(path, "w") as fh:
             fh.write(f'{self.catalog}[agents]\nchat = "{mode}"\n')
+        set_harnesses(path)
 
     def keeps_log(self, group="g"):
         """`group`'s log made, in a home ag's own code writes in -- what the agent layer writes there in its process

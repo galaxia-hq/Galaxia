@@ -1,14 +1,13 @@
 import { GATHERER } from "./home";
 // What the host's browser tests of apps share: a project to open -- a git repository the test makes, with a script that
 // draws an SVG -- an intent raised from a panel (Notepad's, a test app: tests/apps/notepad), as a page's link raises
-// it, an app's pane and panel by its name, and Claude Code said to run here (so apps with an agent of their own are
-// offered at all).
+// it, and an app's pane and panel by its name.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { appFrame, expect, homeRouted, homeStill } from "./test";
+import { appFrame, expect } from "./test";
 import { popupPage, folderLine } from "./sidebar";
 
 export function project(): { repo: string; plot: string } {
@@ -53,15 +52,3 @@ export async function raise(page: Page, kind: string, data: Record<string, unkno
 /** App `app`'s pane above the panes (each of its instances' shown: one, mostly), and its panel. */
 export const appPane = (page: Page, app: string) => page.locator(`#top-row > .app-pane[data-app=${app}]`);
 export const appPanel = (page: Page, app: string) => appPane(page, app).frameLocator("iframe");
-
-/** Claude Code set up here, and only it -- whatever the machine has (CI: none) -- so what starts an actor is offered:
- * the home read by requests, which this route answers, its stream held back. Before the page opens. */
-export async function claudeRuns(page: Page) {
-  await homeRouted(page, (home) => {
-    const info = home.harness_info as Record<string, Record<string, unknown>>;
-    home.harnesses = ["claude"];
-    info.claude = { ...info.claude, runs: true };
-    return home;
-  });
-  await homeStill(page);
-}
