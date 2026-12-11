@@ -260,14 +260,6 @@ def data_folder(home):
     return os.path.abspath(os.path.join(home, os.path.expanduser(folder.strip())))
 
 
-def _is_server(folder):
-    try:
-        with open(os.path.join(folder, ROLE_FILE), encoding="utf-8") as fh:
-            return json.load(fh).get("role") == SERVER_ROLE
-    except (OSError, ValueError, AttributeError):
-        return False
-
-
 def _standby(data):
     try:
         with open(os.path.join(data, ROLE_FILE), encoding="utf-8") as fh:
@@ -341,6 +333,23 @@ def _route_file(data, name, value):
             os.unlink(temporary)
 
 
+AUTHORITY_SOCKETS = tuple((name, "upstream/move-" + name + ".sock")
+                          for name in ("db", "log", "router", "control"))
+
+
+def _saved_route(data, route, stage):
+    move = route["move"]
+    if not isinstance(move, str) or not move or not all(c in "0123456789abcdefghijklmnopqrstuvwxyz-" for c in move):
+        raise ValueError("invalid server move ID")
+    name = f"server-route-{move}.json"
+    if stage:
+        _route_file(data, name, route)
+    else:
+        with open(os.path.join(data, name), encoding="utf-8") as file:
+            if json.load(file) != route:
+                raise ValueError("the replica did not acknowledge this route")
+
+
 def _instance_listeners(data, mux, sockets, server, route, stage):
     """Save a route without disturbing the old listeners, or install a previously saved route."""
     os.makedirs(data, mode=0o700, exist_ok=True)
@@ -352,7 +361,16 @@ def _instance_listeners(data, mux, sockets, server, route, stage):
         except FileNotFoundError:
             role = {}
         if role.get("role") == SERVER_ROLE:
-            raise ValueError(f"{data} is already a server")
+            if not route or not route.get("authority") or route["source"] != data or route["destination"] != server:
+                raise ValueError(f"{data} is a server's own folder (its role.json): an instance on another machine "
+                                 "keeps its data in a folder of its own")
+            if not stage:
+                with open(os.path.join(data, "server-move.json"), encoding="utf-8") as file:
+                    fence = json.load(file)
+                if (fence["phase"], fence["move"]) != ("fenced", route["move"]):
+                    raise ValueError("the old authority must be fenced before reconnecting")
+            _saved_route(data, route, stage)
+            return [] if stage else _server_sockets(data, mux, sockets)
         if route is None:
             if role.get("server_move"):
                 raise ValueError("this replica already uses a different server")
@@ -361,20 +379,15 @@ def _instance_listeners(data, mux, sockets, server, route, stage):
         move = route["move"]
         if (role.get("role"), role.get("copy")) != ("copy", route["copy"]) or role.get("standby"):
             raise ValueError("the destination reached a different replica")
-        if not isinstance(move, str) or not move or not all(c in "0123456789abcdefghijklmnopqrstuvwxyz-" for c in move):
-            raise ValueError("invalid server move ID")
-        name = f"server-route-{move}.json"
-        if stage:
-            if role["server"] != route["source"] or server != route["destination"]:
-                raise ValueError("the replica belongs to a different source")
-            _route_file(data, name, route)
-            return []
-
-        with open(os.path.join(data, name), encoding="utf-8") as file:
-            if json.load(file) != route:
-                raise ValueError("the replica did not acknowledge this route")
         if server != route["destination"]:
             raise ValueError("the route belongs to a different replacement")
+        if stage:
+            if role["server"] != route["source"]:
+                raise ValueError("the replica belongs to a different source")
+            _saved_route(data, route, stage=True)
+            return []
+
+        _saved_route(data, route, stage=False)
         if (role["server"], role.get("server_move")) != (server, move):
             if role["server"] != route["source"]:
                 raise ValueError("the replica already uses a different server")
@@ -387,14 +400,12 @@ def _instance(home, rfd, wfd, leftover, version, ping, dead, server=None, route=
     if not os.path.isdir(home):
         raise ValueError(f"no Galaxia instance at {home}: its folder is not there")
     data = data_folder(home)
-    if _is_server(data):
-        raise ValueError(f"{data} is a server's own folder (its role.json): an instance on another machine keeps its "
-                         "data in a folder of its own")
     pid = running(home)
     mux = channels.Mux(rfd, wfd, opener=None, leftover=leftover, ping=ping, dead=dead, first=2, name="attach")
-    sockets = SERVER_SOCKETS
+    sockets = AUTHORITY_SOCKETS if route and route.get("authority") else SERVER_SOCKETS
+    sockets += (("handoff", "upstream/server-handoff.sock"),)
     if _standby(data):
-        sockets += (("handoff", "upstream/server-handoff.sock"), ("move-probe", "upstream/server-move-probe.sock"))
+        sockets += (("move-probe", "upstream/server-move-probe.sock"),)
     listeners = _instance_listeners(data, mux, sockets, server, route, stage)
     try:
         hello = {"version": version, "home": home, "pid": pid if pid and pid > 0 else None, "protocol": None,

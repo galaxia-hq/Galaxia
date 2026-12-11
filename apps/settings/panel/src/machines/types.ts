@@ -84,6 +84,7 @@ export interface Job {
     | "unlend"
     | "join"
     | "prepare-move"
+    | "prepare-client"
     | "switch-move"
     | "abort-move"
     | "stage-replicas";

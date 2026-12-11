@@ -3,6 +3,8 @@ import { nameOf, reachable } from "./model";
 import { begin, serverMoveStatus, useMachines, type ServerMoveStatus } from "./store";
 import { LOCAL, type Machine } from "./types";
 
+const NEW_STANDBY = "/new-standby";
+
 export function MoveServer({ all }: { all: Machine[] }) {
   const { jobs } = useMachines();
   const [open, setOpen] = useState(false);
@@ -12,7 +14,9 @@ export function MoveServer({ all }: { all: Machine[] }) {
   const [standby, setStandby] = useState("");
   const [error, setError] = useState("");
   const running = jobs.some(
-    (j) => j.state === "running" && ["prepare-move", "switch-move", "abort-move", "stage-replicas"].includes(j.what),
+    (j) =>
+      j.state === "running" &&
+      ["prepare-move", "prepare-client", "switch-move", "abort-move", "stage-replicas"].includes(j.what),
   );
   const destinations = all.filter((m) => !m.local && m.listed && !m.dialed && reachable(m));
   const target = destinations.find((m) => m.name === machine) ?? destinations[0];
@@ -24,7 +28,7 @@ export function MoveServer({ all }: { all: Machine[] }) {
     let timer: ReturnType<typeof setTimeout>;
     const read = async () => {
       try {
-        const next = await serverMoveStatus(standby);
+        const next = await serverMoveStatus(standby === NEW_STANDBY ? "" : standby);
         if (closed) return;
         setStatus(next);
         setError("");
@@ -54,7 +58,7 @@ export function MoveServer({ all }: { all: Machine[] }) {
       {error ? <span role="alert">{error}</span> : null}
       {!status && !error ? <span role="status">Checking server…</span> : null}
       {status && !status.available ? <span>{status.why}</span> : null}
-      {status?.available && status.standbys.length === 0 ? (
+      {status?.available && (status.standbys.length === 0 || standby === NEW_STANDBY) ? (
         <>
           <label className="mc-field">
             <span>Destination</span>
@@ -87,16 +91,27 @@ export function MoveServer({ all }: { all: Machine[] }) {
       {status?.available && status.standbys.length > 0 ? (
         <>
           <label className="mc-field">
-            <span>Prepared destination</span>
+            <span>Move destination</span>
             <select
               value={standby}
               disabled={running}
               onChange={(e) => {
-                setStatus({ ...status, ready: false, can_resume: false, can_stage: false, why: "" });
+                setStatus({
+                  ...status,
+                  ready: false,
+                  can_resume: false,
+                  can_cancel: false,
+                  can_stage: false,
+                  can_prepare: false,
+                  why: "",
+                });
                 setStandby(e.currentTarget.value);
               }}
             >
               <option value="">Choose a destination</option>
+              {status.standbys.some((destination) => destination.client) ? (
+                <option value={NEW_STANDBY}>Prepare a new standby</option>
+              ) : null}
               {status.standbys.map((s) => (
                 <option key={s.name} value={s.name}>
                   {s.machine} · {s.folder}
@@ -110,20 +125,31 @@ export function MoveServer({ all }: { all: Machine[] }) {
                 ? "Source writes are paused. Resume them here or retry the switch when the standby is ready."
                 : status.why ||
                   (status.ready
-                    ? standby === "this-client"
+                    ? selected.client || standby === "this-client"
                       ? "Switching promotes this client’s existing copy. Agents and terminals stay open."
                       : "Switching pauses writes from every instance. Agents and terminals stay open."
                     : "Copying the server…")}
             </span>
           ) : null}
-          <button
-            type="button"
-            className="mc-btn primary"
-            disabled={running || !selected || !status.ready || !!error}
-            onClick={() => void begin({ what: "switch-move", machine: LOCAL, path: standby })}
-          >
-            Switch now
-          </button>
+          {selected?.client && status.can_prepare ? (
+            <button
+              type="button"
+              className="mc-btn primary"
+              disabled={running || !!error}
+              onClick={() => void begin({ what: "prepare-client", machine: LOCAL, path: standby })}
+            >
+              Prepare client
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="mc-btn primary"
+              disabled={running || !selected || !status.ready || !!error}
+              onClick={() => void begin({ what: "switch-move", machine: LOCAL, path: standby })}
+            >
+              Switch now
+            </button>
+          )}
           {selected && status.can_stage ? (
             <button
               type="button"
@@ -134,14 +160,14 @@ export function MoveServer({ all }: { all: Machine[] }) {
               Retry replica connections
             </button>
           ) : null}
-          {selected && status.can_resume && !running ? (
+          {selected && (status.can_resume || status.can_cancel) && !running ? (
             <button
               type="button"
               className="mc-btn"
               disabled={!!error}
               onClick={() => void begin({ what: "abort-move", machine: LOCAL, path: standby })}
             >
-              Resume source writes
+              {status.can_resume ? "Resume source writes" : "Cancel preparation"}
             </button>
           ) : null}
         </>

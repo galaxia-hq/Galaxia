@@ -152,6 +152,13 @@ def load(home: str) -> List[Entry]:
         return _read(home)
 
 
+@contextmanager
+def locked_instances(home: str) -> Iterator[List[Entry]]:
+    """Hold machine registrations stable while the data authority checks a move."""
+    with _locked(home):
+        yield [entry for entry in _read(home) if instance(entry)]
+
+
 def add(home: str, name: str, reach: Sequence[str], there: str = DEFAULT_HOME, client: bool = False,
         used: Any = None, folders: Any = None, window: Any = None, instance: bool = False) -> Entry:
     """Machine `name` listed (`used`: whether this home uses it as a client -- None: not said, as before 1.7, so yes;

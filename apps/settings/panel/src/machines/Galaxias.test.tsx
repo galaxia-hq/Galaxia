@@ -340,6 +340,37 @@ describe("the page", () => {
     expect(fake.made("machines.start")).toHaveLength(3);
   });
 
+  it("prepares a registered client before enabling its switch", async () => {
+    let prepared = false;
+    const fake = page({
+      "machines.starting": (args: { path?: string }) => ({
+        available: true,
+        standbys: [{ name: "remote-client", machine: "vm", folder: "/vm/client", client: true }],
+        ready: args.path === "remote-client" && prepared,
+        can_prepare: args.path === "remote-client" && !prepared,
+        why: "",
+      }),
+      "machines.start": (args: { what: string }) => {
+        if (args.what === "prepare-client") prepared = true;
+        return {};
+      },
+    });
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Move server…" }));
+    await settle();
+    const move = screen.getByRole("group", { name: "Move server" });
+    expect(fake.made("machines.start")).toHaveLength(0);
+    fireEvent.click(within(move).getByRole("button", { name: "Prepare client" }));
+    await settle();
+    expect(fake.made("machines.start")).toHaveLength(1);
+    fireEvent.click(within(move).getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move server…" }));
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Switch now" }));
+    await settle();
+    expect(fake.made("machines.start")).toHaveLength(2);
+  });
+
   it("switches to the existing copy on this client", async () => {
     const fake = page({
       "machines.starting": (args: { path?: string }) => ({

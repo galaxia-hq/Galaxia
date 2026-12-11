@@ -16785,3 +16785,33 @@ interrupted, retry the same switch.
 Returning currently requires the former source's full replica and blocks if the
 authority has other remote replicas. Their routes to the former source are not staged
 by the return path yet.
+
+### Moving to a registered client
+
+From a client on the current data server's machine, choose a registered whole
+client under **Settings → Galaxias → Move server**, select **Prepare client**,
+then choose **Switch now**. The CLI uses the same operation:
+
+    galaxia server prepare-client <registered client name>
+    galaxia server switch <registered client name>
+
+The destination must be running a compatible build with the same Galaxia
+revision as the source and other participating replicas. It must have the four
+whole database copies. A scoped client can stay connected as a replica, with
+its existing scope. The destination needs a configured machine entry that
+reaches the current authority's client home, and transports that can reach the
+other registered replicas using their saved addresses. Preparation checks these
+routes and records acknowledgements while the current server accepts writes.
+
+The source durably binds the move to one destination and the acknowledged
+roster. It rechecks the roster while writes are drained, before fencing.
+An acknowledged peer can be offline during the switch and reconnect later.
+A changed roster needs a new preparation. Before fencing, the same Abort
+action can release a pause or cancel an open preparation. After fencing,
+retry the same switch to finish the handoff.
+
+The destination runs the writer under its own data supervisor. Its client
+supervisor and existing socket addresses stay in place. The former authority
+keeps a full replica under its own data supervisor and is available for a later
+move through the same selector. Updates must finish before preparation. The
+move neither installs a build nor performs promotion after an unplanned outage.

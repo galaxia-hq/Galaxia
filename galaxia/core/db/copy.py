@@ -806,6 +806,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                 wait()
         else:
             with copy_lock(home):
+                from galaxia.core.db import write_gate
+
+                if write_gate.read_state(homes.data(home))[0] == "staged":
+                    raise RuntimeError("retry the interrupted move before starting a replica on this data folder")
                 running = serve(home, stopping, wait_ready=3600.0)
                 try:
                     wait()

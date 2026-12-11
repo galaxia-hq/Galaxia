@@ -109,7 +109,8 @@ def prepare_move(home: str, machine: str, folder: str) -> Dict[str, Any]:
 
 
 def switch_move(home: str, name: str, what: str = "switch-move") -> Dict[str, Any]:
-    command = {"switch-move": "switch", "abort-move": "abort-switch", "stage-replicas": "stage-replicas"}[what]
+    command = {"switch-move": "switch", "abort-move": "abort-switch", "stage-replicas": "stage-replicas",
+               "prepare-client": "prepare-client"}[what]
     argv = ["server", command, "--home", home, "--", name]
     return {"what": what, "machine": store.LOCAL, "folder": home, "port": None,
             "argv": [*_galaxia_here(), *argv], "command": said(["galaxia", *argv])}

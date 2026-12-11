@@ -376,7 +376,12 @@ class Machine:
                 raise OSError(errno.EPERM, "the replacement is not open for this return")
             return channels.connect({"path": write_gate.socket_path(self.owner.home)})
         if name == "control":
-            raise OSError(errno.EPERM, "control is available only for a server return")
+            route = self.replica_route()
+            if not route or not route.get("authority") or not self.replacement_is_open(route):
+                raise OSError(errno.EPERM, "the replacement's status is available only to a former authority")
+            from galaxia.core.db import write_gate
+
+            return channels.connect({"path": write_gate.probe_socket(self.owner.home)})
         if name in ("handoff", "move-probe"):
             from galaxia.core.db import write_gate
             from . import remote
@@ -388,6 +393,11 @@ class Machine:
                          and (phase == "open" or row.get("copy") == selected)
                          and row.get("link") == self.name and row.get("home") == self.entry["home"]
                          for row in remote.kept(home).values())
+            if name == "handoff" and phase == "fenced":
+                plan = write_gate.client_plan(home)
+                target = plan.get("roster", {}).get("instances", {}).get(plan.get("target"), {})
+                listed = listed or (plan.get("move") == move and plan.get("destination_copy") == selected
+                                    and target.get("link") == self.name and target.get("home") == self.entry["home"])
             if phase not in ("open", "paused", "fenced") or not listed:
                 raise OSError(errno.EPERM, "handoff is available only to the source's prepared standby")
             if name == "handoff":
@@ -733,7 +743,7 @@ class Machines:
                 raise rpc.NotFound(f"no machine {machine} is listed")
             if machine != store.LOCAL:
                 self._no_instance(machine, "what starts there")
-            if what in ("prepare-move", "switch-move", "abort-move", "stage-replicas"):
+            if what in ("prepare-move", "prepare-client", "switch-move", "abort-move", "stage-replicas"):
                 from galaxia.cli.server import RETURN_DESTINATION, moved_source
 
                 folder_here = homes.data(self.home)
@@ -747,12 +757,12 @@ class Machines:
                     return starts.prepare_move(self.home, machine, str(folder).strip())
                 if machine != store.LOCAL or not path:
                     raise ValueError("choose a standby of this server")
-                if what == "stage-replicas":
+                if what in ("stage-replicas", "prepare-client"):
                     return starts.switch_move(self.home, path, what)
                 status = self._move_status(path)
                 if what == "abort-move":
-                    if not status.get("can_resume"):
-                        raise ValueError("the source has no matching pause to release")
+                    if not (status.get("can_resume") or status.get("can_cancel")):
+                        raise ValueError("the source has no matching pause or preparation to release")
                     return starts.switch_move(self.home, path, what)
                 if not status["ready"]:
                     raise ValueError(status["why"] or "the standby is still copying")
@@ -779,7 +789,8 @@ class Machines:
             raise rpc.Invalid(str(exc)) from None
 
     def _move_status(self, name: Optional[str]) -> Dict[str, Any]:
-        from galaxia.cli.server import RETURN_DESTINATION, local_return_plan, moved_source, return_status
+        from galaxia.cli import server_clients
+        from galaxia.cli.server import RETURN_DESTINATION, ServerError, local_return_plan, moved_source, return_status
         from galaxia.core.db import client as db, copy, write_gate
         from . import remote
 
@@ -787,6 +798,15 @@ class Machines:
         moved = moved_source(folder)
         if not moved and not (homes.split_here(self.home) and homes.is_server(folder)):
             return {"available": False, "ready": False, "why": "This Galaxia has no local data server.", "standbys": []}
+        plan = write_gate.client_plan(folder)
+        if moved and plan.get("target") and write_gate.read_state(folder) == ("fenced", plan["move"]):
+            if not plan.get("complete"):
+                row = plan["roster"]["instances"][plan["target"]]
+                destination = {"name": row["name"], "machine": row["machine"], "folder": row["home"], "client": True}
+                return {"available": True, "ready": True, "standbys": [destination],
+                        "why": "Retry reconnecting the former server."}
+            return {"available": False, "ready": False, "standbys": [],
+                    "why": "The data server now runs on the selected client."}
         returning = local_return_plan(folder)
         if moved or name == RETURN_DESTINATION or (returning is not None and not returning.get("complete")):
             local = {"name": RETURN_DESTINATION, "machine": "This client", "folder": folder}
@@ -807,7 +827,20 @@ class Machines:
         mover = remote.Remote(folder)
         standbys = [{"name": key, "machine": row["machine"], "folder": row["home"]}
                     for key, row in remote.kept(folder).items() if row.get("standby")]
+        roster = remote.move_roster(folder)
+        clients = {key: row for key, row in roster["instances"].items()
+                   if roster["copies"].get(row["copy"], {}).get("scope") == "whole"}
+        standbys += [{"name": key, "machine": row["machine"], "folder": row["home"], "client": True}
+                     for key, row in clients.items()]
         result: Dict[str, Any] = {"available": True, "standbys": standbys, "ready": False, "why": ""}
+        if name is not None and name in clients:
+            try:
+                return dict(result, **server_clients.status(folder, name))
+            except (ServerError, ValueError, OSError, rpc.Error) as exc:
+                return dict(result, can_prepare=True,
+                            can_cancel=(plan.get("target") == name and
+                                        write_gate.read_state(folder) == ("open", plan.get("prior"))),
+                            why=str(exc))
         if name:
             try:
                 record = mover.find(name)
@@ -846,7 +879,8 @@ class Machines:
         plan = self._plan(what, machine, path, folder, port)
         if what == "server" and machine != store.LOCAL:
             return self.served.serve(machine, plan["folder"], plan["port"])
-        titles = {"prepare-move": "Preparing a server move", "switch-move": "Switching the data server",
+        titles = {"prepare-move": "Preparing a server move", "prepare-client": "Preparing the selected client",
+                  "switch-move": "Switching the data server",
                   "abort-move": "Resuming writes on the source server",
                   "stage-replicas": "Preparing routes for replicas"}
         if what in titles:

@@ -272,3 +272,41 @@ test("Settings prepares a server move before enabling the switch", async ({ page
       { what: "switch-move", machine: "local", path: "standby" },
     ]);
 });
+
+test("Settings stages a registered whole client, then switches to it", async ({ page }) => {
+  let prepared = false;
+  const calls = await holdCalls(page, {
+    "machines.list": () => [LOCAL, VM],
+    "machines.details": () => [known("vm", { made: true, kind: "gcloud" })],
+    "machines.jobs": () => [],
+    "machines.starting": (args) => ({
+      available: true,
+      ready: args.path === "existing" && prepared,
+      can_prepare: args.path === "existing" && !prepared,
+      why: "",
+      standbys: [{ name: "existing", machine: "vm", folder: "/home/u/client", client: true }],
+    }),
+    "machines.start": (args) => {
+      if (args.what === "prepare-client") prepared = true;
+      return null;
+    },
+  });
+  await open(page);
+  await openSettings(page);
+  await settings(page).locator("#nav-galaxias").click();
+  const panel = settings(page).locator("#part-galaxias");
+  await panel.getByRole("button", { name: "Move server…" }).click();
+  const move = panel.getByRole("group", { name: "Move server" });
+  await expect(move.getByLabel("Move destination")).toHaveValue("existing");
+  const prepare = move.getByRole("button", { name: "Prepare client" });
+  await expect(prepare).toBeVisible();
+  await expect(move.getByRole("button", { name: "Switch now" })).toHaveCount(0);
+  await prepare.click();
+  await move.getByRole("button", { name: "Switch now" }).click();
+  await expect
+    .poll(() => calls.filter((c) => c.call === "machines.start").map((c) => c.args))
+    .toEqual([
+      { what: "prepare-client", machine: "local", path: "existing" },
+      { what: "switch-move", machine: "local", path: "existing" },
+    ]);
+});

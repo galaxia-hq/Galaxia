@@ -583,6 +583,164 @@ class PreparedStandbyLink(Remote):
             ])
 
 
+
+class ExistingClientMove(Remote):
+    def test_moves_onward_and_back_without_restarting_clients_or_losing_peer_routes(self):
+        from galaxia.cli import server_clients
+        from test_db_copy_service import CopyBed
+
+        self.server = self.srv
+        os.makedirs(os.path.join(self.srv, "agents"))
+        CopyBed.make_databases(self)
+        source_home = instance_home(self.tmp, "source-client", self.srv)
+        peers = {"first": self.inst, "next": instance_home(self.tmp, "next-client"),
+                 "scoped": instance_home(self.tmp, "scoped-client")}
+        reach = [PY, "-"]
+        offline = os.path.join(self.tmp, "peer-offline")
+        transport = os.path.join(self.tmp, "peer-transport")
+        with open(transport, "w", encoding="utf-8") as script:
+            script.write(f"""#!{PY}
+import os, subprocess, sys, time
+offline = {offline!r}
+if os.path.exists(offline):
+    sys.exit(1)
+child = subprocess.Popen(["/bin/sh", "-c", "exec " + " ".join(sys.argv[1:])])
+while child.poll() is None and not os.path.exists(offline):
+    time.sleep(0.05)
+if child.poll() is None:
+    child.terminate()
+sys.exit(child.wait())
+""")
+        os.chmod(transport, 0o700)
+        for name, client_home in peers.items():
+            scope = {"groups": ["g"]} if name == "scoped" else "whole"
+            client_data = homes.data(client_home)
+            ident = homes.home_id(client_home)
+            remote.list_copy(self.srv, ident, {"scope": scope, "home": client_home})
+            copy.mark(client_data, self.srv, ident)
+            client_reach = [transport, PY] if name == "scoped" else reach
+            remote._keep(self.srv, {"name": name, "machine": name, "link": name, "copy": ident,
+                                    "home": client_home, "reach": client_reach, "code": ROOT, "scope": scope})
+            store.add(self.srv, name, client_reach, client_home, instance=True)
+            store.add(client_home, "original-machine", reach, source_home)
+            self.closing.append(lambda folder=client_data: stop_supervisor(folder))
+            self.closing.append(lambda home=client_home: stop_supervisor(home))
+        store.add(peers["next"], "first-machine", reach, peers["first"])
+        store.add(peers["first"], "next-machine", reach, peers["next"])
+        for name in ("first", "next"):
+            store.add(source_home, name + "-machine", reach, peers[name])
+        self.closing.append(lambda: stop_supervisor(source_home))
+        supervisors = {client_home: sv.start(client_home, env=ENV, watch_stdin=True)
+                       for client_home in [source_home, *peers.values()]}
+        clients = {client_home: process.pid for client_home, process in supervisors.items()}
+        self.assertTrue(server.ensure(self.srv))
+        for client_home in supervisors:
+            connection = sv.connect(client_home)
+            try:
+                self.assertTrue(supervised.log_service(connection, client_home, ENV, ROOT))
+            finally:
+                connection.close()
+        full = ["first", "next"]
+        for name in full:
+            self.assertTrue(until(lambda: all(copy.standby_positions(peers[name]).values()), 20))
+
+        def call(action, name, client_home):
+            return server.main([action, name, "--home", client_home])
+
+        def write(client_home, text):
+            db_path = os.path.join(homes.data(client_home), "galaxia.db")
+            with db_client.connect(db_path, socket=homes.db_socket(client_home), isolation_level=None) as writer:
+                writer.execute("INSERT INTO folders(group_name, name) VALUES ('g', ?)", (text,))
+                self.assertEqual(writer.execute("SELECT name FROM folders ORDER BY id DESC LIMIT 1").fetchone(), (text,))
+
+        self.assertEqual(call("prepare-client", "scoped", source_home), 1)
+        with patch.object(server_clients, "build", return_value="different-revision"):
+            self.assertEqual(call("prepare-client", "first", source_home), 1)
+        self.assertEqual(write_gate.client_plan(self.srv), {})
+        self.assertEqual(call("prepare-client", "first", source_home), 0)
+        self.assertEqual(call("abort-switch", "first", source_home), 0)
+        self.assertEqual(write_gate.client_plan(self.srv), {})
+        with ThreadPoolExecutor() as pool:
+            competing = [pool.submit(call, "prepare-client", name, source_home) for name in full]
+            self.assertEqual(sorted(r.result() for r in competing), [0, 1])
+        prepared = write_gate.client_plan(self.srv)
+        first = prepared["target"]
+        next_name = next(name for name in full if name != first)
+        destination = peers[first]
+
+        # Membership changes after readiness must invalidate the acknowledged plan.
+        self.assertTrue(server_clients.status(self.srv, first)["ready"])
+        target_data = homes.data(destination)
+        promote = server_clients._call
+
+        def add_peer_during_pause(target, action, plan):
+            result = promote(target, action, plan)
+            if action == "positions":
+                self.assertEqual(write_gate.read_state(self.srv), ("paused", prepared["move"]))
+                remote.list_copy(self.srv, "late-peer", {"scope": "whole"})
+            return result
+
+        with patch.object(server_clients, "_call", side_effect=add_peer_during_pause):
+            self.assertEqual(call("switch", first, source_home), 1)
+        self.assertEqual(write_gate.read_state(self.srv), ("open", ""))
+        self.assertTrue(remote.unlist_copy(self.srv, "late-peer"))
+        write(source_home, "before first move")
+
+        def interrupt(target, action, plan):
+            if action == "promote":
+                self.assertEqual(write_gate.read_state(self.srv), ("fenced", plan["move"]))
+                self.assertFalse(homes.is_server(target_data))
+                raise server.ServerError("interrupted after fencing")
+            return promote(target, action, plan)
+
+        # The acknowledged peer is unreachable while switching. Its client stays up.
+        peer_home = peers["scoped"]
+        with open(offline, "w", encoding="utf-8"):
+            pass
+        self.assertTrue(until(lambda: not db_client.ping(homes.upstream_db_socket(peer_home), timeout=0.5), 15))
+        with patch.object(server_clients, "_call", side_effect=interrupt):
+            self.assertEqual(call("switch", first, source_home), 1)
+        self.assertEqual(call("switch", first, source_home), 0)
+        self.assertEqual(write_gate.read_state(target_data), ("open", prepared["move"]))
+        self.assertEqual(write_gate.read_state(self.srv), ("fenced", prepared["move"]))
+        write(source_home, "after first move")
+        stop_supervisor(self.srv)
+        self.assertEqual(server.main(["start", "--home", source_home]), 0)
+        write(source_home, "after former data supervisor restart")
+        os.unlink(offline)
+        self.assertTrue(until(lambda: copy.role(homes.data(peer_home))["server"] == target_data, 20))
+
+        self.assertEqual(call("prepare-client", next_name, destination), 0)
+
+        def interrupt_conversion(*args, **kwargs):
+            self.assertEqual(write_gate.read_state(target_data)[0], "fenced")
+            self.assertEqual(write_gate.read_state(homes.data(peers[next_name]))[0], "open")
+            self.assertFalse(os.path.exists(write_gate.socket_path(target_data)))
+            raise server.ServerError("interrupted after stopping former data services")
+
+        with patch.object(server_move, "reuse_as_copy", side_effect=interrupt_conversion):
+            self.assertEqual(call("switch", next_name, destination), 1)
+        self.assertEqual(call("switch", next_name, destination), 0)
+        onward = write_gate.client_plan(target_data)
+        final_data = homes.data(peers[next_name])
+        self.assertEqual(write_gate.read_state(target_data), ("fenced", onward["move"]))
+        self.assertEqual(write_gate.read_state(final_data), ("open", onward["move"]))
+        self.assertTrue(until(lambda: copy.role(self.srv)["server"] == final_data, 20))
+        self.assertEqual(changes.copies(final_data)[homes.home_id(peer_home)]["scope"], {"groups": ["g"]})
+        write(source_home, "after onward move")
+        # The initial source is again eligible through the same registered-client flow.
+        initial = homes.home_id(source_home)
+        final_home = peers[next_name]
+        self.assertEqual(call("prepare-client", initial, final_home), 0)
+        self.assertEqual(call("switch", initial, final_home), 0)
+        returning = write_gate.client_plan(final_data)
+        self.assertEqual(write_gate.read_state(self.srv), ("open", returning["move"]))
+        self.assertEqual(write_gate.read_state(final_data), ("fenced", returning["move"]))
+        write(final_home, "after return to initial client")
+        self.assertEqual({home: sv.running(home) for home in clients}, clients)
+
+
+
 class OutgoingServerLink(Remote):
     def test_instance_dials_server_and_stages_its_endpoints(self):
         sv.start(self.inst, env=ENV)

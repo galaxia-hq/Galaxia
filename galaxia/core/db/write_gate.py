@@ -21,6 +21,7 @@ from galaxia.utils import rpc
 
 FILE = "server-move.json"
 NAME = "server_move"
+CLIENT_PLAN = "server-client-move.json"
 HOLD = 30.0
 COMMIT_PAGE = 2000
 
@@ -80,16 +81,13 @@ def sync_directory(home: str) -> None:
         os.close(fd)
 
 
-def persist(home: str, phase: str, move: str, destination: str = "", *, previous: str = "") -> None:
-    path = os.path.join(home, FILE)
-    if phase == "open" and not move:
-        os.unlink(path)
-        sync_directory(home)
-        return
-    fd, temp = tempfile.mkstemp(prefix=f".{FILE}.", dir=home)
+def save_json(home: str, name: str, value: dict[str, Any]) -> None:
+    """Durably record move state before its next step can run."""
+    path = os.path.join(home, name)
+    fd, temp = tempfile.mkstemp(prefix=f".{name}.", dir=home)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as output:
-            json.dump({"phase": phase, "move": move, "destination": destination, "previous": previous}, output)
+            json.dump(value, output)
             output.flush()
             os.fsync(output.fileno())
         os.replace(temp, path)
@@ -97,6 +95,22 @@ def persist(home: str, phase: str, move: str, destination: str = "", *, previous
     finally:
         if os.path.exists(temp):
             os.unlink(temp)
+
+
+def persist(home: str, phase: str, move: str, destination: str = "", *, previous: str = "") -> None:
+    if phase == "open" and not move:
+        os.unlink(os.path.join(home, FILE))
+        sync_directory(home)
+    else:
+        save_json(home, FILE, {"phase": phase, "move": move, "destination": destination, "previous": previous})
+
+
+def client_plan(home: str) -> dict[str, Any]:
+    try:
+        with open(os.path.join(home, CLIENT_PLAN), encoding="utf-8") as file:
+            return json.load(file)
+    except FileNotFoundError:
+        return {}
 
 
 def _paused() -> rpc.Refused:
@@ -149,6 +163,11 @@ class Gate:
         end = time.monotonic() + wait
         with self.condition:
             if self.phase == "open":
+                prepared = client_plan(self.home)
+                if prepared and prepared.get("prior") == self.move:
+                    if prepared["move"] != move:
+                        raise rpc.Refused("a different client move is already prepared")
+                    self._check_client_roster(prepared)
                 self._change("paused", move, previous=self.move)
             elif self.phase != "paused" or self.move != move:
                 raise rpc.Refused("the data folder is already held by a different move or fenced")
@@ -178,6 +197,47 @@ class Gate:
                 raise rpc.Refused("the source is not open for the previous move")
             self.require_copy(copy_id, os.path.realpath(self.home))
             return {key: entry for key, entry in changes.copies(self.home).items() if key != copy_id}
+
+    def prepare_client(self, plan: dict[str, Any]) -> None:
+        """Atomically reserve one acknowledged plan for this writer epoch."""
+        from galaxia.core.machines import remote, store
+
+        with self.condition, remote.locked_move_roster(self.home) as roster:
+            if self.phase != "open" or plan.get("prior") != self.move or plan.get("source") != self.home:
+                raise rpc.Refused("the current authority does not match the prepared move")
+            destination = plan.get("destination_copy")
+            move = plan.get("move")
+            if not isinstance(destination, str) or not isinstance(move, str) or not store.NAME.fullmatch(move):
+                raise rpc.Invalid("the destination copy and move ID are required")
+            self.require_copy(destination, self.home)
+            self._check_client_roster(plan, roster)
+            old = client_plan(self.home)
+            if old and old != plan and old.get("prior") == self.move and old.get("roster") == plan["roster"]:
+                raise rpc.Refused("a different client move is already prepared")
+            save_json(self.home, CLIENT_PLAN, plan)
+
+    def cancel_client(self, move: str) -> None:
+        """Release an open reservation. A paused move can first be resumed."""
+        with self.condition:
+            plan = client_plan(self.home)
+            if not plan or plan["move"] != move or (self.phase, self.move) != ("open", plan["prior"]):
+                raise rpc.Refused("only the matching prepared client move can be canceled before fencing")
+            os.unlink(os.path.join(self.home, CLIENT_PLAN))
+            sync_directory(self.home)
+
+    def _check_client_roster(self, plan: dict[str, Any], roster: dict[str, Any] | None = None) -> None:
+        from galaxia.core.machines import remote
+
+        if plan.get("roster") != (roster if roster is not None else remote.move_roster(self.home)):
+            raise rpc.Refused("the registered replicas changed after preparation")
+        target = plan["roster"]["instances"].get(plan.get("target"))
+        source = plan.get("former", {})
+        if (not target or target["copy"] != plan.get("destination_copy")
+                or plan.get("former", {}).get("copy") in plan["roster"]["copies"]
+                or not source.get("authority")):
+            raise rpc.Refused("the prepared plan does not match the source and destination registrations")
+        if plan.get("acknowledged") != remote.move_replicas(plan):
+            raise rpc.Refused("the destination has not acknowledged every replica route")
 
     def _positions(self) -> dict[str, Any]:
         targets: dict[str, Any] = {}
@@ -221,22 +281,30 @@ class Gate:
                 return
             if self.phase != "paused" or self.move != move or self.active:
                 raise rpc.Refused("the matching move must be paused and drained before fencing")
-            self.require_copy(destination, os.path.realpath(self.home))
-            from galaxia.core.machines import endpoints
+            from galaxia.core.machines import endpoints, remote
 
-            route = endpoints.return_route(self.home)
-            if route and route["source"] == self.home and route["move"] == move:
-                others = changes.copies(self.home).keys() - {destination}
-                if others:
-                    raise rpc.Refused("replicas still need a return route: " + ", ".join(sorted(others)))
-            if self.checkpoints(move) != positions:
-                raise rpc.Refused("the source positions changed since the copy was verified")
-            self._change("fenced", move, destination)
+            with remote.locked_move_roster(self.home) as roster:
+                self.require_copy(destination, os.path.realpath(self.home))
+                prepared = client_plan(self.home)
+                if prepared.get("move") == move:
+                    if prepared["destination_copy"] != destination:
+                        raise rpc.Refused("the prepared move names another destination")
+                    self._check_client_roster(prepared, roster)
+                route = endpoints.return_route(self.home)
+                if route and route["source"] == self.home and route["move"] == move:
+                    others = changes.copies(self.home).keys() - {destination}
+                    if others:
+                        raise rpc.Refused("replicas still need a return route: " + ", ".join(sorted(others)))
+                if self.checkpoints(move) != positions:
+                    raise rpc.Refused("the source positions changed since the copy was verified")
+                self._change("fenced", move, destination)
 
     def handoff_copies(self, move: str) -> dict[str, Any]:
         with self.condition:
             destination = self.target(move)
-            return {key: entry for key, entry in changes.copies(self.home).items() if key != destination}
+            plan = client_plan(self.home)
+            copies = plan["roster"]["copies"] if plan.get("move") == move else changes.copies(self.home)
+            return {key: entry for key, entry in copies.items() if key != destination}
 
     def handoff_database(self, move: str, db: str, after: str = "") -> dict[str, Any]:
         """Server-only SQLite metadata, exported after the source can no longer change it."""
@@ -297,6 +365,12 @@ class Control:
     def require_copy(self, copy: str, folder: str) -> None:
         self.gate.require_copy(copy, folder)
 
+    def prepare_client(self, plan: dict[str, Any]) -> None:
+        self.gate.prepare_client(plan)
+
+    def cancel_client(self, move: str) -> None:
+        self.gate.cancel_client(move)
+
     def replica_positions(self, copy: str) -> dict[str, Any]:
         return self.gate.replica_positions(copy)
 
@@ -344,6 +418,8 @@ def serve(gate: Gate, *, export: bool = False) -> rpc.Server:
         "checkpoints": {"params": [move], "returns": "object"},
         "resume": {"params": [move]},
         "require_copy": {"params": [{"name": "copy", "type": "string"}, {"name": "folder", "type": "string"}]},
+        "prepare_client": {"params": [{"name": "plan", "type": "object"}]},
+        "cancel_client": {"params": [move]},
         "replica_positions": {"params": [{"name": "copy", "type": "string"}], "returns": "object"},
         "return_copies": {"params": [{"name": "copy", "type": "string"},
                                      {"name": "move", "type": "string"}], "returns": "object"},
@@ -370,12 +446,18 @@ def serve(gate: Gate, *, export: bool = False) -> rpc.Server:
 def serve_probe(gate: Gate) -> rpc.Server:
     interface = rpc.Interface({
         "interface": NAME, "version": "1.0",
-        "ops": {"check_standby": {
-            "params": [{"name": "move", "type": "string"}, {"name": "folder", "type": "string"}],
-            "returns": "object",
-        }},
+        "ops": {
+            "check_standby": {
+                "params": [{"name": "move", "type": "string"}, {"name": "folder", "type": "string"}],
+                "returns": "object",
+            },
+            "status": {"returns": "object"},
+            "require_copy": {"params": [{"name": "copy", "type": "string"}, {"name": "folder", "type": "string"}]},
+        },
     })
-    server = rpc.Server(probe_socket(gate.home), interface, {"check_standby": gate.check_standby},
+    handlers = {"check_standby": gate.check_standby, "status": gate.status,
+                "require_copy": Control(gate).require_copy}
+    server = rpc.Server(probe_socket(gate.home), interface, handlers,
                         name="server_move_probe")
     server.start()
     return server

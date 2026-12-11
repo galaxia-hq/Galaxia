@@ -577,12 +577,22 @@ def returned_source(folder: str) -> bool:
                 and write_gate.read_state(folder) == ("fenced", route["move"]))
 
 
+def incoming_source(folder: str) -> bool:
+    """The former authority keeps its data supervisor when its replica is re-routed again."""
+    from galaxia.core.db import copy, write_gate
+
+    role = copy.role(folder)
+    plan = write_gate.client_plan(folder)
+    return bool(role and plan and plan.get("source") == folder and role["copy"] == plan.get("former_copy")
+                and write_gate.read_state(folder) == ("fenced", plan["move"]))
+
+
 def moved_source(folder: str) -> bool:
     """This local replica's log and database run in its own data supervisor."""
     from galaxia.core.db import copy
     from galaxia.core.machines import endpoints
 
-    return returned_source(folder) or (os.path.isfile(os.path.join(folder, endpoints.DATA_ROUTE))
+    return incoming_source(folder) or returned_source(folder) or (os.path.isfile(os.path.join(folder, endpoints.DATA_ROUTE))
                                        and copy.role(folder) is not None)
 
 
@@ -688,7 +698,7 @@ def ensure_moved_source(folder: str, restart: bool = False) -> bool:
 
     try:
         with _data_supervisor(folder) as (client, env):
-            if not returned_source(folder):
+            if not incoming_source(folder) and not returned_source(folder):
                 _ensure_source_route(folder, client, env)
             endpoints.activate_data(folder)
             service = services.restart if restart else services.ensure
@@ -1096,7 +1106,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         prog="galaxia server", description="A split home's server: the folder holding the home's data, run by a "
         "supervisor of its own with the log service (and the database service in it) and db-watch alone (DESIGN.md, "
         "step 42). Its instance -- the home -- runs the rest: `galaxia start` starts its server first.")
-    ap.add_argument("what", choices=("start", "run", "stop", "status", "split", "join", "add", "remove", "update", "standby", "standby-status", "stage-replicas", "switch", "abort-switch"),
+    ap.add_argument("what", choices=("start", "run", "stop", "status", "split", "join", "add", "remove",
+                                    "update", "standby", "standby-status", "stage-replicas", "prepare-client",
+                                    "switch", "abort-switch"),
                     help="start: its supervisor and services, each unless it runs; run: keep the data supervisor in the "
                          "foreground for a service manager; stop: them ended (the instance's "
                          "agents go on; refused while other instances use it, unless --force); status: what runs "
@@ -1105,7 +1117,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                          "server, in a new folder (the path), started -- with --on, on another machine; remove, "
                          "update: an instance on another machine, by its name; standby: prepare a whole server "
                          "copy in a new folder on another machine; standby-status: show its applied positions; "
-                         "switch: transfer this server to a prepared standby by name; "
+                         "prepare-client: validate a registered whole client and stage its replica routes; "
+                         "switch: transfer this server to a prepared standby or client by name; "
                          "abort-switch: resume writes after an interrupted switch before the source is fenced")
     ap.add_argument("path", nargs="?", help="add: the new instance's folder (with --on: its home there); remove, "
                                             "update: the instance's name")
@@ -1128,7 +1141,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--home", help="Galaxia's home (default: GALAXIA_HOME, or ~/.galaxia)")
     args = ap.parse_args(sys.argv[1:] if argv is None else argv)
     home = os.path.abspath(os.path.expanduser(args.home)) if args.home else homes.galaxia_home()
-    if args.what in ("switch", "abort-switch"):
+    if args.what in ("prepare-client", "switch", "abort-switch"):
+        from . import server_clients
+        from galaxia.core.db import write_gate
         from galaxia.core.clients import supervisor as sv
         from galaxia.core.machines.remote import RemoteError
         from galaxia.utils import rpc
@@ -1137,7 +1152,18 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 2
         folder = os.path.realpath(os.path.expanduser(args.folder)) if args.folder else homes.data(home)
         try:
-            if args.path == RETURN_DESTINATION:
+            plan = write_gate.client_plan(folder)
+            if args.what == "prepare-client":
+                server_clients.prepare(home, folder, args.path)
+                say("the client's copy and replica routes are prepared")
+                return 0
+            if plan and plan.get("target") == args.path and write_gate.read_state(folder)[1] in (plan["prior"], plan["move"]):
+                if args.what == "abort-switch":
+                    resumed = server_clients.abort(folder, args.path)
+                    say("writes resumed on the source server" if resumed else "the client move preparation was canceled")
+                    return 0
+                server_clients.switch(folder, args.path)
+            elif args.path == RETURN_DESTINATION:
                 if args.what == "abort-switch":
                     abort_local_switch(folder)
                 else:
@@ -1169,7 +1195,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             folder = os.path.realpath(os.path.expanduser(args.folder)) if args.folder else homes.data(home)
             if moved_source(folder):
                 if args.what == "start":
-                    return 0 if start_moved_server(folder) else 1
+                    ready = ensure_moved_source(folder) if incoming_source(folder) else start_moved_server(folder)
+                    return 0 if ready else 1
+                if incoming_source(folder):
+                    from galaxia.core.db import client, copy
+                    role = copy.role(folder)
+                    assert role is not None
+                    ready = client.ping(homes.db_socket(folder))
+                    print(f"server:        {role['server']}\nlocal replica: {folder}"
+                          + ("" if ready else "\n  the local replica does not answer"))
+                    return 0 if ready else 1
                 ready, status = moved_status(folder)
                 print("\n".join(status))
                 return 0 if ready else 1

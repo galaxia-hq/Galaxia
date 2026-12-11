@@ -217,6 +217,15 @@ if os.path.exists(path):
         raise SystemExit("restart the updated replica copy service before preparing its server route")
 ' "$2"
 """
+CLIENT_MOVE_CAPABILITY = r"""set -eu
+cd "$1"
+.venv/bin/python -c '
+import sys
+from galaxia.cli import server_clients
+if server_clients.build() != sys.argv[1]:
+    raise SystemExit("update the replica to the same Galaxia build before moving")
+' "$2"
+"""
 STAGE_REPLICAS = r"""set -eu
 cd "$1"
 GALAXIA_HOME="$2" .venv/bin/python -c '
@@ -426,6 +435,32 @@ def kept(server: str) -> Dict[str, Dict[str, Any]]:
     return {str(k): dict(v) for k, v in got.items() if isinstance(v, dict)} if isinstance(got, dict) else {}
 
 
+def move_roster(folder: str, *, links: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """The registered copies and their transport addresses, without live-state fields."""
+    from galaxia.core.db import changes
+
+    instances = {name: {key: entry[key] for key in ("name", "machine", "link", "copy", "home", "reach",
+                                                  "code", "scope", "authority") if key in entry}
+                 for name, entry in kept(folder).items() if not entry.get("standby")}
+    if links is None:
+        links = store.load(folder)
+    return {"instances": instances, "copies": changes.copies(folder),
+            "links": [entry for entry in links if store.instance(entry)]}
+
+
+@contextmanager
+def locked_move_roster(folder: str) -> Iterator[Dict[str, Any]]:
+    """Hold both registration files stable while the writer binds or fences a move."""
+    with _locked(folder), store.locked_instances(folder) as links:
+        yield move_roster(folder, links=links)
+
+
+def move_replicas(plan: Dict[str, Any]) -> List[Dict[str, Any]]:
+    return [entry for name, entry in sorted(plan["roster"]["instances"].items()) if name != plan["target"]] + [
+        plan["former"]
+    ]
+
+
 def _keep(server: str, record: Dict[str, Any], *, durable: bool = False) -> None:
     with _locked(server):
         path = os.path.join(server, FILE)
@@ -473,7 +508,8 @@ def check_replica_routes(folder: str, move: str, replicas: List[Dict[str, Any]])
     _existing_replica_links(folder, replicas)
 
 
-def stage_replica_routes(home: str, move: str, source: str, replicas: List[Dict[str, Any]]) -> Dict[str, Any]:
+def stage_replica_routes(home: str, move: str, source: str, replicas: List[Dict[str, Any]], *,
+                         existing_copy: str = "", build: str = "") -> Dict[str, Any]:
     """Verify from the standby that it will be able to reconnect its independent replicas."""
     import subprocess
 
@@ -482,7 +518,8 @@ def stage_replica_routes(home: str, move: str, source: str, replicas: List[Dict[
 
     folder = os.path.realpath(homes.data(home))
     role = copy.role(folder)
-    if not role or (role.get("copy"), role.get("server"), role.get("standby")) != (move, source, True):
+    if not role or (role.get("copy"), role.get("server"), bool(role.get("standby"))) != (
+            existing_copy or move, source, not existing_copy):
         raise RemoteError("the standby belongs to another source")
     path = replica_routes_file(folder, move)
     old = _read(path).get("replicas", [])
@@ -493,14 +530,21 @@ def stage_replica_routes(home: str, move: str, source: str, replicas: List[Dict[
             transport = K.transport_of(entry["reach"])
             command = ["sh", "-c", REPLICA_CAPABILITY, "sh", entry["code"], entry["home"]]
             try:
-                checked = run.Runner().run(K.there(transport, command), timeout=run.PROBE_WAIT)
+                runner = run.Runner()
+                if build:
+                    revision = ["sh", "-c", CLIENT_MOVE_CAPABILITY, "sh", entry["code"], build]
+                    compatible = runner.run(K.there(transport, revision), timeout=run.PROBE_WAIT)
+                    if not compatible.ok:
+                        problems[entry["name"]] = servers._said(compatible)
+                        continue
+                checked = runner.run(K.there(transport, command), timeout=run.PROBE_WAIT) if not entry.get("authority") else None
             except (OSError, rpc.Error) as exc:
                 problems[entry["name"]] = str(exc)
                 continue
-            if not checked.ok:
+            if checked is not None and not checked.ok:
                 problems[entry["name"]] = servers._said(checked)
                 continue
-            route = {"source": source, "destination": folder, "move": move, "copy": entry["copy"]}
+            route = replica_move_route(source, folder, move, entry)
             try:
                 with subprocess.Popen(bundle.command(entry["reach"]), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                       stderr=subprocess.DEVNULL, cwd=folder, start_new_session=True) as proc:
@@ -518,14 +562,27 @@ def stage_replica_routes(home: str, move: str, source: str, replicas: List[Dict[
     return {"replicas": ready, "problems": problems}
 
 
-def install_replica_routes(folder: str, move: str) -> None:
+def replica_move_route(source: str, destination: str, move: str, entry: Dict[str, Any]) -> Dict[str, Any]:
+    route = {"source": source, "destination": destination, "move": move, "copy": entry["copy"]}
+    if entry.get("authority"):
+        route["authority"] = True
+    return route
+
+
+def install_replica_routes(folder: str, move: str, *, replace: bool = False) -> None:
     """Give the promoted server the registrations its machine service will reconnect."""
     manifest = _read(replica_routes_file(folder, move))
     replicas = manifest.get("replicas", [])
     installed = _existing_replica_links(folder, replicas)
+    if replace:
+        wanted = {entry["name"] for entry in replicas}
+        for name in kept(folder).keys() - wanted:
+            _drop(folder, name)
+        for entry in store.instances(folder):
+            if entry["name"] not in installed:
+                store.remove(folder, entry["name"])
     for entry in replicas:
-        route = {"source": manifest["source"], "destination": os.path.realpath(folder),
-                 "move": move, "copy": entry["copy"]}
+        route = replica_move_route(manifest["source"], os.path.realpath(folder), move, entry)
         _keep(folder, dict(entry, move_route=route), durable=True)
         if entry["link"] not in installed:
             store.add(folder, entry["link"], entry["reach"], entry["home"], instance=True)

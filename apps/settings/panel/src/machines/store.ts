@@ -344,7 +344,8 @@ async function loadLocalFolders(): Promise<void> {
 /** A start asked: a new server on `machine` (its home `folder`), the server found stopped at `path`, or this machine a
  * client of the server found at `path` (in `folder`). */
 export interface StartAsk {
-  what: "server" | "found" | "client" | "prepare-move" | "switch-move" | "abort-move" | "stage-replicas";
+  what:
+    "server" | "found" | "client" | "prepare-move" | "prepare-client" | "switch-move" | "abort-move" | "stage-replicas";
   machine: string;
   path?: string;
   folder?: string;
@@ -381,9 +382,11 @@ export interface ServerMoveStatus {
   available: boolean;
   ready: boolean;
   can_resume?: boolean;
+  can_cancel?: boolean;
   can_stage?: boolean;
+  can_prepare?: boolean;
   why: string;
-  standbys: { name: string; machine: string; folder: string }[];
+  standbys: { name: string; machine: string; folder: string; client?: boolean }[];
 }
 
 export async function serverMoveStatus(name: string): Promise<ServerMoveStatus> {
