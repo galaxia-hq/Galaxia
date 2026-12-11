@@ -197,8 +197,15 @@ repository, `--modules FOLDER` lints its modules themselves, each an ES module o
 Galaxia serves its test home for Playwright, with the app installed (the server a process of its own, as above):
 
 ```sh
-python -m galaxia.testing.serve --app . --port 47931
+python -m galaxia.testing.serve --app . --port 27900
 ```
+
+The port is one of the app's own below 32768: the ports a system hands out itself (Linux's 32768-60999, macOS's and
+Windows' 49152-65535) can be taken first, by a port the platform takes for an app's panel or a connection's own
+(Mail's CI, 2026-12-10: its second platform's 47942 in use, on Linux). Each app has its own, so that their tests run
+at once: Notepad (tests/apps/notepad) 27900, Notes 27910-27912, Slack 27920, Paper news 27930, Mail 27941-27942,
+Calendar 27950-27952, Browser 27960, DocWriter 27970, Files 27980, LaTeX 27990, Terminal 28000 -- a new app another.
+`GALAXIA_E2E_PORT` sets it for a run (the selection's runner gives a free one).
 
 The home: group `demo`, a Claude Code actor the list shows as "Parser fixes" and a Codex actor shown by its last
 request, stored at a fixed time, and the platform's clock an hour after (`AT`, `NOW`) -- its apps' processes' too
@@ -214,6 +221,7 @@ installed; they load Playwright from the app's own `node_modules`. The steps:
 
    ```ts
    const PYTHON = process.env.GALAXIA_PYTHON || "python3";
+   const PORT = Number(process.env.GALAXIA_E2E_PORT || 28100); // the app's own, below 32768 (above)
    execFileSync(PYTHON, ["-m", "galaxia.testing.e2e_path", "--link", "e2e/galaxia"]);
    export default defineConfig({
      testDir: "e2e",
