@@ -66,9 +66,11 @@ def attach_context(conn: sqlite3.Connection, path: str) -> None:
         conn.execute(f"ATTACH DATABASE ? AS {CONTEXT_SCHEMA}", (f"file:{quote(found)}?mode=ro",))
 
 
-def connect(path: str, timeout: float = TIMEOUT) -> sqlite3.Connection:
+def connect(path: str, timeout: float = TIMEOUT, *, memory_temp: bool = False) -> sqlite3.Connection:
     conn = sqlite3.connect(f"file:{quote(path)}?mode=ro", uri=True, timeout=timeout, check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    if memory_temp:
+        conn.execute("PRAGMA temp_store = MEMORY")
     attach_context(conn, path)
     return conn
 

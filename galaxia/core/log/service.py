@@ -179,6 +179,11 @@ class Database:
             for p in batch:
                 p.reply({"error": str(exc)})
             return []
+        # Schema changes and bulk imports can need large sorts. Choose before the transaction.
+        disk_temp = self.spec is None or any(
+            p.op in ("open", "declare") or p.req.get("bulk") for p in batch
+        )
+        conn.execute("PRAGMA temp_store = FILE" if disk_temp else "PRAGMA temp_store = MEMORY")
         asked = time.monotonic()
         try:
             conn.execute("BEGIN IMMEDIATE")
@@ -378,16 +383,17 @@ def _set(properties: dict) -> dict:
 _LOCAL = threading.local()
 
 
-def _reader(path: str) -> sqlite3.Connection:
+def _reader(path: str, *, memory_temp: bool = False) -> sqlite3.Connection:
     conns = getattr(_LOCAL, "conns", None)
     if conns is None:
         conns = _LOCAL.conns = {}
-    conn = conns.get(path)
+    key = (path, memory_temp)
+    conn = conns.get(key)
     if conn is None:
         if not os.path.exists(path):
             raise Refused(f"no database {path}")
         from galaxia.core.log import query
-        conn = conns[path] = query.connect(path)
+        conn = conns[key] = query.connect(path, memory_temp=memory_temp)
     return conn
 
 
@@ -395,7 +401,7 @@ def _body(path: str, req: dict) -> dict:
     row = req.get("row")
     if not isinstance(row, int):
         raise Refused("no row")
-    conn = _reader(path)
+    conn = _reader(path, memory_temp=True)
     names = schema.property_names(conn)
     r = conn.execute("SELECT e.row_id, t.name, e.event_id, e.payload_json, e.text, e.tokens, e.inserted_at"
                      + "".join(f", e.{schema.column(n)}" for n in names)
@@ -724,6 +730,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--parent", type=int, default=0, help="end once this process is no longer its parent")
     a = ap.parse_args(argv)
     home = os.path.abspath(os.path.expanduser(a.home))
+    scratch = os.path.join(homes.run(homes.data(home), make=True), "sqlite-tmp")
+    os.makedirs(scratch, mode=0o700, exist_ok=True)
+    if os.environ.get("SQLITE_TMPDIR") != scratch:
+        # Some SQLite builds read the process's starting environment. Set it before either service opens a connection.
+        command = [sys.executable, "-P", "-m", "galaxia.core.log.service", *(sys.argv[1:] if argv is None else argv)]
+        os.execve(sys.executable, command, {**os.environ, "SQLITE_TMPDIR": scratch})
     return serve(home, a.socket, a.parent or None)
 
 

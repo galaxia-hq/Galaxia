@@ -53,7 +53,7 @@ class HomeTest(HomeBase):
         self.assertTrue(os.path.isfile(os.path.join(self.home, "log.db")))
 
     def test_apps_installed_are_found_by_their_names(self):
-        where = installed([NOTEPAD, os.path.join(APPS, "scribe")])
+        where = installed([NOTEPAD, os.path.join(APPS, "scribe")], os.path.join(self.tmp.name, "apps"))
         self.assertEqual(sorted(os.listdir(where)), ["notepad", "scribe"])
         self.assertEqual(os.path.realpath(os.path.join(where, "notepad")), os.path.realpath(NOTEPAD))
 

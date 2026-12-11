@@ -103,6 +103,12 @@ class AsSqlite3Test(InProcess):
         self.assertEqual(c.execute("SELECT 1.5, NULL, 'x'").fetchone(), (1.5, None, "x"))
         self.assertEqual(c.execute("SELECT :a + :b", {"a": 2, "b": 3}).fetchone(), (5,))
 
+    def test_read_sessions_keep_query_scratch_in_memory(self):
+        c = self.connect(read_only=True)
+        self.assertEqual(c.execute("PRAGMA temp_store").fetchone(), (2,))
+        bulk = self.connect(read_only=True, long="test a large read")
+        self.assertEqual(bulk.execute("PRAGMA temp_store").fetchone(), (0,))
+
     def test_a_statement_run_while_another_s_rows_are_read(self):
         c = self.connect()
         c.executemany("INSERT INTO t (name) VALUES (?)", [(str(i),) for i in range(db_server.PAGE + 50)])

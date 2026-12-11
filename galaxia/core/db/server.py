@@ -230,6 +230,8 @@ class Session:
                                     isolation_level=cast(Any, "" if overlay else None), check_same_thread=False)
         try:
             self.conn.execute(f"PRAGMA busy_timeout={int(timeout * 1000)}")
+            if not write and not overlay and not long:
+                self.conn.execute("PRAGMA temp_store = MEMORY")
             for given in attach:
                 a = cast(Dict[str, Any], given) if isinstance(given, dict) else {}
                 alias = a.get("as")

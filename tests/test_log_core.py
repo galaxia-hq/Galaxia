@@ -62,6 +62,11 @@ class ServiceBase(unittest.TestCase):
 
 
 class ProtocolTest(ServiceBase):
+    def test_the_service_has_its_own_sqlite_scratch_directory(self):
+        scratch = os.path.join(homes.run(self.home), "sqlite-tmp")
+        self.assertTrue(os.path.isdir(scratch))
+        self.assertEqual(os.stat(scratch).st_mode & 0o777, 0o700)
+
     def test_an_event_stored_once_taken_back_sent_again_and_counted(self):
         tid = self.declare_message()
         one = {"type_id": tid, "id": "a", "payload": {"x": 1}, "text": "hi there", "properties": {"channel": "c1"}}
@@ -262,6 +267,18 @@ class ReadSchemaTest(unittest.TestCase):
 
 
 class QueryTest(unittest.TestCase):
+    def test_log_readers_use_memory_only_when_requested(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "log.db")
+            sqlite3.connect(path).close()
+            with query.reading(path) as conn:
+                self.assertEqual(conn.execute("PRAGMA temp_store").fetchone()[0], 0)
+            conn = query.connect(path, memory_temp=True)
+            try:
+                self.assertEqual(conn.execute("PRAGMA temp_store").fetchone()[0], 2)
+            finally:
+                conn.close()
+
     def test_rows_by_type_property_and_order(self):
         conn = sqlite3.connect(":memory:")
         log_schema.create(conn)
