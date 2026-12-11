@@ -66,6 +66,7 @@ import { AgentRoutes } from "./connections/mcp/agent_routes.ts";
 import { AgentTools, programRecords } from "./agents/tools.ts";
 import { coreToolNames, FOR_APPS, forApps } from "./agents/for_apps.ts";
 import { Grants } from "./agents/grants.ts";
+import { pendingNotifications } from "./agents/notifications.ts";
 import { Overview } from "./overview/overview.ts";
 import { Installer } from "./installer/installer.ts";
 import { AGENT_CALLS, AgentService } from "./connections/services/agent_service.ts";
@@ -304,25 +305,7 @@ export async function build(o: {
   // agents/: what apps ask of agents -- an agent's pane, the public agents.* calls, starts, ag's settings
   const agentsPart = new Agents({
     agents,
-    notifications: (channels, names) => [
-      ...agentTools.timers.forChannels(channels).map((timer) => ({
-        id: "notification:timer:" + timer.id,
-        kind: "notification-timer",
-        label: timer.every === null ? "One-time status update" : "Status update every " + timer.every + " min",
-        started: timer.set / 1000,
-        event_at: timer.at / 1000,
-        waited_on: false,
-      })),
-      ...channels
-        .flatMap((channel) => grants.watchesOf(channel))
-        .map((watch) => ({
-          id: "notification:actor:" + watch.id,
-          kind: "notification-actor-watch",
-          label: "Waiting for " + (names(watch.target) || watch.target.slice(0, 8)) + " to finish",
-          started: watch.minted_at,
-          waited_on: false,
-        })),
-    ],
+    notifications: (channels, names) => pendingNotifications(agentTools.timers, grants, channels, names),
     home: theHome,
     coordinator: (node, cwd, harness) => places.startCoordinator(node, cwd, harness),
     attached: (instance) => places.instances.agentsOf(instance.id),
