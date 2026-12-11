@@ -1328,7 +1328,7 @@ def direct_tool_calls(script: str) -> List[str]:
     if pos == len(script):
         return names
     if len(names) == 1 and binding and binding != "text" and re.fullmatch(
-            rf"text\s*\(\s*{re.escape(binding)}(?:\s*\.\s*content)?\s*\)\s*;?", script[pos:]):
+            rf"text\s*\(\s*{re.escape(binding)}(?:\s*\.\s*content)?\s*\)\s*;?\s*", script[pos:]):
         return names
     return []
 

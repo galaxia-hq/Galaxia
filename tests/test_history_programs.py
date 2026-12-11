@@ -350,6 +350,29 @@ class ProgramsTest(unittest.TestCase):
         self.assertIsNone(turn["now"])
         self.assertEqual([(r["text"], r["after"]) for r in turn["replies"] if r["kind"] == "text"], [("Started.", 1)])
 
+    def test_a_codex_wrapper_that_prints_its_result_with_a_trailing_newline_has_one_program(self):
+        source = ('const r=await tools.mcp__ag_apps__galaxia_exec({'
+                  'description:"Count the TODOs",code:`print(2)`});text(r.content);\n')
+        call = {"type": "custom_tool_call", "call_id": "x1", "name": "exec", "input": source}
+        channel = "codex-trailing-newline"
+        self.add(("model_call", {"kind": "turn", "harness": "codex"}), files_test.asked("count"),
+                 ("reply_part", {"type": "tool_call", "payload": call}),
+                 ("exec_started", {"run": "r1", "code": "print(2)", "description": "Count the TODOs"}),
+                 channel=channel)
+        pending, = self.commands(channel)
+        self.assertEqual(pending["text"], "Count the TODOs")
+        self.assertTrue(pending["running"])
+
+        self.add(("exec_call", {"run": "r1", "n": 1, "chat": True, **grep()}),
+                 ("exec_ended", {"run": "r1", "ok": True, "chat": True, "output": "2"}),
+                 ("model_call", {"kind": "turn", "harness": "codex"}), ("tool_call", call),
+                 ("tool_output", {"type": "custom_tool_call_output", "call_id": "x1", "output": "Script completed"}),
+                 channel=channel)
+        command, = self.commands(channel)
+        self.assertEqual(command["text"], "grep -c TODO a.py")
+        self.assertEqual(command["program"]["text"], "Count the TODOs")
+        self.assertFalse(command["running"])
+
     def test_a_mixed_codex_script_keeps_its_other_tool_without_a_second_program_row(self):
         source = ('await tools.mcp__ag_apps__galaxia_exec({code: program, description: label});'
                   'await tools.exec_command({cmd: "pwd"});')
