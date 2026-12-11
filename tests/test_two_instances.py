@@ -163,6 +163,10 @@ class TwoInstancesTest(unittest.TestCase):
         self.assertNotIn("error", bed.call("a", "agents.close", {"channel": other}))
         ended = bed.db("agents").execute("SELECT ended FROM sessions WHERE session_id = ?", (other,)).fetchone()
         self.assertTrue(ended and ended[0] > 0, ended)
+        # and listed closed on a: its row stopped, not left "terminal" -- read as one a process has, so it stayed listed
+        # idle, its close doing nothing to be seen
+        self.assertTrue(until(lambda: (bed.listed("a", other) or {}).get("status") == "closed", 20),
+                        bed.listed("a", other))
         self.assertNotIn("error", bed.call("a", "agents.discard", {"channel": fresh}))
         self.assertIsNone(bed.db("agents").execute("SELECT 1 FROM sessions WHERE session_id = ?", (fresh,)).fetchone())
 

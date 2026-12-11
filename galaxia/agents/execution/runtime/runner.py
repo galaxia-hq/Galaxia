@@ -407,9 +407,9 @@ class Runner:
                 t.hang_up()                      # recorded, rung, or the platform told: never proven again meanwhile)
             a = self.agent
             if t is None and gone and (a is None or not a.running()):
-                self._retire()
-                self._set(kept=0, ended=s.kept or time.time())   # (step 45: its instance removed) closed now
-                return self.listed()
+                self._retire()                   # (step 45: its instance removed) closed now -- stopped, as a
+                self._set(status=RunPhase.STOPPED, kept=0, ended=s.kept or time.time())   # terminal's end leaves it:
+                return self.listed()             # a "terminal" row is read as one a process has, never listed closed
             if t is None and s.kept and (a is None or not a.running()):
                 self._retire()
                 self._set(kept=0, ended=s.kept)   # kept, with no process: closed now, as asked
