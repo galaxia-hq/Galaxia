@@ -268,7 +268,7 @@ export class Instances implements AppInstances {
       ...(there?.made ? { made: there.folder } : {}),
     });
     this.ring(made);
-    if (m.agents?.length && group !== HOME) await this.apps.messenger?.declared(made, m); // (1.17: its [[agents]], its own)
+    if (m.agents?.length && group !== HOME) await this.apps.declareAgents?.(made, m); // (1.17: its [[agents]], its own)
     return made;
   }
 

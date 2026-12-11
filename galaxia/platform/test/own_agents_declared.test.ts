@@ -1,7 +1,9 @@
 // (1.17, DESIGN.md step 44) An app's [[agents]]: made as its instance opens, the instance's own, named as each entry
 // says, started with no message -- and closed with the instance (own_agents.ts's Messenger `declared`, `closeOwn`).
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import os from "node:os";
+import path from "node:path";
 import { describe, it } from "node:test";
 import { parseManifest } from "@galaxia/protocol";
 import { Messenger } from "../src/apps/own_agents.ts";
@@ -44,7 +46,7 @@ describe("own_agents.ts: an app's [[agents]] (1.17)", () => {
 
   it("makes each for a new instance, at its folder, named as its entry says, the instance's own", async () => {
     const { messenger, asked, rows, attached, linked } = made();
-    const got = await messenger.declared(inst("d1", "desk", { folder: "/w/paper" }), desk);
+    const got = await messenger.declared(inst("d1", "desk", { folder: "/w/paper" }), desk, "/unused/agent");
     assert.deepEqual(got, ["a1", "a2"]);
     const starts = asked.filter(([op]) => op === "start").map(([, a]) => a.spec as Record<string, unknown>);
     assert.deepEqual(
@@ -77,18 +79,23 @@ describe("own_agents.ts: an app's [[agents]] (1.17)", () => {
     );
   });
 
-  it("makes them in the home folder for an instance with none, or on another machine", async () => {
+  it("creates and reuses the app workspace for instances without a local folder", async (t) => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "declared-agents-"));
+    t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+    const workspace = path.join(home, "apps", "desk", "agent");
     const { messenger, asked } = made();
-    await messenger.declared(inst("d2", "desk", { folder: null }), desk);
-    await messenger.declared(inst("d3", "desk", { folder: "/there", machine: "vm" }), desk);
+
+    await messenger.declared(inst("d2", "desk", { folder: null }), desk, workspace);
+    assert.ok(fs.statSync(workspace).isDirectory());
+    await messenger.declared(inst("d3", "desk", { folder: "/there", machine: "vm" }), desk, workspace);
     const cwds = asked.filter(([op]) => op === "start").map(([, a]) => (a.spec as Record<string, unknown>).cwd);
-    assert.deepEqual(cwds, [os.homedir(), os.homedir(), os.homedir(), os.homedir()]);
+    assert.deepEqual(cwds, [workspace, workspace, workspace, workspace]);
   });
 
   it("forgets with its instance an own agent never messaged, closes any other, one that will not left as it is", async () => {
     const { messenger, asked } = made();
-    await messenger.declared(inst("d1", "desk"), desk);
-    await messenger.declared(inst("d2", "desk"), desk); // (a3, a4)
+    await messenger.declared(inst("d1", "desk"), desk, "/unused/agent");
+    await messenger.declared(inst("d2", "desk"), desk, "/unused/agent"); // (a3, a4)
     assert.deepEqual(await messenger.closeOwn(inst("d1", "desk")), ["a1", "a2"]);
     assert.deepEqual(await messenger.closeOwn(inst("d2", "desk")), ["a3", "a4"]);
     const asks = asked.filter(([op]) => op === "discard" || op === "stop").map(([op, a]) => `${op} ${a.agent}`);
@@ -98,8 +105,8 @@ describe("own_agents.ts: an app's [[agents]] (1.17)", () => {
 
   it("(1.19) closes one agent as an app closes its own: forgotten if never messaged, else stopped; stop's refusal said", async () => {
     const { messenger, asked } = made();
-    await messenger.declared(inst("d1", "desk"), desk); // (a1 never messaged, a2 messaged)
-    await messenger.declared(inst("d2", "desk"), desk); // (a3: will not stop)
+    await messenger.declared(inst("d1", "desk"), desk, "/unused/agent"); // (a1 never messaged, a2 messaged)
+    await messenger.declared(inst("d2", "desk"), desk, "/unused/agent"); // (a3: will not stop)
     await messenger.close("a1");
     await messenger.close("a2");
     await assert.rejects(messenger.close("a3"), /not running here/);

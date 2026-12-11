@@ -489,11 +489,19 @@ export class Apps implements Host {
     await this.messenger.send(instance.gatherer, String(channel), text, name, said ?? null);
   }
 
+  private agentWorkspace(app: string): string {
+    return path.join(this.o.home.appsFolder, app, "agent");
+  }
+
+  declareAgents(instance: Instance, manifest: Manifest): Promise<string[]> {
+    return this.messenger.declared(instance, manifest, this.agentWorkspace(instance.app));
+  }
+
   /** A new agent of app `name`'s own, attached to `instance`, started with `text` -> its channel. */
   async startAgent(name: string, instance: Instance, text: unknown, o: Record<string, unknown> = {}): Promise<string> {
     const m = this.mayMessage(name, instance);
     if (typeof text !== "string" || !text.trim()) throw new AppError("start_agent: its first message?");
-    const where = (o.folder as string) || instance.folder || path.join(this.o.home.appsFolder, name, "agent");
+    const where = (o.folder as string) || instance.folder || this.agentWorkspace(name);
     fs.mkdirSync(where, { recursive: true });
     const folder = path.basename(where.replace(/\/+$/, ""));
     const said = (o.name as string) || format(m.agent.name, { app: m.label, folder });

@@ -16278,8 +16278,8 @@ and the page's layout (the "+" and the drags gone, an app with its agents drawn 
 
 - **The manifest's `[[agents]]`** (apps protocol 1.17; 1.16 was [[messages]]' shared and kept): each entry makes an
   agent as an instance of the app opens, wherever it opens from -- the page, an agent's call that opens one, a start
-  with an agent of its own -- in the instance's group at its folder (the home folder for one with none, or on another
-  machine), with no message, named at once as the entry says (`{app}`, `{folder}`), the instance's own
+  with an agent of its own -- in the instance's group at its local folder or at `<Galaxia home>/apps/<app>/agent/`
+  when it has no local folder, with no message, named at once as the entry says (`{app}`, `{folder}`), the instance's own
   (apps/own_agents.ts), with its own executor. `[agent]` (offered: "the agent of a new instance", actors_new's `app`)
   stays as it was.
 - **Closed with its instance**, by the user or an agent: an own agent never messaged is forgotten (discarded), any
