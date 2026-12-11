@@ -117,7 +117,7 @@ describe("the conversation drawn before its files come", () => {
     // its steps with its commands among them, as they came: the latest two shown, the rest behind its +
     const steps = [...latest().querySelectorAll("[id^=fl-r-3-], [id^=fl-cmd-3-]")].map((n) => n.id);
     expect(steps).toEqual(["fl-r-3-1", "fl-cmd-3-1"]);
-    expect(latest().querySelector(".fl-more")!.textContent).toBe("+1 earlier message and 1 command");
+    expect(latest().querySelector(".fl-more")!.textContent).toBe("+1 other message and 1 command");
     expect(latest().textContent).toContain("the notes are read.");
     expect(turnsDrawn(page.frame!.querySelector(".fl-talk")).slice(0, 3)).toEqual(earlier);
   });

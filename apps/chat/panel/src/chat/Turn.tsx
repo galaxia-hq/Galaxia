@@ -215,10 +215,10 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
     extraSaid = folded.filter((x) => "r" in x).length;
   const extraWords =
     extraCmds && extraSaid
-      ? `${plural(extraSaid, "earlier message")} and ${plural(extraCmds, "command")}`
+      ? `${plural(extraSaid, "other message")} and ${plural(extraCmds, "command")}`
       : extraCmds
-        ? plural(extraCmds, "earlier command")
-        : plural(extraSaid, "earlier message");
+        ? plural(extraCmds, "other command")
+        : plural(extraSaid, "other message");
   const minor = (k: number) => {
     const { steps: run, shown } = runs[k];
     if (k !== end) return run.length && allShown ? <div className="fl-minor">{drawnSteps(run)}</div> : null;
@@ -230,7 +230,7 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
             type="button"
             className="fl-more"
             aria-expanded={allShown ? "true" : "false"}
-            title={allShown ? "Fold earlier messages" : "Show all earlier messages"}
+            title={`${allShown ? "Hide" : "Show"} ${extraWords}`}
             onClick={() => foldsOf(feed.key).getState().toggleOpened(t.n)}
           >
             <span className="sg" aria-hidden="true">

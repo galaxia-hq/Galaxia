@@ -184,7 +184,7 @@ describe("a message given as a turn ran", () => {
     expect(node.querySelectorAll(".fl-turn")).toHaveLength(1);
     // the steps before the last message, 5: the first 3 behind the +, the latest 2 shown
     const more = node.querySelector<HTMLElement>("#fl-turn-0 .fl-more")!;
-    expect(more.textContent).toBe("+3 earlier messages");
+    expect(more.textContent).toBe("+3 other messages");
     expect(node.querySelector("#fl-r-0-1")).toBeNull();
     expect(node.querySelector("#fl-r-0-3.actor-msg.notice summary .lbl")!.textContent).toBe("Notice:");
     expect(node.querySelector("#fl-r-0-4.actor-msg.notice summary .first")!.textContent).toBe(

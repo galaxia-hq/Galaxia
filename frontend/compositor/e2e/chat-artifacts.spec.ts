@@ -1,5 +1,5 @@
 // A visualization in the list of artifacts under the conversation, gone to by a click wherever its reply is hidden: in a
-// turn before the latest few (not drawn yet), in a turn folded, in a message behind its turn's "+ earlier messages".
+// turn before the latest few (not drawn yet), in a turn folded, in a message behind its turn's "+ other messages".
 // The turn it is in shown whole, the visualization brought into view.
 import { createHash } from "node:crypto";
 import type { Page } from "@playwright/test";
@@ -84,10 +84,10 @@ test("a visualization clicked in the list of artifacts: its turn drawn and shown
   await openActor(page, CLAUDE);
   await expect(chat(page).locator("#main .fl-earlier")).toHaveText("11 earlier turns · scroll up for more");
   await expect(turn(page, 12)).toHaveClass(/\bfolded\b/);
-  await expect(turn(page, 14).locator(".fl-more")).toHaveText("+2 earlier messages");
+  await expect(turn(page, 14).locator(".fl-more")).toHaveText("+2 other messages");
   await expect(turn(page, 14).locator(".md-html")).toHaveCount(0);
 
-  // behind the + of a turn shown whole: its earlier messages all shown
+  // behind the + of a turn shown whole: its folded messages all shown
   await goTo(page, "Turn fourteen");
   await expect(turn(page, 14).locator(".md-html")).toBeInViewport();
   await expect(turn(page, 14).locator(".fl-more")).toHaveAttribute("aria-expanded", "true");

@@ -97,7 +97,7 @@ describe("what a turn shows", () => {
     // more than a few before its last message: the earlier behind its +
     expect(steps()).toEqual(["Looked.", "cat a", "Done."]);
     const more = node.querySelector<HTMLButtonElement>("#fl-turn-0 .fl-more")!;
-    expect(more.textContent).toBe("+1 earlier message and 1 command");
+    expect(more.textContent).toBe("+1 other message and 1 command");
     act(() => more.click());
     expect(steps()).toEqual(["Let me look.", "ls", "Looked.", "cat a", "Done."]);
     expect(node.querySelector("#fl-cmd-0-1 .lbl")!.textContent).toBe("Failed:");
@@ -338,9 +338,9 @@ describe("what a turn shows", () => {
     expect(classes()).toEqual(["fl-turn folded", "fl-turn folded", "fl-turn folded", "fl-turn", "fl-turn on"]);
     act(() => foldsOf(page.feed.key).getState().expandAll());
     expect(classes()).toEqual(["fl-turn shown", "fl-turn shown", "fl-turn shown", "fl-turn shown", "fl-turn on"]);
-    expect(node.querySelector("#fl-turn-4 .fl-more")!.textContent).toBe("−2 earlier messages"); // all its messages
+    expect(node.querySelector("#fl-turn-4 .fl-more")!.textContent).toBe("−2 other messages"); // all its messages
     act(() => foldsOf(page.feed.key).getState().collapseAll());
     expect(classes()).toEqual(["fl-turn folded", "fl-turn folded", "fl-turn folded", "fl-turn folded", "fl-turn on"]);
-    expect(node.querySelector("#fl-turn-4 .fl-more")!.textContent).toBe("+2 earlier messages");
+    expect(node.querySelector("#fl-turn-4 .fl-more")!.textContent).toBe("+2 other messages");
   });
 });

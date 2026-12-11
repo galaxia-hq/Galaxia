@@ -129,20 +129,20 @@ describe("Turns", () => {
     expect(node.querySelector("#fl-turn-1")!.className).toBe("fl-turn");
   });
 
-  it("shows a turn's earlier messages behind its +, and folds them again by its −", () => {
+  it("shows a turn's other messages behind its +, and folds them again by its −", () => {
     const replies = [0, 1, 2, 3].map((i) => replyOf({ kind: "text", text: `on the way ${i}` }));
     const { page } = testPage([turn(0, { replies: [...replies, replyOf({ kind: "text", text: "Done." })] })]);
     const node = page.draw();
     const more = () => node.querySelector<HTMLButtonElement>("#fl-turn-0 .fl-more")!;
-    expect(more().textContent).toBe("+2 earlier messages");
+    expect(more().textContent).toBe("+2 other messages");
     expect(more().getAttribute("aria-expanded")).toBe("false");
     expect([...node.querySelectorAll("#fl-turn-0 .fl-minor > details")].map((d) => d.id)).toEqual([
       "fl-r-0-2",
       "fl-r-0-3",
     ]);
     act(() => more().click());
-    expect(more().textContent).toBe("−2 earlier messages");
-    expect(more().getAttribute("title")).toBe("Fold earlier messages");
+    expect(more().textContent).toBe("−2 other messages");
+    expect(more().getAttribute("title")).toBe("Hide 2 other messages");
     expect(node.querySelectorAll("#fl-turn-0 .fl-minor > details").length).toBe(4);
     act(() => more().click());
     expect(node.querySelectorAll("#fl-turn-0 .fl-minor > details").length).toBe(2);

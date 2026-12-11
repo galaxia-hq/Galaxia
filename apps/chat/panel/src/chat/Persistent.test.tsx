@@ -125,7 +125,7 @@ describe("Turns, by their messages' types", () => {
       [...node.querySelectorAll<HTMLDetailsElement>("#fl-turn-0 > details.fl-reply.main")].map((d) => d.open),
     ).toEqual([true, true]);
     // the four updates before the first all behind the turn's +, at its end; the one before the last shown
-    expect(laidIn(node, 0)).toEqual(["Found it.", "+4 earlier messages", "fl-r-0-5", "Fixed."]);
+    expect(laidIn(node, 0)).toEqual(["Found it.", "+4 other messages", "fl-r-0-5", "Fixed."]);
     expect(minorIn(node, 0)).toEqual(["fl-r-0-5"]);
     act(() => node.querySelector<HTMLButtonElement>("#fl-turn-0 .fl-more")!.click());
     expect(minorIn(node, 0)).toEqual(["fl-r-0-0", "fl-r-0-1", "fl-r-0-2", "fl-r-0-3", "fl-r-0-5"]);
@@ -144,13 +144,13 @@ describe("Turns, by their messages' types", () => {
     let node = testPage([turn(0, { replies: done })]).page.draw();
     expect(wholeIn(node, 0)).toEqual(["Found it.", "Done."]);
     // one + alone, at the turn's end: the update before "Found it." behind it too, not a + of its own
-    expect(laidIn(node, 0)).toEqual(["Found it.", "+3 earlier messages", "fl-r-0-4", "fl-r-0-5", "Done."]);
+    expect(laidIn(node, 0)).toEqual(["Found it.", "+3 other messages", "fl-r-0-4", "fl-r-0-5", "Done."]);
     // opened: each step where it came, the − where the + was
     act(() => node.querySelector<HTMLButtonElement>("#fl-turn-0 .fl-more")!.click());
     expect(laidIn(node, 0)).toEqual([
       "fl-r-0-0",
       "Found it.",
-      "−3 earlier messages",
+      "−3 other messages",
       "fl-r-0-2",
       "fl-r-0-3",
       "fl-r-0-4",
@@ -162,7 +162,7 @@ describe("Turns, by their messages' types", () => {
     const working = [update("u0"), update("u1"), kept("Found it."), ...[3, 4, 5, 6].map((k) => update(`u${k}`))];
     node = testPage([turn(0, { replies: working })]).page.draw();
     expect(wholeIn(node, 0)).toEqual(["Found it."]);
-    expect(laidIn(node, 0)).toEqual(["Found it.", "+4 earlier messages", "fl-r-0-5", "fl-r-0-6"]);
+    expect(laidIn(node, 0)).toEqual(["Found it.", "+4 other messages", "fl-r-0-5", "fl-r-0-6"]);
     act(() => node.querySelector<HTMLButtonElement>("#fl-turn-0 .fl-more")!.click());
     expect(minorIn(node, 0)).toEqual(["fl-r-0-0", "fl-r-0-1", "fl-r-0-3", "fl-r-0-4", "fl-r-0-5", "fl-r-0-6"]);
   });
@@ -185,7 +185,7 @@ describe("Turns, by their messages' types", () => {
     expect(laidIn(node, 0)).toEqual([
       "Asked the coordinator.",
       "Pushed.",
-      "+3 earlier messages",
+      "+3 other messages",
       "fl-r-0-5",
       "fl-r-0-6",
       "Done.",
@@ -197,7 +197,7 @@ describe("Turns, by their messages' types", () => {
       "fl-r-0-2",
       "fl-r-0-3",
       "Pushed.",
-      "−3 earlier messages",
+      "−3 other messages",
       "fl-r-0-5",
       "fl-r-0-6",
       "Done.",

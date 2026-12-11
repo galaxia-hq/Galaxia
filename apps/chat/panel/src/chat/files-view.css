@@ -185,7 +185,7 @@
 .files .fl-reply[open] > summary .first { display: none; }
 .files .fl-reply > .md { margin: calc(-1 * var(--lh)) 0 6px var(--mark-in); }
 /* a turn's last message, whole, in the page's ink; the ones before it smaller and quieter, each folded to a line,
-   the latest few shown and the earlier behind "+ N earlier messages" (folded again by its "−") */
+   the latest few shown and the earlier behind "+ N other messages" (folded again by its "−") */
 .files .fl-reply.main { margin-top: 6px; color: var(--ink); }
 
 .files .fl-minor { font-size: var(--fs-ui); --lh: 18px; color: var(--muted); }

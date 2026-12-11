@@ -69,7 +69,7 @@ describe("a turn's replies sent outlined", () => {
     const node = page.draw();
     // the turn's end shown as ever: its reply whole, the latest two before it; the rest behind its + -- the outlined six
     // among them, counted as the messages and thoughts they are
-    expect(node.querySelector("#fl-turn-0 .fl-more")!.textContent).toBe("+7 earlier messages");
+    expect(node.querySelector("#fl-turn-0 .fl-more")!.textContent).toBe("+7 other messages");
     expect(node.querySelector("#fl-turn-0 .fl-reading")).toBeNull();
     expect(asked).toEqual([]);
     act(() => node.querySelector<HTMLButtonElement>("#fl-turn-0 .fl-more")!.click());

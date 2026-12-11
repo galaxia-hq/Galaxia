@@ -262,7 +262,7 @@ describe("Bubble", () => {
     ];
     const node = drawn("Ask", { replies }, [ACTOR, HELPER, COORDINATOR]).node;
     // among the steps before the reply, where it sent them: the latest two shown, the rest behind the +
-    expect(node.querySelector("#fl-turn-0 .fl-more")!.textContent).toBe("+2 earlier messages");
+    expect(node.querySelector("#fl-turn-0 .fl-more")!.textContent).toBe("+2 other messages");
     act(() => node.querySelector<HTMLButtonElement>("#fl-turn-0 .fl-more")!.click());
     expect([...node.querySelectorAll("#fl-turn-0 .fl-minor > details")].map((d) => d.id)).toEqual(
       [0, 1, 2, 3].map((i) => `fl-r-0-${i}`),
