@@ -25,6 +25,7 @@ Each worker's own lines go to its log (logs/context-<n>.log); what each request 
 
 import os
 import sys
+import threading
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from galaxia.core import home as homes
@@ -176,24 +177,38 @@ def _factory(argv: List[str]) -> Tuple[Optional[Callable[[str], Any]], List[str]
 def main(argv: Optional[List[str]] = None) -> int:
     from galaxia.agents.context.ops import ContextLanes
     from galaxia.agents.context.store import connection
+    from galaxia.agents.context.store.measurements import Measurements
     from galaxia.core.services.process import main as serve
     from galaxia.utils.logstamp import stamped
     stamped(stdout=True)
     held: Dict[str, Any] = {}
+    stopping = threading.Event()
 
     def handlers(started: Any) -> Any:
         factory, _ = _factory(list(started.argv))
         held["ops"] = make(started, factory)
+        held["ops"].measurements = Measurements(started.home)
         return held["ops"]
 
     def lanes(started: Any) -> Any:
         held["lanes"] = ContextLanes(held["ops"], interface())
         return held["lanes"]
 
+    def warn(message: str) -> None:
+        print(message, file=sys.stderr, flush=True)
+
     def served(started: Any, server: rpc.Server) -> None:
         held["ops"].served(server, held["lanes"])
-    return serve(interface(), handlers, argv, lanes=lanes, served=served, name=NAME, stop_wait=STOP_WAIT,
-                 thread_end=connection.release)
+        if started.worker in (None, 1):
+            queue = held["ops"].measurements
+            threading.Thread(target=queue.run, args=(stopping, warn),
+                             name="provider-measurements", daemon=True).start()
+
+    try:
+        return serve(interface(), handlers, argv, lanes=lanes, served=served, name=NAME, stop_wait=STOP_WAIT,
+                     thread_end=connection.release)
+    finally:
+        stopping.set()
 
 
 if __name__ == "__main__":

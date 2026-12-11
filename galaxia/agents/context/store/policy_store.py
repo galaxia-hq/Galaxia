@@ -18,7 +18,8 @@ from galaxia.agents.context.interface.store import Row, Gatherers, GathererStore
 from . import connection, events, reads
 from . import properties as types_store
 from ..feed import changed as notify
-from .paths import log_db
+from .measurements import Measurements
+from .paths import home, log_db
 
 
 class Store(GathererStore):
@@ -46,7 +47,7 @@ class Store(GathererStore):
         return reads.made_items(self.conn, made_ids)
 
     def last_read(self, properties: Optional[Dict[str, Any]] = None) -> Optional[dict]:
-        return reads.last_read(self.conn, properties)
+        return Measurements(home()).last_read(lambda: reads.last_read(self.conn, properties))
 
     def high_water(self) -> int:
         return events.high_water(self.conn)

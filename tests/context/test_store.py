@@ -14,6 +14,7 @@ from joined import joined  # noqa: E402
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 import galaxia.agents.context.manager  # noqa: E402
@@ -122,6 +123,18 @@ class InitTest(StoreTest):
         self.m.init("s")                                             # no types: nothing removed
         self.assertEqual([r["event_id"] for r in self.rows()], ["u1"])
         self.assertEqual([t[0] for t in self.types()], [1, 2, 3, 4, 5, 6, 7, 8])
+
+    def test_request_prepares_its_read_session_once_and_prepares_again_after_release(self):
+        def prepare(store):
+            store.execute("CREATE TEMP TABLE request_setup (value)")
+
+        with patch.object(self.m.policy, "init", side_effect=prepare) as init:
+            self.m.init("s")
+            self.assertEqual(self.m.store("s").execute("SELECT count(*) FROM request_setup").fetchone()[0], 0)
+            self.assertEqual(init.call_count, 1)
+            connection.release()
+            self.assertEqual(self.m.store("s").execute("SELECT count(*) FROM request_setup").fetchone()[0], 0)
+            self.assertEqual(init.call_count, 2)
 
     def test_a_type_defined_again_keeps_what_it_was_first_defined_with(self):
         self.m.init("s", [EventType("user_message"), EventType("new")])

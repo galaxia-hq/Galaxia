@@ -59,7 +59,7 @@ class Manager(ContextManager):
         #: Asker, the server's, set per request with the request's folder, `cwd`); None: none.
         self.sources = None
         self.cwd: Optional[str] = None
-        self._prepared = set()          # database files this manager has set up
+        self._prepared = {}             # database file -> session this manager has prepared
         self._specs = {}                # database file -> its properties (types_store.Spec), while no type is added
 
     def _conn(self, group: str):
@@ -67,10 +67,10 @@ class Manager(ContextManager):
         the policy's in place (checked once per file per manager)."""
         conn = connection.connection(group)
         path = db_path(group)
-        if path not in self._prepared:
+        if self._prepared.get(path) is not conn:
             schema.create(conn)
             self._prepare(conn, group)
-            self._prepared.add(path)
+            self._prepared[path] = conn
         return conn
 
     def store(self, group: str) -> Store:
@@ -89,13 +89,27 @@ class Manager(ContextManager):
         """The shared tables; the policy's tables and the types it expects;
         then a row in `event_types` for each of `event_types` (by name, in
         order): a new type, or new properties for one already there."""
-        self._specs.pop(db_path(gatherer_id), None)
-        conn = connection.connect(gatherer_id)
+        path = db_path(gatherer_id)
+        self._specs.pop(path, None)
+        current = connection.opened(gatherer_id)
+        separate = current is not None and current.in_transaction
+        # Preserve a caller's open transaction. Normally the request can prepare the same
+        # session its inserts and policy read will use, including any policy TEMP tables.
+        conn = connection.connect(gatherer_id) if separate else connection.connection(gatherer_id)
         try:
+            if conn is current:
+                schema.create(conn)  # a newly opened session already did this in connect()
             self._prepare(conn, gatherer_id)
             types_store.register_types(conn, list(event_types))
+        except BaseException:
+            self._prepared.pop(path, None)
+            conn.rollback()
+            raise
         finally:
-            conn.close()
+            if separate:
+                conn.close()
+        if not separate:
+            self._prepared[path] = conn
 
     def add_event_type(self, gatherer_id: str, event_type: EventType) -> int:
         """One more row in `event_types`, unless the name is defined already;

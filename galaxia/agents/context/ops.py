@@ -52,6 +52,7 @@ from . import feed as change_feed
 from . import sends
 from . import history
 from .store import connection, paths, schema
+from .store.measurements import Measurements
 
 #: An insert's `lane` naming events no read depends on: run beside its session's lane (`ContextLanes`).
 RECORDS_LANE = "records"
@@ -231,6 +232,7 @@ class Ops:
     def __init__(self, factory: Factory, log: Log = lambda group, line: None,
                  describe: Callable[[str], Dict[str, Any]] = lambda group: {}, sources: Any = None):
         self.factory, self.log, self.describe = factory, log, describe
+        self.measurements: Optional[Measurements] = None
         self.sources = sources              # the context sources' Asker (galaxia/agents/context/sources/), or None
         self.grouped_seen: Set[Tuple[str, Tuple[Any, ...]]] = set()   # (group, its identifying values) known to have
         #                                                               a `group` record (`grouped`)
@@ -398,7 +400,7 @@ class Ops:
         prefix = tag(properties)
         if measured is not None:
             try:
-                self.manager(group).record_real_tokens(group, measured["read_id"], measured["tokens"])
+                self._measure(group, measured["read_id"], measured["tokens"])
             except Exception as exc:  # noqa: BLE001 - a lost count never blocks the call
                 self.log(group, prefix + f"could not record the measured size: {exc!r}")
         try:
@@ -493,13 +495,19 @@ class Ops:
         return self._read(group, properties_of(properties), cwd, row, limit=limit_of(limit),
                           process=process_of(process), run=run_of(run), stopped=_stopped())
 
+    def _measure(self, group: str, read_id: int, tokens: int) -> bool:
+        queue = self.measurements
+        if queue is not None and queue.enabled() and queue.record(group, read_id, tokens):
+            return True
+        return self.manager(group).record_real_tokens(group, read_id, tokens)
+
     @_settled
     def measured(self, group: str, read_id: int, tokens: int) -> Dict[str, Any]:
         """The provider's count of the context read `read_id` returned, recorded."""
         got = measured_of({"read_id": read_id, "tokens": tokens})
         if got is None:
             raise rpc.Invalid("no read_id and tokens")
-        return {"recorded": self.manager(group).record_real_tokens(group, got["read_id"], got["tokens"])}
+        return {"recorded": self._measure(group, got["read_id"], got["tokens"])}
 
     @_settled
     def withdraw(self, group: str, rows: Sequence[int], properties: Optional[Dict[str, Any]] = None,
