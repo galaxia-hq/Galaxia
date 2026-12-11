@@ -200,7 +200,7 @@ test("with a database per gatherer, the list head has no + for an actor on its o
   await homeStill(page);
   await open(page);
   await expect(side(page).locator(".aside-head button.gf-new")).toBeVisible();
-  await expect(side(page).locator(".aside-head button.alone-new")).toHaveCount(0);
+  await expect(side(page).locator(".list-section-head .section-add")).toHaveCount(0);
 });
 
 // An actor on its own at the list's top (its row where its node is: none, the top), closed: it leaves the top's open
@@ -248,6 +248,14 @@ test("an actor on its own at the list's top, closed, goes into the top's closed 
   await expect(top).toContainText(CLAUDE);
   await expect(groupSaid(top)).toHaveText("On its own");
   await expect(line).toHaveCount(0);
+  await top.locator(".a-main").click();
+  await expect(top.locator(".a-main")).toHaveAttribute("aria-current", "true");
+  await top.hover();
+  await top.getByRole("button", { name: "Minimize agent" }).click();
+  await expect(top.locator(".a-main")).not.toHaveAttribute("aria-current", "true");
+  expect(stopped).toEqual([]);
+  await top.locator(".a-main").click();
+  await expect(top.locator(".a-main")).toHaveAttribute("aria-current", "true");
   await top.hover();
   await top.locator(".close-btn").click();
   await expect.poll(() => stopped).toEqual([state.claude]); // (asked on the Sidebar's own connection)

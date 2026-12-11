@@ -10,7 +10,8 @@ import { titleOf } from "./groups";
 import { Face } from "./Parts";
 import type { RActor, RApp, RTask } from "./rail-model";
 import type { RailHost } from "./Rail";
-import { actorSave, closeButton, drags, PickCheck, saveButton } from "./RowViews";
+import { actorSave, closeButton, drags, minimizeButton, PickCheck, saveButton } from "./RowViews";
+import { appItem } from "@galaxia/ui/home/keys";
 import { appTitle } from "./tasks";
 
 export function ActorTile({ n, host }: { n: RActor; host: RailHost }) {
@@ -63,6 +64,9 @@ export function ActorTile({ n, host }: { n: RActor; host: RailHost }) {
       </button>
       {/* the list's bookmark and ×, in the corners over its avatar: shown while hovered, in focus or the one shown */}
       {actorSave(host, g, a, n.saved)}
+      {!snap && (n.current || n.open)
+        ? minimizeButton(host, "Minimize agent", () => host.minimize(g.name, a.channel))
+        : null}
       {close || null}
       {n.checked ? <PickCheck host={host} g={g} a={a} name={nm.text} /> : null}
     </div>
@@ -70,7 +74,7 @@ export function ActorTile({ n, host }: { n: RActor; host: RailHost }) {
 }
 
 export function TaskTile({ n, host }: { n: RTask; host: RailHost }) {
-  const { g, t } = n,
+  const { g, t, faceApp: app } = n,
     [cls, label] = n.status;
   const gt = titleOf(g);
   const drag = n.first && !n.coordinator ? drags(host, (ev) => host.dragItems(ev, g, n.items)) : {};
@@ -90,7 +94,8 @@ export function TaskTile({ n, host }: { n: RTask; host: RailHost }) {
         title={host.hovers() ? undefined : `${n.name}\n${n.what} · ${label} · ${gt}`}
         onClick={(ev) => {
           host.cardHide(ev);
-          host.openTask(g.name, t.id, ev);
+          if (app && !n.appShown && !ev.metaKey && !ev.ctrlKey) host.selectApp(g.name, app, ev);
+          else host.openTask(g.name, t.id, ev);
         }}
       >
         <span className="r-pic">
@@ -116,11 +121,20 @@ export function TaskTile({ n, host }: { n: RTask; host: RailHost }) {
             host.saveTask(g.name, t.id, false),
           )
         : null}
-      {!host.snapshot && n.closable
-        ? closeButton(host, "Close the task · it reopens as it was", "Close the task", () =>
-            host.closeTask(g.name, t.id),
+      {!host.snapshot && (app ? n.appShown : n.current || n.open)
+        ? minimizeButton(host, app ? `Minimize ${app.app.label}` : "Minimize task", () =>
+            host.minimize(g.name, app ? appItem(app.id) : `t${t.id}`),
           )
         : null}
+      {host.snapshot
+        ? null
+        : app
+          ? closeButton(host, `Close ${app.app.label}`, `Close ${app.app.label}`, () => host.closeApp(g.name, app))
+          : n.closable
+            ? closeButton(host, "Close the task · it reopens as it was", "Close the task", () =>
+                host.closeTask(g.name, t.id),
+              )
+            : null}
     </div>
   );
 }
@@ -156,6 +170,9 @@ export function AppTile({ n, host }: { n: RApp; host: RailHost }) {
           {o.title || o.app.label}
         </span>
       </button>
+      {!host.snapshot && (n.shown || n.chosen)
+        ? minimizeButton(host, `Minimize ${o.app.label}`, () => host.minimize(g.name, n.item))
+        : null}
       {host.snapshot
         ? null
         : closeButton(host, `Close ${o.app.label}`, `Close ${o.app.label}`, () => host.closeApp(g.name, o))}

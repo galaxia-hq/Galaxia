@@ -161,7 +161,7 @@ test('the list head\'s "+" starts one over everything from its menu, after an ac
   await withEditor(page, {}); // (the start group the test home's, "default": none of its groups)
   const asked = await coordinatorsAsked(page);
   await open(page);
-  const plus = side(page).locator(".aside-head button.alone-new");
+  const plus = side(page).getByRole("button", { name: "New agent", exact: true });
   await expect(side(page).locator("#agents .aside-head .act.crew")).toHaveCount(0); // no owl of its own in the head
   await plus.click();
   await expect(plusItems(page).nth(0)).toHaveText("Agent"); // as a folder's "+" (then the apps)
@@ -179,8 +179,8 @@ test("with the start group one of the home's groups, the list head's \"+\" is it
   await withEditor(page, { start: GATHERER });
   const asked = await coordinatorsAsked(page);
   await open(page);
-  await side(page).locator(".aside-head button.alone-new").click();
-  await expect(sideMenu(page).locator(".hd")).toContainText(`New in ${GATHERER}`);
+  await side(page).getByRole("button", { name: "New agent", exact: true }).click();
+  await expect(sideMenu(page).locator(".hd")).toContainText(`New agent in ${GATHERER}`);
   await expect(plusItems(page)).toContainText([
     "Agent",
     "Coordinator agent over everything",
@@ -194,7 +194,7 @@ test("with the start group one of the home's groups, the list head's \"+\" is it
 test('with one over everything open, the list head\'s "+" offers an actor on its own alone', async ({ page }) => {
   await withEditor(page, { all: true });
   await open(page);
-  await side(page).locator(".aside-head button.alone-new").click();
+  await side(page).getByRole("button", { name: "New agent", exact: true }).click();
   await expect(plusItems(page).first()).toHaveText("Agent");
   await expect(plusItems(page).filter({ hasText: /^Coordinator agent/ })).toHaveCount(0); // its row: the list's top
 });
@@ -236,7 +236,7 @@ test('an open coordinator agent\'s row: its bookmark, no "+"', async ({ page }) 
 test("one over everything is listed first at the list's top, not as an actor on its own", async ({ page }) => {
   await withEditor(page, { all: true });
   await open(page);
-  const first = side(page).locator("#agents > .list-part.agents-part + *"); // the first node under "Agents" (44.8)
+  const first = side(page).locator("#agents > #agents-part + *"); // the first node under "Agents" (44.8)
   await expect(first).toHaveClass(/\bcoordinator\b/);
   await expect(first).toHaveAttribute("data-key", `self:${OVER_ALL}/${OVER_ALL}`);
   await expect(first.locator(".row-group")).toHaveCount(0); // it says what it coordinates, not "On its own"

@@ -109,7 +109,7 @@ describe("the list in React", () => {
     expect(aside.querySelector(".gatherer-row")).toBeNull();
     // (DESIGN.md 44.8) its Apps part first -- its line, its apps -- then "Agents" over the agents
     expect([...aside.querySelectorAll(".list-part .part-name")].map((e) => e.textContent)).toEqual(["Apps", "Agents"]);
-    expect(aside.querySelector("#apps-part > button.list-part")?.getAttribute("aria-expanded")).toBe("true");
+    expect(aside.querySelector("#apps-part button.list-part")?.getAttribute("aria-expanded")).toBe("true");
     const rows = [...aside.querySelectorAll("div.agent")];
     expect(rows.map((r) => r.getAttribute("data-key"))).toEqual(["g/app:i1", "g/a1", "g/a2"]);
     expect(rows[0].closest("#apps-part")).not.toBeNull();
@@ -214,13 +214,13 @@ describe("the list in React", () => {
     ).toEqual(["g/app:i2", "g/app:i1"]);
   });
 
-  it("(44.8) folds the Apps part to its line, keeping an app shown; lists apps whose agents are all closed in its closed line", () => {
+  it("(44.8) folds Apps, keeps shown apps visible, and uses Close even if the app’s agents have stopped", () => {
     const host = hostOf();
     const open = draw(home, host);
-    fireEvent.click(open.querySelector("#apps-part > button.list-part")!);
+    fireEvent.click(open.querySelector("#apps-part button.list-part")!);
     expect(calls(host).toggleApps).toHaveBeenCalled();
     const folded = draw(home, host, viewOf({ appsFolded: true }));
-    expect(folded.querySelector("#apps-part > button.list-part")?.getAttribute("aria-expanded")).toBe("false");
+    expect(folded.querySelector("#apps-part button.list-part")?.getAttribute("aria-expanded")).toBe("false");
     expect(folded.querySelector('#apps-part [data-key="g/app:i1"]')).toBeNull();
     const shown = draw(home, host, viewOf({ appsFolded: true, appSelected: "i1" }));
     expect(shown.querySelector('#apps-part [data-key="g/app:i1"]')).not.toBeNull(); // (selected: in view)
@@ -229,18 +229,40 @@ describe("the list in React", () => {
       gatherers: [gatherer("g", [actor("g", "a1", { status: "closed" })])],
       tasks: { tasks: [{ id: 3, name: null }], tasked: { a1: 3, "app:i1": 3 } },
     };
-    const fold = draw(done, host).querySelector("#apps-part > button.fold-line")!;
-    expect(fold.textContent).toContain("1 closed");
-    expect(draw(done, host).querySelector('#apps-part [data-key="g/task:3"]')).toBeNull(); // folded
-    fireEvent.click(fold);
-    expect(calls(host).toggleFold).toHaveBeenCalledWith("Closed", "apps");
-    const opened = viewOf({ foldOpen: { Closed: new Set(["apps"]), Saved: new Set() } });
-    const row = draw(done, host, opened).querySelector('#apps-part [data-key="g/task:3"]')!;
+    const aside = draw(done, host);
+    expect(aside.querySelector("#apps-part .fold-line")).toBeNull();
+    const row = aside.querySelector('#apps-part [data-key="g/task:3"]')!;
     const close = row.querySelector('.close-btn[aria-label="Close Notepad"]');
     expect(close).not.toBeNull();
     fireEvent.click(close!);
     expect(calls(host).closeApp).toHaveBeenCalledWith("g", expect.objectContaining({ id: "i1" }));
     expect(calls(host).closeTask).toBeUndefined();
+  });
+  it("folds Agents independently and keeps the shown agent accessible", () => {
+    const host = hostOf();
+    const aside = draw(home, host);
+    fireEvent.click(aside.querySelector("#agents-part button.list-part")!);
+    expect(calls(host).toggleAgents).toHaveBeenCalled();
+    const folded = draw(home, host, viewOf({ agentsFolded: true, focused: ["g", "a1"], selected: ["g", "a1"] }));
+    expect(folded.querySelector("#agents-part button.list-part")?.getAttribute("aria-expanded")).toBe("false");
+    expect(folded.querySelector('[data-key="g/a1"]')).not.toBeNull();
+    expect(folded.querySelector('[data-key="g/a2"]')).toBeNull();
+    expect(folded.querySelector('#apps-part [data-key="g/app:i1"]')).not.toBeNull();
+  });
+
+  it("minimizes a pane without closing its agent or app", () => {
+    const host = hostOf();
+    const aside = draw(home, host, viewOf({ open: [["g", "a1"]], appSelected: "i1" }));
+    for (const selector of ['[data-key="g/a1"]', '[data-key="g/app:i1"]']) {
+      const row = aside.querySelector(selector)!;
+      fireEvent.click(row.querySelector(".minimize-btn")!);
+    }
+    expect(calls(host).minimize.mock.calls).toEqual([
+      ["g", "a1"],
+      ["g", "app:i1"],
+    ]);
+    expect(calls(host).closeActor).toBeUndefined();
+    expect(calls(host).closeApp).toBeUndefined();
   });
   it("draws an app with its own agents as its app's face alone, no bookmark -- a saved one's, filled, to unsave it", () => {
     const tasked = { ...home, tasks: { tasks: [{ id: 3, name: "Mail" }], tasked: { a1: 3, a2: 3, "app:i1": 3 } } };

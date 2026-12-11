@@ -57,7 +57,7 @@ describe("the list", () => {
     expect(m.apps!.rows.map(outline)).toEqual([["app-kind:notepad", []]]);
     expect(m.apps!.rows[0]).toMatchObject({ kind: "app-kind", label: "Notepad", n: 2, open: false });
     expect(m.apps!.rows[0]).toMatchObject({ status: ["asking", "Waiting for you"] });
-    expect(m.apps).toMatchObject({ folded: false, closed: null, count: 2 });
+    expect(m.apps).toMatchObject({ folded: false, count: 2 });
     const listed = buildList(ctxOf(home, { apps }), viewOf(pads)).apps!;
     expect(listed.rows.map(outline)).toEqual([["app-kind:notepad", ["g/task:9", "g/app:i2"]]]); // (by what each says)
     expect(flat(listed.rows)[0]).toMatchObject({
@@ -308,7 +308,7 @@ describe("the list", () => {
     expect(m.top.map(outline)).toEqual(["self:c/c", "self:b/b", ["1 closed", []]]);
     expect(m.top[0]).toMatchObject({ coordinator: true, label: { text: "Coordinates everything", cls: "none" } });
     expect(m.top[1]).toMatchObject({ groupSaid: "On its own" }); // (the top's: the start group's)
-    expect(buildList(ctxOf({ gatherers: [] }), viewOf()).empty).toBe("No actors yet. Start one with + above.");
+    expect(buildList(ctxOf({ gatherers: [] }), viewOf()).empty).toBe("No agents yet.");
   });
 
   it("lists a coordinator agent closed or saved in its box's line, as any actor -- open, at its node's top", () => {

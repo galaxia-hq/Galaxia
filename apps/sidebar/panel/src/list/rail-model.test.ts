@@ -158,12 +158,12 @@ describe("the rail", () => {
     expect(open.apps.map(outline)).toEqual([["k:notepad", ["o:g/i2", "t:g/9"]]]); // (Docs, then the task's name)
   });
 
-  it("(44.8) leaves out an app whose agents are all closed", () => {
+  it("(44.8) keeps an open app after all its agents close", () => {
     const done = {
       ...home,
       gatherers: [gatherer("g", [crew, { ...t1, status: "closed" }, { ...t2, status: "closed" }])],
     };
-    expect(buildRail(ctxOf(done, { apps }), viewOf(), railOf()).apps).toEqual([]);
+    expect(buildRail(ctxOf(done, { apps }), viewOf(), railOf()).apps.map(outline)).toEqual(["t:g/9"]);
   });
 
   it("lists a closed line's newest 20 open, its Show more under them", () => {

@@ -91,7 +91,7 @@ test("the list head's + app lines (step 31) keep the instance picked in each one
     },
   });
   await openSidebar(page);
-  const plus = side(page).locator(".aside-head button.alone-new");
+  const plus = side(page).getByRole("button", { name: "New app", exact: true });
   await plus.click();
   const line = sideMenu(page).getByRole("group", { name: "Notepad", exact: true });
   const where = line.getByRole("combobox", { name: "Runs on", exact: true });

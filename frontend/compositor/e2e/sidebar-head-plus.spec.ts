@@ -38,20 +38,16 @@ test("on the home's one database, with no start group among its groups, the Side
   await openSidebar(page);
   const lone = side(page).locator(`#agents > .agent[data-key="self:${started}/${started}"]`); // its row once started
   await expect(side(page).locator('#agents .agent[data-key^="self:"]')).toHaveCount(0);
-  const plus = side(page).locator(".aside-head button.alone-new");
-  await expect(plus).toHaveAttribute("title", "New outside every group");
+  const plus = side(page).getByRole("button", { name: "New agent", exact: true });
+  await expect(plus).toHaveAttribute("title", "New agent outside every group");
   await expect(side(page).locator("#agents .aside-head .act.crew")).toHaveCount(0); // its coordinator agent: in the menu
   await expect(plus).toHaveClass(/\bnew-more\b/); // a folder's "+", in look: the "+" icon alone
   await expect(plus).toHaveText("");
-  const folderPlus = folderLine(page, GATHERER).locator("button.new-actor");
-  await folderLine(page, GATHERER).hover();
-  const [head, row] = [(await plus.boundingBox())!, (await folderPlus.boundingBox())!];
-  expect([head.width, head.height]).toEqual([row.width, row.height]); // the same size
   await plus.click();
-  await expect(sideMenu(page).locator(".hd")).toContainText("New outside every group"); // and in use: its menu
+  await expect(sideMenu(page).locator(".hd")).toContainText("New agent outside every group"); // and in use: its menu
   const lines = sideMenu(page).locator("[role=menuitem] .nm");
   await expect(lines.nth(0)).toHaveText("Agent");
-  await expect(lines.nth(1)).toHaveText("Coordinator agent"); // (then the apps, each on its own)
+  await expect(lines).toHaveText(["Agent", "Coordinator agent"]);
   // their faces as a folder's "+" has them: the avatar one started on its own is given (the home's next_avatar_alone),
   // the coordinator agent's in its hexagon -- not a harness's mark
   const avatar = /\/avatars\/[a-z0-9_-]+\/[a-z0-9_-]+\.svg$/;
@@ -90,7 +86,7 @@ test("on the home's one database, with no start group among its groups, the Side
   await expect(lone.locator(".row-sub .row-group")).toHaveText("On its own");
 });
 
-test("the Sidebar's head + offers the apps after its agents, each on its own: one with no agent opened in a group of one of its own", async ({
+test("the Apps + offers only apps, each on its own: one with no agent opened in a group of one of its own", async ({
   page,
 }) => {
   const id = "a1012e00a1012e00";
@@ -108,13 +104,12 @@ test("the Sidebar's head + offers the apps after its agents, each on its own: on
   });
   const held = await sidebarHeld(page, ["layout.show"]);
   await openSidebar(page);
-  await side(page).locator(".aside-head button.alone-new").click();
+  await side(page).getByRole("button", { name: "New app", exact: true }).click();
   const lines = sideMenu(page).locator("[role=menuitem] .nm");
-  await expect(lines.nth(0)).toHaveText("Agent");
-  await expect(lines.nth(1)).toHaveText("Coordinator agent");
+  await expect(lines.filter({ hasText: /^(Agent|Coordinator agent)$/ })).toHaveCount(0);
   await expect(lines.filter({ hasText: /^Notepad$/ })).toHaveCount(1); // opened at once: no agent of its own
   await expect(lines.filter({ hasText: /^Scribe…$/ })).toHaveCount(1); // a box first: its agent's harness, its folder
-  await expect(sideMenu(page).locator("[role=separator]")).toHaveCount(1); // between the agents and the apps
+  await expect(sideMenu(page).locator("[role=separator]")).toHaveCount(0);
   await menuItem(page, "Notepad").click();
   // on its own: the group it names unread, at the latest active actor's directory
   await expect.poll(() => asked).toEqual([{ app: "notepad", group: GATHERER, folder: "/work/demo", alone: true }]);
@@ -123,7 +118,7 @@ test("the Sidebar's head + offers the apps after its agents, each on its own: on
     .toEqual([`self:app:${id}`, `app:${id}`]); // shown in its own group of one, no group of the home's
 });
 
-test("the Sidebar's head + starts an app with an agent of its own on its own: its box, then both in the agent's group of one", async ({
+test("the Apps + starts an app with an agent of its own on its own: its box, then both in the agent's group of one", async ({
   page,
 }) => {
   const sid = "a1012e00-0000-4000-8000-0000000000f4",
@@ -157,7 +152,7 @@ test("the Sidebar's head + starts an app with an agent of its own on its own: it
   });
   const held = await sidebarHeld(page, ["layout.set_start", "layout.show"]);
   await openSidebar(page);
-  await side(page).locator(".aside-head button.alone-new").click();
+  await side(page).getByRole("button", { name: "New app", exact: true }).click();
   await menuItem(page, "Scribe…").click();
   const box = sideBox(page);
   await expect(box.locator(".head")).toHaveText("New Scribe on its own");
@@ -209,11 +204,11 @@ test("with the start group one of the home's groups, the Sidebar's head + is tha
   });
   const held = await sidebarHeld(page, ["layout.set_start"]);
   await openSidebar(page);
-  const plus = side(page).locator(".aside-head button.alone-new");
+  const plus = side(page).getByRole("button", { name: "New agent", exact: true });
   await expect(plus).toHaveAttribute("data-pop", "start:top");
-  await expect(plus).toHaveAttribute("title", `New in ${GATHERER} · /work/demo`);
+  await expect(plus).toHaveAttribute("title", `New agent in ${GATHERER} · /work/demo`);
   await plus.click();
-  await expect(sideMenu(page).locator(".hd")).toContainText(`New in ${GATHERER}`);
+  await expect(sideMenu(page).locator(".hd")).toContainText(`New agent in ${GATHERER}`);
   const lines = sideMenu(page).locator("[role=menuitem] .nm");
   await expect(lines.nth(0)).toHaveText("Agent");
   await expect(lines.nth(1)).toHaveText("Coordinator agent over everything");

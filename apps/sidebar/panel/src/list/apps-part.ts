@@ -6,18 +6,16 @@
 // a group of its agents, drawn with their faces as a task was) after them, so they can be opened together -- not an
 // agent with its own executor alone (25.3: that agent's own row). Not Galaxia's own (first party), and
 // none with no panel (an agent's own executor: ctx.apps leaves those out). Where an app is filed shows nowhere now, so a
-// folder's hidden mark hides no app. An app whose agents are all closed is `closed`: listed in the part's closed line,
-// as it was in its folder's with them before.
+// folder's hidden mark hides no app. An open app stays listed when its agents stop.
 import { appTaskOf, hasPanel, taskActors, taskApps, taskMembers, tasksOf } from "./tasks";
 import type { AppItem, Gatherer, ListCtx, Status } from "./types";
 
 /** An app of the Apps part: its group, the app (null: one with no panel, its task alone shown), its task (its own
- * agents'; null: none), and whether its agents are all closed. */
+ * agents'; null: none). */
 export interface AppEntry {
   g: Gatherer;
   o: AppItem | null;
   task: number | null;
-  closed: boolean;
 }
 
 /** The Apps part's apps. */
@@ -30,17 +28,17 @@ export function appEntries(ctx: ListCtx): AppEntry[] {
       const t = appTaskOf(ctx, o.id);
       if (t !== null && taskMembers(ctx, g, t).length) {
         const k = `${g.name}\u0000${t}`;
-        if (tasks.has(k)) continue; // (a task of before with more than one app: once)
+        if (tasks.has(k)) continue; // Older tasks can have several apps, listed together in the task card.
         tasks.add(k);
-        out.push({ g, o, task: t, closed: !taskActors(ctx, g, t).length });
-      } else out.push({ g, o, task: null, closed: false });
+        out.push({ g, o, task: t });
+      } else out.push({ g, o, task: null });
     }
   for (const g of ctx.home.gatherers)
     for (const t of tasksOf(ctx).tasks) {
       const k = `${g.name}\u0000${t.id}`;
       if (tasks.has(k) || taskApps(ctx, g, t.id).length || taskMembers(ctx, g, t.id).length < 2) continue;
       tasks.add(k);
-      out.push({ g, o: null, task: t.id, closed: !taskActors(ctx, g, t.id).length });
+      if (taskActors(ctx, g, t.id).length) out.push({ g, o: null, task: t.id });
     }
   return out;
 }

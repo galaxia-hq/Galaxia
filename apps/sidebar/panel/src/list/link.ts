@@ -6,7 +6,7 @@
 import type { AppPane as CoreAppPane, Pane } from "../page/types";
 import type { StartWhere } from "../frame/start-where";
 import type { AgentPicks } from "./card-wire";
-import type { AnyEvent, MenuItem, StartMenu } from "./host";
+import type { AnyEvent, MenuItem, StartMenu, StartSection } from "./host";
 import type { HungFrom } from "./menu-popup";
 import type { Actor, AppItem, AppManifest, Folder, Gatherer, ListHome } from "./types";
 
@@ -132,7 +132,7 @@ export interface PanesPart {
   showActorsApp(g: string, c: string): void;
   shownPanels(): { key: string }[];
   startCwd(g: Gatherer | { agents: Actor[] }): string;
-  startMenu(g: Gatherer, f: Folder | null, over?: "all" | null): StartMenu;
+  startMenu(g: Gatherer, f: Folder | null, over?: "all" | null, section?: StartSection): StartMenu;
   startSession(
     gname: string,
     cwd: string,
