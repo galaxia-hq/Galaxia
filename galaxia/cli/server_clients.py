@@ -223,6 +223,7 @@ def prepare(home: str, folder: str, name: str) -> None:
             return
         if existing:
             plan = dict(plan, return_link=existing, destination=existing["peer"]["folder"])
+        server.move_step("Preparing connections from the selected client to its replicas")
         plan = _call(target, "stage", plan)
         pair = plan["former"].get("move_link")
         if pair:
@@ -250,7 +251,7 @@ def status(folder: str, name: str) -> dict[str, Any]:
         raise server.ServerError("the registered replicas changed. Prepare this move again.")
     positions = _call(plan["roster"]["instances"][name], "positions", plan)
     return {"ready": positions.keys() == set(copy.FILES) and all(positions.values()),
-            "can_resume": (phase, move) == ("paused", plan["move"]), "can_cancel": phase == "open"}
+            "copy_progress": server_move.copy_progress(positions), "can_resume": (phase, move) == ("paused", plan["move"]), "can_cancel": phase == "open"}
 
 
 def switch(folder: str, name: str) -> None:
@@ -276,14 +277,17 @@ def switch(folder: str, name: str) -> None:
             else:
                 if pair and write_gate.read_state(folder)[0] == "open":
                     _call(target, "positions", plan)
+                server.move_step("Pausing source writes and syncing the final changes")
                 with write_gate.connect(folder) as source:
                     positions = server_move.fence_source(source, target["copy"], folder, move,
                                                          lambda: _call(target, "positions", plan))
                 write_gate.save_json(folder, FROZEN, {"move": move, "positions": positions})
+            server.move_step("Starting the data server on the selected client")
             _call(target, "promote", plan)
-            finish_source(folder, plan, positions)
         else:
-            finish_source(folder, plan, {})
+            positions = {}
+        server.move_step("Reconnecting the former server")
+        finish_source(folder, plan, positions)
 
 
 def finish_source(folder: str, plan: dict[str, Any], positions: dict[str, Any]) -> None:

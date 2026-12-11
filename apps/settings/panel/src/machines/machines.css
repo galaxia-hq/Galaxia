@@ -341,6 +341,10 @@
 .mc-jobs .mc-ask {
   margin-left: 0;
 }
+.mc-ask > .mc-jobs {
+  box-sizing: border-box;
+  flex-basis: 100%;
+}
 .mc-ask input {
   min-width: 240px;
 }

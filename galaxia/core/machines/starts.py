@@ -24,15 +24,15 @@ other's supervisor -- but the clients' folder's (GALAXIA_CLIENTS).
 import os
 import shlex
 import socket
-import sys
-from typing import Any, Dict, List, Optional
-
 import subprocess
+import sys
 import tempfile
+import time
+from typing import Any, Callable, Dict, List, Optional
 
 from . import client as clients
 from . import store
-from .servers import LOGIN_ENV
+from .servers import LOGIN_ENV, MOVE_PROGRESS_ENV, MOVE_PROGRESS_PREFIX
 
 WAIT = 300.0                    # seconds a start has (a client's connect, a home's first start)
 #: what a found home starts itself with: its own galaxia, beside its agents (servers.py's join reads it too)
@@ -72,24 +72,64 @@ FOUND = ("h=$(eval echo \"$1\")\n"
          " \"$h/agents/bin/galaxia\" --home \"$h\" start --port \"$2\" --no-open </dev/null 2>&1 | tail -n 20\n")
 
 
-def run_here(argv: List[str], home: Optional[str], wait: float) -> "tuple[int, str]":
+def move_step(text: str) -> None:
+    prefix = MOVE_PROGRESS_PREFIX if os.environ.get(MOVE_PROGRESS_ENV) == "1" else "  "
+    print(prefix + " ".join(text.splitlines()), flush=True)
+
+
+def run_here(argv: List[str], home: Optional[str], wait: float,
+             on_step: Optional[Callable[[str], None]] = None) -> "tuple[int, str]":
     """`argv` run here as a start's job does: none of this home's GALAXIA_* variables (but GALAXIA_CLIENTS), its
     GALAXIA_HOME `home` where it starts one, in a session of its own; its output kept in a file, not a pipe (a
-    supervisor it starts keeps none open) -> (exit code, its last lines)."""
+    supervisor it starts keeps none open) -> (exit code, its last lines). Move steps are forwarded while it runs."""
     env = {k: v for k, v in os.environ.items()
            if not (k.startswith(("GALAXIA_", "AG_")) and k != clients.ENV) and k != "PYTHONPATH"}
     if home:
         env["GALAXIA_HOME"] = home
-    with tempfile.TemporaryFile() as out:
+    if on_step is not None:
+        env[MOVE_PROGRESS_ENV] = "1"
+    with tempfile.TemporaryFile() as out, subprocess.Popen(
+        argv, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+        start_new_session=True, cwd=os.path.expanduser("~"),
+    ) as proc:
         try:
-            got = subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
-                                 timeout=wait, start_new_session=True, cwd=os.path.expanduser("~"))
-            code = got.returncode
+            code = proc.wait(timeout=wait) if on_step is None else _follow_move(proc, out.fileno(), wait, on_step)
         except subprocess.TimeoutExpired:
-            code = -1
+            proc.kill()
+            return -1, f"no end in {int(wait)} s"
         out.seek(0)
-        tail = out.read().decode("utf-8", "replace").strip().splitlines()[-20:]
-    return code, "\n".join(tail) if code != -1 else f"no end in {int(wait)} s"
+        tail = [line for line in out.read().decode("utf-8", "replace").strip().splitlines()
+                if on_step is None or not line.startswith(MOVE_PROGRESS_PREFIX)][-20:]
+    return code, "\n".join(tail)
+
+
+def _follow_move(proc: subprocess.Popen, output: int, wait: float, on_step: Callable[[str], None]) -> int:
+    # pread leaves the child’s output offset alone. The file also lets us finish
+    # as soon as the child exits, even if a service it started still has it open.
+    deadline = time.monotonic() + wait
+    offset = 0
+    pending = b""
+    while True:
+        remaining = max(0, deadline - time.monotonic())
+        try:
+            proc.wait(timeout=min(0.25, remaining))
+        except subprocess.TimeoutExpired:
+            pass
+        end = os.fstat(output).st_size
+        while offset < end:
+            chunk = os.pread(output, min(65536, end - offset), offset)
+            if not chunk:
+                break
+            offset += len(chunk)
+            *lines, pending = (pending + chunk).split(b"\n")
+            for raw in lines:
+                line = raw.decode("utf-8", "replace")
+                if line.startswith(MOVE_PROGRESS_PREFIX):
+                    on_step(line[len(MOVE_PROGRESS_PREFIX):])
+        if proc.returncode is not None:
+            return proc.returncode
+        if time.monotonic() >= deadline:
+            raise subprocess.TimeoutExpired(proc.args, wait)
 
 
 def _port(port: Any) -> int:

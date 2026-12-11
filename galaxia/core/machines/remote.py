@@ -166,6 +166,27 @@ cd "$1"
 GALAXIA_HOME="$2" .venv/bin/python -m galaxia.core.db.copy --home "$2" --standby-status
 """
 
+# Run against the standby's installed code so this also works for a copy started before the progress UI.
+STANDBY_PROGRESS = r"""set -eu
+cd "$1"
+GALAXIA_HOME="$2" .venv/bin/python -c '
+import json, sys
+from pathlib import Path
+from galaxia.core import home
+from galaxia.core.db.copy import standby_positions
+positions = standby_positions(sys.argv[1])
+data = Path(home.data(sys.argv[1]))
+transferring = {}
+for name, position in positions.items():
+    if position is None:
+        try:
+            transferring[name] = (data / (name + ".copying")).stat().st_size
+        except FileNotFoundError:
+            pass
+print(json.dumps({"positions": positions, "transferring": transferring}))
+' "$2"
+"""
+
 STANDBY_ROUTE = r"""set -eu
 cd "$1"
 GALAXIA_HOME="$2" .venv/bin/python -c '
@@ -378,11 +399,15 @@ def mark(folder: str, server: str, copy: str) -> None:
 class Said:
     """A flow's steps said on a terminal: each step a line, what came of it the next."""
 
-    def __init__(self, out: Optional[Callable[[str], None]] = None):
+    def __init__(self, out: Optional[Callable[[str], None]] = None, *, on_step: Optional[Callable[[str], None]] = None):
         self.out = out or (lambda text: print(text, flush=True))
+        self.on_step = on_step
 
     def step(self, text: str) -> None:
-        self.out(f"  {text}")
+        if self.on_step is None:
+            self.out(f"  {text}")
+        else:
+            self.on_step(text)
 
     def said(self, text: str) -> None:
         self.out(f"    {text}")
@@ -1173,6 +1198,7 @@ class Remote:
         replicas = self.replica_routes(record)
         if not replicas and not record.get("staged_instances"):
             return
+        self.job.step("Preparing connections from the new server to its replicas")
         transport = K.transport_of(record["reach"])
         ran = self._script(transport, STAGE_REPLICAS, [record["code"], record["home"], str(record["copy"]),
                            os.path.realpath(self.server), json.dumps(replicas)], servers.START_WAIT)
@@ -1186,11 +1212,16 @@ class Remote:
 
 
     def standby_positions(self, name: str) -> Dict[str, Any]:
-        record = self.find(name)
+        return self._standby_status(self.find(name), STANDBY_STATUS)
+
+    def standby_progress(self, record: Dict[str, Any]) -> Dict[str, Any]:
+        return self._standby_status(record, STANDBY_PROGRESS)
+
+    def _standby_status(self, record: Dict[str, Any], script: str) -> Dict[str, Any]:
         if not record.get("standby"):
-            raise RemoteError(f"{name} is not a server standby")
+            raise RemoteError(f"{record['name']} is not a server standby")
         transport = K.transport_of(record["reach"])
-        ran = self._script(transport, STANDBY_STATUS, [record["code"], record["home"]], run.PROBE_WAIT)
+        ran = self._script(transport, script, [record["code"], record["home"]], run.PROBE_WAIT)
         got = _json_line(ran) if ran.ok else None
         if got is None:
             raise RemoteError(f"the standby positions could not be read: {servers._said(ran)}")

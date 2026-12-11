@@ -4,14 +4,14 @@
 // server wasn't found; a node from before node.json as a backend-only client whose server isn't known (never
 // guessed); a node that is only a server's link there, nothing -- each in one line, "on MACHINE · home path · state";
 // what couldn't be looked at, said; Look again asking again.
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fakeGalaxia } from "../testing";
 import { cards, hereOf, unread } from "./galaxias";
 import { GalaxiasPage } from "./GalaxiasPage";
 import { machinesOf } from "./model";
 import { showing, useMachines } from "./store";
-import type { Details, Found, Listed } from "./types";
+import type { Details, Found, Job, Listed } from "./types";
 
 const LISTED: Listed[] = [
   { name: "local", reach: [], home: "/h", state: "reachable", since: null, why: null, there: "/Users/u/.galaxia" },
@@ -296,6 +296,19 @@ afterEach(() => {
 });
 
 describe("the page", () => {
+  it("labels this Galaxia as a replica after its data server moves", async () => {
+    const found = FOUND.map((f) => ({
+      ...f,
+      found: f.found.map((x) => (x.this ? { ...x, replica_of: "/vm/galaxia-standby/data" } : x)),
+    }));
+    page({ "machines.instances": found });
+    await settle();
+    const own = within(screen.getByRole("region", { name: "This Galaxia" }));
+    expect(own.getByText("uses a local replica")).toBeTruthy();
+    expect(own.getByText("Data server: /vm/galaxia-standby/data")).toBeTruthy();
+    expect(own.getByRole("button", { name: "Move server…" })).toBeTruthy();
+  });
+
   it("prepares a server copy and waits for a separate switch click", async () => {
     let standbys: { name: string; machine: string; folder: string }[] = [];
     let staged = false;
@@ -338,6 +351,62 @@ describe("the page", () => {
     fireEvent.click(within(move).getByRole("button", { name: "Switch now" }));
     await settle();
     expect(fake.made("machines.start")).toHaveLength(3);
+  });
+
+  it("shows preparation updates and the remaining copy inside Move server", async () => {
+    const standby = { name: "galaxia-standby", machine: "vm", folder: "/vm/galaxia-standby" };
+    let job: Job | undefined;
+    let copied = 0;
+    page({
+      "machines.jobs": () => (job ? [job] : []),
+      "machines.starting": () => ({
+        available: true,
+        standbys: copied ? [standby] : [],
+        ready: copied === 4,
+        copy_progress: { ready: copied, total: 4, transferring: copied === 3 ? { "log.db": 52000000 } : {} },
+        why: "",
+      }),
+      "machines.start": () => {
+        job = {
+          id: "prepare",
+          what: "prepare-move",
+          machine: "vm",
+          title: "Preparing a server move",
+          state: "running",
+          steps: [{ text: "Copying Galaxia to the destination", state: "doing", said: "" }],
+          error: "",
+          started: 1,
+          ended: null,
+          result: {},
+          asking: null,
+        };
+        return job;
+      },
+    });
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Move server…" }));
+    await settle();
+    const move = within(screen.getByRole("group", { name: "Move server" }));
+    fireEvent.click(move.getByRole("button", { name: "Prepare" }));
+    expect(await move.findByText("Copying Galaxia to the destination")).toBeTruthy();
+    job = {
+      ...job!,
+      state: "done",
+      steps: [{ text: "Starting standby replication", state: "done", said: "" }],
+      ended: 2,
+    };
+    copied = 3;
+    expect(await move.findByText("Starting standby replication", {}, { timeout: 2500 })).toBeTruthy();
+    expect(await move.findByText("Copying the server… 3 of 4 databases ready.")).toBeTruthy();
+    expect(move.getByText("log.db · 52 MB received")).toBeTruthy();
+    expect(move.getByRole<HTMLButtonElement>("button", { name: "Switch now" }).disabled).toBe(true);
+    copied = 4;
+    await waitFor(
+      () => expect(move.getByRole<HTMLButtonElement>("button", { name: "Switch now" }).disabled).toBe(false),
+      {
+        timeout: 4000,
+      },
+    );
   });
 
   it("prepares a registered client before enabling its switch", async () => {

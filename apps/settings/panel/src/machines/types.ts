@@ -147,6 +147,8 @@ export interface FoundOne {
   port?: number | null;
   /** (a server's, step 42) the folder a split home's data is in, as its data.json says: its server's; none: whole */
   data?: string | null;
+  /** the remote data server's folder, when this home reads a local replica */
+  replica_of?: string;
   /** a client's server, as the client names it, the name it is listed by there, its page here while it runs, and its
    * server's id and home there where its join said them */
   server?: string | null;

@@ -218,6 +218,13 @@ class SplitHomeProbeTest(unittest.TestCase):
                          ("server", self.home, "split-id", True, 4998, self.server))
         self.assertEqual(got["said"], [], "its data folder on its home's card: nothing more said of it")
 
+    def test_a_moved_home_points_to_the_remote_server_and_does_not_list_its_replica_as_a_server(self):
+        _write(os.path.join(self.server, "role.json"), {"role": "copy", "server": "/vm/data", "copy": "former"})
+        got = probe.look([self.home, self.server])
+        (one,) = got["found"]
+        self.assertEqual((one["path"], one["data"], one["replica_of"]), (self.home, self.server, "/vm/data"))
+        self.assertEqual(got["said"], [])
+
     def test_its_data_folder_looked_at_alone_is_no_instance_said_so(self):
         got = probe.look([self.server])
         self.assertEqual(got["found"], [], "no server, and no node for its supervisor's files")
@@ -507,6 +514,38 @@ class StartsTest(unittest.TestCase):
         self.assertEqual(cli._split(["srv", "--home", "/h", "--folder", "/f", "ssh", "vm", "python3"]),
                          (["srv", "--home", "/h", "--folder", "/f"], ["ssh", "vm", "python3"]))
         self.assertEqual(cli._split(["srv", "--folder=/f", "python3"]), (["srv", "--folder=/f"], ["python3"]))
+
+    def test_move_steps_arrive_while_the_subprocess_is_still_running(self):
+        from galaxia.core.machines import starts
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ack = os.path.join(tmp, "ack")
+            script = f"""
+import os, sys, time
+sys.path.insert(0, {ROOT!r})
+from galaxia.core.machines.starts import move_step
+
+move_step("Preparing the destination")
+deadline = time.monotonic() + 5
+while not os.path.exists(sys.argv[1]) and time.monotonic() < deadline:
+    time.sleep(0.01)
+if not os.path.exists(sys.argv[1]):
+    sys.exit("progress was not delivered before exit")
+move_step("Starting replication")
+sys.exit("could not reach the standby")
+"""
+            received = []
+
+            def step(text):
+                received.append(text)
+                with open(ack, "w", encoding="utf-8"):
+                    pass
+
+            argv = [PY, "-c", starts.LOGIN_ENV, PY, "-c", script, ack]
+            code, tail = starts.run_here(argv, None, 10, on_step=step)
+        self.assertEqual(code, 1)
+        self.assertEqual(received, ["Preparing the destination", "Starting replication"])
+        self.assertEqual(tail, "could not reach the standby")
 
     def test_a_start_here_runs_with_none_of_this_home_s_variables(self):
         from galaxia.core.machines import starts

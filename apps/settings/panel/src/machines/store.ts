@@ -385,6 +385,7 @@ export interface ServerMoveStatus {
   can_cancel?: boolean;
   can_stage?: boolean;
   can_prepare?: boolean;
+  copy_progress?: { ready: number; total: number; transferring?: Record<string, number> };
   why: string;
   standbys: { name: string; machine: string; folder: string; client?: boolean }[];
 }

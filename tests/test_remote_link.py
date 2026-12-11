@@ -240,6 +240,11 @@ class PreparedStandbyLink(Remote):
         with self.assertRaises(rpc.Error):
             write_gate.connect(self.inst, socket=path).close()
 
+        with open(os.path.join(self.data, "log.db.copying"), "wb") as partial:
+            partial.write(b"partial")
+        standby = remote.Remote(self.srv)
+        self.assertEqual(standby.standby_progress(standby.find("standby")),
+                         {"positions": dict.fromkeys(copy.FILES), "transferring": {"log.db": 7}})
         server.start_standby(self.inst)
         self.assertTrue(until(lambda: all(copy.standby_positions(self.inst).values()), 20))
         homes.point_data(self.tmp, self.srv)

@@ -14,7 +14,7 @@ import { look, showing, useMachines } from "./store";
 import { LOCAL, type Machine } from "./types";
 
 /** The jobs a start runs: Galaxias' own (a start, step 27's serve). */
-const STARTS = new Set(["start", "serve", "prepare-move", "switch-move"]);
+const STARTS = new Set(["start", "serve"]);
 
 export function GalaxiasPage() {
   const s = useMachines();

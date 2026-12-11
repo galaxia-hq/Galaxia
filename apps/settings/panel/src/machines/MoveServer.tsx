@@ -1,9 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Jobs } from "./Jobs";
 import { nameOf, reachable } from "./model";
-import { begin, serverMoveStatus, useMachines, type ServerMoveStatus } from "./store";
+import { begin, serverMoveStatus, useMachines, type ServerMoveStatus, type StartAsk } from "./store";
 import { LOCAL, type Machine } from "./types";
 
 const NEW_STANDBY = "/new-standby";
+const MOVE_JOBS = new Set(["prepare-move", "prepare-client", "switch-move", "abort-move", "stage-replicas"]);
+
+const transferFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+
+function transferSize(bytes: number): string {
+  return bytes >= 1_000_000_000
+    ? transferFormat.format(bytes / 1_000_000_000) + " GB"
+    : transferFormat.format(bytes / 1_000_000) + " MB";
+}
 
 export function MoveServer({ all }: { all: Machine[] }) {
   const { jobs } = useMachines();
@@ -13,14 +23,25 @@ export function MoveServer({ all }: { all: Machine[] }) {
   const [folder, setFolder] = useState("~/.galaxia-standby");
   const [standby, setStandby] = useState("");
   const [error, setError] = useState("");
-  const running = jobs.some(
-    (j) =>
-      j.state === "running" &&
-      ["prepare-move", "prepare-client", "switch-move", "abort-move", "stage-replicas"].includes(j.what),
-  );
+  const [submitting, setSubmitting] = useState(false);
+  const previousStandbys = useRef<Set<string> | null>(null);
+  const moveJobs = jobs.filter((job) => MOVE_JOBS.has(job.what));
+  const activeJobs = moveJobs.filter((job) => job.state === "running");
+  const running = activeJobs.length > 0;
+  const busy = submitting || running;
+  const progress = status?.copy_progress;
   const destinations = all.filter((m) => !m.local && m.listed && !m.dialed && reachable(m));
   const target = destinations.find((m) => m.name === machine) ?? destinations[0];
   const selected = status?.standbys.find((s) => s.name === standby);
+
+  async function submit(ask: StartAsk) {
+    setSubmitting(true);
+    try {
+      await begin(ask);
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -32,7 +53,14 @@ export function MoveServer({ all }: { all: Machine[] }) {
         if (closed) return;
         setStatus(next);
         setError("");
-        if (!standby && next.standbys.length === 1) setStandby(next.standbys[0].name);
+        const before = previousStandbys.current;
+        const added = before && next.standbys.find((s) => !s.client && !before.has(s.name));
+        if (added) {
+          previousStandbys.current = null;
+          setStandby(added.name);
+        } else if (!standby && next.standbys.length === 1) {
+          setStandby(next.standbys[0].name);
+        }
       } catch (err) {
         if (!closed) setError(err instanceof Error ? err.message : String(err));
       } finally {
@@ -44,7 +72,7 @@ export function MoveServer({ all }: { all: Machine[] }) {
       closed = true;
       clearTimeout(timer);
     };
-  }, [open, standby, running]);
+  }, [open, standby, busy]);
 
   if (!open)
     return (
@@ -57,12 +85,14 @@ export function MoveServer({ all }: { all: Machine[] }) {
     <div className="mc-ask" role="group" aria-label="Move server">
       {error ? <span role="alert">{error}</span> : null}
       {!status && !error ? <span role="status">Checking server…</span> : null}
+      {submitting && !running ? <span role="status">Starting the requested step…</span> : null}
+      <Jobs jobs={running ? activeJobs : moveJobs.slice(-1)} live />
       {status && !status.available ? <span>{status.why}</span> : null}
       {status?.available && (status.standbys.length === 0 || standby === NEW_STANDBY) ? (
         <>
           <label className="mc-field">
             <span>Destination</span>
-            <select value={target?.name ?? ""} onChange={(e) => setMachine(e.currentTarget.value)} disabled={running}>
+            <select value={target?.name ?? ""} onChange={(e) => setMachine(e.currentTarget.value)} disabled={busy}>
               {!target ? <option value="">No reachable machines</option> : null}
               {destinations.map((m) => (
                 <option key={m.name} value={m.name}>
@@ -73,15 +103,17 @@ export function MoveServer({ all }: { all: Machine[] }) {
           </label>
           <label className="mc-field">
             <span>New folder on the destination</span>
-            <input value={folder} onChange={(e) => setFolder(e.currentTarget.value)} disabled={running} />
+            <input value={folder} onChange={(e) => setFolder(e.currentTarget.value)} disabled={busy} />
           </label>
           <span>Preparation copies every group and its history. You can keep working during the copy.</span>
           <button
             type="button"
             className="mc-btn primary"
-            disabled={running || !target || !folder.trim()}
+            disabled={busy || !target || !folder.trim()}
             onClick={() => {
-              if (target) void begin({ what: "prepare-move", machine: target.name, folder });
+              if (!target) return;
+              previousStandbys.current = new Set(status.standbys.map((s) => s.name));
+              void submit({ what: "prepare-move", machine: target.name, folder });
             }}
           >
             Prepare
@@ -94,8 +126,9 @@ export function MoveServer({ all }: { all: Machine[] }) {
             <span>Move destination</span>
             <select
               value={standby}
-              disabled={running}
+              disabled={busy}
               onChange={(e) => {
+                previousStandbys.current = null;
                 setStatus({
                   ...status,
                   ready: false,
@@ -103,6 +136,7 @@ export function MoveServer({ all }: { all: Machine[] }) {
                   can_cancel: false,
                   can_stage: false,
                   can_prepare: false,
+                  copy_progress: undefined,
                   why: "",
                 });
                 setStandby(e.currentTarget.value);
@@ -128,15 +162,25 @@ export function MoveServer({ all }: { all: Machine[] }) {
                     ? selected.client || standby === "this-client"
                       ? "Switching promotes this client’s existing copy. Agents and terminals stay open."
                       : "Switching pauses writes from every instance. Agents and terminals stay open."
-                    : "Copying the server…")}
+                    : status.can_prepare
+                      ? "Prepare this client to switch the server here."
+                      : "Copying the server…")}
+              {progress && !status.ready ? " " + progress.ready + " of " + progress.total + " databases ready." : null}
             </span>
           ) : null}
+          {selected && !error && !status.ready && progress?.transferring
+            ? Object.entries(progress.transferring).map(([database, bytes]) => (
+                <span key={database}>
+                  {database} · {transferSize(bytes)} received
+                </span>
+              ))
+            : null}
           {selected?.client && status.can_prepare ? (
             <button
               type="button"
               className="mc-btn primary"
-              disabled={running || !!error}
-              onClick={() => void begin({ what: "prepare-client", machine: LOCAL, path: standby })}
+              disabled={busy || !!error}
+              onClick={() => void submit({ what: "prepare-client", machine: LOCAL, path: standby })}
             >
               Prepare client
             </button>
@@ -144,8 +188,8 @@ export function MoveServer({ all }: { all: Machine[] }) {
             <button
               type="button"
               className="mc-btn primary"
-              disabled={running || !selected || !status.ready || !!error}
-              onClick={() => void begin({ what: "switch-move", machine: LOCAL, path: standby })}
+              disabled={busy || !selected || !status.ready || !!error}
+              onClick={() => void submit({ what: "switch-move", machine: LOCAL, path: standby })}
             >
               Switch now
             </button>
@@ -154,18 +198,18 @@ export function MoveServer({ all }: { all: Machine[] }) {
             <button
               type="button"
               className="mc-btn"
-              disabled={running || !!error}
-              onClick={() => void begin({ what: "stage-replicas", machine: LOCAL, path: standby })}
+              disabled={busy || !!error}
+              onClick={() => void submit({ what: "stage-replicas", machine: LOCAL, path: standby })}
             >
               Retry replica connections
             </button>
           ) : null}
-          {selected && (status.can_resume || status.can_cancel) && !running ? (
+          {selected && (status.can_resume || status.can_cancel) && !busy ? (
             <button
               type="button"
               className="mc-btn"
               disabled={!!error}
-              onClick={() => void begin({ what: "abort-move", machine: LOCAL, path: standby })}
+              onClick={() => void submit({ what: "abort-move", machine: LOCAL, path: standby })}
             >
               {status.can_resume ? "Resume source writes" : "Cancel preparation"}
             </button>

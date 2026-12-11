@@ -60,6 +60,7 @@ import time
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from galaxia.core import home as homes
+from galaxia.core.machines.starts import move_step
 
 STANDBY_SERVICE = "server-standby"
 STOP_WAIT = 60.0            # how long its supervisor's end is waited for (`stop`)
@@ -490,7 +491,7 @@ def remote(folder: str, start: bool = True) -> Any:
         if not start and sv.running(folder) is None:
             return True
         return ensure(folder)
-    return remotes.Remote(folder, ensure=ensured, instances=Instances(folder))
+    return remotes.Remote(folder, ensure=ensured, instances=Instances(folder), said=remotes.Said(on_step=move_step))
 
 
 def start_standby(home: str) -> None:
@@ -778,7 +779,7 @@ def local_return_plan(folder: str) -> Optional[Dict[str, Any]]:
 def return_status(folder: str) -> Dict[str, Any]:
     """Whether a former source has a full replica and a live route for returning authority."""
     from . import server_link_return
-    from galaxia.core.db import changes, copy, write_gate
+    from galaxia.core.db import changes, copy, server_move, write_gate
     from galaxia.core.machines import endpoints
     from galaxia.utils import rpc
 
@@ -808,8 +809,9 @@ def return_status(folder: str) -> Dict[str, Any]:
             if copies:
                 return dict(ready, why="Replicas still need a route to this client: " + ", ".join(sorted(copies)))
             positions = source.call("replica_positions", {"copy": role["copy"]})
-        if positions.keys() != set(changes.FILES) or not all(copy.standby_positions(folder).values()):
-            return dict(ready, why="The local replica is still copying.")
+        progress = server_move.copy_progress(copy.standby_positions(folder))
+        if positions.keys() != set(changes.FILES) or progress["ready"] != progress["total"]:
+            return dict(ready, why="The local replica is still copying.", copy_progress=progress)
         return dict(ready, ready=True)
     except (OSError, ValueError, rpc.Error) as exc:
         return dict(ready, why=str(exc))
@@ -866,8 +868,10 @@ def switch_to_local(folder: str) -> None:
                 endpoints.save_return_route(folder, plan)
             move = plan["move"]
             if write_gate.read_state(folder) != ("open", move):
+                move_step("Preparing the route to this client")
                 operation.return_source(record, plan, "stage")
                 if write_gate.read_state(folder) != ("staged", move):
+                    move_step("Pausing source writes and syncing the final changes")
                     assert role is not None
                     with write_gate.connect(folder, socket=paths["control"]) as source:
                         server_move.fence_source(source, role["copy"], plan["source"], move,
@@ -878,6 +882,7 @@ def switch_to_local(folder: str) -> None:
                 listener = endpoints.Endpoint("return-export", export, write_gate.export_socket(plan["source"]),
                                               machine, token)
                 try:
+                    move_step("Starting the data server on this client")
                     promote_standby(folder, move, plan["copy"], plan["source"], export_socket=export, returning=True)
                 finally:
                     listener.close()
@@ -888,6 +893,7 @@ def switch_to_local(folder: str) -> None:
             restarted = services.restart(service.server_declared(), folder, supervisor, env, folder)
             if not restarted.answers:
                 raise ServerError(restarted.said)
+            move_step("Reconnecting the former server")
             operation.return_source(record, plan, "finish")
             endpoints.save_return_route(folder, dict(plan, complete=True))
 
@@ -1005,6 +1011,7 @@ def _switch_standby(folder: str, name: str) -> None:
         role = copy.role(folder)
         if write_gate.read_state(folder) != ("fenced", move) or not role or role["copy"] != replacement_copy:
             raise ServerError("this server already moved to a different standby")
+        move_step("Reconnecting the former server")
         if not ensure_moved_source(folder):
             raise ServerError("the local replica could not restart")
         return
@@ -1016,6 +1023,7 @@ def _switch_standby(folder: str, name: str) -> None:
     if not ensure(folder):
         raise ServerError("the source data service could not start")
 
+    move_step("Connecting to the standby")
     route = operation.standby_route(record)
     destination = route["folder"]
     link = f"move-{move[:12]}"
@@ -1054,10 +1062,13 @@ def _switch_standby(folder: str, name: str) -> None:
                 time.sleep(0.1)
 
     try:
+        move_step("Pausing source writes and syncing the final changes")
         with write_gate.connect(folder) as source:
             positions = server_move.fence_source(source, move, os.path.realpath(folder), move,
                                                  lambda: operation.standby_positions(name))
+        move_step("Starting the data server on the destination")
         operation.activate_standby(record, move, replacement_copy, folder)
+        move_step("Reconnecting the former server")
         reconnect_source(folder, destination, replacement_copy, move, positions)
     except (OSError, ValueError, rpc.Error, remotes.RemoteError, ServerError) as exc:
         if write_gate.read_state(folder) == ("fenced", move):

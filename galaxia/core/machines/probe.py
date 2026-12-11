@@ -7,7 +7,7 @@ them; it never starts, changes or writes anything (a process's life is asked wit
                     found: [an instance], said: [a folder it could not read, or found nothing in, and why]}
 
 An instance found:
-    {"kind": "server", "path", "id", "running", "address", "port", "data"}
+    {"kind": "server", "path", "id", "running", "address", "port", "data", "replica_of"?}
                                                                     a Galaxia home (its galaxia.db, or log.db; or,
                                                                     split, its data.json): `id` its id.json's, if it
                                                                     has one; `port` the one its address last said;
@@ -105,8 +105,13 @@ def _server(path, data=None):
     port = None
     if url and url.rsplit(":", 1)[-1].strip("/").isdigit():
         port = int(url.rsplit(":", 1)[-1].strip("/"))
-    return {"kind": "server", "path": path, "id": (_json(os.path.join(path, ID_FILE)) or {}).get("id"),
-            "running": running, "address": url if running else None, "port": port, "data": data}
+    row = {"kind": "server", "path": path, "id": (_json(os.path.join(path, ID_FILE)) or {}).get("id"),
+           "running": running, "address": url if running else None, "port": port, "data": data}
+    if data:
+        role = _json(os.path.join(data, ROLE_FILE)) or {}
+        if role.get("role") == "copy" and isinstance(role.get("server"), str):
+            row["replica_of"] = role["server"]
+    return row
 
 
 def _client(path, mark):
@@ -136,8 +141,8 @@ def _is_home(path):
 
 
 def _is_data(path):
-    """(step 42) Whether `path` is a split home's data folder: a server's (role.json), its databases in it."""
-    return (_json(os.path.join(path, ROLE_FILE)) or {}).get("role") == "server"
+    """Whether `path` holds a split home's databases, as its server or a replica."""
+    return (_json(os.path.join(path, ROLE_FILE)) or {}).get("role") in ("server", "copy")
 
 
 def _is_node(path):

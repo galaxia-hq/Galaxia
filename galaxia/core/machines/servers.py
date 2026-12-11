@@ -111,6 +111,9 @@ node build.mjs 2>&1 | tail -n 20
 #: ~/.npm-global/bin), so its agent service found no harness to start an agent on, and none of the API keys the user's
 #: shell sets (the desktop app's loginEnv, frontend/desktop/src/platform.ts, does the same on this machine). What this
 #: start sets (GALAXIA_HOME) kept over the shell's; the shell failing, or saying nothing readable: the environment as is
+MOVE_PROGRESS_ENV = "GALAXIA_MOVE_PROGRESS"
+MOVE_PROGRESS_PREFIX = "galaxia move step: "
+
 LOGIN_ENV = r"""import os, subprocess, sys
 mark = "__galaxia_env__"
 env = dict(os.environ)
@@ -120,7 +123,7 @@ try:
     parts = got.stdout.decode("utf-8", "replace").split(mark)
     if got.returncode == 0 and len(parts) >= 3:
         env = dict(line.split("=", 1) for line in parts[1].split("\0") if line.find("=") > 0)
-        env.update({k: os.environ[k] for k in ("GALAXIA_HOME",) if k in os.environ})
+        env.update({k: os.environ[k] for k in ("GALAXIA_HOME", "GALAXIA_MOVE_PROGRESS") if k in os.environ})
         env["PWD"] = os.getcwd()
 except (OSError, subprocess.SubprocessError):
     pass

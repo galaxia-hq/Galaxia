@@ -17,6 +17,10 @@ from galaxia.core.db import changes, copy, write_gate
 from galaxia.utils import rpc
 
 
+def copy_progress(positions: dict[str, Any]) -> dict[str, int]:
+    return {"ready": sum(positions.get(path) is not None for path in copy.FILES), "total": len(copy.FILES)}
+
+
 def caught_up(home: str, positions: dict[str, Any]) -> bool:
     """Every local database holds exactly the source's frozen position."""
     return matches(copy.standby_positions(home), positions)

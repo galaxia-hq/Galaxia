@@ -133,10 +133,10 @@ export function cards(all: Machine[], found: Found[] | null, here: Record<string
     head: {
       key: LOCAL,
       name: "This Galaxia",
-      kind: "the server",
+      kind: me?.replica_of ? "uses a local replica" : "the server",
       where: line(homeMachine(all), local?.there ?? local?.home, "running"),
       running: true,
-      lines: hereSaid(here[LOCAL]),
+      lines: [...(me?.replica_of ? ["Data server: " + me.replica_of] : []), ...hereSaid(here[LOCAL])],
       what: "this",
       machine: LOCAL,
       path: local?.there ?? null,
@@ -175,12 +175,14 @@ export function cards(all: Machine[], found: Found[] | null, here: Record<string
           s.id || `${f.machine}:${s.path}`,
           {
             key: `${f.machine}:${s.path}`,
-            name: `Server on ${f.machine === LOCAL ? nameOf(local ?? { name: LOCAL }) : f.machine}`,
-            kind: "a server",
+            name:
+              (s.replica_of ? "Galaxia on " : "Server on ") +
+              (f.machine === LOCAL ? nameOf(local ?? { name: LOCAL }) : f.machine),
+            kind: s.replica_of ? "uses a local replica" : "a server",
             where: line(machineOf(f, all), s.path, s.running ? "running" : "stopped", s.data),
             running: s.running,
             page: s.running && f.machine === LOCAL ? s.address : null, // (an address there: reached only there)
-            lines: [],
+            lines: s.replica_of ? ["Data server: " + s.replica_of] : [],
             what: "server",
             machine: f.machine,
             path: s.path,

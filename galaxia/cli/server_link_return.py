@@ -167,6 +167,7 @@ def switch(folder: str, forward: dict[str, Any]) -> None:
             return
         pair = forward["former"]["move_link"]
         anchor = pair["anchor"]
+        server.move_step("Preparing the route to this client")
         plan = _from_mac(forward, "draft")
         if "acknowledged" not in plan:
             plan = server_clients._stage(anchor["home"], folder, plan)
@@ -180,6 +181,7 @@ def switch(folder: str, forward: dict[str, Any]) -> None:
             move_link.check_plan(folder, pair, plan)
             remote.check_replica_routes(folder, plan["move"], plan["acknowledged"])
             try:
+                server.move_step("Pausing source writes and syncing the final changes")
                 frozen = _from_mac(forward, "pause", plan=plan)
                 if not frozen["fenced"]:
                     deadline = time.monotonic() + 15.0
@@ -201,7 +203,9 @@ def switch(folder: str, forward: dict[str, Any]) -> None:
                 if recovery["resumed"]:
                     raise server.ServerError(f"{exc}. Source writes resumed.") from exc
                 raise
+        server.move_step("Starting the data server on this client")
         server_clients.on_client(anchor["home"], "promote", plan)
+        server.move_step("Reconnecting the former server")
         _from_mac(forward, "finish", plan=plan)
         write_gate.save_json(folder, RETURN_FILE, dict(plan, complete=True))
 

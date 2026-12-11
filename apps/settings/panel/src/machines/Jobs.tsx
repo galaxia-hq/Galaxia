@@ -6,10 +6,10 @@ import { otherFolder } from "./model";
 import { answer } from "./store";
 import type { Job } from "./types";
 
-export function Jobs({ jobs }: { jobs: Job[] }) {
+export function Jobs({ jobs, live }: { jobs: Job[]; live?: boolean }) {
   if (!jobs.length) return null;
   return (
-    <section className="mc-jobs" aria-label="Progress">
+    <section className="mc-jobs" aria-label="Progress" aria-live={live ? "polite" : undefined}>
       {[...jobs].reverse().map((j) => (
         <div key={j.id} className={`mc-job ${j.state}`} data-job={j.what} data-machine={j.machine}>
           <div className="mc-line">

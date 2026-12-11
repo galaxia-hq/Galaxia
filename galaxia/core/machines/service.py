@@ -791,7 +791,7 @@ class Machines:
     def _move_status(self, name: Optional[str]) -> Dict[str, Any]:
         from galaxia.cli import server_clients, server_link_return
         from galaxia.cli.server import RETURN_DESTINATION, ServerError, local_return_plan, moved_source, return_status
-        from galaxia.core.db import client as db, copy, write_gate
+        from galaxia.core.db import client as db, copy, server_move, write_gate
         from . import remote
 
         folder = homes.data(self.home)
@@ -862,8 +862,10 @@ class Machines:
                 if state == ("fenced", move):
                     result["ready"] = True
                 else:
-                    positions = mover.standby_positions(name)
-                    result["ready"] = all(positions.get(path) is not None for path in copy.FILES)
+                    observed = mover.standby_progress(record)
+                    progress = server_move.copy_progress(observed["positions"])
+                    result["copy_progress"] = dict(progress, transferring=observed["transferring"])
+                    result["ready"] = progress["ready"] == progress["total"]
             except (remote.RemoteError, ValueError, OSError) as exc:
                 result["why"] = str(exc)
         return result
@@ -891,10 +893,11 @@ class Machines:
 
             def move(job: Any) -> None:
                 job.step(title)
-                code, tail = starts.run_here(plan["argv"], None, starts.WAIT * 4)
+                code, tail = starts.run_here(plan["argv"], None, starts.WAIT * 4, on_step=job.step)
                 if code != 0:
                     raise rpc.Refused(tail or f"server move exited with code {code}")
-                job.said(tail)
+                if tail:
+                    job.said(tail.splitlines()[-1])
 
             return self.work._job(what, str(plan["machine"]), title, move)
         titles = {"server": f"Starting a server in {plan['folder']}",
