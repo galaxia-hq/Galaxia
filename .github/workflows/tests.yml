@@ -286,7 +286,7 @@ jobs:
           if [ "$UPDATE" = "true" ]; then
             pnpm e2e --project=chromium --update-snapshots=changed list.spec.ts
           else
-            pnpm e2e --project=chromium list.spec.ts
+            pnpm e2e --project=chromium list.spec.ts layout-min.spec.ts notices.spec.ts task-close.spec.ts
           fi
       - name: The example app's browser tests (tests/apps/notepad)
         # (run whether the page's passed or not: judged apart; the platform, its page and the kit built first where the
