@@ -130,8 +130,8 @@ FOLDER, FILED = "folder", "filed"    # the list's folders and what is filed in t
 #: it made {run, n, tool, kind, short, input, ok, output, took}, and the run once it ended {run, code_sha256, ok, exit,
 #: took, calls} -- written before the program's answer goes back, so its result is never read before it
 #: (knowledge/history/programs.py pairs them).
-EXEC_CALL, EXEC_ENDED = "exec_call", "exec_ended"
-EXEC_RECORDS: Tuple[str, ...] = (EXEC_CALL, EXEC_ENDED)
+EXEC_STARTED, EXEC_CALL, EXEC_ENDED = "exec_started", "exec_call", "exec_ended"
+EXEC_RECORDS: Tuple[str, ...] = (EXEC_STARTED, EXEC_CALL, EXEC_ENDED)
 PLATFORM_RECORDS: Tuple[str, ...] = (FOLDER, FILED) + EXEC_RECORDS
 #: The app host's records of its instances and their agents: an instance opened, closed, named or moved to another
 #: group, an agent attached or detached, told of what it may use, a tool call passed to an app, a notification sent and
@@ -149,7 +149,7 @@ RECORDS: Tuple[str, ...] = (MODEL_CALL, REPLY_PART, REPLY_END, CALL_FAILED, RECA
                             ASK_SETTLED, TURN_STOPPED, TASK_STARTED, TASK_ENDED, TASK_ACTIVITY, MESSAGE_QUEUED,
                             MESSAGE_SENT, MESSAGE_WITHDRAWN, FILE_TOUCHED, CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT,
                             ACTOR_MESSAGE, ROLE, GROUP, FOLDER, FILED, SESSION_MADE, SESSION_STATE, SESSION_DISCARDED,
-                            DELIVERED, CHAT_SENDING, CHAT_STORED, STARTED_BY, TODOS, EXEC_CALL, EXEC_ENDED, NOTICE_DISMISSED)
+                            DELIVERED, CHAT_SENDING, CHAT_STORED, STARTED_BY, TODOS, *EXEC_RECORDS, NOTICE_DISMISSED)
 
 # ---------------------------------------------------------------- properties
 

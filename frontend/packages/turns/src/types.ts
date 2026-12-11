@@ -14,7 +14,7 @@ export type { Cut, Read, Sender, Withdrawn } from "./agent_api.gen.ts";
 import type { AgentNow as Now, Event as SentEvent, EventPage, Part as SentPart } from "./agent_api.gen.ts";
 /** A part as Chat keeps it: AgentAPI's, and a call's kind of work (work.ts's `doing`), worked out as it is read in
  * (agent.ts) -- an agent service before step 22.4c sent its own. */
-export type Part = SentPart & { doing?: string };
+export type Part = SentPart & { doing?: string; parent?: string };
 export type Event = Omit<SentEvent, "parts"> & { parts: Part[] };
 export type Page = Omit<EventPage, "events"> & { events: Event[] };
 

@@ -255,6 +255,154 @@ class ProgramsTest(unittest.TestCase):
             lines[channel] = call["label"]
         self.assertEqual(lines, {"p18": "Count the TODOs", "p19": "grep -c TODO a.py · notes_add"})  # (chat_say no call)
 
+    def test_codex_programs_keep_their_description_when_the_code_is_assembled_in_javascript(self):
+        source = ('const command = "grep -c TODO a.py";\n'
+                  'await tools.mcp__ag_apps__galaxia_exec({code: `print(${JSON.stringify(command)})`,'
+                  ' description: "Count the TODOs"});')
+        self.add(("model_call", {"kind": "turn", "harness": "codex"}), files_test.asked("count"),
+                 ("tool_call", {"type": "custom_tool_call", "call_id": "x1", "name": "exec", "input": source}),
+                 channel="dynamic")
+        self.assertEqual(self.call_part("dynamic", "x1")["label"], "Count the TODOs")
+        self.assertEqual(chat_backend.files("g", "dynamic", cwd="/w")["turns"][-1]["now"]["text"], "Count the TODOs")
+
+    def test_codex_raw_python_template_recovers_its_recorded_commands(self):
+        code = r"print('two\r\n')"
+        source = ('await tools.mcp__ag_apps__galaxia_exec({'
+                  f'code: String.raw`{code}`, description: "Count the TODOs"' '});')
+        self.add(("model_call", {"kind": "turn", "harness": "codex"}), files_test.asked("count"),
+                 *run_records("r1", code, [grep()]),
+                 ("tool_call", {"type": "custom_tool_call", "call_id": "x1", "name": "exec", "input": source}),
+                 ("tool_output", {"type": "custom_tool_call_output", "call_id": "x1", "output": [
+                     {"type": "input_text", "text": "Script completed\nWall time 0.4 seconds\nOutput:\n"}]}),
+                 channel="raw")
+        self.assertEqual(self.call_part("raw", "x1")["label"], "Count the TODOs")
+        command, = self.commands("raw")
+        self.assertEqual(command["text"], "grep -c TODO a.py")
+        self.assertEqual(command["program"]["code"], code)
+
+    def test_codex_runtime_programs_show_before_the_transcript_and_keep_parallel_runs_distinct(self):
+        source = ('await Promise.all(names.map(name => tools.mcp__ag_apps__galaxia_exec('
+                  '{code: programs[name], description: names[name]})));')
+        call = {"type": "custom_tool_call", "call_id": "x1", "name": "exec", "input": source}
+        channel = "live-codex"
+        self.add(("model_call", {"kind": "turn", "harness": "codex"}), files_test.asked("count"),
+                 ("reply_part", {"type": "tool_call", "payload": call}),
+                 ("exec_started", {"run": "r1", "code": CODE, "description": "First program"}),
+                 ("exec_started", {"run": "r2", "code": CODE, "description": "Second program"}), channel=channel)
+        pending = self.commands(channel)
+        self.assertIsNone(pending[0].get("program"))                  # a loop can make unrecorded calls
+        self.assertTrue(pending[0]["running"])
+        self.assertEqual([(c["text"], c["running"]) for c in pending[1:]],
+                         [("First program", True), ("Second program", True)])
+        self.assertEqual(chat_backend.files("g", channel, cwd="/w")["turns"][-1]["now"]["text"], "Second program")
+        with sqlite3.connect(self.db) as conn:
+            backend = chat_backend.backend()
+            active = backend.view(conn, channel, None, 0, mode="first")["turns"][-1]
+            self.assertEqual(active["now"]["text"], "Second program")
+            before_command = active["program_at"]
+            self.add(("exec_call", {"run": "r2", "n": 1, "chat": True, **notes()}), channel=channel)
+            active = backend.view(conn, channel, None, 0, mode="follow")["turns"][-1]
+            self.assertEqual(active["now"]["text"], "Second program")
+            self.assertEqual(active["calls"], 3)
+            self.assertGreater(active["program_at"], before_command)
+        got = self.commands(channel)
+        self.assertTrue(got[2]["program"]["running"])
+        self.assertEqual([(c["program"]["id"], c["text"], c["running"]) for c in got[1:]],
+                         [("r1", "First program", True), ("r2", "notes_add", False)])
+        self.add(("exec_call", {"run": "r1", "n": 1, "chat": True, **grep()}),
+                 ("exec_ended", {"run": "r1", "ok": True, "chat": True, "output": "2"}),
+                 ("exec_ended", {"run": "r2", "ok": False, "chat": True, "output": "Failed"}),
+                 ("tool_call", call),
+                 ("tool_output", {"type": "custom_tool_call_output", "call_id": "x1", "output": "Script completed"}),
+                 files_test.said("Two."), channel=channel)
+        got = self.commands(channel)
+        self.assertEqual(len(got), 3)
+        self.assertEqual([(c["program"]["text"], c["program"]["output"], c["program"]["error"]) for c in got if "program" in c],
+                         [("First program", "2", False), ("Second program", "Failed", True)])
+        turn = chat_backend.files("g", channel, cwd="/w")["turns"][-1]
+        self.assertIsNone(turn["now"])
+        self.assertEqual(turn["calls"], 3)
+
+    def test_a_codex_program_that_answers_before_its_first_command_keeps_one_row(self):
+        call = {"type": "custom_tool_call", "call_id": "x1", "name": "exec",
+                "input": ('const program = String.raw`print(2)`; const label = "Start counting";'
+                          'const got = await tools.mcp__ag_apps__galaxia_exec({code: program, description: label});'
+                          'text(got.content);')}
+        result = {"type": "custom_tool_call_output", "call_id": "x1", "output": "Script completed"}
+        channel = "early-codex"
+        self.add(("model_call", {"kind": "turn", "harness": "codex"}), files_test.asked("count"),
+                 ("reply_part", {"type": "tool_call", "payload": call}),
+                 ("exec_started", {"run": "early", "code": "print(2)", "description": "Start counting"}), channel=channel)
+        pending, = self.commands(channel)
+        self.assertTrue(pending["running"])
+        self.assertEqual(pending["program"]["of"], 0)
+        self.add(("exec_ended", {"run": "early", "ok": True, "chat": True, "calls": 0, "output": "Counting in background"}),
+                 ("tool_call", call), ("tool_output", result),
+                 ("exec_call", {"run": "early", "n": 1, **grep()}),
+                 ("exec_ended", {"run": "early", "ok": True, "calls": 1}),
+                 files_test.said("Started."), channel=channel)
+        answered, = self.commands(channel)
+        self.assertEqual((answered["program"]["id"], answered["program"]["of"], answered["program"]["output"]),
+                         ("early", 0, "Counting in background"))
+        self.assertFalse(answered["running"])
+        turn = chat_backend.files("g", channel, cwd="/w")["turns"][-1]
+        self.assertEqual(turn["calls"], 1)
+        self.assertIsNone(turn["now"])
+        self.assertEqual([(r["text"], r["after"]) for r in turn["replies"] if r["kind"] == "text"], [("Started.", 1)])
+
+    def test_a_mixed_codex_script_keeps_its_other_tool_without_a_second_program_row(self):
+        source = ('await tools.mcp__ag_apps__galaxia_exec({code: program, description: label});'
+                  'await tools.exec_command({cmd: "pwd"});')
+        call = {"type": "custom_tool_call", "call_id": "x1", "name": "exec", "input": source}
+        channel = "mixed-codex"
+        self.add(("model_call", {"kind": "turn", "harness": "codex"}), files_test.asked("count"),
+                 ("reply_part", {"type": "tool_call", "payload": call}),
+                 ("exec_started", {"run": "r1", "code": CODE, "description": "Count TODOs"}),
+                 ("exec_call", {"run": "r1", "n": 1, "chat": True, **grep()}),
+                 ("exec_ended", {"run": "r1", "ok": True, "chat": True, "output": "2"}),
+                 ("model_call", {"kind": "turn", "harness": "codex"}), ("tool_call", call),
+                 ("tool_output", {"type": "custom_tool_call_output", "call_id": "x1", "output": "Script completed"}),
+                 channel=channel)
+        got = self.commands(channel)
+        self.assertEqual([c["text"] for c in got], ["grep -c TODO a.py", "pwd"])
+        self.assertEqual(got[0]["program"]["text"], "Count TODOs")
+        self.assertEqual(chat_backend.files("g", channel, cwd="/w")["turns"][-1]["calls"], 2)
+
+    def test_a_codex_wrapper_keeps_the_output_of_an_unrecognized_tool(self):
+        sources = [
+            'const command = tools.exec_command; await tools.mcp__ag_apps__galaxia_exec({code: "print(2)"});'
+            'const result = await command({cmd: "pwd"}); text(result.output);',
+            'await tools.mcp__ag_apps__galaxia_exec({code: "print(2)"});'
+            'const result = await tools["exec_command"]({cmd: "pwd"}); text(result.output);',
+            'const cwd = `${(await tools["exec_command"]({cmd: "pwd"})).output}`;'
+            'await tools.mcp__ag_apps__galaxia_exec({code: "print(2)"}); text(cwd);',
+        ]
+        for n, source in enumerate(sources):
+            with self.subTest(source=source):
+                self.check_codex_wrapper_output(f"hidden-tool-{n}", source, "/work/codex")
+
+    def test_a_codex_wrapper_keeps_a_refusal_without_a_runtime_start(self):
+        source = ('await tools.mcp__ag_apps__galaxia_exec({code: "print(2)"});'
+                  'const result = await tools.mcp__ag_apps__galaxia_exec({code: ""}); text(result.content);')
+        self.check_codex_wrapper_output("refused", source, "galaxia_exec: `code`, the Python program to run")
+
+    def check_codex_wrapper_output(self, channel, source, output):
+        call = {"type": "custom_tool_call", "call_id": "x1", "name": "exec", "input": source}
+        result = {"type": "custom_tool_call_output", "call_id": "x1", "output": f"Script completed\nOutput:\n{output}"}
+        self.add(("model_call", {"kind": "turn", "harness": "codex"}), files_test.asked("count"),
+                 ("reply_part", {"type": "tool_call", "payload": call}),
+                 ("exec_started", {"run": "r1", "code": "print(2)", "description": "Count TODOs"}),
+                 ("exec_ended", {"run": "r1", "ok": True, "chat": True, "output": "2"}),
+                 ("model_call", {"kind": "turn", "harness": "codex"}), ("tool_call", call), ("tool_output", result),
+                 channel=channel)
+        got = self.commands(channel)
+        self.assertEqual(len(got), 2)
+        self.assertEqual(got[0]["program"]["id"], "r1")
+        self.assertIn(output, got[1]["output"])
+        with sqlite3.connect(self.db) as conn:
+            turn = chat_backend.backend().view(conn, channel, None, 0, mode="first")["turns"][-1]
+        self.assertEqual(turn["calls"], 2)
+
     def call_part(self, channel, cid):
         return next(p for e in self.page(channel) for p in e["parts"] if p["kind"] == "call" and p.get("id") == cid)
 

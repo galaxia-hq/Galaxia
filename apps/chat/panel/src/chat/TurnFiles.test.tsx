@@ -238,6 +238,12 @@ describe("a galaxia_exec program among a turn's messages", () => {
     ]);
     const g = steps[1] as Extract<Step, { g: unknown }>;
     expect([g.first, g.cs.map((y) => y.ci), g.head!.text]).toEqual([1, [1, 2, 3], "chat_say: Counting."]);
+    expect(stepsOf([[r("Counting.", 2), 0]], cmds()).map(said)).toEqual([
+      "ls",
+      "Count the TODOs: chat_say: Counting., grep -c TODO a.py, notes_add",
+      "Counting.",
+      "git status",
+    ]);
     // a kind of command switched off: the rest of the program's still under its row, its first still its head
     const some = stepsOf([], cmds(), (c) => !c.text.startsWith("chat_say"));
     expect(some.map(said)).toEqual(["ls", "Count the TODOs: grep -c TODO a.py, notes_add", "git status"]);
@@ -249,6 +255,23 @@ describe("a galaxia_exec program among a turn's messages", () => {
       cmd("c", { program: prog(1, { id: "x2", of: 2 }) }),
     ];
     expect(stepsOf([], two).map(said)).toEqual(["Count the TODOs: a", "Count the TODOs: b, c"]);
+  });
+
+  it("shows an empty live program, then its first completed command while the program is still running", () => {
+    const pending = cmd("Count the TODOs", { running: true, program: prog(0, { of: 0, running: true }) });
+    const ran = cmd("grep -c TODO a.py", { program: prog(0, { of: 1, running: true }) });
+    const { container } = inChat(
+      <>
+        <ProgramStep g={pending.program!} first={0} head={pending} cs={[{ c: pending, ci: 0 }]} n={0} running />
+        <ProgramStep g={ran.program!} first={0} head={ran} cs={[{ c: ran, ci: 0 }]} n={1} running />
+      </>,
+    );
+    const [empty, withCommand] = container.querySelectorAll(".fl-prog");
+    expect(empty.querySelector(".lbl")!.textContent).toBe("Running:");
+    expect(empty.querySelector(".fl-prog-n")!.textContent).toBe("0 calls");
+    expect(empty.querySelectorAll(".fl-prog-calls > .fl-step")).toHaveLength(0);
+    expect(withCommand.querySelector(".lbl")!.textContent).toBe("Running:");
+    expect(withCommand.querySelector(".fl-prog-calls")!.textContent).toContain("grep -c TODO a.py");
   });
 
   it("says how it went, its line and how many calls it made; opened, its code and what it printed", () => {

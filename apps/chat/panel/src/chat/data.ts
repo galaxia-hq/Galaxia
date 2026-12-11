@@ -80,7 +80,8 @@ export const turnsOf = (actor: string, files: FilesData | null): Turn[] => viewO
  * their files and commands go (files.ts compares it to know a turn's files are stale). */
 export function stampOf(turns: readonly Turn[]): string {
   const t = turns.length ? turns[turns.length - 1] : null;
-  return t ? `${turns.length}:${t.row_id ?? ""}:${t.end ?? ""}:${t.calls ?? 0}:${(t.replies || []).length}` : "0";
+  if (!t) return "0";
+  return [turns.length, t.row_id, t.end, t.calls ?? 0, (t.replies || []).length, t.program_at].join(":");
 }
 
 /** The actor as its stream listed it last (its key on it, as the page's list keys its own); null before one came, or

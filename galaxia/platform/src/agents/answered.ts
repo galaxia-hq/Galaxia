@@ -27,6 +27,8 @@ export type Stopped = "cancelled" | "killed" | "time" | "memory";
 
 /** Where a run's records go (tools.ts's: its agent's channel and group), and the wait for them to be written. */
 export interface Recorder {
+  /** Publish live program rows for this agent's Chat. */
+  chat?: boolean;
   record(kind: string, payload: Record<string, unknown>): void;
   flush(): Promise<void>;
 }
@@ -179,7 +181,15 @@ export class Answered {
   async began(
     run: string,
     live: Answering,
-    o: { codeSha: string; calls: number; took: number; began: number; recorder?: Recorder; after?: AfterAnswer },
+    o: {
+      codeSha: string;
+      calls: number;
+      took: number;
+      began: number;
+      chatOutput?: string;
+      recorder?: Recorder;
+      after?: AfterAnswer;
+    },
   ): Promise<void> {
     if (o.recorder !== undefined) {
       o.recorder.record(EXEC_ENDED, {
@@ -190,6 +200,7 @@ export class Answered {
         took: o.took,
         calls: o.calls,
         answered: true,
+        ...(o.chatOutput === undefined ? {} : { output: o.chatOutput, chat: true }),
       });
       o.recorder.record(TASK_STARTED, {
         task: run,

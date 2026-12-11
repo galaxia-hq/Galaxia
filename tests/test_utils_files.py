@@ -110,6 +110,17 @@ class CodeModeTest(unittest.TestCase):
         self.assertEqual(script_calls(tricky), [("exec_command", None), ("exec_command", None), ("exec_command", "echo \u00e9\U0001F600")])
         self.assertEqual(script_calls("text(1)"), [])
 
+    def test_a_computed_property_can_override_a_program_description(self):
+        tool = "mcp__ag_apps__galaxia_exec"
+        for fields in (
+            'code, description: "First", description: title',
+            'code, description: "First", ...overrides',
+            'code, description: "First", [key]: title',
+            'code: /, description: "From a regex", /',
+        ):
+            with self.subTest(fields=fields):
+                self.assertEqual(script_calls(f"await tools.{tool}({{{fields}}});"), [(tool, None)])
+
     def test_whose_output_a_script_printed_is_told_exactly_or_not_at_all(self):
         result = {"chunk_id": "7b868d", "wall_time_seconds": 0.38, "exit_code": 0, "original_token_count": 5,
                   "output": "the word is HERON\n"}            # exec_command's result, as codex 0.174.0 printed it

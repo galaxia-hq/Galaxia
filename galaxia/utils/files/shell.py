@@ -1034,6 +1034,8 @@ OTHER_OUTPUT = re.compile(r"(?<![\w$.])(?:notify|image|audio|generatedImage|yiel
 BINDS = re.compile(r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*await\s+$")      # before `tools.<name>(`
 GOVERNED = re.compile(r"\b(?:if|while|for|switch|catch|with)\s*$")     # before a `(...)`: a branch's or a loop's head
 NAME = r"[A-Za-z_$][\w$]*"
+RAW_TEMPLATE = re.compile(r"String\s*\.\s*raw\s*`")
+DECLARATION = re.compile(rf"const\s+({NAME})\s*=\s*")
 TRUNCATED = "Warning: truncated output"         # codex's head on a script's output cut to its token budget
 KEY = re.compile(r"[A-Za-z_$][\w$]*|\d+")
 NUMBER = re.compile(r"-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
@@ -1104,21 +1106,27 @@ def _space(s: str, i: int) -> int:
     return i
 
 
-def _string(s: str, i: int) -> Tuple[str, int]:
+def _string(s: str, i: int, *, raw: bool = False) -> Tuple[str, int]:
     """The string at s[i] (', " or `) as JavaScript reads it, and where it ends; a template with ${...}
-    in it is not a literal."""
+    in it is not a literal. A String.raw template keeps its escapes."""
     q, i, out = s[i], i + 1, []
     while i < len(s):
         c = s[i]
         if c == q:
             text = "".join(out)
+            if raw:
+                return text.replace("\r\n", "\n").replace("\r", "\n"), i + 1
             try:                                         # a pair of \u escapes: the one character they are
                 return text.encode("utf-16", "surrogatepass").decode("utf-16"), i + 1
             except UnicodeError:
                 return text, i + 1
         if c == "\\" and i + 1 < len(s):
             e = s[i + 1]
-            if e == "u" and s[i + 2:i + 3] == "{":
+            if raw:
+                end = i + (3 if s.startswith("\r\n", i + 1) else 2)
+                out.append(s[i:end])
+                i = end
+            elif e == "u" and s[i + 2:i + 3] == "{":
                 end = s.index("}", i + 3)
                 out.append(chr(int(s[i + 3:end], 16)))
                 i = end + 1
@@ -1139,13 +1147,17 @@ def _string(s: str, i: int) -> Tuple[str, int]:
     raise _NotLiteral
 
 
-def _literal(s: str, i: int) -> Tuple[Any, int]:
+def _literal(s: str, i: int, *, references: bool = False) -> Tuple[Any, int]:
     """The value written at s[i] -- a string, a number, true/false/null, or an array or object of them
-    -- and where it ends; anything else is not a literal."""
+    -- and where it ends. With references, also accept bare identifiers (with unknown values)."""
     i = _space(s, i)
     c = s[i:i + 1]
     if c in ("'", '"', "`"):
         return _string(s, i)
+    if references:
+        raw = RAW_TEMPLATE.match(s, i)
+        if raw:
+            return _string(s, raw.end() - 1, raw=True)
     if c in ("{", "["):
         close, out, i = "}" if c == "{" else "]", {} if c == "{" else [], i + 1
         while True:
@@ -1153,7 +1165,7 @@ def _literal(s: str, i: int) -> Tuple[Any, int]:
             if s[i:i + 1] == close:
                 return out, i + 1
             if c == "[":
-                value, i = _literal(s, i)
+                value, i = _literal(s, i, references=references)
                 out.append(value)
             else:
                 if s[i:i + 1] in ("'", '"'):
@@ -1164,9 +1176,12 @@ def _literal(s: str, i: int) -> Tuple[Any, int]:
                         raise _NotLiteral                  # a spread, a computed key
                     key, i = m.group(0), m.end()
                 i = _space(s, i)
-                if s[i:i + 1] != ":":
-                    raise _NotLiteral                      # {cmd}: a variable's value; a method
-                out[key], i = _literal(s, i + 1)
+                if s[i:i + 1] == ":":
+                    out[key], i = _literal(s, i + 1, references=references)
+                elif references and s[i:i + 1] in (",", "}") and re.fullmatch(NAME, key):
+                    out[key] = None                        # shorthand
+                else:
+                    raise _NotLiteral
             i = _space(s, i)
             if s[i:i + 1] == ",":
                 i += 1
@@ -1177,8 +1192,8 @@ def _literal(s: str, i: int) -> Tuple[Any, int]:
         number = float(m.group(0))
         return int(number) if number.is_integer() and "." not in m.group(0) else number, m.end()
     m = KEY.match(s, i)
-    if m and m.group(0) in WORDS:
-        return WORDS[m.group(0)], m.end()
+    if m and (m.group(0) in WORDS or references and re.fullmatch(NAME, m.group(0))):
+        return WORDS.get(m.group(0)), m.end()
     raise _NotLiteral
 
 
@@ -1197,10 +1212,71 @@ def _tools_at(s: str) -> List[Tuple[int, Any]]:
     return out
 
 
+def _program_input(s: str, i: int) -> Optional[Dict[str, str]]:
+    """Read a galaxia_exec object's literal fields even when another field is computed.
+    Leave spread and computed keys alone, as they can replace either field at runtime."""
+    i = _space(s, i)
+    if s[i:i + 1] != "{":
+        return None
+    args = s[i:]
+    out: Dict[str, str] = {}
+    start, depth = 1, 0
+    for at in _code(args):
+        c = args[at]
+        if c == "/":
+            return None  # a regex literal may contain characters this scanner would treat as delimiters
+        if depth == 1 and c in ",}":
+            field = _program_field(args[start:at])
+            if field is None:
+                return None
+            name, value = field
+            if name in ("code", "description"):
+                if value is None:
+                    out.pop(name, None)
+                else:
+                    out[name] = value
+            start = at + 1
+            if c == "}":
+                end = _space(args, start)
+                if args[end:end + 1] in (")", ","):
+                    return out or None
+                return None
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+    return None
+
+
+def _program_field(field: str) -> Optional[Tuple[str, Optional[str]]]:
+    i = _space(field, 0)
+    if i == len(field):
+        return "", None
+    name = ""
+    try:
+        if field[i:i + 1] in ("'", '"'):
+            name, i = _string(field, i)
+        else:
+            m = KEY.match(field, i)
+            if not m:
+                return None
+            name, i = m.group(), m.end()
+        i = _space(field, i)
+        if field[i:i + 1] != ":":
+            return (name, None) if i == len(field) else None  # shorthand, or a method we cannot classify
+        i = _space(field, i + 1)
+        raw = RAW_TEMPLATE.match(field, i)
+        value, end = _string(field, raw.end() - 1, raw=True) if raw else _literal(field, i)
+        return name, value if isinstance(value, str) and _space(field, end) == len(field) else None
+    except (_NotLiteral, ValueError, IndexError, OverflowError):
+        return name, None
+
+
 def script_calls(script: str) -> List[Tuple[str, Any]]:
     """The tools a codex code-mode script calls (`tools.<name>(...)`), in the order written: (name, its
     argument -- a string, or an object of literals), the argument None where the script does not write it
-    out (a variable, an expression, a template with ${...}). A call in a loop is listed once."""
+    out (a variable, an expression, a template with ${...}). For galaxia_exec, keep literal fields even
+    if the program is assembled dynamically. A call in a loop is listed once."""
     s, out = script if isinstance(script, str) else "", []
     for i, m in _tools_at(s):
         try:
@@ -1208,9 +1284,53 @@ def script_calls(script: str) -> List[Tuple[str, Any]]:
             if s[_space(s, end):_space(s, end) + 1] not in (")", ","):
                 raise _NotLiteral                          # "cat " + name
         except (_NotLiteral, ValueError, IndexError, OverflowError):
-            arg = None
+            arg = _program_input(s, m.end()) if m.group(1).split("__")[-1] == "galaxia_exec" else None
         out.append((m.group(1), arg))
     return out
+
+
+def direct_tool_calls(script: str) -> List[str]:
+    """Recognize an entire script of direct, awaited tool calls with literal args or bare references.
+    A single call may also bind and print its result. Return [] for any other JavaScript."""
+    names: List[str] = []
+    pos, binding = _space(script, 0), None
+    # Skip leading literal declarations, such as the Python source assigned to a variable.
+    while declaration := DECLARATION.match(script, pos):
+        if declaration.group(1) in ("tools", "text", "String"):
+            return []
+        try:
+            _, end = _literal(script, declaration.end(), references=True)
+        except (_NotLiteral, ValueError, IndexError, OverflowError, RecursionError):
+            break
+        end = _space(script, end)
+        if script[end:end + 1] != ";":
+            break
+        pos = _space(script, end + 1)
+    for at, tool in _tools_at(script):
+        start = re.fullmatch(rf"(?:(?:const|let|var)\s+({NAME})\s*=\s*)?await\s+", script[pos:at])
+        if start is None:
+            return []
+        try:
+            _, end = _literal(script, tool.end(), references=True)
+        except (_NotLiteral, ValueError, IndexError, OverflowError, RecursionError):
+            return []
+        end = _space(script, end)
+        if script[end:end + 1] != ")":
+            return []
+        pos = _space(script, end + 1)
+        names.append(tool.group(1))
+        binding = start.group(1)
+        if pos == len(script):
+            return names
+        if script[pos] != ";":
+            return []
+        pos = _space(script, pos + 1)
+    if pos == len(script):
+        return names
+    if len(names) == 1 and binding and binding != "text" and re.fullmatch(
+            rf"text\s*\(\s*{re.escape(binding)}(?:\s*\.\s*content)?\s*\)\s*;?", script[pos:]):
+        return names
+    return []
 
 
 def _inside(s: str, i: int) -> str:

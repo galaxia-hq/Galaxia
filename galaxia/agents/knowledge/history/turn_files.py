@@ -36,7 +36,7 @@ from galaxia.agents import db as store
 from galaxia.agents import log as agent_log
 from galaxia.agents.execution import harnesses
 from galaxia.agents.knowledge.history import call_files, calls as readings, events, parts as view_parts, programs
-from galaxia.agents.model import agent as kept_agents
+from galaxia.agents.model import agent as kept_agents, event_types
 from galaxia.agents.model.agent import GroupId
 
 COMMAND_OUTPUT = 4000       # the most of a command's output, and of a call's input or view, sent (parts.ts's)
@@ -190,7 +190,7 @@ def _call_view(p: Dict[str, Any]) -> Dict[str, Any]:
 def _program(p: Dict[str, Any]) -> Dict[str, Any]:
     """Which galaxia_exec program a command is of (calls.py's `opened`: {id, n, of, text, error}, its first also its
     code and what it printed), as the list sends it: its code and its output cut as a call's input and output are."""
-    out = {k: p[k] for k in ("id", "n", "of", "text", "error") if k in p}
+    out = {k: p[k] for k in ("id", "n", "of", "text", "error", "running") if k in p}
     for k in ("code", "output"):
         if isinstance(p.get(k), str):
             out[k] = _cut(p[k], COMMAND_OUTPUT)
@@ -201,7 +201,7 @@ def _light_program(c: Dict[str, Any]) -> Dict[str, Any]:
     """A command's program as its kind or its line carries it (`_kind`, `_line`): which, and its row's line -- not its
     code nor what it printed, its first command's whole (`one`)."""
     p = _d(c.get("program"))
-    return {"program": {k: p[k] for k in ("id", "n", "of", "text", "error") if k in p}} if p else {}
+    return {"program": {k: p[k] for k in ("id", "n", "of", "text", "error", "running") if k in p}} if p else {}
 
 
 def _matched(a: List[Any], b: List[Any]) -> int:
@@ -356,7 +356,21 @@ class _Pass:
                         evs.append({**e, "parts": got})
         else:                               # the latest turn: the answer's pieces after its newest event, not stored yet
             evs += _pending(_read(self.conn, self.channel, last_conv, types=REPLIES))
-        return self.made(evs, first, nxt, path)
+        runs: Dict[str, Dict[str, Any]] = {}
+        if self.harness == "codex":
+            runtime = _read(self.conn, self.channel, span.start - 1, span.next, types=[event_types.EXEC_STARTED])
+            if runtime:
+                parents = {p["parent"] for e in runtime for p in e["parts"] if p.get("parent")}
+                evs = [dict(e, parts=[p for p in e["parts"] if p.get("id") not in parents]) for e in evs]
+                evs += runtime
+                evs.sort(key=lambda e: e["row"] or e.get("_source_row", 0))
+                first = next((i for i, e in enumerate(evs) if (e["row"] or e.get("_source_row", 0)) >= span.start),
+                             len(evs))
+                nxt = next((i for i, e in enumerate(evs) if span.next is not None and e["row"] == span.next), None)
+                ids = {p["id"] for e in runtime for p in e["parts"] if p.get("kind") == "call"}
+                if ids:
+                    runs = programs.runtime_runs(self.conn, self.channel, span.start, span.late, ids)
+        return self.made(evs, first, nxt, path, runs)
 
     @staticmethod
     def kept(e: Dict[str, Any], span: Span) -> bool:
@@ -380,7 +394,8 @@ class _Pass:
             before, size = after + 1, size * 4
         return out
 
-    def made(self, evs: List[Dict[str, Any]], first: int, nxt: Optional[int], path: Optional[str]) -> _Rec:
+    def made(self, evs: List[Dict[str, Any]], first: int, nxt: Optional[int], path: Optional[str],
+             runs: Dict[str, Dict[str, Any]]) -> _Rec:
         def want(i: int) -> bool:
             return i >= first and (nxt is None or i < nxt)
         ahead: List[Optional[bool]] = [None] * len(evs)       # a note stored just before a message came with it
@@ -402,6 +417,16 @@ class _Pass:
             for p in e["parts"]:
                 if p.get("kind") == "call":
                     q = {**p, "_at": e.get("at"), "_row": e.get("row")}
+                    run = runs.get(p["id"]) if e["type"] == event_types.EXEC_STARTED else None
+                    if run is not None:
+                        ran, views, _ = programs.split(run)
+                        ended = run["ended"]
+                        if ended:
+                            results[p["id"]] = programs.runtime_parts(event_types.EXEC_ENDED, ended)[0]
+                        q.update(calls=views, ran=ran)
+                        if not ran:
+                            q["program"] = {**readings.program(p["id"], p["input"], (ended or {}).get("output"),
+                                                               bool(ended and not ended.get("ok"))), "n": 0, "of": 0}
                     order.append(("call", mine, q))
                     if p.get("id"):
                         calls[str(p["id"])] = q
@@ -423,7 +448,7 @@ class _Pass:
                 continue
             result = results.get(str(x["id"])) if x.get("id") else None
             part = x
-            if result is not None and programs.is_program(x.get("name")) and not x.get("ran"):
+            if result is not None and programs.is_program(x.get("name")) and x.get("ran") is None:
                 run = programs.run_of(self.conn, self.channel, result["row_id"], x.get("input"))
                 if run is not None:
                     ran, views, _ = programs.split(run)
@@ -434,7 +459,9 @@ class _Pass:
                 continue
             for q, qr in inner:
                 call = {k: v for k, v in q.items() if k not in ("calls", "files", "ran", "programs")}
-                items.append(("call", mine, (call, None if result is None else qr)))
+                if x.get("id") in runs and result is None:
+                    call["program"] = {**call["program"], "running": True}
+                items.append(("call", mine, (call, qr if result is not None or x.get("ran") is not None else None)))
         ids = [str(c["id"]) for _k, _m, (c, _r) in ((k, m, v) for k, m, v in items if k == "call")
                if c.get("id") and call_files.executor_own(c.get("name"))]
         touches = {} if self.counting or not ids else _touches(self.conn, self.channel, ids, path)
@@ -526,7 +553,7 @@ def _pending(replies: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         if r["type"] != "reply_part" or (answer not in ends and turned > last_part[answer]):
             continue
         p = _d(r.get("payload"))
-        out.append({"row": None, "type": _s(p.get("type")) or "?", "at": r.get("at"),
+        out.append({"row": None, "_source_row": r["row"], "type": _s(p.get("type")) or "?", "at": r.get("at"),
                     "parts": r.get("parts") or [], "properties": {}})
     return out
 

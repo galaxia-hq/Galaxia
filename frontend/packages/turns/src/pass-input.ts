@@ -3,7 +3,8 @@
 // the agent sent, and the answers no call carried back yet. Apart from agent.ts, which keeps an agent's events and view.
 import { leftOutRows, recordOf, stops as stopsOf, AGENTS_OWN } from "./esc.ts";
 import { meanwhile } from "./chat.ts";
-import type { Ev } from "./heads.ts";
+import { HELD_SECONDS, type Carry, type Ev, type Held } from "./heads.ts";
+import { strip } from "./text.ts";
 import type { Reply } from "./kinds.ts";
 import type { Store } from "./store.ts";
 import type { Obj } from "./types.ts";
@@ -52,6 +53,7 @@ export function pendingOf(replies: Reply[]): Ev[] {
     if (r.type !== "reply_part" || (!ends.has(r.answer) && turned > lastPart.get(r.answer)!)) continue;
     out.push({
       row: null,
+      sourceRow: r.row,
       type: r.piece || "?",
       at: r.at,
       parts: (r.parts || []).map((p) => ({ ...p })),
@@ -59,4 +61,26 @@ export function pendingOf(replies: Reply[]): Ev[] {
     });
   }
   return out;
+}
+
+/** Whether a message the harness held (`held`, those no earlier message was matched with) is one of the earlier turns'
+ * first messages (files.py's `_held_earlier`): read from the start, that turn would be part of the one before. */
+export function heldEarlier(carry: Carry, held: Held[]): boolean {
+  for (const q of held) {
+    const since = q.sent !== null && q.sent !== undefined ? q.sent - HELD_SECONDS : q.joins_after;
+    if (since === null || since === undefined) continue;
+    for (let k = carry.asked.length - 1; k >= 0; k--) {
+      const [at, text] = carry.asked[k];
+      if (at !== null && at < since - 86400) break;
+      if (
+        at !== null &&
+        strip(q.text) === text &&
+        (q.sent !== null && q.sent !== undefined
+          ? Math.abs(at - q.sent) <= HELD_SECONDS
+          : at >= (q.joins_after as number))
+      )
+        return true;
+    }
+  }
+  return false;
 }

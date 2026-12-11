@@ -14,7 +14,6 @@
 import {
   boundary,
   carried,
-  heldEarlier,
   heldKey,
   pass,
   Stale,
@@ -31,7 +30,7 @@ import { relabelFired } from "./senders.ts";
 import { doings } from "./work.ts";
 import { lean } from "./lean.ts";
 import { bareTo, usersOf } from "./bare.ts";
-import { contextOf, keptBy, pendingOf, sentOf } from "./pass-input.ts";
+import { contextOf, heldEarlier, keptBy, pendingOf, sentOf } from "./pass-input.ts";
 import type { FilesPlan } from "./turn-files.ts";
 import type { Event, Obj, Page, Source } from "./types.ts";
 import { keptOf, restore } from "./disk.ts";
@@ -63,8 +62,12 @@ export const TAIL = 60;
  * the turns' starts and those of the latest turn kept as the agent layer gives them -- step 36's (B): one kept before
  * set aside, disk.ts's `setAside`); 13: an agent's message its answer ended with marked `ends_turn` (ends.ts's
  * `answerGoesOn`), which Chat keeps open; 14: a galaxia_exec program's galaxia.say calls counted among its calls, each a
- * command in its place, its messages after them all. */
-export const FORMAT = 14;
+ * command in its place, its messages after them all; 15: Codex program records visible as they arrive. */
+export const FORMAT = 15;
+
+function isProgramEvent(e: Event): boolean {
+  return !!e.parts.length && (e.type === "exec_started" || e.type === "exec_call" || e.type === "exec_ended");
+}
 
 /** What is kept no longer holds: the session's events are to be read again from its start (`refill`). */
 export class NeedsRefill extends Error {}
@@ -161,7 +164,8 @@ export class AgentView {
         ...(sender ? { sender } : {}),
       });
     }
-    if (isRecord(t)) {
+    const program = isProgramEvent(e);
+    if (isRecord(t) && !program) {
       if ((FACT_TYPES as readonly string[]).includes(t)) {
         const f = await this.#fact(e, source);
         if (t === "delivered") relabelFired(f.payload, this.store.users, this.conv);
@@ -170,7 +174,7 @@ export class AgentView {
       return;
     }
     if (!conv) return;
-    if (!TOLD.has(t) && e.row > this.lastConv) {
+    if (!program && !TOLD.has(t) && e.row > this.lastConv) {
       this.lastConv = e.row;
       this.replies = this.replies.filter((r) => r.row > e.row);
     }
@@ -370,13 +374,7 @@ export class AgentView {
     if (!this.outlined) return null;
     const from = this.carry ? this.carry.row : this.conv[0].row!;
     const upto = this.next;
-    const evs: Ev[] = [];
-    for (let after = from - 1; ;) {
-      const page = await source.events({ after, before: upto + 1, skip: SKIP_FIRST, limit: LIMIT });
-      for (const e of page.events) if (!isRecord(e.type)) evs.push(await this.#lean(e, source));
-      if (!page.more) break;
-      after = page.next;
-    }
+    const evs = await this.#events(source, upto + 1, from);
     return { from, upto, evs };
   }
 
@@ -399,13 +397,7 @@ export class AgentView {
   async extend(source: Source, row: number): Promise<{ row: number; before: number; evs: Ev[]; sends: Fact[] } | null> {
     if (!this.carry?.bare || row >= this.carry.row) return null;
     const before = this.carry.row;
-    const evs: Ev[] = [];
-    for (let after = row - 1; ;) {
-      const page = await source.events({ after, before, skip: SKIP_FIRST, limit: LIMIT });
-      for (const e of page.events) if (!isRecord(e.type)) evs.push(await this.#lean(e, source));
-      if (!page.more) break;
-      after = page.next;
-    }
+    const evs = await this.#events(source, before, row);
     return { row, before, evs, sends: await this.#sendsWhole(source, row, before) };
   }
 
@@ -514,11 +506,11 @@ export class AgentView {
   }
 
   /** The conversation's events of the rows before `before`, as the passes read them. */
-  async #events(source: Source, before: number): Promise<Ev[]> {
+  async #events(source: Source, before: number, from = 1): Promise<Ev[]> {
     const evs: Ev[] = [];
-    for (let after = 0; ;) {
+    for (let after = from - 1; ;) {
       const page = await source.events({ after, before, skip: SKIP_FIRST, limit: LIMIT });
-      for (const e of page.events) if (!isRecord(e.type)) evs.push(await this.#lean(e, source));
+      for (const e of page.events) if (!isRecord(e.type) || isProgramEvent(e)) evs.push(await this.#lean(e, source));
       if (!page.more) break;
       after = page.next;
     }
@@ -553,7 +545,13 @@ export class AgentView {
         )
           throw new Stale("a message of an earlier turn's held by the harness");
       }
-      const evs = [...this.conv.filter((e) => kept(e.row, e.type)), ...pendingOf(this.replies)];
+      let evs = [...this.conv.filter((e) => kept(e.row, e.type)), ...pendingOf(this.replies)];
+      if (evs.some((e) => e.type === "exec_started")) {
+        const parents = new Set(evs.flatMap((e) => e.parts.flatMap((p) => (p.parent ? [p.parent] : []))));
+        evs = evs
+          .map((e) => ({ ...e, parts: e.parts.filter((p) => !p.id || !parents.has(p.id)) }))
+          .sort((a, b) => (a.row ?? a.sourceRow ?? 0) - (b.row ?? b.sourceRow ?? 0));
+      }
       const pc = { ...ctx, sent: sentOf(this.store, carry ? carry.row : 0) };
       if (carry?.bare && !evs.some((e) => e.row === carry.row))
         return (this.#turns = this.#counted(carry.heads, carry)); // (none read)

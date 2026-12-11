@@ -40,6 +40,7 @@ export function steps(tail: number, step: number): void {
  * says tests failed. */
 export interface Ev {
   row: number | null;
+  sourceRow?: number;
   type: string;
   at: number | null;
   parts: Part[];
@@ -283,7 +284,13 @@ export function pass(
   const spawned: Record<string, { n: number | null; given: boolean }> = {};
   for (const [k, v] of Object.entries(carry?.spawned || {})) spawned[k] = { ...v };
   const skills: Record<string, unknown> = { ...(carry?.skills || {}) };
+  const programsWithCommands = new Set(
+    evs.flatMap((e) =>
+      e.type === "exec_call" ? e.parts.filter((p) => p.kind === "call" && p.id).map((p) => p.id!.split(":")[0]) : [],
+    ),
+  );
   const results = new Set<string>(); // the calls whose results came: how many, each one's `seq`
+  const runningPrograms = new Map<string, { now: Obj; last: Obj }>();
   // what it messaged other actors, by row: each a row of the turn it was sent in, after the calls before it (none
   // before the pass's first turn: an earlier one's, kept)
   const sends = [...ctx.sent].sort((a, b) => a[0] - b[0]);
@@ -296,14 +303,19 @@ export function pass(
   for (let i = 0; i < evs.length; i++) {
     const e = evs[i];
     if (typeof e.row === "number") sentUpTo(e.row);
-    cur = begins.get(i) || cur;
-    if (begins.has(i)) ending.drop(); // (a turn's last message: drawn whole as its last, whether read on or fresh)
+    const start = begins.get(i);
+    if (start) {
+      cur = start;
+      ending.drop();
+      runningPrograms.clear();
+    } // (a turn's last message: drawn whole as its last, whether read on or fresh)
     const given = rows.get(i);
     if ((joined.has(e.row) || given) && cur) {
       cur.head.stopped = null; // it went on, with a message written as it ran or one not the user's after it
       cur.wentOn = e.at;
     }
     const head: Obj = cur ? cur.head : { replies: [], now: null, last: null };
+    if (e.type === "exec_started" || e.type === "exec_call" || e.type === "exec_ended") head.program_at = e.row;
     const acts = cur ? cur.acts : new Map<string, Act>();
     if (e.at && ((head.end as number) || 0) < e.at) head.end = e.at;
     // a message not the user's (givenAsRow): a row of the turn, where it came, who it is from -- and, one that started
@@ -322,7 +334,8 @@ export function pass(
     e.parts.forEach((p, k) => {
       ending.next(p);
       if (p.kind === "call") {
-        order.push([cur, { part: p, at: e.at }]);
+        if (e.type !== "exec_started" || !programsWithCommands.has(p.id || "")) order.push([cur, { part: p, at: e.at }]);
+        if (e.type === "exec_call") return;
         if (p.id && view(p).shape === Shape.SKILL) skills[p.id] = p.input ?? null;
         const label = p.label || "";
         head.now = { kind: "call", id: p.id ?? null, text: label };
@@ -334,12 +347,15 @@ export function pass(
           error: false,
           output: "",
         };
+        if (e.type === "exec_started" && p.id) runningPrograms.set(p.id, { now: head.now as Obj, last: head.last as Obj });
         acts.set(p.id || `#${acts.size}`, { id: p.id ?? null, kind: p.doing || "run", ended: null, ok: true });
       } else if (p.kind === "result" && p.id) {
+        if (e.type === "exec_call") return;
         results.add(p.id);
         const a = acts.get(p.id);
         if (a && a.ended === null)
           Object.assign(a, { ended: e.at || 0, seq: results.size, ok: ok(a.kind, !!p.error, !!e.failed?.[k]) });
+        if (e.type === "exec_ended") runningPrograms.delete(p.id);
         if ((head.now as Obj | null)?.id === p.id) head.now = null;
         const last = head.last as Obj | null;
         if (last && last.id === p.id)
@@ -350,6 +366,11 @@ export function pass(
             exit: p.exit ?? null,
             took: p.took ?? null,
           });
+        if (e.type === "exec_ended" && !head.now && runningPrograms.size) {
+          const active = Array.from(runningPrograms.values()).at(-1)!;
+          head.now = active.now;
+          head.last = active.last;
+        }
         const made = p.spawned;
         if (made && made.id) {
           agents[made.id] = made.name || "";
@@ -381,7 +402,7 @@ export function pass(
           (head.replies as Obj[]).push(
             ending.said(e.type, p, { kind: "text", text: p.text, ...typed, _o: order.length, _byCall: !!p.id }),
           );
-        head.now = head.last = null;
+        if (e.type !== "exec_call") head.now = head.last = null;
         // a visualization it drew live in this reply: the turn's (shown where it is, no card of its own)
         if (p.artifacts?.length) keep(head, p.artifacts, order.length, e.at, e.row);
       } else if (p.kind === "thinking") {
@@ -564,28 +585,6 @@ export function carried(carry: Carry | null, left: Left, row: number, leftOut: n
     leftOut,
     ...(carry?.bareBefore ? { bareBefore: carry.bareBefore } : {}), // (its earlier turns still to be read again)
   };
-}
-
-/** Whether a message the harness held (`held`, those no earlier message was matched with) is one of the earlier turns'
- * first messages (files.py's `_held_earlier`): read from the start, that turn would be part of the one before. */
-export function heldEarlier(carry: Carry, held: Held[]): boolean {
-  for (const q of held) {
-    const since = q.sent !== null && q.sent !== undefined ? q.sent - HELD_SECONDS : q.joins_after;
-    if (since === null || since === undefined) continue;
-    for (let k = carry.asked.length - 1; k >= 0; k--) {
-      const [at, text] = carry.asked[k];
-      if (at !== null && at < since - 86400) break;
-      if (
-        at !== null &&
-        strip(q.text) === text &&
-        (q.sent !== null && q.sent !== undefined
-          ? Math.abs(at - q.sent) <= HELD_SECONDS
-          : at >= (q.joins_after as number))
-      )
-        return true;
-    }
-  }
-  return false;
 }
 
 /** Where in `evs` (from the turn `first` on, their turns `starts`) what is kept may move on to (files.py's

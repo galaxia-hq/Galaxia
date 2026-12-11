@@ -67,8 +67,7 @@ LATEST = 12
 TEXTS = frozenset({"text", "shown", "output", "words", "instructions"})
 #: What a page of a turn reads none of: the records (read apart) and what the view reads none of (kinds.ts's
 #: SKIP_FIRST).
-SKIP = ("file_touched", "model_call", "task_activity", "reply_part", "reply_end", "chat_sending", "exec_call",
-        "exec_ended", "app_call")
+SKIP = ("file_touched", "model_call", "task_activity", "reply_part", "reply_end", "chat_sending", "app_call")
 PERSISTENT = "persistent_message"
 #: How much is kept of the agents read lately, all together, reckoned as their words' and outlines' JSON: the least
 #: lately read dropped past it. bfa7e4ca's (1,282 messages, a turn of 2,217 events) ~2.5 MB.
@@ -511,9 +510,10 @@ def _marks(e: Dict[str, Any]) -> Marks:
     a persistent one; the ids of its calls, of its results, and of those of its results that are errors; whether it says
     what a turn's head draws (`_heads`)."""
     ps = _parts(e)
+    track = e["type"] != "exec_call"  # completed child commands count, but the program owns the running state
     return (any(_said(p) or _thought(p) or _received(p) for p in ps), any(_said(p) for p in ps),
             any(_said(p) and p.get("message_type") == PERSISTENT for p in ps),
-            tuple(p.get("id") for p in ps if p.get("kind") == "call" and p.get("id")),
+            tuple(p.get("id") for p in ps if track and p.get("kind") == "call" and p.get("id")),
             tuple(p.get("id") for p in ps if p.get("kind") == "result" and p.get("id")),
             tuple(p.get("id") for p in ps if p.get("kind") == "result" and p.get("id") and p.get("error")),
             any(_heads(p) for p in ps))
@@ -682,7 +682,7 @@ def outlined(event: Dict[str, Any]) -> Dict[str, Any]:
 
 
 #: What an outline keeps of a part as it is: what the passes tell parts apart by, short.
-KEEP = ("kind", "role", "id", "name", "message_type", "error", "loaded_by")
+KEEP = ("kind", "role", "id", "parent", "name", "message_type", "error", "loaded_by")
 #: Of a note's `said.detail`, what heads.ts's note reads (parts.ts's NEEDS): its texts digests.
 DETAIL = ("from", "name", "args", "text", "instructions")
 

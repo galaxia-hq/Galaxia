@@ -64,7 +64,7 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 import type { ListedTool } from "../interfaces/agents.ts";
-import type { EventType, ToolResult } from "../interfaces/apps.ts";
+import type { ToolResult } from "../interfaces/apps.ts";
 import { NO_SUPERVISOR, type Jobs } from "../interfaces/services.ts";
 import { rootFrom } from "../shared/build_paths.ts";
 import { FLAGS, Sandboxes, type Made } from "./sandbox.ts";
@@ -78,70 +78,20 @@ import {
   EXEC,
   EXEC_CALL,
   EXEC_ENDED,
+  EXEC_STARTED,
   KILL,
   LABEL_CHARS,
   NOTIFY,
-  PROGRAMS_STREAM,
-  RECORD_TYPES,
   TASK_STARTED,
 } from "./exec_names.ts";
 import { Answered, Stream, type AfterAnswer, type Answering, type Recorder, type Stopped } from "./answered.ts";
 import { IMAGE_TYPES, Printed, Shown, kept, sized } from "./printed.ts";
 export * from "./exec_names.ts";
 export { IMAGE_TYPES };
+export { programRecords } from "./exec_records.ts";
 export { Answered, OUTPUT_WAIT, Stream, programEnded, programSaid } from "./answered.ts";
 export type { AfterAnswer, Recorder, Stopped } from "./answered.ts";
 
-/** The host's writer as a program's records use it (apps/' `write` and `flush`), and its notes' follower (apps/'
- * `notes`: note_follow.ts's NoteFollows), which an answered program's end is told through. */
-interface Writes {
-  write(
-    group: string,
-    properties: Record<string, unknown>,
-    events: Record<string, unknown>[],
-    types: EventType[],
-  ): void;
-  flush(): Promise<void>;
-  notes?: {
-    woken(
-      name: string,
-      gatherer: string,
-      channel: string,
-      events: Record<string, unknown>[],
-    ): Promise<Record<string, unknown>[]>;
-  };
-}
-
-/** AgentToolsParts' `record` and `flushRecords` (main.ts's): a record written in its group, in the agent's channel,
- * behind and in order with the host's own writes, `at` the platform's clock -- and, given the platform's `home`
- * (2026-12-09), its `programsAt`: the answered programs running on kept in <home>/run/programs.json, the platform
- * named by its home (the restart sweep's, answered.ts's). */
-export function programRecords(apps: Writes, now: () => number, home?: string) {
-  return {
-    ...(home !== undefined
-      ? { programsAt: { registry: path.join(home, "run", "programs.json"), platform: home } }
-      : {}),
-    record: (group: string, channel: string, kind: string, payload: Record<string, unknown>) =>
-      apps.write(
-        group,
-        { channel },
-        [{ type: kind, payload: { ...payload, at: now() } }],
-        RECORD_TYPES.filter((t) => t.name === kind),
-      ),
-    flushRecords: () => apps.flush(),
-    /** An answered program's end told its agent (module doc): a context_stream of the galaxia app's in its channel --
-     * the message that starts its next turn where its turn is over (NoteFollows' `woken`, as an executor's note is),
-     * else a note its next model call carries. Never a user_message. */
-    note: async (group: string, channel: string, text: string, said: Record<string, unknown>, wake = true) => {
-      const events: Record<string, unknown>[] = [
-        { type: "context_stream", payload: { stream: PROGRAMS_STREAM, author: EXEC, text, said, at: now() } },
-      ];
-      // (`wake` false: a note its next model call carries, never a turn of its own -- galaxia.notify's: NOTIFY)
-      const left = wake && apps.notes ? await apps.notes.woken("galaxia", group, channel, events) : events;
-      if (left.length) apps.write(group, { channel }, left, []);
-    },
-  };
-}
 /** What the watcher says on stderr when it killed its program for its memory (exec/watch.py's MEMORY). */
 export const MEMORY = "galaxia_exec: stopped: memory";
 /** What the watcher says on stderr when it killed its program past its time (exec/watch.py's TIME): `beyond` seconds
@@ -256,6 +206,7 @@ export function commandTask(task: string, given: Record<string, unknown>, call: 
 /** A program running now (`Programs.live`): whose, what `running` says of it, and how to stop it -- and, answering
  * early, what answered.ts keeps of it (`Answering`). */
 interface Live extends Answering {
+  chat: boolean;
   began: number;
   timeout: number;
   calls: number;
@@ -399,6 +350,7 @@ export class Programs {
     const said = typeof args.description === "string" ? args.description.split(/\s+/).filter(Boolean).join(" ") : "";
     const live: Live = {
       agent,
+      chat: recorder?.chat === true,
       description: said || null,
       began: Date.now(),
       timeout,
@@ -419,9 +371,18 @@ export class Programs {
     this.live.set(run, live);
     const finished = (async (): Promise<ToolResult> => {
       try {
+        if (live.chat) {
+          recorder?.record(EXEC_STARTED, { run, code, description: live.description });
+          await recorder?.flush().catch(() => {});
+        }
         return await this.start(run, live, made, folder, code, timeout, tools, call, signal, recorder, after);
       } catch (err) {
-        return answer(`${EXEC}: the program could not start: ${(err as Error)?.message ?? String(err)}`, true);
+        const output = `${EXEC}: the program could not start: ${(err as Error)?.message ?? String(err)}`;
+        if (live.chat) {
+          recorder?.record(EXEC_ENDED, { run, ok: false, output, calls: 0, chat: true });
+          await recorder?.flush().catch(() => {});
+        }
+        return answer(output, true);
       } finally {
         this.live.delete(run);
         live.stream.close();
@@ -460,6 +421,7 @@ export class Programs {
       recorder?.record(EXEC_CALL, {
         run,
         n,
+        ...(live.chat && !live.answered ? { chat: true } : {}),
         tool,
         kind: listed.get(tool)?.kind ?? null,
         short: listed.get(tool)?.tool ?? null,
@@ -518,7 +480,15 @@ export class Programs {
       shown.answered = true;
       printed = new Printed(limits.output);
       const took = seconds(Date.now() - began);
-      await this.answering.began(run, live, { codeSha, calls: callsMade, took, began, recorder, after });
+      await this.answering.began(run, live, {
+        codeSha,
+        calls: callsMade,
+        took,
+        began,
+        recorder,
+        after,
+        chatOutput: live.chat ? kept(text) : undefined,
+      });
       live.answer({ content: [{ type: "text", text }, ...parts], isError: false });
       send({ id, result: answer(JSON.stringify({ id: run, answered: true })) });
     };
@@ -638,6 +608,7 @@ export class Programs {
         exit: end.code,
         took: seconds(Date.now() - began),
         calls: callsMade,
+        ...(live.chat && !live.answered ? { output: kept(text), chat: true } : {}),
         ...(why !== null ? { stopped: why } : {}),
       });
       await recorder.flush().catch(() => {}); // (a write that failed is the writer's to say: the answer goes back)

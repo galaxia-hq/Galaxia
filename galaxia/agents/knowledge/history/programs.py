@@ -127,6 +127,92 @@ def run_of(conn: sqlite3.Connection, channel: str, row: int, given: Any) -> Opti
     return {"run": run, "ended": ended[1], "calls": calls}
 
 
+def runtime_runs(conn: sqlite3.Connection, channel: str, after: int, before: Optional[int],
+                 ids: Set[str]) -> Dict[str, Dict[str, Any]]:
+    """Read each requested run's completed calls and result in one pass over the turn's records."""
+    upper = before if before is not None else 2**63 - 1
+    runs: Dict[str, Dict[str, Any]] = {run: {"run": run, "calls": [], "ended": None} for run in ids}
+    for _, payload in _latest(conn, event_types.EXEC_CALL, channel, upper, after):
+        run = runs.get(payload.get("run"))
+        if run is not None and payload.get("chat"):
+            run["calls"].append(payload)
+    for _, payload in _latest(conn, event_types.EXEC_ENDED, channel, upper, after):
+        run = runs.get(payload.get("run"))
+        if run is not None and payload.get("chat") and run["ended"] is None:
+            run["ended"] = payload
+    for run in runs.values():
+        run["calls"].sort(key=_place)
+    return runs
+
+
+def _runtime_wrapper(conn: sqlite3.Connection, channel: str, before: int) -> Optional[Dict[str, Any]]:
+    """Find the sole call in the current model answer that could start a program."""
+    from galaxia.utils.files.shell import CODE_MODE
+
+    floor = max(0, before - RUN_SPAN)
+    step = next((row for row, p in _latest(conn, event_types.MODEL_CALL, channel, before, floor)
+                 if p.get("kind") == "turn"), floor)
+    wrappers = []
+    for _, reply in _latest(conn, event_types.REPLY_PART, channel, before, step):
+        p = agent_log.obj(reply.get("payload"))
+        name = p.get("name")
+        if p.get("call_id") and (is_program(name) or (name == CODE_MODE and isinstance(p.get("input"), str))):
+            wrappers.append(p)
+            if len(wrappers) > 1:
+                return None
+    return wrappers[0] if wrappers else None
+
+
+def direct_program_script(source: str) -> List[str]:
+    """The direct calls of a script with exactly one program invocation, or [] if its coverage is uncertain."""
+    from galaxia.utils.files.shell import direct_tool_calls
+
+    calls = direct_tool_calls(source)
+    return calls if sum(is_program(name) for name in calls) == 1 else []
+
+
+def runtime_parent(conn: sqlite3.Connection, channel: str, before: int) -> Optional[str]:
+    """A wrapper Chat can hide whole because its only invocation started a recorded program."""
+    wrapper = _runtime_wrapper(conn, channel, before)
+    if wrapper is None:
+        return None
+    if is_program(wrapper.get("name")):
+        return wrapper["call_id"]
+    calls = direct_program_script(wrapper["input"])
+    return wrapper["call_id"] if len(calls) == 1 else None
+
+
+def has_runtime_program(conn: sqlite3.Connection, channel: str, before: int, cid: str) -> bool:
+    """Whether the preceding run was started by this exact Code Mode call."""
+    started = next(_latest(conn, event_types.EXEC_STARTED, channel, before, max(0, before - RUN_SPAN)), None)
+    if started is None:
+        return False
+    wrapper = _runtime_wrapper(conn, channel, started[0])
+    return wrapper is not None and wrapper.get("call_id") == cid
+
+
+def runtime_parts(kind: str, payload: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Project Codex runtime records by run ID, with completed commands in their program."""
+    run = payload.get("run")
+    if not isinstance(run, str):
+        return []
+    if kind == event_types.EXEC_STARTED:
+        given = {k: payload[k] for k in ("description", "code") if k in payload}
+        return [{"kind": "call", "id": run, "name": EXEC, "input": given, "view": {},
+                 "label": " ".join(str(given.get("description") or "Program").split())[:200]}]
+    if not payload.get("chat"):
+        return []
+    if kind == event_types.EXEC_ENDED:
+        return [{"kind": "result", "id": run, "text": str(payload.get("output") or ""),
+                 "error": not payload.get("ok"), "took": payload.get("took"), "exit": payload.get("exit")}]
+    if kind != event_types.EXEC_CALL:
+        return []
+    spoken = message_types.said(payload.get("tool"), payload.get("input"))
+    return [{"kind": "call", "id": call_id(payload), "name": payload.get("tool"), "view": view(payload)}] + (
+        [{"kind": "text", "role": "assistant", "text": spoken[1], "message_type": spoken[0]}]
+        if spoken and payload.get("ok") else [])
+
+
 def _place(call: Dict[str, Any]) -> int:
     """An exec_call's place among its run's calls (its `n`; 0: none)."""
     n = call.get("n")

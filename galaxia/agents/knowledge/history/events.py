@@ -292,14 +292,30 @@ def _programs_in(part: Dict[str, Any], calls: "_Calls", row: int) -> Optional[st
     out: List[Dict[str, Any]] = []
     lines: List[str] = []
     told = False
+    program_slots = [k for k, v in enumerate(views) if programs.is_program(v.get("name"))]
+    runtime_slots = set()
+    if program_slots and part.get("id") and programs.has_runtime_program(calls.conn, calls.channel, row, part["id"]):
+        source = part.get("input")
+        direct = programs.direct_program_script(source) if isinstance(source, str) else []
+        if not direct:
+            # Keep the script's own response when recorded runs cannot account for all its tool actions.
+            part.pop("calls", None)
+            return None
+        if len(program_slots) < len(views):
+            runtime_slots.update(program_slots)
 
     def line(v: Dict[str, Any]) -> str:                  # (a call's line, as `label` reads a script's)
         return readings.label(v, "") or v.get("name") or ""
 
     for k, v in enumerate(views):
+        if k in runtime_slots:
+            # Keep the original index for opened(), which still decodes all of Codex's result slots.
+            found.append([k, [], [], {}])
+            told = True
+            continue
         run = programs.run_of(calls.conn, calls.channel, row, v.get("input")) \
             if programs.is_program(v.get("name")) else None
-        if run is None:
+        if run is None or agent_log.obj(run.get("ended")).get("chat"):
             out.append(v)
             lines.append(line(v))
             continue
@@ -345,7 +361,7 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
                 # a galaxia_exec program whose run is already recorded (its call is stored with the next request,
                 # after it ran): its calls as a script's, so a reader counts them as it counts a script's
                 run = programs.run_of(calls.conn, calls.channel, row, p.get("input"))
-                if run is not None:
+                if run is not None and not agent_log.obj(run.get("ended")).get("chat"):
                     ran, views, _ = programs.split(run)
                     if views:
                         p["calls"] = views
@@ -376,7 +392,7 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
                 # a galaxia_exec program: its calls, as the platform recorded them, as a script's are; its chat_say
                 # calls the agent's messages, here at its result (programs.py)
                 run = programs.run_of(calls.conn, calls.channel, row, started.get("input"))
-                if run is not None:
+                if run is not None and not agent_log.obj(run.get("ended")).get("chat"):
                     ran, views, said = programs.split(run)
                     started = dict(started)                      # (the kept call left as it was)
                     started["calls"], started["ran"] = views, ran
@@ -438,10 +454,17 @@ def _event(r: Sequence[Any], cols: _Columns, channel: str, harness: Optional[str
         except ValueError:
             payload = raw
     parts: List[Dict[str, Any]] = [] if record else view_parts.parts(typ, raw, text, None, harness, properties.get("kind"))
+    if typ in event_types.EXEC_RECORDS and is_object(payload):
+        parts = programs.runtime_parts(typ, payload)
+        if typ == event_types.EXEC_STARTED and parts and calls is not None:
+            parent = programs.runtime_parent(calls.conn, channel, r[0])
+            if parent:
+                parts[0]["parent"] = parent
     if typ == "reply_part" and is_object(payload):
         parts = view_parts.parts(str(payload.get("type") or "?"), json.dumps(payload.get("payload")), payload.get("text"),
                            None, harness)
-    _read(typ, parts, properties, text, harness, calls, r[0], agent_log.seconds(r[2]), lean)
+    if typ not in event_types.EXEC_RECORDS:
+        _read(typ, parts, properties, text, harness, calls, r[0], agent_log.seconds(r[2]), lean)
     if not (record or stored):
         text = None
     cuts: List[Dict[str, Any]] = []
@@ -545,7 +568,7 @@ def span(conn: sqlite3.Connection, channel: str, first: int, upper: int, skip: S
     cols = _Columns(conn)
     if not cols.ok:
         return []
-    skipped = {tid for name, tid in cols.ids.items() if name in skip or is_record(name)}
+    skipped = {tid for name, tid in cols.ids.items() if name in skip or (is_record(name) and name not in event_types.EXEC_RECORDS)}
     if rows is None:
         got = _rows(conn, cols, channel, first, upper, None, sorted(skipped), MOST)
     else:
@@ -556,8 +579,9 @@ def span(conn: sqlite3.Connection, channel: str, first: int, upper: int, skip: S
     harness = agent_harness(conn, channel, got, cols)
     reading = _Calls(conn, channel, harness, cols)
     whole = {cols.ids[t] for t in uncut or () if t in cols.ids}
-    return [_event(r, cols, channel, harness, None if r[1] in whole else preview, False, reading, lean)
-            for r in got]
+    out = [_event(r, cols, channel, harness, None if r[1] in whole else preview, False, reading, lean)
+           for r in got]
+    return [e for e in out if e["type"] not in event_types.EXEC_RECORDS or e["parts"]]
 
 
 def withdrawn(conn: sqlite3.Connection, channel: str) -> List[Dict[str, Any]]:

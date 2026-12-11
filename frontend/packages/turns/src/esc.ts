@@ -13,7 +13,15 @@ export const AGAIN_READ = 3;
 export const TAKEN_SECONDS = 2.0;
 export const ESC_FACTS = ["message_sent", "message_queued", "message_withdrawn"];
 /** What the agent said and did: shown though a call that carried it was hung up on (files.py's AGENTS_OWN). */
-export const AGENTS_OWN = new Set(["agent_message", "agent_reasoning", "tool_call", "tool_output"]);
+export const AGENTS_OWN = new Set([
+  "agent_message",
+  "agent_reasoning",
+  "tool_call",
+  "tool_output",
+  "exec_started",
+  "exec_call",
+  "exec_ended",
+]);
 
 const num = (x: unknown): x is number => typeof x === "number";
 

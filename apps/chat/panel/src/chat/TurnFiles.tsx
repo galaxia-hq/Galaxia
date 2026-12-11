@@ -330,14 +330,19 @@ export function stepsOf(
   keep: (c: Command) => boolean = () => true,
 ): Step[] {
   const out: Step[] = [];
+  const programs = new Map<number, Extract<Step, { g: Program }>>();
   let ci = 0;
   const put = (c: Command, at: number) => {
     const p = c.program;
     if (!p) return void out.push({ c, ci: at });
-    const last = out[out.length - 1],
-      first = at - p.n; // (a program's commands come one after another: its first's place, the program)
-    if (last && "g" in last && last.first === first) last.cs.push({ c, ci: at });
-    else out.push({ g: p, first, head: cmds![first], cs: [{ c, ci: at }] });
+    const first = at - p.n;
+    const group = programs.get(first);
+    if (group) group.cs.push({ c, ci: at });
+    else {
+      const step = { g: p, first, head: cmds![first], cs: [{ c, ci: at }] };
+      programs.set(first, step);
+      out.push(step);
+    }
   };
   const upTo = (n: number) => {
     for (; ci < n; ci++) if (keep(cmds![ci])) put(cmds![ci], ci);
@@ -443,7 +448,7 @@ export function ProgramStep({
 }) {
   const [cls, word] = g.error
     ? ["err", "Failed:"]
-    : running && cs.some((x) => x.c.running)
+    : running && (g.running || cs.some((x) => x.c.running))
       ? ["run", "Running:"]
       : ["ok", "Ran:"];
   const whole = head && !head.have ? head.program : undefined;
@@ -472,9 +477,8 @@ export function ProgramStep({
         )}
       </details>
       <div className="fl-prog-calls">
-        {cs.map((x) => (
-          <CommandStep key={`c${x.ci}`} c={x.c} ci={x.ci} n={n} running={running} which={which} />
-        ))}
+        {g.of > 0 &&
+          cs.map((x) => <CommandStep key={`c${x.ci}`} c={x.c} ci={x.ci} n={n} running={running} which={which} />)}
       </div>
     </div>
   );

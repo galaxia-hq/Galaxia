@@ -94,8 +94,8 @@ import {
   RUNNING,
   type Caller,
   type ProgramTool,
-  type Recorder,
 } from "./exec.ts";
+import { programRecorder } from "./exec_records.ts";
 import { EXECUTOR } from "./executors.ts";
 export { programRecords } from "./exec.ts"; // (main.ts's: a program's records, through the host's writer)
 
@@ -397,13 +397,9 @@ export class AgentTools implements AgentToolsOffered {
             token: via.token,
             program: true,
           });
-        const { record, flushRecords } = this.p;
         const group = textOf(row.gatherer);
         const channel = String(row.session_id);
-        const recorder: Recorder | undefined =
-          record && flushRecords
-            ? { record: (kind, payload) => record(group, channel, kind, payload), flush: () => flushRecords() }
-            : undefined;
+        const recorder = programRecorder(this.p, group, channel, row.harness === "codex");
         const tools = await this.programTools(row);
         const after = afterAnswer(this.p, group, channel);
         return await this.programs.run(actorOf(row), programArgs(args), tools, asActor, signal, recorder, after);

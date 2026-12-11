@@ -21,9 +21,10 @@ export const ANSWER_NOW = "galaxia_answer_now";
  * it, as any note. */
 export const NOTIFY = "galaxia_notify";
 /** A program's records (module doc), and their types as the log is told them: in the agent's channel alone. */
+export const EXEC_STARTED = "exec_started";
 export const EXEC_CALL = "exec_call";
 export const EXEC_ENDED = "exec_ended";
-export const EXEC_TYPES: readonly EventType[] = [EXEC_CALL, EXEC_ENDED].map((name) => ({
+export const EXEC_TYPES: readonly EventType[] = [EXEC_STARTED, EXEC_CALL, EXEC_ENDED].map((name) => ({
   name,
   properties: [{ name: "channel", required: true, identifies: true }],
 }));

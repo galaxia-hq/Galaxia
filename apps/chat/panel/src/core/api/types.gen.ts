@@ -1433,6 +1433,7 @@ export interface components {
         of: number;
         text: string;
         error: boolean;
+        running?: boolean;
         code?: string;
         output?: string | null;
       };
@@ -2652,6 +2653,8 @@ export interface components {
       stopped: components["schemas"]["Stopped"] | null;
       /** @description its calls, as many as its commands list */
       calls: number;
+      /** @description latest Codex program record, for refreshing the commands */
+      program_at?: number;
       /** @description what the user's message is, as its harness's wrapper says (harness_kit's `words`) */
       kind: string;
       /** @description what the avatar acts out */

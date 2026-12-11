@@ -67,6 +67,50 @@ const until = async (test: () => boolean, ms = 15_000) => {
   assert.ok(test(), "not in time");
 };
 
+describe("exec.ts: records for live Chat", () => {
+  it("publishes the resolved Codex description before the first command and uses one run ID", { skip }, async () => {
+    const events: [string, Record<string, unknown>][] = [];
+    let published = 0;
+    const recorder: Recorder = {
+      chat: true,
+      record: (kind: string, payload: Record<string, unknown>) => void events.push([kind, payload]),
+      flush: async () => {
+        published = events.length;
+      },
+    };
+    const code = "galaxia.machine.run('pwd')\nprint('done')";
+    await new Programs({ jobs }).run(
+      "c1",
+      { code, description: "Read the directory" },
+      [{
+        name: "executor_run",
+        description: "Run a command",
+        inputSchema: { type: "object", required: ["command"], properties: { command: { type: "string" } } },
+        kind: "machine",
+        tool: "run",
+      }],
+      async (name, args) => {
+        assert.equal(published, 1);
+        assert.equal(name, "executor_run");
+        assert.equal(args.call, String(events[0][1].run) + ":1");
+        return said('{"output":"/w","code":0}');
+      },
+      undefined,
+      recorder,
+    );
+    assert.deepEqual(
+      events.map(([kind]) => kind),
+      ["exec_started", "exec_call", "exec_ended"],
+    );
+    const run = events[0][1].run;
+    assert.deepEqual(events[0][1], { run, code, description: "Read the directory" });
+    assert.equal(events[1][1].run, run);
+    assert.equal(events[2][1].run, run);
+    assert.equal(events[2][1].ok, true);
+    assert.equal(published, 3);
+  });
+});
+
 describe("exec.ts: galaxia.answer_now, a program that runs on", () => {
   it(
     "answers its call with what it printed so far; runs on as a task; its end, with what it printed after, told",
