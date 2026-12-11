@@ -16,6 +16,7 @@ import { linesOf, oneLine, quoted } from "../src/shared/text.ts";
 import { whole } from "../src/shared/arguments.ts";
 import { backupOf, version } from "../src/shared/store.ts";
 import { DatabaseSync } from "node:sqlite";
+import { adoptAll, OwnAgentsTable } from "../src/apps/own_agents.ts";
 import { manifest, platform, type Row } from "./relationships_home.ts";
 
 describe("an app's instances, kept by apps/ for relationships/", () => {
@@ -90,6 +91,75 @@ describe("an app's instances, kept by apps/ for relationships/", () => {
     // (DESIGN.md step 44) a task holds an app and its own agents alone: c1 is not its own, so taken out, detached
     assert.deepEqual(places.tasksKept.of("g").tasked, {});
     assert.deepEqual(places.instances.agentsOf(opened.id), []);
+  });
+
+  it("startup adopts legacy instances but never recreates ones already closed or moved", async () => {
+    const closed = "a".repeat(16);
+    const resurrected = "b".repeat(16);
+    const moved = "c".repeat(16);
+    const legacy = "d".repeat(16);
+    const at = (type: string, instance: string, payload: Row) => ({
+      type,
+      payload,
+      properties: { app: "pad", instance },
+    });
+    const opened = (id: string, by: string) =>
+      at("app_opened", id, {
+        instance: { id, app: "pad", gatherer: "g", folder: "/legacy" },
+        by,
+      });
+    const history = [
+      opened(closed, "adopted"),
+      at("app_closed", closed, { by: "user" }),
+      opened(resurrected, "user"),
+      at("app_closed", resurrected, { by: "user" }),
+      opened(resurrected, "adopted"),
+      {
+        ...at("app_attached", resurrected, { by: "adopted" }),
+        properties: { app: "pad", instance: resurrected, channel: resurrected },
+      },
+      opened(moved, "adopted"),
+      at("app_regrouped", moved, { group: "h", was: "g" }),
+    ];
+    const rows = [closed, resurrected, moved, legacy].map((session_id) => ({ session_id, gatherer: "g" }));
+
+    for (let restart = 0; restart < 2; restart++) {
+      const { places, apps, store } = platform({ rows, events: { g: history } });
+      const own = new OwnAgentsTable(store);
+      for (const { session_id } of rows) own.put(session_id, "pad", session_id);
+      const appPlaces = places.instanceAnswers.appPlaces();
+      const linked: string[] = [];
+      await adoptAll(rows, own, () => true, {
+        ...appPlaces,
+        link: async (_group, id) => {
+          linked.push(id);
+          return true;
+        },
+      });
+
+      assert.deepEqual(linked, [legacy]);
+      assert.equal(places.instances.get(closed), null);
+      assert.equal(places.instances.get(resurrected), null);
+      assert.deepEqual(places.instances.agentsOf(resurrected), []);
+      assert.equal(places.instances.get(moved)?.gatherer, "h");
+      assert.equal(places.instances.get(legacy)?.gatherer, "g");
+      const newOpens = apps.recorded.filter(([, type]) => type === "app_opened");
+      assert.deepEqual(
+        newOpens.map(([id]) => id),
+        restart === 0 ? [legacy] : [],
+      );
+      for (const [id, type, payload] of newOpens) history.push(at(type, id, payload));
+    }
+  });
+
+  it("can open a fresh app explicitly after closing the old instance", async () => {
+    const { places } = platform();
+    const ins = places.instances;
+    const first = await ins.open("pad", "g", "/work");
+    await ins.closeInstance("g", first.id);
+    await assert.rejects(ins.adopt("pad", "g", first.id, "/work", "c1"), /is closed/);
+    const next = await ins.open("pad", "g", "/work");
+    assert.notEqual(next.id, first.id);
   });
 
   it("finds the instance a panel's connection names, its group read first where it was not yet", async () => {

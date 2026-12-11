@@ -147,6 +147,10 @@ describe("apps/galaxias.ts: whose an app instance is", () => {
     events.g.push(rec(9, "app_closed", "a1", { by: "user" }));
     await ins.follow();
     assert.equal(ins.get("a1"), null);
+    const resurrected = opened(10, "a1", "ia");
+    events.g.push({ ...resurrected, payload: { ...resurrected.payload, by: "adopted" } });
+    await ins.follow();
+    assert.equal(ins.get("a1"), null, "a stale client's startup adoption cannot undo a close");
     const { g: one } = await galaxiasOf(split("ib", [B]));
     const lone = placesWith(one, { g: [] });
     await lone.ins.load("g");

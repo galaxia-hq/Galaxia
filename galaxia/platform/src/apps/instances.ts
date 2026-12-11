@@ -89,6 +89,8 @@ export class Instances implements AppInstances {
   /** each open instance held, by its id */
   readonly byId = new Map<string, Instance>();
   readonly attached = new Map<string, Set<string>>();
+  /** Closed IDs must stay closed even while their legacy agents still refer to them. */
+  readonly closedIds = new Set<string>();
   private loaded = new Set<string>();
   private loading = new Map<string, Promise<void>>();
   /** (I5b) whose each instance is, with several Galaxia instances of the server (instances_there.ts) */
@@ -286,11 +288,12 @@ export class Instances implements AppInstances {
   }
 
   /** An instance the app had before it was an app here -- its actor's stored role -- kept as one whose id is that key,
-   * the actor attached. Once: the instance open already, only the attachment is made, if it is not. */
+   * the actor attached. If the instance already exists, only the attachment is made. A closed instance stays closed. */
   async adopt(name: string, group: string, id: string, folder: string | null, channel: string): Promise<Instance> {
     await this.load(group);
     let i = this.byId.get(id);
     if (!i) {
+      if (this.closedIds.has(id)) throw new AppError(`${id}: the instance is closed`, 404);
       if (!/^[0-9a-f]{16}$/.test(id || "")) throw new AppError(`'${id}': not an instance's id`);
       this.hosted(name);
       let made: Instance = { id, app: name, gatherer: group, folder: folderOf(folder), title: "", data: {}, name: "" };
@@ -324,6 +327,7 @@ export class Instances implements AppInstances {
     if (there) this.there.forget(i);
     else await this.apps.closed(i, by);
     if (!there && by !== "group") await this.apps.messenger?.closeOwn(i); // (step 44: its own agents gone with it)
+    this.closedIds.add(i.id);
     this.byId.delete(i.id);
     const channels = this.attached.get(i.id) ?? new Set<string>();
     this.attached.delete(i.id);
@@ -568,6 +572,8 @@ export class Instances implements AppInstances {
       if (!p || typeof p !== "object" || Array.isArray(p) || !inst) continue;
       const channel = e.properties?.channel as string | undefined;
       if (e.type === "app_opened" && p.instance && typeof p.instance === "object") {
+        // Older startups could adopt a previously closed instance again.
+        if (p.by === "adopted" && this.closedIds.has(inst)) continue;
         try {
           opened.set(inst, instanceOf(p.instance as Record<string, unknown>));
         } catch {
@@ -582,6 +588,7 @@ export class Instances implements AppInstances {
       else if (e.type === "app_machine" && opened.has(inst) && typeof p.machine === "string")
         opened.set(inst, instanceOf({ ...instanceDict(opened.get(inst) as Instance), machine: p.machine }));
       else if (e.type === "app_closed") {
+        this.closedIds.add(inst);
         opened.delete(inst);
         attached.delete(inst);
       } else if (e.type === "app_attached" && opened.has(inst) && channel) {

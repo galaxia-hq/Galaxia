@@ -33,6 +33,7 @@ export type Owned = AppsHost & { galaxias?: Galaxias | null };
 export interface Held {
   readonly byId: Map<string, Instance>;
   readonly attached: Map<string, Set<string>>;
+  readonly closedIds: Set<string>;
   apps: AppsHost;
   hooks: InstanceHooks;
   readonly calls: AgentCalls;
@@ -73,6 +74,7 @@ export class There {
 
   /** An instance closed by its owner, no longer held here: its pages told. */
   forget(i: Instance): void {
+    this.held.closedIds.add(i.id);
     if (!this.held.byId.delete(i.id)) return;
     this.held.attached.delete(i.id);
     this.held.apps.tell(i, { ag: "instance", attached: [], name: i.name, closed: "elsewhere" });
@@ -167,11 +169,13 @@ export class There {
       if (!p || typeof p !== "object" || Array.isArray(p) || !id) continue;
       const held = this.held.byId.get(id);
       if (e.type === "app_opened") {
+        if (p.by === "adopted" && this.held.closedIds.has(id)) continue;
         if (held || g.mine(p.galaxia as string | undefined)) continue; // (this instance's own, read back)
         const got = this.opened(p, id, g);
         if (got) groups.add(got.gatherer);
         continue;
       }
+      if (e.type === "app_closed") this.held.closedIds.add(id);
       if (!held) continue;
       if (e.type === "app_closed") {
         // (one of this instance's closed by another -- an instance of before I5b: its backend told too)
