@@ -1,11 +1,11 @@
-// log 2.0's client and types: GENERATED from galaxia/core/log/log.json by
+// log 2.1's client and types: GENERATED from galaxia/core/log/log.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "log";
-export const VERSION = "2.0";
+export const VERSION = "2.1";
 
 /** a property an event type declares */
 export interface PropertyDecl {
@@ -83,6 +83,21 @@ export interface Change {
 	[key: string]: unknown;
 }
 
+export interface SyncAck {
+	through: number;
+}
+
+export interface SyncEntry {
+	position: number;
+	instance: string;
+	sequence: number;
+	row: number;
+}
+
+export interface SyncPage {
+	entries: SyncEntry[];
+}
+
 /** open's arguments. */
 export interface OpenArgs {
 	db: string;
@@ -149,6 +164,21 @@ export interface FollowArgs {
 
 /** stats's arguments. */
 export interface StatsArgs {
+}
+
+/** sync_events's arguments. */
+export interface SyncEventsArgs {
+	db: string;
+	instance: string;
+	first: number;
+	events: unknown[];
+}
+
+/** synced_events's arguments. */
+export interface SyncedEventsArgs {
+	db: string;
+	after?: number;
+	limit?: number;
 }
 
 /** log's ops, typed, over client.ts's RpcClient: `LogClient.connect(path)`, connected on its first call. A call resolves
@@ -228,6 +258,20 @@ export class LogClient {
 	 */
 	stats(args: StatsArgs = {}, options: CallOptions = {}): Promise<Record<string, unknown>> {
 		return this.rpc.call("stats", args, options) as Promise<Record<string, unknown>>;
+	}
+
+	/** Commit consecutive owner events with stable instance and sequence identifiers. Types must already be declared. A
+	 * replay returns the same acknowledgment.
+	 */
+	sync_events(args: SyncEventsArgs, options: CallOptions = {}): Promise<SyncAck> {
+		return this.rpc.call("sync_events", args, options) as Promise<SyncAck>;
+	}
+
+	/** Owner-uploaded events in server acceptance order. Resume after the last position returned. Legacy inserts use the
+	 * existing query feed.
+	 */
+	synced_events(args: SyncedEventsArgs, options: CallOptions = {}): Promise<SyncPage> {
+		return this.rpc.call("synced_events", args, options) as Promise<SyncPage>;
 	}
 }
 

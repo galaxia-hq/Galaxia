@@ -1,6 +1,6 @@
 {
  "interface": "log",
- "version": "2.0",
+ "version": "2.1",
  "doc": "The log service (galaxia/core/log/service.py): the home's one writer of events, in log.db -- every event any process of the home stores comes here (the context service's workers, the agent service, the platform, the context sources through the agent service) -- and the feed of what was written (`follow`). `db` names the database, a file under the home. A WRITE (open, declare, insert, withdraw, counts: inline, queued as it is read) is queued on its database's one writing thread and answered once committed, by that thread, so a writer reads its own writes the moment it is answered; the thread commits at once when it is idle, else takes whatever queued meanwhile into the next commit (a group commit), each request in a savepoint of its own: one that fails is undone alone and answered its error. A READ (body, query) is answered at once, on a connection of the service's own. Requests run side by side (no lanes): one writer's two writes are in order when it waits for the first's answer before it sends the second. An error is the kind `refused`, its message the service's words (an exception's type first where one was raised: `LookupError: no event type ...`).",
  "types": {
   "PropertyDecl": {
@@ -188,6 +188,44 @@
     }
    ],
    "extra": "any"
+  },
+  "SyncAck": {
+   "fields": [
+    {
+     "name": "through",
+     "type": "integer"
+    }
+   ]
+  },
+  "SyncEntry": {
+   "fields": [
+    {
+     "name": "position",
+     "type": "integer"
+    },
+    {
+     "name": "instance",
+     "type": "string"
+    },
+    {
+     "name": "sequence",
+     "type": "integer"
+    },
+    {
+     "name": "row",
+     "type": "integer"
+    }
+   ]
+  },
+  "SyncPage": {
+   "fields": [
+    {
+     "name": "entries",
+     "type": {
+      "list": "SyncEntry"
+     }
+    }
+   ]
   }
  },
  "ops": {
@@ -405,6 +443,52 @@
    "doc": "The service's counts since it started: commits, requests, events, the largest batch, the longest wait for the write lock, its slow waits and failures, follows; its databases, its followers, how long it has run.",
    "params": [],
    "returns": "object",
+   "ordered": false
+  },
+  "sync_events": {
+   "doc": "Commit consecutive owner events with stable instance and sequence identifiers. Types must already be declared. A replay returns the same acknowledgment.",
+   "params": [
+    {
+     "name": "db",
+     "type": "string"
+    },
+    {
+     "name": "instance",
+     "type": "string"
+    },
+    {
+     "name": "first",
+     "type": "integer"
+    },
+    {
+     "name": "events",
+     "type": {
+      "list": "any"
+     }
+    }
+   ],
+   "returns": "SyncAck",
+   "inline": true
+  },
+  "synced_events": {
+   "doc": "Owner-uploaded events in server acceptance order. Resume after the last position returned. Legacy inserts use the existing query feed.",
+   "params": [
+    {
+     "name": "db",
+     "type": "string"
+    },
+    {
+     "name": "after",
+     "type": "integer",
+     "default": 0
+    },
+    {
+     "name": "limit",
+     "type": "integer",
+     "default": 256
+    }
+   ],
+   "returns": "SyncPage",
    "ordered": false
   }
  },

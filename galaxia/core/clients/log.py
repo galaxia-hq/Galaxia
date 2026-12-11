@@ -39,7 +39,7 @@ CALL_WAIT = 60.0            # how long a call waits for its answer (a commit wai
 #: tries again (the agent service's writer, `RETRY_FOR`) would write an event with no id twice.
 WRITE_WAIT = 120.0
 MOVE_WAIT = 30.0            # only for writes the service said it refused during a cutover
-WRITES = frozenset({"open", "declare", "insert", "withdraw", "counts"})
+WRITES = frozenset({"open", "declare", "insert", "withdraw", "counts", "sync_events"})
 INTERFACE, VERSION = "log", "2.0"      # log.json's (log_client.py's: named here, so a writer loads no more)
 #: The errors that say the service was not there for the request (nothing known to be written): LogDown.
 DOWN = (rpc.Lost, rpc.Unavailable, rpc.Mismatch)

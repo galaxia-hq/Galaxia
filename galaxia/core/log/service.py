@@ -48,7 +48,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence
 
 from galaxia.core import home as homes
 from galaxia.core.db import write_gate
-from galaxia.core.log import schema, store
+from galaxia.core.log import schema, store, sync
 from galaxia.core.services import Service as Declared
 from galaxia.utils import rpc
 
@@ -279,6 +279,8 @@ class Database:
             self.spec = store.spec(conn)
             new = [n for n in self.spec.names if n not in before]
             return {"types": ids, "new": new}, [{"kind": "types", "types": ids, "new": new, "tag": tag}]
+        if op == "sync_events":
+            return sync.receive(self, conn, req)
         if op == "insert":
             return self._insert(conn, req, tag)
         if op == "withdraw":
@@ -426,6 +428,8 @@ def _query(conn: sqlite3.Connection, req: dict) -> dict:
 
 def read(conn: sqlite3.Connection, op: str, req: Dict[str, Any]) -> Dict[str, Any]:
     """Answer a log read against the supplied SQLite connection."""
+    if op == "synced_events":
+        return sync.page(conn, req["after"], req["limit"])
     return _body(conn, req) if op == "body" else _query(conn, req)
 
 
@@ -608,6 +612,12 @@ class Handlers:
                given: List[Any] = [], bulk: bool = False, create: bool = False) -> Any:  # noqa: B006
         return self._write("insert", {"db": db, "events": events, "tag": tag, "add_types": add_types,
                                       "given": given, "bulk": bulk, "create": create})
+
+    def sync_events(self, db: str, instance: str, first: int, events: List[Any]) -> Any:
+        return self._write("sync_events", {"db": db, "instance": instance, "first": first, "events": events})
+
+    def synced_events(self, db: str, after: int = 0, limit: int = sync.BATCH) -> dict:
+        return self._read("synced_events", {"db": db, "after": after, "limit": limit})
 
     def withdraw(self, db: str, rows: List[Any], read_id: Any = None, properties: Any = {},  # noqa: B006
                  tag: Any = {}) -> Any:  # noqa: B006

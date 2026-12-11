@@ -536,6 +536,17 @@ class LogHandlers:
         return self._write("insert", {"db": db, "events": events, "tag": tag, "add_types": add_types, "given": given,
                                       "bulk": bulk, "create": create})
 
+    def sync_events(self, db: str, instance: str, first: int, events: Any) -> Any:
+        up = self.svc.up
+        return up.call(up.log, "sync_events", {"db": db, "instance": instance, "first": first, "events": events},
+                       "log service")
+
+    def synced_events(self, db: str, after: int = 0, limit: int = 256) -> Any:
+        local = self.svc.copy_of(db)
+        if local is None or not local.log:
+            raise rpc.Refused("sync positions are read from this instance's log")
+        return self._read(db, "synced_events", {"after": after, "limit": limit})
+
     def withdraw(self, db: str, rows: Any = None, read_id: Any = None, properties: Any = None, tag: Any = None) -> Any:
         return self._write("withdraw", {"db": db, "rows": rows, "read_id": read_id, "properties": properties,
                                         "tag": tag})
@@ -554,7 +565,7 @@ class LogHandlers:
             try:
                 with closing(log_query.connect(local.path)) as conn:
                     return log_service.read(conn, op, args)
-            except (sqlite3.Error, log_service.Refused) as exc:
+            except (sqlite3.Error, ValueError, log_service.Refused) as exc:
                 raise rpc.Refused(str(exc)) from None
 
     def body(self, db: str, row: Any) -> Any:

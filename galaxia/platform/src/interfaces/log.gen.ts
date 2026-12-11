@@ -1,4 +1,4 @@
-// log 2.0's types, as its answers carry them in JSON: GENERATED from galaxia/core/log/log.json
+// log 2.1's types, as its answers carry them in JSON: GENERATED from galaxia/core/log/log.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -77,4 +77,19 @@ export interface Change {
   db: string;
   tag?: Record<string, unknown>;
   [key: string]: unknown;
+}
+
+export interface SyncAck {
+  through: number;
+}
+
+export interface SyncEntry {
+  position: number;
+  instance: string;
+  sequence: number;
+  row: number;
+}
+
+export interface SyncPage {
+  entries: SyncEntry[];
 }

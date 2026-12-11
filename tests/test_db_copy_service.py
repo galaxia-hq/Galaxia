@@ -368,6 +368,21 @@ class ByGroupCopyService(CopyService):
         self.assertEqual(lc.call("withdraw", db=log, rows=[row])["withdrawn"], 1)
         self.assertEqual(c.execute("SELECT count(*) FROM _withdrawn WHERE row_id = ?", (row,)).fetchone(), (1,))
 
+    def test_upload_cursor_only_exposes_events_in_the_copy_scope(self):
+        lc = log_client.Client(homes.log_socket(self.home))
+        self.addCleanup(lc.close)
+        log = os.path.join(self.data, "log.db")
+        lc.call("insert", db=log, events=[{"type": "group", "payload": {"group": "g"},
+                                           "properties": {"channel": "inside"}}], add_types=True)
+        lc.call("declare", db=log, types=[{"name": "message", "properties": [{"name": "channel"}]}])
+        batch = [{"type": "message", "at": "2026-12-11T00:00:00Z", "payload": ch, "properties": {"channel": ch}}
+                 for ch in ("outside", "inside")]
+        self.assertEqual(lc.call("sync_events", db=log, instance="vm1", first=1, events=batch), {"through": 2})
+        self.assertTrue(_wait(lambda: lc.call("synced_events", db=log)["entries"]))
+        [entry] = lc.call("synced_events", db=log)["entries"]
+        self.assertEqual((entry["sequence"], entry["instance"]), (2, "vm1"))
+        self.assertEqual(lc.call("body", db=log, row=entry["row"])["properties"], {"channel": "inside"})
+
     def test_a_write_in_its_scope_read_back_and_one_outside_never_here(self):
         r = self.here(read_only=True)
         w = self.here()

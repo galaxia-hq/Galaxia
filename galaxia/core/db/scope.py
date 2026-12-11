@@ -89,6 +89,10 @@ RULES: Dict[str, Dict[str, Optional[str]]] = {
         "_open": None, "_migrated": None, "_made_folded": None,
     },
 }
+# An upload receipt is visible wherever the event it names is visible.
+RULES[homes.LOG_DB]["_event_sync"] = (
+    f"event_row IN (SELECT row_id FROM main.events WHERE {RULES[homes.LOG_DB]['events']})"
+)
 #: (a context.db made by the context side's schema where no log is beside it carries the events side too: the log's)
 RULES[homes.CONTEXT_DB].update(RULES[homes.LOG_DB])
 RULES.update({

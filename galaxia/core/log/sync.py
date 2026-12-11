@@ -1,0 +1,154 @@
+"""Owner event uploads. The owner's outbox belongs in its durable local database, outside
+the replaceable replica. Use one outbox per destination log. Enqueue in the transaction
+that records the local change. A sender drains committed entries on its own connection.
+The destination assigns positions in the same transaction that inserts the events.
+"""
+import hashlib
+import json
+import sqlite3
+import threading
+from typing import TYPE_CHECKING, Any, Dict, List
+
+from galaxia.utils import rpc
+
+from . import store
+
+if TYPE_CHECKING:
+    from .log_client import Client
+    from .service import Database
+
+BATCH = 256
+MAX_SEQUENCE = (1 << 63) - 1
+
+
+def serialized(event: Dict[str, Any]) -> str:
+    """A complete, portable event. Keep payload key order (it is part of a model prompt)."""
+    if not isinstance(event, dict) or not isinstance(event.get("type"), str) or not event["type"]:
+        raise ValueError("a synced event needs its declared type name")
+    if "payload" not in event or set(event) - {"type", "payload", "properties", "text", "tokens", "at", "id"}:
+        raise ValueError("a synced event needs a complete payload and named event fields")
+    if not isinstance(event.get("at"), str) or not event["at"]:
+        raise ValueError("a synced event needs its creation time")
+    if "id" in event and event["id"] is not None and not isinstance(event["id"], str):
+        raise ValueError("an event id must be a string")
+    if "properties" in event and not isinstance(event["properties"], dict):
+        raise ValueError("event properties must be an object")
+    body = dict(event, payload_json=json.dumps(event["payload"], ensure_ascii=False, allow_nan=False))
+    del body["payload"]
+    return json.dumps(body, ensure_ascii=False, sort_keys=True, allow_nan=False, separators=(",", ":"))
+
+
+def check_instance(instance: str) -> None:
+    if not isinstance(instance, str) or not instance or len(instance) > 128:
+        raise ValueError("invalid origin instance")
+
+
+class Outbox:
+    def __init__(self, conn: sqlite3.Connection, instance: str):
+        check_instance(instance)
+        self.conn, self.instance = conn, instance
+        conn.execute("CREATE TABLE IF NOT EXISTS _event_outbox (sequence INTEGER PRIMARY KEY AUTOINCREMENT, "
+                     "event TEXT NOT NULL)")
+        conn.execute("CREATE TABLE IF NOT EXISTS _event_outbox_owner (singleton INTEGER PRIMARY KEY CHECK(singleton=1), "
+                     "instance TEXT NOT NULL)")
+
+    def enqueue(self, event: Dict[str, Any]) -> int:
+        """Allocate an owner sequence. The caller commits or rolls back its local transaction."""
+        if not self.conn.in_transaction:
+            raise ValueError("enqueue needs an active local write transaction")
+        event = dict(event)
+        event.setdefault("at", store.now())
+        serialized(event)
+        self.conn.execute("INSERT OR IGNORE INTO _event_outbox_owner VALUES (1, ?)", (self.instance,))
+        self._check_owner()
+        cur = self.conn.execute("INSERT INTO _event_outbox(event) VALUES (?)",
+                                (json.dumps(event, ensure_ascii=False, allow_nan=False),))
+        assert cur.lastrowid is not None
+        return cur.lastrowid
+
+    def _check_owner(self) -> None:
+        row = self.conn.execute("SELECT instance FROM _event_outbox_owner WHERE singleton=1").fetchone()
+        if row is not None and row[0] != self.instance:
+            raise ValueError("outbox belongs to another instance")
+
+    def send_batch(self, client: "Client", db: str) -> int:
+        """Send the oldest committed batch. After an uncertain result, retry from the same outbox."""
+        if self.conn.in_transaction:
+            raise ValueError("send_batch needs a connection outside a transaction")
+        batch = self.conn.execute("SELECT sequence, event FROM _event_outbox ORDER BY sequence LIMIT ?",
+                                  (BATCH,)).fetchall()
+        if not batch:
+            return 0
+        self._check_owner()
+        first, last = batch[0][0], batch[-1][0]
+        if last - first + 1 != len(batch):
+            raise ValueError("gap in local outbox")
+        result = client.sync_events(db=db, instance=self.instance, first=first,
+                                    events=[json.loads(raw) for _, raw in batch])
+        if type(result["through"]) is not int or result["through"] != last:
+            raise ValueError("server acknowledged a different sequence")
+        with self.conn:
+            self.conn.execute("DELETE FROM _event_outbox WHERE sequence BETWEEN ? AND ?", (first, last))
+        return len(batch)
+
+
+def send_pending(outbox: Outbox, client: "Client", db: str, stopping: threading.Event, interval: float = 1.0) -> None:
+    """Run on the sender thread with its own connection; permanent refusals surface with the batch still queued."""
+    while not stopping.is_set():
+        try:
+            if outbox.send_batch(client, db):
+                continue
+        except (rpc.Lost, rpc.Unavailable, rpc.TimedOut):
+            pass
+        except rpc.Refused as exc:
+            if not (exc.details.get("server_move") or exc.details.get("unavailable")):
+                raise
+        stopping.wait(interval)
+
+
+def receive(writer: "Database", conn: sqlite3.Connection, req: dict):
+    """Called inside a log writer savepoint. A retry neither inserts nor revives an event."""
+    instance, first, events = req["instance"], req["first"], req["events"]
+    check_instance(instance)
+    if type(first) is not int or first < 1 or not isinstance(events, list) or not 1 <= len(events) <= BATCH:
+        raise ValueError("expected a positive first sequence and 1 to 256 events")
+    if first + len(events) - 1 > MAX_SEQUENCE:
+        raise ValueError("origin sequence overflow")
+    conn.execute("CREATE TABLE IF NOT EXISTS _event_sync (position INTEGER PRIMARY KEY AUTOINCREMENT, "
+                 "instance TEXT NOT NULL, sequence INTEGER NOT NULL, digest TEXT NOT NULL, event_row INTEGER NOT NULL, "
+                 "UNIQUE(instance, sequence))")
+    through = conn.execute("SELECT max(sequence) FROM _event_sync WHERE instance=?", (instance,)).fetchone()[0] or 0
+    if first > through + 1:
+        raise ValueError(f"missing origin sequence {through + 1}")
+    changes: List[dict] = []
+    for seq, event in enumerate(events, first):
+        digest = hashlib.sha256(serialized(event).encode()).hexdigest()
+        if seq <= through:
+            prior = conn.execute("SELECT digest FROM _event_sync WHERE instance=? AND sequence=?",
+                                 (instance, seq)).fetchone()
+            if not prior or prior[0] != digest:
+                raise ValueError(f"origin sequence {seq} already identifies a different event")
+            continue
+        inserted, more = writer._insert(conn, {"events": [event]}, {})
+        row = inserted["rows"][0]
+        if row is None:  # The event's existing application-level id matched.
+            spec = writer.spec
+            assert spec is not None
+            props = event.get("properties") or {}
+            keys = store.unset_is_empty([props.get(n) for n in spec.identifying])
+            row = conn.execute(f"SELECT row_id FROM events WHERE {store.same(spec.identifying)}event_id=?",
+                               (*keys, event["id"])).fetchone()[0]
+        conn.execute("INSERT INTO _event_sync(instance,sequence,digest,event_row) VALUES (?,?,?,?)",
+                     (instance, seq, digest, row))
+        changes.extend(more)
+    return {"through": first + len(events) - 1}, changes
+
+
+def page(conn: sqlite3.Connection, after: int, limit: int) -> dict:
+    if type(after) is not int or not 0 <= after <= MAX_SEQUENCE or type(limit) is not int or not 1 <= limit <= BATCH:
+        raise ValueError("invalid sync cursor or page size")
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='_event_sync'").fetchone():
+        return {"entries": []}
+    rows = conn.execute("SELECT position, instance, sequence, event_row FROM _event_sync "
+                        "WHERE position > ? ORDER BY position LIMIT ?", (after, limit))
+    return {"entries": [dict(position=p, instance=i, sequence=s, row=r) for p, i, s, r in rows]}

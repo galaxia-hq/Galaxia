@@ -1,4 +1,4 @@
-"""log 2.0's clients and types: GENERATED from galaxia/core/log/log.json by `python -m
+"""log 2.1's clients and types: GENERATED from galaxia/core/log/log.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -18,7 +18,7 @@ from galaxia.utils import rpc
 from galaxia.utils.rpc import aio
 
 INTERFACE = "log"
-VERSION = "2.0"
+VERSION = "2.1"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -98,6 +98,24 @@ class Change(TypedDict):
     tag: NotRequired[Dict[str, Any]]
 
 
+class SyncAck(TypedDict):
+    """(no words yet)"""
+    through: int
+
+
+class SyncEntry(TypedDict):
+    """(no words yet)"""
+    position: int
+    instance: str
+    sequence: int
+    row: int
+
+
+class SyncPage(TypedDict):
+    """(no words yet)"""
+    entries: List[SyncEntry]
+
+
 ERRORS: Dict[str, Type[rpc.Error]] = {}
 
 
@@ -155,6 +173,16 @@ class Handlers(Protocol):
     def stats(self) -> Dict[str, Any]:
         """The service's counts since it started: commits, requests, events, the largest batch, the longest wait for the
         write lock, its slow waits and failures, follows; its databases, its followers, how long it has run."""
+        ...
+
+    def sync_events(self, db: str, instance: str, first: int, events: Sequence[Any]) -> SyncAck:
+        """Commit consecutive owner events with stable instance and sequence identifiers. Types must already be
+        declared. A replay returns the same acknowledgment."""
+        ...
+
+    def synced_events(self, db: str, after: int = 0, limit: int = 256) -> SyncPage:
+        """Owner-uploaded events in server acceptance order. Resume after the last position returned. Legacy inserts use
+        the existing query feed."""
         ...
 
 
@@ -223,6 +251,19 @@ class Client:
         write lock, its slow waits and failures, follows; its databases, its followers, how long it has run."""
         return cast(Dict[str, Any], self.rpc.call("stats", {}, timeout=timeout))
 
+    def sync_events(self, db: str, instance: str, first: int, events: Sequence[Any], *, timeout: Optional[float] = None
+                    ) -> SyncAck:
+        """Commit consecutive owner events with stable instance and sequence identifiers. Types must already be
+        declared. A replay returns the same acknowledgment."""
+        return cast(SyncAck, self.rpc.call("sync_events", {"db": db, "instance": instance, "first": first, "events": events},
+                                                          timeout=timeout))
+
+    def synced_events(self, db: str, after: int = 0, limit: int = 256, *, timeout: Optional[float] = None) -> SyncPage:
+        """Owner-uploaded events in server acceptance order. Resume after the last position returned. Legacy inserts use
+        the existing query feed."""
+        return cast(SyncPage, self.rpc.call("synced_events", {"db": db, "after": after, "limit": limit}, timeout=timeout
+                                                             ))
+
 
 class AsyncClient:
     """log's ops, typed, over aio.AsyncClient (connected on its first call)."""
@@ -289,6 +330,20 @@ class AsyncClient:
         """The service's counts since it started: commits, requests, events, the largest batch, the longest wait for the
         write lock, its slow waits and failures, follows; its databases, its followers, how long it has run."""
         return cast(Dict[str, Any], await self.rpc.call("stats", {}, timeout=timeout))
+
+    async def sync_events(self, db: str, instance: str, first: int, events: Sequence[Any], *,
+                          timeout: Optional[float] = None) -> SyncAck:
+        """Commit consecutive owner events with stable instance and sequence identifiers. Types must already be
+        declared. A replay returns the same acknowledgment."""
+        return cast(SyncAck, await self.rpc.call("sync_events", {"db": db, "instance": instance, "first": first, "events": events},
+                                                                timeout=timeout))
+
+    async def synced_events(self, db: str, after: int = 0, limit: int = 256, *, timeout: Optional[float] = None
+                            ) -> SyncPage:
+        """Owner-uploaded events in server acceptance order. Resume after the last position returned. Legacy inserts use
+        the existing query feed."""
+        return cast(SyncPage, await self.rpc.call("synced_events", {"db": db, "after": after, "limit": limit},
+                                                                   timeout=timeout))
 
 
 def connect(path: str, **options: Any) -> Client:
