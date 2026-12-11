@@ -15963,7 +15963,8 @@ shared server, adding an instance, a two-instance test harness.
   knowledge/state and the hook untouched). Another instance reads that state from the shared log as before -- except
   where the router says its instance is down: then the agent is listed not running (status idle, nothing asked, nothing
   in the background, its turn over), whatever its last state said, since nothing of it runs while its instance is
-  stopped. Nothing is written for it: an instance's going leaves no event.
+  stopped -- one closed staying closed (home.py's `with_instances`; step 45: a removed instance's agent closed from
+  another is down for good). Nothing is written for it: an instance's going leaves no event.
 - **Whether an instance is up is the router's word** (router 1.1's `instances` with `settled`; the link's `seen`): up
   while connected or gone less than the grace (so a short reconnect, or the router's own restart, never shows it down);
   down once it left (its stop says so: at once) or past the grace; one the router has not seen is down only once the
@@ -16689,7 +16690,8 @@ shared_settings). Now (galaxia/core/db/scope.py's RULES; tests/test_db_copy_othe
   else (agents.py's `gone`, instances.py's `listed`: its row gone, not merely down; the agent service answers `stop`
   and `discard` of such an agent here, its registry making a runner for that alone -- its close recording its end
   whatever its row was left as, a terminal's with no turn counted too, and its row stopped so it is listed closed (a
-  row left "terminal" is read as one a process has) -- and refuses anything else of it
+  row left "terminal" is read as one a process has), the listing keeping it closed though its instance reads down
+  for good (I3's idle is for open ones) -- and refuses anything else of it
   plainly -- instances.py's REMOVED; galaxias.ts's `removed`: such an app window closed here as a record, no backend
   asked). While an instance is merely down, its agents and windows are refused as before. The server's recording of
   changes -- `_db_changes`, `_db_changes_pruned` and each table's triggers, in all four databases -- is taken away by

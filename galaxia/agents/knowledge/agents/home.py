@@ -449,7 +449,8 @@ def with_instances(groups: List[Dict[str, Any]], places: Dict[str, Dict[str, Any
     """(step 43, I3) Each agent another Galaxia instance of the server runs, said so (Entry's `instance`: its name, its
     folder, whether it is up). One whose instance is down -- the router says so, past its grace -- is no longer running,
     whatever its last state said: nothing of it runs while its instance is stopped (its status the idle one's, nothing
-    asked, nothing in the background). A whole home's agents are its own: nothing changes."""
+    asked, nothing in the background) -- one closed staying closed (step 45: a removed instance's agent, closed from
+    here, is down for good). A whole home's agents are its own: nothing changes."""
     if not places:
         return
     for g in groups:
@@ -458,7 +459,7 @@ def with_instances(groups: List[Dict[str, Any]], places: Dict[str, Dict[str, Any
             if place is None:
                 continue
             e.instance = place
-            if place["up"] is False and e.stated:
+            if place["up"] is False and e.stated and e.status != status_words.CLOSED:
                 e.status, e.running, e.asking, e.background, e.turn_over = "idle", False, None, [], True
 
 
