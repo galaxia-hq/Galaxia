@@ -135,7 +135,7 @@ test("an actor with an app of its own is one task: its card lists both, its row 
   await expect(row.locator(".a-face > .app-face")).toHaveCount(1); // one icon, the app's: no avatar
   await expect(row.locator(".t-face")).toHaveCount(0);
   const [face, name] = [await row.locator(".app-face").boundingBox(), await row.locator(".name").boundingBox()];
-  expect(Math.round(face!.width)).toBe(24); // an actor's face's size, as an app's own row has it
+  expect(Math.round(face!.width)).toBe(28); // an actor's avatar's size as drawn (28px over its 24px slot), as an app's own row has it
   expect(face!.x).toBeGreaterThan(name!.x); // at its right
   const card = await cardOf(page, row); // its card: Claude, and Notepad -- headed by the app's face
   await expect(card.locator(".c-task-row:not(.c-app-row)", { hasText: CLAUDE })).toHaveCount(1);
@@ -255,6 +255,12 @@ test("an app in no task is a row of its own, its face lined up with the actors';
   await expect(faces).toHaveCount(3);
   const xs = await Promise.all([0, 1, 2].map(async (n) => Math.round((await faces.nth(n).boundingBox())!.x)));
   expect(new Set(xs).size).toBe(1);
+  // as large as an actor's avatar, and where it is drawn (its picture 28px over its 24px slot)
+  const avatar = (await side(page).locator("#agents .agent:not(.app-row) .a-face .avatar img").first().boundingBox())!;
+  const drawn = (await app.locator(".app-face").boundingBox())!;
+  expect([drawn.x, drawn.width, drawn.height].map(Math.round)).toEqual(
+    [avatar.x, avatar.width, avatar.height].map(Math.round),
+  );
   const asked = await listCalls(page, () => PASS, /^tree\./);
   await drag(page, app, side(page).locator("#agents .agent", { hasText: CODEX })); // dropped on an actor: nothing asked
   await page.waitForTimeout(500);

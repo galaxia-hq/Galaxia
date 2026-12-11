@@ -16343,6 +16343,11 @@ and the page's layout (the "+" and the drags gone, an app with its agents drawn 
   actors' faces. No bookmark on its row, its tile or its agents in its card: they go with their app. An agent saved
   before keeps its filled bookmark, so it can be unsaved. Its card's hint and an app's card's no longer say to drag
   anything onto them (nothing is dropped on a row, above): only how to rename it.
+- **An app's face as large as an actor's** (the user's, 2026-12-10: "make app icons as large as non-app icons, i.e.,
+  similar to avatars"): its mark -- a round disc of its own -- fills the face's room, no tile around it: drawn where an
+  actor's avatar is drawn in the list (28px from the top left of the row's 24px slot, layout.css's `.agent .avatar img`),
+  30px in the rail, 26px at its card's head, 28px in a notification's pop-up; 16px on its line in a task's card, as its
+  actors' avatars there. An app with no mark: its icon on a soft round tile of that size.
 - **Moving an item of a task** (tree.move with items, the platform's): its whole task goes with it (an app and its own
   agents together), never taken out of it.
 - **The browser tests** make a task as the Python harness's `in_task` does: task-home.ts's `withAgents` opens a Notepad

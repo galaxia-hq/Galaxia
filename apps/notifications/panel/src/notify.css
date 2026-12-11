@@ -93,13 +93,17 @@ body {
 .pop .pop-face .avatar img {
   border-radius: 50%;
 }
+/* an app's face: its mark filling the face's room, as an avatar does (a mark is a round disc of its own); an app with no
+   mark, its icon on a soft round tile of that size */
 .pop .pop-face .app-face {
   display: grid;
   place-items: center;
-  border-radius: 7px;
+  border-radius: 50%;
+}
+.pop .pop-face .app-face:has(> svg) {
   background: var(--wash);
 }
-.pop .pop-face .app-face :is(img, svg) {
+.pop .pop-face .app-face > svg {
   width: 20px;
   height: 20px;
 }
