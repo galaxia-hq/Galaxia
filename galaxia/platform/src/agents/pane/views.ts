@@ -124,7 +124,14 @@ export class Views {
       if (g.name !== group) continue;
       const found = ((g.agents as Row[] | undefined) ?? []).find((x) => x.channel === channel);
       if (found) {
-        record = found;
+        const agents = (g.agents as Row[] | undefined) ?? [];
+        record = this.withNotifications(found, channel, (target) => {
+          const actor = agents.find(
+            (agent) => agent.channel === target || (agent.session as Row | undefined)?.started_as === target,
+          );
+          const name = actor?.name;
+          return typeof name === "string" ? name : asText((name as Row | undefined)?.text ?? "");
+        });
         break;
       }
     }
@@ -210,11 +217,20 @@ export class Views {
       return actor !== null ? recordNow(group, actor) : null;
     }
     try {
-      return (await this.parts.agents.call("agent_now", { agent: channel, group })) as Row;
+      const now = (await this.parts.agents.call("agent_now", { agent: channel, group })) as Row;
+      return this.withNotifications(now, channel, () => "");
     } catch (err) {
       if (notFound(err)) return null;
       throw err;
     }
+  }
+
+  private withNotifications(record: Row, channel: string, names: (target: string) => string): Row {
+    if (record.status === "closed") return record;
+    const startedAs = (record.session as Row | undefined)?.started_as;
+    const channels = typeof startedAs === "string" && startedAs !== channel ? [channel, startedAs] : [channel];
+    const pending = this.parts.notifications?.(channels, names) ?? [];
+    return pending.length ? { ...record, background: [...listOf(record.background), ...pending] } : record;
   }
 
   /** What is the agent's own now and not an event (module doc): items {now} at once, and each time it changes -- the

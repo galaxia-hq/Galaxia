@@ -20,6 +20,22 @@ export interface Task {
 /** A task the agent left running once its work was done (a server, a preview, a watcher): not work it waits on. */
 export const leftRunning = (t: Task) => t.waited_on === false;
 
+/** A passive item whose completion produces a notification in Chat. */
+export const notification = (t: Task) => t.kind.startsWith("notification-");
+
+export const notificationKinds: Record<string, string> = {
+  "notification-timer": "Timer",
+  "notification-actor-watch": "Actor watch",
+  "notification-browser-watch": "Browser watch",
+  "notification-browser-wait": "Browser wait",
+};
+
+export function nextUpdate(t: Task): string | null {
+  if (t.kind !== "notification-timer" || !t.event_at) return null;
+  const time = new Date(t.event_at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return "Next update at " + time;
+}
+
 /** A file only git changed. */
 export const gitOnly = (f: TurnFile) => !f.kinds.length && !!(f.git || []).length;
 

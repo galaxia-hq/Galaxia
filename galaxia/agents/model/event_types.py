@@ -72,6 +72,7 @@ MESSAGE_WITHDRAWN = "message_withdrawn"
 ASKED = "asked"
 ASK_SETTLED = "ask_settled"
 TURN_STOPPED = "turn_stopped"
+BROWSER_NOTIFICATION = "browser.pending_notification"
 TASK_STARTED = "task_started"        # a background task it went on without
 TASK_ENDED = "task_ended"
 TASK_ACTIVITY = "task_activity"

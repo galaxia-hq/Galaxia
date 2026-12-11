@@ -38,6 +38,8 @@ export interface AppsForAgents {
 export interface AgentsParts {
   /** the agent service */
   agents: AgentCalls;
+  /** Passive notifications owned by the platform, shown in the agent's pane. */
+  notifications?(channels: readonly string[], names: (target: string) => string): Row[];
   /** overview/: the home as the page gets it (an agent as the home lists it), and the hub a pane's stream waits on */
   home: Pick<HomeView, "read" | "watch" | "drop" | "timing">;
   /** relationships/: the coordinator agent over `node`, started if it has none -> its session (folders/coordinators.py)
@@ -167,6 +169,7 @@ export interface LaunchKit {
  * the executors (apps/), who may use which instance and the instances themselves (relationships/' access, instances,
  * tasks, the list as an agent walks it, serving.ts's rules), and an app's tool called (apps/'). */
 export interface AgentToolsParts {
+  timerChanged?(channel: string): void;
   /** the apps an agent may be told of (apps/' `forAgents`): every app found but the page's own, Galaxia's that give
    * agents nothing, and the executors -- by name */
   forAgents(): Manifest[];

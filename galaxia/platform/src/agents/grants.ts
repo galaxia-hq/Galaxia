@@ -111,10 +111,16 @@ function grantOf(r: Record<string, unknown>): Grant {
 export class Grants {
   private store: Store;
   private now: () => number;
+  private readonly watchesChanged: (asker: string) => void;
 
-  constructor(store: Store, now: () => number = () => Date.now() / 1000) {
+  constructor(
+    store: Store,
+    now: () => number = () => Date.now() / 1000,
+    watchesChanged: (asker: string) => void = () => {},
+  ) {
     this.store = store;
     this.now = now;
+    this.watchesChanged = watchesChanged;
     store.declare({
       name: TABLE,
       owner: OWNER,
@@ -251,7 +257,9 @@ export class Grants {
         .prepare("UPDATE grants SET used_at = ?, claimed_at = NULL WHERE id = ? AND claimed_at = ? AND used_at IS NULL")
         .run(this.now(), g.id, g.claimed_at),
     );
-    return Number(got.changes) === 1;
+    const used = Number(got.changes) === 1;
+    if (used && g.act === TELL_END) this.watchesChanged(g.asker);
+    return used;
   }
 
   /** The claimed use not done (the act could not be done now: its watcher's box busy): claimable again. */
@@ -286,7 +294,34 @@ export class Grants {
             )
             .run(now, why, g.id, now - CLAIM_STALE),
     );
-    return this.find(token) as Grant;
+    const after = this.find(token) as Grant;
+    if (g.act === TELL_END && g.revoked_at === null && after.revoked_at !== null) this.watchesChanged(g.asker);
+    return after;
+  }
+
+  /** The app has verified it is keeping this watch. Minting alone can precede a failed registration. */
+  sawWatch(g: Grant): void {
+    if (g.acked) return;
+    const got = this.store.transaction(OWNER, [TABLE], (db) =>
+      db
+        .prepare("UPDATE grants SET acked = 1 WHERE id = ? AND acked = 0 AND revoked_at IS NULL AND used_at IS NULL")
+        .run(g.id),
+    );
+    if (Number(got.changes) === 1) this.watchesChanged(g.asker);
+  }
+
+  /** An actor's pending completion watches, once the app has kept them. */
+  watchesOf(asker: string): Grant[] {
+    return this.store.reading((db) => {
+      if (!db || !hasTable(db)) return [];
+      const rows = db
+        .prepare(
+          "SELECT * FROM grants WHERE asker = ? AND act = ? AND used_at IS NULL AND revoked_at IS NULL " +
+            "AND acked = 1 ORDER BY id",
+        )
+        .all(asker, TELL_END) as Record<string, unknown>[];
+      return rows.map(grantOf);
+    });
   }
 
   /** The grant `token` names, as its row says it; null for none. */

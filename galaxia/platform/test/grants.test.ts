@@ -23,6 +23,29 @@ function home(): { file: string; store: Store; clock: { t: number }; grants: Gra
 const refusal = (why: RegExp) => (e: Error & { status?: number }) => e.status === 403 && why.test(e.message);
 
 describe("grants.ts: the galaxia app's grants to act once a call is over", () => {
+  it("lists only registered pending watches, across restart and until cancelled or used", () => {
+    const { store, grants } = home();
+    const seen: string[] = [];
+    const reader = new Grants(store, undefined, (who) => {
+      seen.push(who);
+    });
+    const unregistered = reader.mint("galaxia", TELL_END, "w1", "not registered");
+    const used = reader.mint("galaxia", TELL_END, "w1", "t1");
+    const cancelled = reader.mint("galaxia", TELL_END, "w1", "t2");
+    assert.equal(grants.watchesOf("w1").length, 0);
+    for (const token of [used, cancelled]) reader.sawWatch(reader.check("galaxia", token, TELL_END));
+    assert.deepEqual(
+      grants.watchesOf("w1").map((g) => g.target),
+      ["t1", "t2"],
+    );
+    assert.equal(grants.watchesOf("other").length, 0);
+    reader.done(reader.claim("galaxia", used, TELL_END));
+    reader.revoke("galaxia", cancelled, "withdrawn", "w1");
+    assert.equal(grants.watchesOf("w1").length, 0);
+    assert.deepEqual(seen, ["w1", "w1", "w1", "w1"]);
+    assert.equal(grants.find(unregistered)?.acked, false);
+  });
+
   it("keeps a grant's token hashed, never in clear", () => {
     const { file, grants } = home();
     const token = grants.mint("galaxia", TELL_END, "w1", "t1");

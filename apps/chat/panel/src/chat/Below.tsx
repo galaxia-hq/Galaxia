@@ -5,10 +5,10 @@
 // ring for its mark ("○ 1 left running"), since it is no work the agent waits on -- and the
 // actor's artifacts, a section folded to its heading ("3 artifacts") the same way, its list drawn by their own component
 // (`artifacts`, `count` of them). Nothing while neither has anything.
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ago, firstLine, plural } from "@galaxia/ui/format";
 import { TASK_KINDS } from "./side/marks";
-import { leftRunning, type Task } from "./side/Side";
+import { leftRunning, nextUpdate, notification, notificationKinds, type Task } from "./side/Side";
 import { useSide } from "./side/store";
 
 export function Below({
@@ -58,8 +58,10 @@ function Artifacts({ count, children }: { count: number; children: ReactNode }) 
 function Background({ tasks }: { tasks: Task[] }) {
   const bgOpen = useSide((s) => s.bgOpen);
   const leftOpen = useSide((s) => s.leftOpen);
-  const waited = tasks.filter((t) => !leftRunning(t));
-  const left = tasks.filter(leftRunning);
+  const [noticeOpen, openNotices] = useState(false);
+  const waited = tasks.filter((t) => !notification(t) && !leftRunning(t));
+  const left = tasks.filter((t) => !notification(t) && leftRunning(t));
+  const notices = tasks.filter(notification);
   return (
     <>
       {waited.length ? (
@@ -81,6 +83,17 @@ function Background({ tasks }: { tasks: Task[] }) {
           toggle={(open) => useSide.getState().openLeft(open)}
         />
       ) : null}
+      {notices.length ? (
+        <TaskSection
+          tasks={notices}
+          left
+          open={noticeOpen}
+          what="pending notifications"
+          head={plural(notices.length, "pending notification")}
+          toggle={openNotices}
+          keep="files-notifications"
+        />
+      ) : null}
     </>
   );
 }
@@ -94,8 +107,10 @@ function TaskSection({
   what,
   head: words,
   toggle,
+  keep = left ? "files-left" : "files-bg",
 }: {
   tasks: Task[];
+  keep?: string;
   left?: boolean;
   open: boolean;
   what: string;
@@ -122,14 +137,15 @@ function TaskSection({
   return (
     <section className={cls + " open"}>
       {head}
-      <div className="fl-scroll" data-keep={left ? "files-left" : "files-bg"}>
+      <div className="fl-scroll" data-keep={keep}>
         {tasks.map((t) => (
           <div key={t.id} className="fl-cmd">
             <span className={"g bg" + (left ? " left" : "")}>●</span>
             <details id={`fl-bg-${t.id}`}>
               <summary>
-                <span className="kind">{TASK_KINDS[t.kind] || t.kind}</span>
+                <span className="kind">{notificationKinds[t.kind] || TASK_KINDS[t.kind] || t.kind}</span>
                 {firstLine(t.label || t.id, 140)}
+                {nextUpdate(t) ? <span className="fl-bg-meta"> · {nextUpdate(t)}</span> : null}
               </summary>
               <div className="fl-bg-meta">
                 {"started "}

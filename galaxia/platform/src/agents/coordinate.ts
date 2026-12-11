@@ -206,7 +206,8 @@ export class Coordinate {
     const refused: Dict[] = [];
     for (const w of watches) {
       try {
-        this.watchGrant(c.who.name, w, false);
+        const grant = this.watchGrant(c.who.name, w, false);
+        if (grant.source === "call") this.p.grants.sawWatch(grant);
         valid.push(bare(w));
       } catch (err) {
         refused.push({ id: w.id, why: (err as Error).message });

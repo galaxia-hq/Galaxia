@@ -72,6 +72,7 @@ export interface TimerParts {
   /** a note told the agent of `t`, waking it where its turn is over -> false: told no one (it was closed). Throws
    * where it could not be told now (tried again) */
   tell(t: Timer, text: string, said: Record<string, unknown>): Promise<boolean>;
+  changed?(timer: Timer): void;
   now?(): number;
 }
 
@@ -120,6 +121,11 @@ export class Timers {
     return this.timers.filter((t) => t.agent === agent);
   }
 
+  /** Timers displayed in the pane of the actor that scheduled them. */
+  forChannels(channels: readonly string[]): Timer[] {
+    return this.timers.filter((t) => channels.includes(t.agent) || channels.includes(t.channel));
+  }
+
   /** galaxia_timer, for the agent `who`: one set, one cancelled, or its timers listed (module doc). `running` what it
    * runs now (an `about` must name one of it). */
   async tool(
@@ -131,12 +137,13 @@ export class Timers {
     const now = this.now();
     if (args.cancel !== undefined && args.cancel !== null && args.cancel !== "") {
       const id = String(args.cancel).trim();
-      if (!mine.some((t) => t.id === id))
+      const timer = mine.find((t) => t.id === id);
+      if (!timer)
         return answer(
           `${TIMER}: no timer ${id} of yours${mine.length ? ` (yours: ${mine.map((t) => t.id).join(", ")})` : ""}`,
           true,
         );
-      this.drop(who.agent, id);
+      this.drop(timer);
       return answer(`Timer ${id} cancelled.`);
     }
     const every = args.every,
@@ -198,6 +205,7 @@ export class Timers {
     };
     this.timers.push(t);
     this.save();
+    this.p.changed?.(t);
     this.arm();
     return answer(
       `Timer ${id} set: ${t.every !== null ? `every ${n} min` : `once, in ${n} min`}` +
@@ -230,12 +238,12 @@ export class Timers {
     } catch (err) {
       r = { programs: [], commands: [], calls: [], unread: String((err as Error)?.message ?? err) };
     }
-    if (r === null) return this.drop(t.agent, t.id);
+    if (r === null) return this.drop(t);
     const watched = (x: Record<string, unknown>) => !t.about.length || t.about.includes(String(x.id));
     const programs = r.programs.filter(watched);
     const commands = r.commands.filter(watched);
     const calls = t.about.length ? [] : r.calls;
-    if (t.about.length && !programs.length && !commands.length) return this.drop(t.agent, t.id); // (each told its end)
+    if (t.about.length && !programs.length && !commands.length) return this.drop(t); // (each told its end)
     const nothing = !programs.length && !commands.length && !calls.length;
     const last = t.every === null || nothing || now + t.every * 60_000 > t.until;
     const items: string[] = [];
@@ -279,16 +287,21 @@ export class Timers {
           .filter(Boolean)
           .join(", ") + " running";
     let told: boolean;
+    if (!this.timers.includes(t)) return;
     try {
       told = await this.p.tell(t, head + body + next, { kind: TIMER_SAID, fields: { id: t.id, summary } });
     } catch {
+      if (!this.timers.includes(t)) return;
       t.at = now + RETRY; // (the agent service not up yet: tried again)
       this.save();
+      this.p.changed?.(t);
       return;
     }
-    if (!told || last) return this.drop(t.agent, t.id);
+    if (!told || last) return this.drop(t);
+    if (!this.timers.includes(t)) return; // cancellation during delivery
     t.at = now + (t.every as number) * 60_000;
     this.save();
+    this.p.changed?.(t);
   }
 
   /** What program or command `id` printed since timer `t` last told of it, as a note shows it ("" if nothing). */
@@ -315,9 +328,11 @@ export class Timers {
     return `t${n}`;
   }
 
-  private drop(agent: string, id: string): void {
-    this.timers = this.timers.filter((t) => !(t.agent === agent && t.id === id));
+  private drop(timer: Timer): void {
+    if (!this.timers.includes(timer)) return;
+    this.timers = this.timers.filter((t) => t !== timer);
     this.save();
+    this.p.changed?.(timer);
     this.arm();
   }
 

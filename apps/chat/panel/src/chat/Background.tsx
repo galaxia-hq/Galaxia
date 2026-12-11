@@ -6,7 +6,7 @@
 import { ago, plural } from "@galaxia/ui/format";
 import { nodeOf } from "../core/ui/node";
 import { TASK_KINDS } from "./side/marks";
-import { leftRunning, type Task } from "./side/Side";
+import { leftRunning, nextUpdate, notification, notificationKinds, type Task } from "./side/Side";
 import type { Actor } from "./types";
 
 const tasksOf = (info: Actor | null | undefined): Task[] => ((info && info.background) || []) as Task[];
@@ -23,8 +23,9 @@ export function taskWhen(t: Task): string {
 }
 
 function Tasks({ info, tasks }: { info: Actor; tasks: Task[] }) {
-  const waited = tasks.filter((t) => !leftRunning(t));
-  const left = tasks.filter(leftRunning);
+  const waited = tasks.filter((t) => !notification(t) && !leftRunning(t));
+  const left = tasks.filter((t) => !notification(t) && leftRunning(t));
+  const notices = tasks.filter(notification);
   return (
     <>
       {waited.length ? (
@@ -34,6 +35,7 @@ function Tasks({ info, tasks }: { info: Actor; tasks: Task[] }) {
         />
       ) : null}
       {left.length ? <Group tasks={left} left head={`${left.length} left running once its work was done`} /> : null}
+      {notices.length ? <Group tasks={notices} left head={plural(notices.length, "pending notification")} /> : null}
     </>
   );
 }
@@ -48,9 +50,9 @@ function Group({ tasks, head, left = false }: { tasks: Task[]; head: string; lef
       </div>
       {tasks.map((t, i) => (
         <div key={`${t.id}\u0000${i}`} className="task" title={[t.label, t.output].filter(Boolean).join("\n")}>
-          <span className="kind">{TASK_KINDS[t.kind] || t.kind}</span>
+          <span className="kind">{notificationKinds[t.kind] || TASK_KINDS[t.kind] || t.kind}</span>
           <span className="label">{t.label || t.id}</span>
-          <span className="when">{taskWhen(t)}</span>
+          <span className="when">{nextUpdate(t) || taskWhen(t)}</span>
         </div>
       ))}
     </>

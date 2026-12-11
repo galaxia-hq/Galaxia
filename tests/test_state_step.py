@@ -91,6 +91,45 @@ class Channel:
         return self.end(answer, "end_turn")
 
 
+class BrowserNotificationTest(unittest.TestCase):
+    def test_a_watch_leaves_actor_idle_and_disappears_on_end_or_expiry(self):
+        c = Channel()
+        pending = {"key": "instance:w1", "kind": "watch", "label": "Wait for sign-in",
+                   "started": c.at, "expires": c.at + 10, "pending": True}
+        c.add("browser.pending_notification", pending)
+        state, why = reducer.as_read(c.state, c.agent, c.at)
+        self.assertEqual(state.status, StatusCode.IDLE)
+        self.assertEqual([(t["kind"], t["label"]) for _, t in why.tasks],
+                         [("notification-browser-watch", "Wait for sign-in")])
+        self.assertEqual(state.due, pending["expires"])
+        expired, why = reducer.as_read(c.state, c.agent, pending["expires"])
+        self.assertEqual(expired.status, StatusCode.IDLE)
+        self.assertEqual(why.tasks, [])
+        c.add("browser.pending_notification", dict(pending, pending=False))
+        _, why = reducer.as_read(c.state, c.agent, c.at)
+        self.assertEqual(why.tasks, [])
+
+    def test_a_pending_watch_does_not_change_question_or_error_dismissal(self):
+        asking = NoticeDismissalTest().asking()
+        errored = Channel(harness="codex")
+        errored.turn()
+        errored.fact("turn_stopped", how="error", error="stopped")
+        for channel, status, dismiss in (
+            (asking, StatusCode.ASKING, {"call": "toolu_q", "ask_at": asking.at, "interrupt": True}),
+            (errored, StatusCode.ERROR, {"source": "stop", "error_at": errored.at}),
+        ):
+            with self.subTest(status=status):
+                channel.add("browser.pending_notification", {
+                    "key": "instance:w1", "kind": "watch", "label": "Wait for sign-in",
+                    "started": channel.at, "expires": channel.at + 10, "pending": True,
+                })
+                self.assertEqual(channel.state.status, status)
+                channel.add("notice_dismissed", dismiss)
+                state, why = reducer.as_read(channel.state, channel.agent, channel.at)
+                self.assertEqual((state.status, state.asking, state.failing), (StatusCode.IDLE, None, None))
+                self.assertEqual([task["kind"] for _, task in why.tasks], ["notification-browser-watch"])
+
+
 class TurnTest(unittest.TestCase):
     def test_a_turn_runs_until_its_answer_ends_it(self):
         ch = Channel()

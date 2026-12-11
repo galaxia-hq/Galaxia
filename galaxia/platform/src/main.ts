@@ -304,6 +304,25 @@ export async function build(o: {
   // agents/: what apps ask of agents -- an agent's pane, the public agents.* calls, starts, ag's settings
   const agentsPart = new Agents({
     agents,
+    notifications: (channels, names) => [
+      ...agentTools.timers.forChannels(channels).map((timer) => ({
+        id: "notification:timer:" + timer.id,
+        kind: "notification-timer",
+        label: timer.every === null ? "One-time status update" : "Status update every " + timer.every + " min",
+        started: timer.set / 1000,
+        event_at: timer.at / 1000,
+        waited_on: false,
+      })),
+      ...channels
+        .flatMap((channel) => grants.watchesOf(channel))
+        .map((watch) => ({
+          id: "notification:actor:" + watch.id,
+          kind: "notification-actor-watch",
+          label: "Waiting for " + (names(watch.target) || watch.target.slice(0, 8)) + " to finish",
+          started: watch.minted_at,
+          waited_on: false,
+        })),
+    ],
     home: theHome,
     coordinator: (node, cwd, harness) => places.startCoordinator(node, cwd, harness),
     attached: (instance) => places.instances.agentsOf(instance.id),
@@ -342,11 +361,12 @@ export async function build(o: {
     ask: (op, args, signal) => agents.call(op, args, signal ? { signal } : {}),
     jobs, // (a galaxia_exec program runs as one: agents/exec.ts)
     sessions: sessionRows, // (each call a program makes decided by its agent's row as it is then)
+    timerChanged: (channel) => theHome.hub.ring(null, channel, "notifications"),
     // a program's records, in its agent's channel (step 33.2); and (2026-12-09) where those that answered and run on
     // are kept for the restart sweep: this platform's, by its home
     ...programRecords(apps, () => clock.now(), home.folder),
   });
-  const grants = new Grants(store); // (37.3a) the galaxia app's grants to act once a call is over: galaxia.db's
+  const grants = new Grants(store, undefined, (channel) => theHome.hub.ring(null, channel, "notifications"));
   const touched = (channel: string) => places.marks.touchedMarks.items().has(channel);
   gate.answer(FOR_APPS, forApps(agentTools, places.actors, grants, touched)); // (1.14, 37.2; 37.3a: coordination's)
   const mcp = new AgentRoutes({

@@ -55,6 +55,7 @@ export function timersOf(host: TimerHost, p: AgentToolsParts): Timers {
   };
   return new Timers({
     file: timersFile(p.programsAt),
+    changed: (timer) => p.timerChanged?.(timer.channel),
     running: async (t) => {
       const got = await rowOf(t);
       return got === null ? null : await runningNow(host, got[0], actorOf(got[1]), got[1]);

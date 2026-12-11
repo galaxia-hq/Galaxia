@@ -53,6 +53,26 @@ function world(o: { file?: string | null; closed?: boolean } = {}) {
 }
 
 describe("timers.ts: an agent's status timers", () => {
+  it("updates the pending row's due time and removes it on cancellation", async () => {
+    const w = world();
+    const seen: number[] = [];
+    w.p.changed = (timer) => {
+      seen.push(timer.at);
+    };
+    const t = w.timers();
+    w.runs.commands.push({ id: "executor-3", command: "test", seconds: 30 });
+    await t.tool(WHO, { every: 5 }, async () => w.runs);
+    const first = t.forChannels([WHO.channel])[0]!.at;
+    assert.deepEqual(t.forChannels(["another"]), []);
+    w.pass(5 * MIN);
+    await t.tick();
+    const next = t.forChannels([WHO.channel])[0]!.at;
+    assert.equal(next, first + 5 * MIN);
+    await t.tool(WHO, { cancel: "t1" }, async () => w.runs);
+    assert.deepEqual(t.forChannels([WHO.channel]), []);
+    assert.deepEqual(seen, [first, next, next]);
+  });
+
   it("sets, lists and cancels one; refuses what is not one", async () => {
     const w = world();
     const t = w.timers();

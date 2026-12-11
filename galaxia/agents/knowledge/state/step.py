@@ -361,6 +361,8 @@ def _record(m: Memory, kind: str, p: Dict[str, Any], e: Event, at: Optional[floa
                      "status": p.get("status") if isinstance(p.get("status"), int) else None}
     elif kind in ("task_started", "task_ended", "task_activity"):
         _task(m, kind, p)
+    elif kind == event_types.BROWSER_NOTIFICATION:
+        _browser_notification(m, p)
     elif kind == event_types.TODOS:
         _todos(m, p, at)
     elif kind == event_types.EXECUTOR_RAN:
@@ -567,6 +569,21 @@ def _task(m: Memory, kind: str, p: Dict[str, Any]) -> None:
     else:
         written = max(tasks[task]["written"] or 0, p.get("at") or 0) or None
         m.tasks = dict(tasks, **{task: dict(tasks[task], written=written)})
+
+
+def _browser_notification(m: Memory, payload: Dict[str, Any]) -> None:
+    key, kind = payload.get("key"), payload.get("kind")
+    started, expires = _time(payload.get("started")), _time(payload.get("expires"))
+    if not isinstance(key, str) or not key or kind not in ("wait", "watch") or started is None or expires is None:
+        return
+    key = "notification:browser:" + key
+    if payload.get("pending") is True:
+        m.tasks = dict(m.tasks, **{key: {
+            "kind": "notification-browser-" + kind, "label": _clip(payload.get("label"), TEXT_CHARS),
+            "started": started, "expires": expires, "waited_on": False,
+        }})
+    elif payload.get("pending") is False and key in m.tasks:
+        m.tasks = {k: task for k, task in m.tasks.items() if k != key}
 
 
 def _runtime(m: Memory, kind: str, p: Dict[str, Any], at: Optional[float]) -> None:
@@ -966,10 +983,15 @@ def _status(m: Memory, now: float, outside: Optional[Outside] = None, info: Opti
         out["asking"] = Ask(id=str(a.get("call") or a.get("id") or ""), kind=AskKind(kind),
                             text=a.get("text") or a.get("said") or a.get("title") or "",
                             options=[Option(id=str(i), label=label) for i, label in enumerate(options)])
+    if status != StatusCode.CLOSED:
+        notifications = [(key, task) for key, task in m.tasks.items()
+                         if key.startswith("notification:browser:") and task["expires"] > now]
+        why.tasks = tasks + notifications
+        due.extend(task["expires"] for _, task in notifications)
     future = [d for d in due if d > now]
     out["due"] = min(future) if future else None
     out["held"] = waiting
-    why.turn_over, why.cut, why.stop, why.trouble, why.tasks = turn_over, cut, stop, trouble, tasks
+    why.turn_over, why.cut, why.stop, why.trouble = turn_over, cut, stop, trouble
     out["why"] = why
     return out
 
@@ -1000,6 +1022,8 @@ def _background(m: Memory, session: Optional[Dict[str, Any]], process: bool, see
     known = process or seen_now.alive is True
     out: List[Tuple[str, Dict[str, Any]]] = []
     for key, t in m.tasks.items():
+        if key.startswith("notification:browser:"):
+            continue
         if since and t["started"] and t["started"] < since:
             continue                                # an earlier process's
         active = max((x for x in (t["started"], t["event_at"], t["written"]) if x), default=None)

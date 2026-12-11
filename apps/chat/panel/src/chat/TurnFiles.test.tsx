@@ -329,6 +329,27 @@ describe("what runs in the background, under the conversation", () => {
     expect([...only.querySelectorAll(".fl-h")].map((h) => h.textContent)).toEqual(["▼1 left running"]);
   });
 
+  it("shows passive notifications separately and removes rows when they end", () => {
+    const tasks = [
+      { id: "timer", kind: "notification-timer", label: "Status update every 5 min", event_at: 100 },
+      { id: "watch", kind: "notification-actor-watch", label: "Waiting for Alex to finish", waited_on: false },
+      { id: "browser", kind: "notification-browser-wait", label: "Wait for export", waited_on: false },
+    ];
+    const { container, rerender } = render(<Below tasks={tasks} />);
+    const heads = container.querySelectorAll(".bg-sec > .fl-h");
+    expect(heads).toHaveLength(1);
+    expect(heads[0]!.textContent).toBe("▶3 pending notifications");
+    fireEvent.click(heads[0]!);
+    expect(container.textContent).toContain("Next update at ");
+    expect(container.textContent).toContain("Waiting for Alex to finish");
+    expect(container.textContent).toContain("Wait for export");
+    rerender(<Below tasks={tasks.slice(0, 1)} />);
+    expect(container.textContent).toContain("1 pending notification");
+    expect(container.textContent).not.toContain("Waiting for Alex to finish");
+    rerender(<Below tasks={[]} />);
+    expect(container.innerHTML).toBe("");
+  });
+
   it("puts the artifacts under them, folded to their count, their list shown once opened", () => {
     const { container } = render(<Below tasks={[]} count={2} artifacts={<ul className="list" />} />);
     const head = container.querySelector<HTMLElement>(".fl-below .art-sec > .fl-h")!;
