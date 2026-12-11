@@ -19,12 +19,13 @@ import time
 import uuid
 from typing import Any, Callable, Dict, Iterable, List, Literal, Optional, overload
 
-from galaxia.agents.model import roles
+from galaxia.agents.model import event_types, roles
 from galaxia.utils.terminal import ptys
 from galaxia.agents.model.ports import NO_CONTRIBUTIONS, ContributionsProvider
 from galaxia.agents.model.agent import (NOTHING_RUNNING, Agent, RunPhase, Answered, GroupId, HarnessName, Listed,
                                          Running, SentMessage)
 from galaxia.agents.model.ask import Asked, Choice
+from galaxia.core import home
 from galaxia.agents.execution.harnesses.executor import Machine
 from galaxia.agents.execution.runtime import actions, facts, launch, on_machine, sessions
 from galaxia.agents.execution.runtime.on_machine import LOCAL
@@ -278,15 +279,23 @@ class Sessions:
                machine: Optional[str] = None, reserved_id: Optional[str] = None) -> Agent:
         """A new session of `harness` in `gatherer` (a new group if none has the name), to run in `cwd`
         on `model` (None: the harness's default), for `role` (roles.py's `parse`: a role of the agent layer's own;
-        None: an actor like any other -- an app's own agent among them, the platform's to record). Its agent starts
-        with its first message. `alone`: listed on its own, its row's group its group of one (`self:<its id>`), run under
-        `gatherer` -- its `group` record is the caller's to write (groups.py's `start_alone`). `machine` (32.3c2): the
+        None: an actor like any other -- an app's own agent among them, the platform's to record). An agent created in
+        an existing private group is recorded there before its first message and runs under that group's home gatherer.
+        The agent starts with its first message. With `alone`, it gets a new private group (`self:<its id>`) and runs
+        under `gatherer`. The caller writes its `group` record (groups.py's `start_alone`). `machine` (32.3c2): the
         client its runs run on, `cwd` a path there; None: the home's. (32.3d1) That client is asked now whether it can
         run it -- its commit, its window and endpoints, the folder, made there where it is not -- so a start it can't
         take is refused at once, in plain words, never left to its first message: on_machine.py's `probe`."""
         group = (group or "").strip()
+        under = None
         if not GROUP_NAME.fullmatch(group):
-            raise SessionError("a gatherer name can only contain letters, digits, '.', '_' and '-'")
+            private_id = group[len(ALONE):].removeprefix("app:") if group.startswith(ALONE) else ""
+            if (alone or role or reserved_id is not None or not GROUP_NAME.fullmatch(private_id)
+                    or not home.merged()):
+                raise SessionError("a gatherer name can only contain letters, digits, '.', '_' and '-'")
+            under = actions.runs_under(group)
+            if not GROUP_NAME.fullmatch(under):
+                raise SessionError(f"no gatherer to run {group!r} under")
         machine = (machine or "").strip() or None
         if machine in (None, LOCAL):
             machine = None
@@ -320,6 +329,14 @@ class Sessions:
             if made.role != own:
                 raise SessionError("the reserved coordinator ID belongs to a different session")
         if created:
+            if under is not None:
+                event = {"type": event_types.GROUP, "id": f"{event_types.GROUP}:{session_id}:first",
+                         "properties": {"channel": session_id}, "payload": {"group": group, "under": under, "name": ""}}
+                try:
+                    actions.insert(under, [event])
+                except (RuntimeError, OSError, ValueError) as exc:
+                    self.discard(session_id)
+                    raise SessionError(f"Galaxia couldn't record it ({exc}). Nothing was started.") from None
             facts.made(made.group, session_id, made)
             self._changed(made.group, session_id)
         return made

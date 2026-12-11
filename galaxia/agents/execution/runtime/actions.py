@@ -75,13 +75,18 @@ def new_event(kind: str, /, **payload: Any) -> Dict[str, Any]:
     return {"type": kind, "id": f"{kind}:{uuid.uuid4().hex}", "payload": {"at": time.time(), **payload}}
 
 
+def runs_under(group: GroupId) -> str:
+    """The home gatherer that handles log writes for this group."""
+    return store_groups.runs_under(group)
+
+
 def insert(group: GroupId, events: List[Dict[str, Any]]) -> List[Optional[int]]:
     """`events` put in in one insert, waited for, whether or not a page is served -- each in the channel its own
     `properties` name ({"channel": ...}; none: no channel's), under the group ag runs the group's writes under -> each
     one's row (None: stored already). RuntimeError if ag did not take them, in its words: what keeps state in the
     group (folders.py's records) needs to know."""
     try:
-        return writer.insert(home.galaxia(), store_groups.runs_under(group), events)
+        return writer.insert(home.galaxia(), runs_under(group), events)
     except (writer.NoLog, writer.NotWritten, ValueError) as exc:
         raise RuntimeError(str(exc)) from None
 

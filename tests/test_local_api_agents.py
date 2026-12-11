@@ -25,13 +25,13 @@ from galaxia.agents.service import callers  # noqa: E402
 from galaxia.utils import rpc  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.agent import Agent, HarnessName  # noqa: E402
-from galaxia.agents.organization import groups
+from galaxia.agents.organization import groups, members
 from galaxia.agents.organization import reach as crew_reach  # noqa: E402
 from galaxia.agents.service import listing as view_actors
 from galaxia.agents.knowledge.agents import agents as view_agents
 from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.knowledge.state import status as view_status
-from galaxia.agents.execution.runtime import sessions  # noqa: E402
+from galaxia.agents.execution.runtime import actions, launch, sessions  # noqa: E402
 from galaxia.agents.knowledge import feed  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 
@@ -77,6 +77,32 @@ class StartTest(AgentsBase):
             self.made(group="a b")
         with self.assertRaisesRegex(Refused, "harness 'nope'"):
             self.made(harness="nope")
+        self.assertEqual(self.api.sessions(), [])
+
+    def test_an_app_job_keeps_its_private_group_at_launch(self):
+        owner = self.made()
+        private = f"self:{owner}"
+        members.insert("g", [{"type": "group", "properties": {"channel": owner},
+                              "payload": {"group": private, "was": "g"}}])
+        got = self.api.start(StartSpec(group=private, cwd=self.work, harness="claude"))
+        self.assertEqual(self.api.session(got.agent)["gatherer"], private)
+        self.assertEqual(members.now(records=True)[got.agent], private)
+        self.assertEqual(launch.launch_group(Agent.from_session(self.api.session(got.agent))), "g")
+        self.api.send(got.agent, "pick today's papers", sender="paper_news",
+                      said={"kind": "pick", "fields": {"day": "Friday"}, "shared": "none", "kept": "line"})
+        self.until(lambda: os.path.exists(self.log) and {"message": "pick today's papers"} in self.logged())
+
+    def test_an_app_on_its_own_can_start_its_first_job(self):
+        with unittest.mock.patch.object(members, "group_names", return_value=["g"]):
+            got = self.api.start(StartSpec(group="self:app:example", cwd=self.work, harness="claude"))
+        self.assertEqual(members.now(records=True)[got.agent], "self:app:example")
+        self.assertEqual(launch.launch_group(Agent.from_session(self.api.session(got.agent))), "g")
+
+    def test_failure_to_record_a_private_group_leaves_no_new_agent(self):
+        with unittest.mock.patch.object(members, "runs_under", return_value="g"), \
+                unittest.mock.patch.object(actions, "insert", side_effect=RuntimeError("write failed")):
+            with self.assertRaisesRegex(Refused, "write failed"):
+                self.api.start(StartSpec(group="self:app:example", cwd=self.work, harness="claude"))
         self.assertEqual(self.api.sessions(), [])
 
     def test_on_its_own_it_is_started_by_groups(self):
