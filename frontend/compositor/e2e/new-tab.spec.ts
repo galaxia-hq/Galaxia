@@ -6,7 +6,7 @@
 // something typed, the tab stays, and a task clicked in the list goes in a tab of its own. ⌃W closes the tab shown; the
 // only one, emptied, is a new tab again.
 import type { Page } from "@playwright/test";
-import { appFrame, expect, homeStill, pageHomeRouted, test } from "./test";
+import { appFrame, expect, homeStill, pageHomeRouted, PASS, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { launcher, launcherAs, newTabBox } from "./launcher";
 import { withViews } from "./list-tree";
@@ -179,6 +179,41 @@ test("+ opens a new tab: Enter starts an actor where its line says, what was typ
   expect(
     await page.evaluate(() => ["place", "harness"].map((k) => localStorage.getItem(`ag-platform-start-${k}`))),
   ).toEqual([JSON.stringify({ folder: FOLDER.id }), null]);
+});
+
+test("a launch fills its New Tab even if another tab is selected before startup returns", async ({ page }) => {
+  const { asked } = await newTabHome(page);
+  const routed = await panelRouted(page, "launcher");
+  const create = routed.answers["agents.create"];
+  routed.answers["agents.create"] = () => PASS;
+  let finish: (() => void) | undefined;
+  routed.takers.push((call, args, go) => {
+    if (call !== "agents.create") return false;
+    finish = () => go.answer(create(args));
+    return true;
+  });
+
+  await open(page);
+  await row(page, CLAUDE).click();
+  await page.locator(".lay-tab-add").click();
+  await box(page).fill("Open only in this tab");
+  await box(page).press("Enter");
+  await expect.poll(() => !!finish).toBe(true);
+  await tabs(page).first().click();
+  await expect(tabs(page).first()).toHaveAttribute("aria-selected", "true");
+
+  finish!();
+  await expect.poll(() => asked.map((x) => x.path)).toEqual(["sessions", "send"]);
+  await expect(tabs(page).nth(1)).not.toContainText("New tab");
+  await expect(tabs(page)).toHaveCount(2);
+  await expect(tabs(page).first()).toHaveAttribute("aria-selected", "true");
+
+  await tabs(page).nth(1).click();
+  await expect(side(page).locator(`#agents .agent[data-key="${GATHERER}/${STARTED}"] .a-main`)).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(page_(page)).toHaveCount(0);
 });
 
 test("a new tab starts where the page's start pick says, on the home's default harness -- not a harness kept before", async ({

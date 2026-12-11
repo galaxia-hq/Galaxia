@@ -330,6 +330,19 @@ export class Tabs {
     this.fill = on;
   }
 
+  /** A launched actor goes into its original tab, even if another tab is shown now. */
+  async launch(id: string, task: string, actor: string, view: string | null): Promise<boolean> {
+    while (this.switching) await this.settling;
+    store.update(M.launch, id, task, actor, view, Date.now());
+    if (id === this.current && this.tab().tasks.includes(task)) {
+      await this.enter();
+      return id === this.current;
+    }
+    this.save();
+    this.hooks.changed();
+    return false;
+  }
+
   /** ⌥+click: the task out of any other tab (one left with none closed, unless named), to be the tab shown's alone. */
   take(task: string): void {
     store.update(M.take, task);

@@ -384,7 +384,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "layout.watch": { where: "panel", params: [], capability: "layout", stream: true },
   "layout.show": {
     where: "panel",
-    params: ["group", "item", "keys?", "view?", "focus?"],
+    params: ["group", "item", "keys?", "view?", "focus?", "tab?"],
     capability: "layout",
     stream: false,
   },
@@ -1560,7 +1560,14 @@ export const TYPED: Readonly<{
     "layout.watch": { where: "panel", params: {}, returns: "object", capability: "layout", stream: true },
     "layout.show": {
       where: "panel",
-      params: { group: "string", item: "string", "keys?": "object", "view?": "string", "focus?": "boolean" },
+      params: {
+        group: "string",
+        item: "string",
+        "keys?": "object",
+        "view?": "string",
+        "focus?": "boolean",
+        "tab?": "string",
+      },
       returns: "null",
       capability: "layout",
       stream: false,

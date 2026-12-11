@@ -65,6 +65,7 @@ export const layout = {
   focusBox: (): void => focusBoxOf(panes.focusedPane()),
   panelMenu: late(() => panelMenuAt),
   showItem: late(() => items.showItem),
+  showLaunchedActor: late(() => items.showLaunchedActor),
   closeItem: late(() => items.closeItem),
   follow: late(() => items.follow),
   appInfo: late(() => groupApps.appInfo),

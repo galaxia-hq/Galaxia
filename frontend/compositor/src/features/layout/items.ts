@@ -11,7 +11,7 @@ import { key, parse as parseKey, taskNumber } from "../../core/model/keys";
 import { appInfo, appItem, appTaskOf, isAppItem, readApps, taskActors, taskLead, APP_ITEM } from "./home";
 import { itemTaskOf } from "@galaxia/ui/home/tasks";
 import { CTX } from "./home";
-import { frames, renderAgents, snap, state } from "./common";
+import { frames, isAt, renderAgents, snap, state } from "./common";
 import * as P from "./panes";
 import { foldersToOpen } from "./shown";
 import type { Actor, AppItem, AppPanel, Gatherer } from "./types";
@@ -215,6 +215,16 @@ export async function showItem(g: string, item: string, keys: Keys, view: string
   if (!has()) throw failure("not_found", `${item}: no such actor of ${g}`);
   await P.pick(g, item, ev as never);
   if (view) await P.show(g, item, view);
+}
+
+/** Place the actor in the Launcher tab that sent its first message. True if its Chat can take focus. */
+export async function showLaunchedActor(g: string, actor: string, tab: string, view: string | null): Promise<boolean> {
+  const has = () => !!named(g)?.agents.some((a) => a.channel === actor);
+  if (!has()) await pageData.loadHome();
+  if (!has()) throw failure("not_found", `${actor}: no such actor of ${g}`);
+  const task = P.taskKey(g, actor);
+  if (!task || !(await P.workPlacer?.tabs.launch(tab, task, actor, view))) return false;
+  return isAt(P.focusedActor(), g, actor);
 }
 
 /** The tab shown ("": no tabs). */

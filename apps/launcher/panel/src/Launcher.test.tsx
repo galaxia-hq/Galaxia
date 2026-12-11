@@ -183,13 +183,11 @@ describe("a new tab's page", () => {
       "layout.set_start",
       "tree.move",
       "agents.send", // (sent before it is shown: Chat's first look has its turn opening, not its hello)
-      "layout.set_draft",
       "layout.show",
     ]);
     expect(fake.made("agents.create")).toEqual([{ group: "demo", cwd: "~/demo", harness: "codex" }]);
     expect(fake.made("tree.move")).toEqual([{ to: "folder:7", items: [NEW], group: "demo" }]);
-    expect(fake.made("layout.set_draft").pop()).toEqual({ text: "" }); // the tab's draft gone once it started
-    expect(fake.made("layout.show")).toEqual([{ group: "demo", item: NEW, view: "files" }]);
+    expect(fake.made("layout.show")).toEqual([{ group: "demo", item: NEW, view: "files", tab: "t1" }]);
     expect(fake.made("agents.send")).toEqual([{ channel: NEW, text: "Look at the parser", group: "demo" }]);
     expect(box().value).toBe("");
     // the next new tab: where it started -- this browser's start pick, the page's -- on the home's default harness
@@ -266,8 +264,8 @@ describe("a new tab's page", () => {
     };
     fireEvent.change(box(), { target: { value: "Look at the parser" } });
     await enter();
-    expect(order().slice(-3)).toEqual(["layout.set_draft", "layout.show", "notify.say"]);
-    expect(fake.made("layout.show")).toEqual([{ group: "demo", item: NEW, view: "files" }]);
+    expect(order().slice(-3)).toEqual(["agents.send", "layout.show", "notify.say"]);
+    expect(fake.made("layout.show")).toEqual([{ group: "demo", item: NEW, view: "files", tab: "t1" }]);
     expect(fake.made("notify.say")).toEqual([{ text: "Not sent: its message box can't take it now" }]);
     expect(box().value).toBe("");
     expect(document.querySelector(".nt-busy")).toBeNull();
@@ -286,7 +284,7 @@ describe("a new tab's page", () => {
       expect(fake.made("layout.show")).toEqual([]); // (its message on its way: shown once it is sent...)
       expect(document.querySelector(".nt-busy")!.textContent).toBe("Starting…");
       await act(async () => void (await vi.advanceTimersByTimeAsync(SEND_WAIT_MS)));
-      expect(fake.made("layout.show")).toEqual([{ group: "demo", item: NEW, view: "files" }]); // (...or by then)
+      expect(fake.made("layout.show")).toEqual([{ group: "demo", item: NEW, view: "files", tab: "t1" }]);
       expect(document.querySelector(".nt-busy")).toBeNull();
       await act(async () => sent({ channel: NEW, queued: true, terminal: false }));
       expect(fake.made("notify.say")).toEqual([]);
@@ -357,7 +355,7 @@ describe("a new tab's page", () => {
     // (run under the selected actor's group, in the directory of the latest active actor of any)
     expect(fake.made("agents.create")).toEqual([{ group: "demo", cwd: "~/side", harness: "claude", alone: true }]);
     expect(fake.made("tree.move")).toEqual([]);
-    expect(fake.made("layout.show")).toEqual([{ group: `self:${NEW}`, item: NEW, view: "files" }]);
+    expect(fake.made("layout.show")).toEqual([{ group: `self:${NEW}`, item: NEW, view: "files", tab: "t1" }]);
   });
 
   it("opens an app in this tab, a new one filed in its folder; one with an agent of its own started with it", async () => {

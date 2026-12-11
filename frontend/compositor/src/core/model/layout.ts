@@ -215,6 +215,22 @@ export function open(l: Layout, task: string, beside = false): Layout {
   }));
 }
 
+/** A launch fills the originating tab and consumes its draft in the same update. */
+export function launch(l: Layout, id: string, task: string, actor: string, view: string | null, now: number): Layout {
+  const tab = l.tabs.find((t) => t.id === id);
+  if (!tab || tab.page || tab.tasks.length || !tab.draft) return l;
+  const cleared = setDraft(l, "", id);
+  if (where(l, task)) return dropping(cleared, id);
+  const placed = withTab(cleared, id, (t) => ({ ...t, tasks: [task], focus: task }));
+  if (!view || l.tasks[task]?.left) return placed;
+  return remember(
+    placed,
+    task,
+    { actors: [actor], apps: [], focus: actor, focusApp: null, views: { [actor]: view }, shut: null },
+    now,
+  );
+}
+
 /** A plain click on task `task` routed to the tab shown: in it already, put in focus; else shown in place of the others. */
 export function pick(l: Layout, task: string): Layout {
   return shownTab(l).tasks.includes(task) ? withTab(l, l.current, (t) => ({ ...t, focus: task })) : open(l, task);
