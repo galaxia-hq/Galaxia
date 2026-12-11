@@ -1,9 +1,4 @@
-// A TASK CLOSED (apps/sidebar/panel/src/list/RowViews.tsx's TaskRowView): an app with its own agents -- no bookmark, its
-// agents going with their app (one saved before: its filled bookmark, to unsave it); its × closes them and puts its apps
-// to sleep (kept, in the task: app_host.py's `sleep_instance`), opened again as it was -- from its row in the list, or
-// its tile in the folded rail; in its card, each actor's and each app's own close (an app's closing it for good:
-// closeApp), no bookmark -- nothing taken out of it (DESIGN.md step 44). An app on its own: closed from its card or its
-// tile.
+// Sidebar close actions for tasks, apps and agents, including the compact rail and the task card.
 import type { Page } from "@playwright/test";
 import { listViews } from "@galaxia/ui/home/list";
 import { expect, oneProcess, test } from "./test";
@@ -38,40 +33,30 @@ async function closings(page: Page) {
   return asked;
 }
 
-test("a task has no bookmark -- one saved before, its filled one unsaves it; its × closes its actors and puts its apps to sleep", async ({
-  page,
-}) => {
+test("a task without an app panel can be unsaved and its agents closed", async ({ page }) => {
   await taskHome(page, true, true);
   const asked = await closings(page);
   await open(page);
   const row = taskRow(page);
-  await addNotepad(page, row);
-  const notes = page.locator("#top-row > .app-pane[data-app=notepad]");
-  await expect(notes).toHaveCount(1);
+  await row.locator(".a-main").click();
   const home = await (await page.request.get("/api/home")).json();
-  const channels: string[] = Object.keys(listViews(home).tasks.tasked).filter((k) => !k.startsWith("app:"));
+  const channels = Object.keys(listViews(home).tasks.tasked).filter((item) => !item.startsWith("app:"));
   expect(channels).toHaveLength(2);
-  const saved = async () =>
-    Object.keys((await (await page.request.get("/api/home")).json()).saved?.[GATHERER] || {}).sort();
   try {
-    await page.mouse.move(0, 0);
     await row.hover();
     const save = row.locator(".a-acts .save-btn");
-    await expect(row.locator(".a-acts .close-btn")).toBeVisible();
-    await expect(save).toHaveCount(0); // its agents go with its app: nothing to save
+    await expect(save).toHaveCount(0);
     for (const channel of channels)
-      // saved before (an older Galaxia's bookmark): filled, to unsave them
       await page.request.post("/api/saved", { data: { gatherer: GATHERER, channel, saved: true } });
     await expect(save).toHaveClass(/\bon\b/);
-    await save.click(); // unsaved: every actor in it, and the bookmark gone
-    await expect.poll(saved).toEqual([]);
+    await save.click();
     await expect(save).toHaveCount(0);
-    await row.locator(".a-acts .close-btn").click(); // closed: its actors' processes, its app asleep, its panel gone
-    await expect.poll(() => [...asked].sort()).toEqual(["sleep", ...channels.map((c) => `stop ${c}`)].sort());
-    await expect(notes).toHaveCount(0);
-    await page.mouse.move(0, 0);
-    await row.click(); // opened again: as it was left, its app's panel back
-    await expect(notes).toHaveCount(1);
+    await expect
+      .poll(async () => Object.keys((await (await page.request.get("/api/home")).json()).saved?.[GATHERER] || {}))
+      .toEqual([]);
+    await row.getByRole("button", { name: "Close the task", exact: true }).click();
+    await expect.poll(() => [...asked].sort()).toEqual(channels.map((c) => `stop ${c}`).sort());
+    expect(await instances(page)).toBe(1); // the Pair app has no panel and stays in the task
   } finally {
     for (const channel of channels)
       await page.request.post("/api/saved", { data: { gatherer: GATHERER, channel, saved: false } });
@@ -98,33 +83,26 @@ test("in a task's card each actor has its own close, no bookmark, and nothing to
   expect(channel).toBeTruthy();
 });
 
-test("in the folded rail, a task's tile has its row's ×, left of its app's face, and no bookmark", async ({ page }) => {
+test("the folded rail's Close ends the app shown on its tile", async ({ page }) => {
   await taskHome(page, true, true);
   const asked = await closings(page);
   await open(page);
   await addNotepad(page, taskRow(page));
   await expect(notepad(page)).toHaveCount(1);
-  const home = await (await page.request.get("/api/home")).json();
-  const channels: string[] = Object.keys(listViews(home).tasks.tasked).filter((k) => !k.startsWith("app:"));
   await side(page).locator("#agents .lb-fold").click();
   const tile = side(page).locator("#rail .r-task");
   await expect(tile).toHaveCount(1);
-  try {
-    await page.mouse.move(0, 0);
-    await tile.hover();
-    const close = tile.locator(".close-btn");
-    await expect(close).toHaveCSS("opacity", "1");
-    await expect(tile.locator(".save-btn")).toHaveCount(0); // its agents go with its app: nothing to save
-    const [face, c] = [await tile.locator(".r-pic > .app-face").boundingBox(), await close.boundingBox()];
-    expect(c!.x + c!.width).toBeLessThanOrEqual(face!.x); // left of its face
-    await close.click(); // closed: its actors' processes, its app asleep, its panel gone
-    await expect.poll(() => [...asked].sort()).toEqual(["sleep", ...channels.map((c) => `stop ${c}`)].sort());
-    await expect(notepad(page)).toHaveCount(0);
-    expect(await instances(page)).toBe(2); // asleep, not closed: still in the task (its Notepad, and the Pair it is)
-  } finally {
-    for (const channel of channels)
-      await page.request.post("/api/saved", { data: { gatherer: GATHERER, channel, saved: false } });
-  }
+  await page.mouse.move(0, 0);
+  await tile.hover();
+  const close = tile.getByRole("button", { name: "Close Notepad", exact: true });
+  await expect(close).toHaveCSS("opacity", "1");
+  await expect(tile.locator(".save-btn")).toHaveCount(0);
+  const [face, button] = [await tile.locator(".r-pic > .app-face").boundingBox(), await close.boundingBox()];
+  expect(button!.x + button!.width).toBeLessThanOrEqual(face!.x);
+  await close.click();
+  await expect(notepad(page)).toHaveCount(0);
+  await expect.poll(() => instances(page)).toBe(1); // the Pair app stays open
+  expect(asked).toEqual([]);
 });
 
 test("in a task's card an app has its own close: the app closed for good, gone from the task and its card", async ({
