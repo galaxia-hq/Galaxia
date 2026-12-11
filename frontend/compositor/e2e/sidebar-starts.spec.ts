@@ -1,3 +1,4 @@
+import { useAppStartGroup } from "./app-home";
 // The Sidebar's start pieces (step 11: the list the Sidebar's where the page asks, `?sidebar`): a folder's "+" -- the
 // test group's own folder's (step 35: what its box became) or one in it -- its menu a popup of the Sidebar's, "Agent" starting one there, two drop-downs on its line picking its harness
 // (the home's default first) and its machine (This Mac first; step 25), and a folder's "⋯" opening apps
@@ -12,7 +13,7 @@ import { groupFolder, newFolder, noFolders, treeOf } from "./folder-tree";
 import { CLAUDE, GATHERER } from "./home";
 import { launcher, launcherAs } from "./launcher";
 import {
-  openFolderAppMenu,
+  openAppsMenu,
   openSidebar,
   side,
   sideBox,
@@ -238,7 +239,7 @@ test("the rail's card starts a new actor: its harness picked from a drop-down wh
   const card = sideCard(page);
   await expect(card).toHaveClass(/live/);
   const plus = card.locator("button.new-actor");
-  await expect(card.locator("button.new-more")).toHaveCount(1);
+  await expect(card.locator("button.new-more")).toHaveCount(0);
   await expect(plus).toHaveAttribute("aria-label", `New actor in ${GATHERER}`);
   const at = await settled(page);
   await plus.click();
@@ -318,7 +319,7 @@ test("with no directory known, the + menu's Agent opens the list's form for a ne
   expect(asked).toHaveLength(1);
 });
 
-test("an app with an agent of its own started from the folder's More menu: its box in the menu's place, then its panel above, its actor below, one task", async ({
+test("an app with an agent of its own started from Apps: its box in the menu's place, then its panel above, its actor below, one task", async ({
   page,
   request,
 }) => {
@@ -327,11 +328,11 @@ test("an app with an agent of its own started from the folder's More menu: its b
   // an agent of its own without one); the actor's session is only made: no harness runs
   await sidebarAs(page, { home: startable(null, ["claude"]) });
   await openSidebar(page);
-  await openFolderAppMenu(page, folderLine(page, GATHERER));
-  await expect(sideMenu(page).locator(".hd")).toHaveText(`New app in ${GATHERER}`);
+  await openAppsMenu(page);
+  await expect(sideMenu(page).locator(".hd")).toHaveText("New app outside every group");
   await menuItem(page, "Scribe…").click();
   const box = sideBox(page);
-  await expect(box.locator(".head")).toHaveText("New Scribe");
+  await expect(box.locator(".head")).toHaveText("New Scribe on its own");
   await expect(sideMenu(page)).toHaveCount(0); // the box in the menu's place
   await expect(sidePopup(page)).toHaveCount(1);
   await box.getByRole("textbox", { name: "Folder" }).fill(folder);
@@ -374,8 +375,9 @@ test("an app's row right-clicked in the Sidebar: the page's menu of its panel th
   page,
   request,
 }) => {
+  await useAppStartGroup(page);
   await openSidebar(page);
-  await openFolderAppMenu(page, folderLine(page, GATHERER));
+  await openAppsMenu(page);
   await menuItem(page, "Notepad").click();
   const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
   await expect(pane).toHaveCount(1);

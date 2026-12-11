@@ -1,7 +1,7 @@
 // THE START PIECES, in the Sidebar's frame (the page's were features/layout/starts.ts, StartBoxes.tsx and new-form.ts,
 // for its own list): the agent menus on a folder and the Agents heading -- a new agent, on the harness its line picks and
 // (34b) the Galaxia instances its "…" form picks to run, and run its commands, on (list/AgentLine.tsx), and the app menus --
-// the hover card's "+ actor" and "+ ⋯", the list head's "+" for an actor on its own, the list's form for a new actor
+// the hover card's "+ actor", the list head's "+" for an actor on its own, the list's form for a new actor
 // under a folder's line, and what starts each (agents.create -- with the instances picked: its run, and its own
 // executor, there from its start --, apps.start, apps.open). Worked out from the
 // home by @galaxia/ui/start-rules, as the Launcher's are: the harnesses that run here, the directory a group's new actor
@@ -284,11 +284,10 @@ async function addSession(g: Gatherer, harness: string, where: StartWhere = {}):
 
 // ---------------------------------------------------------------- the "+" menu, the card's buttons
 
-/** What "+ ⋯" offers: each app by its name and mark -- "…" where it opens a box first (its own agent's harness, its
- * folder), hung from `at` (else the button its menu hung from). `alone` (the list head's "+", step 31, provisional):
+/** What Apps + offers, with a setup box for apps that start with an agent. With `alone`:
  * each on its own -- an app's agent an actor on its own run under `g`, the app in its group of one; one with no agent
  * in a group of one of its own, at the latest active actor's directory. */
-function moreStarts(g: Gatherer, hs: string[], key: string, at: HungFrom | null = null, alone = false): MenuItem[] {
+function moreStarts(g: Gatherer, hs: string[], key: string, alone = false): MenuItem[] {
   const tooled = tooledOf(hs);
   const cwd = alone ? startCwd(everyActor(home()!)) : startCwd(g);
   return openableApps().map((a): MenuItem => ({
@@ -299,7 +298,7 @@ function moreStarts(g: Gatherer, hs: string[], key: string, at: HungFrom | null 
           text: `${a.label}…`,
           ...machinePicks(a),
           run: (button: HTMLElement, picked?: AgentPicked) =>
-            openPop(key, at || button, appStartBox(g, tooled, a, { machine: picked?.machine, alone })),
+            openPop(key, button, appStartBox(g, tooled, a, { machine: picked?.machine, alone })),
         }
       : {
           text: a.label,
@@ -311,7 +310,7 @@ function moreStarts(g: Gatherer, hs: string[], key: string, at: HungFrom | null 
 }
 /** The list head's "+"'s apps (group-moves.ts's aloneMenu): each on its own (`moreStarts`'s `alone`), what it starts
  * run under `g`, its box hung from the head's "+". */
-export const aloneStarts = (g: Gatherer, hs: string[]): MenuItem[] => moreStarts(g, hs, ALONE_APP_NEW, null, true);
+export const aloneStarts = (g: Gatherer, hs: string[]): MenuItem[] => moreStarts(g, hs, ALONE_APP_NEW, true);
 
 /** An agent or app menu for the list's heading or a folder. A folder's starts are filed in it. */
 export function startMenu(
@@ -343,30 +342,12 @@ export function startMenu(
   return { key, busy, off: !!state.starting || !items.length, title, label, head, sub: dir, items };
 }
 
-// The "+ actor" and "+ ⋯" of a folder's hover card (the list's CardFolder; `g` the group it starts in): what each says
-// (cardStart), and what a press does (cardStartPress): "+ actor", a new actor there -- on the one harness at once, or on
-// the one picked from a drop-down -- in the directory of its group's latest active actor; with none (or starting there
-// failed), a box asks for the directory first. "+ ⋯": the "+" menu's apps.
+// A folder card's "+ actor" starts in the folder's group and asks for a working directory if needed.
 const railKey = (f: Folder | null = null) => `rail:${f ? f.id : "top"}`;
-const railMoreKey = (f: Folder | null = null) => `railmore:${f ? f.id : "top"}`;
-export function cardStart(which: "new" | "more", g: Gatherer, f: Folder | null = null) {
+export function cardStart(g: Gatherer, f: Folder | null = null) {
   const hs = startable(),
     place = f ? f.name : titleOf(g),
     off = !!state.starting;
-  if (which === "more") {
-    const key = railMoreKey(f),
-      others = moreStarts(g, hs, key);
-    if (!others.length) return null;
-    return {
-      key,
-      disabled: off,
-      busy: false,
-      label: `More to start in ${place}`,
-      haspopup: "menu",
-      expanded: rowPop.key === key,
-      title: `More to start in ${place}: ${others.map((o) => o.text.replace("…", "").toLowerCase()).join(", ")}`,
-    };
-  }
   if (!hs.length)
     return {
       key: null,
@@ -392,16 +373,10 @@ export function cardStart(which: "new" | "more", g: Gatherer, f: Folder | null =
     expanded: pops ? rowPop.key === key : null,
   };
 }
-export function cardStartPress(which: "new" | "more", g: Gatherer, f: Folder | null, at: HungFrom): void {
+export function cardStartPress(g: Gatherer, f: Folder | null, at: HungFrom): void {
   const hs = startable(),
     place = f ? f.name : titleOf(g),
     dir = where(g) || "";
-  if (which === "more") {
-    aimStart(f ? f.id : null);
-    const key = railMoreKey(f);
-    openPop(key, at, { menu: { head: `New in ${place}`, items: moreStarts(g, hs, key, at), title: dir, sub: dir } });
-    return;
-  }
   const key = railKey(f),
     cwd = startCwd(g);
   if (rowPop.key === key) return closePop();

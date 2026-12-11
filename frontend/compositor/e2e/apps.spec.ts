@@ -1,3 +1,4 @@
+import { useAppStartGroup } from "./app-home";
 // Apps (DESIGN.md, "Apps: the platform"): an app's panel in the row above the actors' panes, beside the Editor -- in a frame on the
 // app's own origin, talking to the page through the panel kit (frontend/packages/kit/src/galaxia.js) -- the actor it is attached to below it. The test app is Notepad (tests/apps/notepad/), which the test home
 // finds (tests/web_home.py: GALAXIA_APPS_PATH). The server and its home are one for the whole run: a test leaves what it
@@ -6,7 +7,7 @@ import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { appFrame, appOrigin, attachTo, chat, closePanel, expect, galaxiaHeld, openApp, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, openActor, settled } from "./home";
 import { newTabBox } from "./launcher";
-import { popupPage, side, folderLine, openFolderAppMenu } from "./sidebar";
+import { popupPage, side, folderLine, openAppsMenu } from "./sidebar";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
@@ -17,8 +18,7 @@ async function openNotepad(page: Page): Promise<{ pane: Locator; panel: FrameLoc
   // for the hover card of the row openActor pressed, on its way as Playwright's pointer rests there, to have come: a
   // row's menu pressed as that card comes is not opened, 2 of 220 under six workers without this wait)
   await settled(page);
-  const row = folderLine(page, GATHERER);
-  await openFolderAppMenu(page, row);
+  await openAppsMenu(page);
   await popupPage(page).locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
   const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
   await expect(pane).toHaveCount(1);
@@ -32,6 +32,10 @@ const instanceOf = async (pane: Locator) =>
   new URL((await pane.locator("iframe").getAttribute("src")) || "").searchParams.get("instance") || "";
 
 const notepadFrame = (page: Page) => appFrame(page, "notepad")!;
+
+test.beforeEach(async ({ page }) => {
+  await useAppStartGroup(page);
+});
 
 test("an app opens above the panes, with no agent attached, its panel on an origin of its own", async ({ page }) => {
   await openActor(page, CLAUDE);

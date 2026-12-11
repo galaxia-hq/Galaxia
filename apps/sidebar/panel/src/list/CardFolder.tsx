@@ -1,5 +1,5 @@
 // A FOLDER'S HOVER CARD (Card.tsx): what a folder holds, as a tree, its first level shown -- every group's actors in it
-// (step 35) -- live (in the rail), its buttons first, as its line's in the list ("+ actor", "+ ⋯", a new folder in it,
+// (step 35) -- live (in the rail), its buttons first, as its line's in the list ("+ actor", a new folder in it,
 // rename, delete, close; a closed one's: rename, delete, reopen), its name box under them while one is named, the
 // question its × asks first, a folder of the tree opened in place by a click, an actor shown by one, and at its foot,
 // the folder opened in the rail or the rail drilled into it.
@@ -15,14 +15,14 @@ import type { Gatherer } from "./types";
 
 type FolderWhat = Extract<CardWhat, { kind: "folder" }>;
 
-/** A card's "+ actor" or "+ ⋯", started in its folder in `g` to begin with: the directory asked in a box beside it, if
+/** A card's "+ actor", started in its folder in `g` to begin with: the directory asked in a box beside it, if
  * none is known or starting there fails, the list being folded away. */
-function StartAct({ host, which, g, f }: { host: CardHost; which: "new" | "more"; g: Gatherer; f: TreeFolder }) {
-  const s = host.startInfo(which, g, f);
+function StartAct({ host, g, f }: { host: CardHost; g: Gatherer; f: TreeFolder }) {
+  const s = host.startInfo(g, f);
   if (!s) return null;
   return (
     <button
-      className={(which === "new" ? "act start new-actor" : "act start new-more") + (s.busy ? " busy" : "")}
+      className={"act start new-actor" + (s.busy ? " busy" : "")}
       type="button"
       data-pop={s.key || undefined}
       disabled={s.disabled || undefined}
@@ -30,21 +30,15 @@ function StartAct({ host, which, g, f }: { host: CardHost; which: "new" | "more"
       aria-label={s.label}
       aria-haspopup={(s.haspopup as "menu" | "dialog" | null) || undefined}
       aria-expanded={s.expanded === null ? undefined : s.expanded ? "true" : "false"}
-      onClick={(ev) => host.startPress(which, g, f, ev.currentTarget)}
+      onClick={(ev) => host.startPress(g, f, ev.currentTarget)}
     >
       <span className="plus" aria-hidden="true">
         +
       </span>
-      <Html node={host.icon(which === "new" ? "agent" : "more", 14)} />
+      <Html node={host.icon("agent", 14)} />
     </button>
   );
 }
-const Starts = ({ host, g, f }: { host: CardHost; g: Gatherer; f: TreeFolder }) => (
-  <>
-    <StartAct host={host} which="new" g={g} f={f} />
-    <StartAct host={host} which="more" g={g} f={f} />
-  </>
-);
 const icon = (host: CardHost, name: string, size: number) => <Html node={host.icon(name, size)} />;
 
 export function FolderCard({ host, w, edit }: { host: CardHost; w: FolderWhat; edit: CardEdit | null }) {
@@ -104,7 +98,7 @@ export function FolderCard({ host, w, edit }: { host: CardHost; w: FolderWhat; e
             </>
           ) : (
             <>
-              {g ? <Starts host={host} g={g} f={f} /> : null}
+              {g ? <StartAct host={host} g={g} f={f} /> : null}
               <CardAct
                 cls="new"
                 title={`New folder in ${f.name}`}

@@ -78,8 +78,8 @@ export interface CardHost
   openNotice(gname: string, id: string, n: Notice): void;
   dismissNotice(gname: string, id: string, n: Notice): void;
   /** a card's "+ actor" and "+ ⋯": what each says, and a press */
-  startInfo(which: "new" | "more", g: Gatherer, f: Folder | null): StartInfo | null;
-  startPress(which: "new" | "more", g: Gatherer, f: Folder | null, at: HungFrom): void;
+  startInfo(g: Gatherer, f: Folder | null): StartInfo | null;
+  startPress(g: Gatherer, f: Folder | null, at: HungFrom): void;
   /** (step 25.3) an agent's executor, as the home says it (@galaxia/ui's executorOf); and a press on it in its card:
    * the picker of where it runs, hung where the card is (`at`: the panel's to say) */
   executor(g: Gatherer, a: Actor): ExecutorAt;

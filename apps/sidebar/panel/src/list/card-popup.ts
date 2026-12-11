@@ -102,7 +102,7 @@ function wireOf(m: CardModel, live: boolean, label: string | null, h: CardHost):
     found: appsFound(),
     tabs,
     nameNote: w.kind === "actor" ? h.nameNote(w.g, w.a) : "",
-    start: f && g ? { new: h.startInfo("new", g, f), more: h.startInfo("more", g, f) } : { new: null, more: null },
+    start: f && g ? h.startInfo(g, f) : null,
     closeAsk: w.kind === "folder" && w.asking && w.live ? h.closeAsk(w.f) : null,
   };
 }
@@ -253,9 +253,9 @@ const ACTS: Record<string, (h: CardHost, ...a: never[]) => void> = {
   askFocus: (h, which: string) => h.askFocus(which),
   askOut: (h) => h.askOut(null as unknown as FocusEvent),
   // a start button: what it opens hung where the card does (the card gone as it opens: one popup at a time)
-  startPress: (h, which: "new" | "more", g: string, id: number | null) => {
+  startPress: (h, g: string, id: number | null) => {
     const gg = G(g);
-    if (gg) h.startPress(which, gg, id === null ? null : folderById(id), hungHere());
+    if (gg) h.startPress(gg, id === null ? null : folderById(id), hungHere());
   },
   // (step 25.3) an agent's executor: the picker of where it runs, hung where the card does
   executorPress: (h, g: string, c: string) => {

@@ -13,16 +13,21 @@ import {
 } from "./galaxia/test";
 import { CLAUDE, GATHERER, openActor } from "./galaxia/home";
 import {
-  folderLine,
-  openFolderAppMenu,
+  openAppsMenu,
   sidebar,
+  sidebarHomeAs,
   sidebarPopupPage,
 } from "./galaxia/sidebar";
+
+async function openNotepadActor(page: Page): Promise<void> {
+  await sidebarHomeAs(page, (home) => ({ ...home, start_group: GATHERER }));
+  await openActor(page, CLAUDE);
+}
 
 async function openNotepad(
   page: Page,
 ): Promise<{ pane: Locator; panel: FrameLocator; instance: string }> {
-  await openFolderAppMenu(page, folderLine(page, GATHERER));
+  await openAppsMenu(page);
   await sidebarPopupPage(page)
     .locator(".row-menu[role=menu]")
     .getByText("Notepad", { exact: true })
@@ -43,7 +48,7 @@ test("its panel opens on its own origin, and a note added there is kept and show
   page,
   request,
 }) => {
-  await openActor(page, CLAUDE);
+  await openNotepadActor(page);
   const { pane, panel, instance } = await openNotepad(page);
   expect(await pane.locator("iframe").getAttribute("src")).toMatch(
     new RegExp(`^${appOrigin("notepad")}/\\?`),
@@ -67,7 +72,7 @@ test("a note an agent's tool adds reaches the panel, and its backend's word", as
   page,
   request,
 }) => {
-  await openActor(page, CLAUDE);
+  await openNotepadActor(page);
   const { panel, instance } = await openNotepad(page);
   const r = await request.post("/api/apps/call", {
     data: {
@@ -88,7 +93,7 @@ test("a note an agent's tool adds reaches the panel, and its backend's word", as
 test("its notes exported: a file its backend writes, served by the platform in ranges", async ({
   page,
 }) => {
-  await openActor(page, CLAUDE);
+  await openNotepadActor(page);
   const { panel } = await openNotepad(page);
   await panel.locator("#text").fill("call Maya");
   await panel.locator("#add button").click();
@@ -118,7 +123,7 @@ test("its notes exported: a file its backend writes, served by the platform in r
 test("the keyboard asked for by its script: the page gives the panel's frame the keys", async ({
   page,
 }) => {
-  await openActor(page, CLAUDE);
+  await openNotepadActor(page);
   const { pane, panel } = await openNotepad(page);
   await sidebar(page)
     .locator("#agents")
@@ -161,7 +166,7 @@ type Panel = {
 test("its backend asked by galaxia.request and galaxia.stream, its refusals by kind, what it serves by has", async ({
   page,
 }) => {
-  await openActor(page, CLAUDE);
+  await openNotepadActor(page);
   await openNotepad(page);
   const got = await appFrame(page, "notepad")!.evaluate(async () => {
     const g = (window as unknown as { notes: Panel }).notes;
@@ -198,7 +203,7 @@ test("its settings, set on the Apps page, reach its open panel", async ({
   page,
   request,
 }) => {
-  await openActor(page, CLAUDE);
+  await openNotepadActor(page);
   const { panel } = await openNotepad(page);
   await expect(panel.locator("#remind")).toHaveText("Remind me in 5 s");
   const set = await request.post("/api/apps/settings", {
@@ -223,7 +228,7 @@ test("a call its panel makes held by the test: answered, or refused as busy", as
       return { channel: args.channel };
     },
   });
-  await openActor(page, CLAUDE);
+  await openNotepadActor(page);
   await openNotepad(page);
   const got = await appFrame(page, "notepad")!.evaluate(async () => {
     const g = (window as unknown as { notes: Panel }).notes;

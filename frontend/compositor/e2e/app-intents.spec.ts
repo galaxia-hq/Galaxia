@@ -1,4 +1,4 @@
-// Which app the page opens, by what each app's manifest says: the "+ ⋯" menu lists each app once -- one that starts an
+// Which app the page opens, by what each app's manifest says: the Apps menu lists each app once -- one that starts an
 // agent of its own with "…" (a box asks its folder and harness), any other alone -- and a file asked for (the open-file
 // intent) opens in an app that names its type first, else in one that takes any, one of those already open taking it.
 // The apps are the test apps (tests/apps/): Notepad and Shelf open alone, Scribe with an agent; Shelf takes a file of
@@ -6,16 +6,19 @@
 import fs from "node:fs";
 import path from "node:path";
 import { closePanel, expect, oneProcess, test } from "./test";
-import { CLAUDE, openActor, GATHERER } from "./home";
-import { appPane, appPanel, project, raise } from "./app-home";
-import { popupPage, folderLine, openFolderAppMenu } from "./sidebar";
+import { CLAUDE, openActor } from "./home";
+import { appPane, appPanel, project, raise, useAppStartGroup } from "./app-home";
+import { popupPage, openAppsMenu } from "./sidebar";
 
 oneProcess(); // (Esc in a popup of the Sidebar's, which closes it: e2e/test.ts)
 
+test.beforeEach(async ({ page }) => {
+  await useAppStartGroup(page);
+});
+
 test("the menu lists each app once: one with an agent of its own with its box, the others alone", async ({ page }) => {
   await openActor(page, CLAUDE);
-  const row = folderLine(page, GATHERER);
-  await openFolderAppMenu(page, row);
+  await openAppsMenu(page);
   const menu = popupPage(page).locator(".row-menu[role=menu]");
   for (const alone of ["Notepad", "Shelf"]) {
     await expect(menu.getByText(alone, { exact: true })).toHaveCount(1);

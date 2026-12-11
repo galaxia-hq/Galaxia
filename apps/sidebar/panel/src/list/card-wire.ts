@@ -101,7 +101,7 @@ export interface CardWire {
   found: AppManifest[];
   tabs: Record<string, TabAt | null>;
   nameNote: string;
-  start: { new: StartInfo | null; more: StartInfo | null };
+  start: StartInfo | null;
   closeAsk: { said: string; where: string } | null;
 }
 

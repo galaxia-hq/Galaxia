@@ -1,5 +1,5 @@
 // A FOLDER'S BUTTONS in the list (over its counts while hovered): "+" starts agents, and "⋯" opens the folder
-// actions (new folder, new app, rename, hide, delete); its × closes it. A menu is a popup of the Sidebar's own (menu-popup.ts: the list's column is all its
+// actions (new folder, rename, hide, delete); its × closes it. A menu is a popup of the Sidebar's own (menu-popup.ts: the list's column is all its
 // frame has, which would cut a menu off at its edge), its keys there -- arrows, Home/End, a letter, Esc giving the
 // focus back; in a popup's page (the hover card's "+"), it opens in place, under its button. An item that opens a box
 // of its own (an app's box) opens it from the same button, the menu closed: its second step.
@@ -328,7 +328,7 @@ export function FolderActs({ host, n }: { host: ListHost; n: FolderNode }) {
   return (
     <>
       {g ? <StartPlus host={host} g={g} f={f} /> : null}
-      <RowMore host={host} k={`fmore:${f.id}`} name={f.name} menu={() => host.folderMore(g, f, n.crew)} />
+      <RowMore host={host} k={`fmore:${f.id}`} name={f.name} menu={() => host.folderMore(f, n.crew)} />
       <FolderAct
         cls="close"
         title={`Close ${f.name} and every actor in it`}

@@ -1,3 +1,4 @@
+import { useAppStartGroup } from "./app-home";
 // Notifications (apps/notifications, a first party app in the screen's corner; the server's app_notices.py): an app's to
 // the user -- a status of its own in the list (its row's dot, a task's, the counts), listed in its card, popped up in
 // the screen's corner (Notifications' panel) -- seen once its panel is shown, dismissed from its card, cleared by the
@@ -9,7 +10,7 @@ import { applyHomePatch } from "@galaxia/protocol";
 import type { HomeChange } from "../src/core/model/types";
 import { appOrigin, attachTo, closePanel, expect, galaxiaRouted, homeAs, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, openActor } from "./home";
-import { popupPage, side, folderLine, openFolderAppMenu } from "./sidebar";
+import { popupPage, side, folderLine, openAppsMenu } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -32,8 +33,7 @@ const inNoticeColour = (mark: Locator): Promise<boolean> =>
   });
 
 async function openNotepad(page: Page): Promise<{ pane: Locator; instance: string }> {
-  const row = folderLine(page, GATHERER);
-  await openFolderAppMenu(page, row);
+  await openAppsMenu(page);
   await popupPage(page).locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
   const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
   await expect(pane.frameLocator("iframe").locator("body[data-ready='1']")).toHaveCount(1);
@@ -147,6 +147,10 @@ async function openOnServer(page: Page, instance: string): Promise<string[]> {
   const g = home.gatherers.find((x) => x.name === GATHERER);
   return ((g && g.apps && g.apps[instance]) || { notices: [] }).notices.map((n) => n.title);
 }
+
+test.beforeEach(async ({ page }) => {
+  await useAppStartGroup(page);
+});
 
 test("an app's notification: its row's status, counted, popped up, in its card; its panel shown, seen", async ({
   page,

@@ -237,8 +237,8 @@ const CARD_HOST = (): CardHost =>
     cardHide,
     openNotice: (gname, id, n) => L.notify.openNotice(gname, id, n),
     dismissNotice: (gname, id, n) => L.notify.dismissNotice(gname, id, n),
-    startInfo: (which, g, f) => L.panes.cardStart(which, g, f),
-    startPress: (which, g, f, button) => L.panes.cardStartPress(which, g, f, button),
+    startInfo: (g, f) => L.panes.cardStart(g, f),
+    startPress: (g, f, button) => L.panes.cardStartPress(g, f, button),
     executor: (g, a) => executorOf(CTX, g.name, a, (app) => !!appNamed(app)?.executor),
     executorPress: (g, a, at) => {
       cardHide(); // (one popup at a time: the picker where the card was)

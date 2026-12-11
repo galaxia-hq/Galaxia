@@ -1,3 +1,4 @@
+import { useAppStartGroup } from "./app-home";
 // Dragging between apps and the page (protocol 1.4: ui.drag, the `drop` handler; the interface's README, "Slots and
 // dragging"): a panel drags something out -- the page drawing its label under the pointer, the press kept by the
 // panel's frame -- onto another app's panel that takes drops (Dock: tests/first_party_apps/), which is handed it; onto the page, which takes an actor (shown) and nothing it does not know; and the page's own drag (an
@@ -6,7 +7,7 @@
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { attachTo, expect, oneProcess, test } from "./test";
-import { popupPage, side, folderLine, openFolderAppMenu } from "./sidebar";
+import { popupPage, side, openAppsMenu } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -14,8 +15,7 @@ const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 
 /** App `label`'s panel opened from the list's "+" menu (the Sidebar's: its menu a popup), shown above the panes. */
 async function openFromList(page: Page, label: string, name: string): Promise<{ pane: Locator; panel: FrameLocator }> {
-  const row = folderLine(page, GATHERER);
-  await openFolderAppMenu(page, row);
+  await openAppsMenu(page);
   await popupPage(page)
     .getByRole("menuitem")
     .filter({ has: popupPage(page).locator(".nm", { hasText: new RegExp(`^${label}$`) }) })
@@ -37,6 +37,10 @@ async function dragOut(page: Page, chip: Locator, x: number, y: number) {
   await page.mouse.move(x, y, { steps: 8 });
   await page.mouse.up();
 }
+
+test.beforeEach(async ({ page }) => {
+  await useAppStartGroup(page);
+});
 
 test("a panel's note dragged onto another app's panel that takes drops: handed it; the label drawn meanwhile", async ({
   page,

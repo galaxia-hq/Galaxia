@@ -103,41 +103,26 @@ export const LIST_HOST: ListHost = {
   setListMode,
   setListHidden,
   iconPath: (name) => H().ICONS[name] || name,
-  // A folder's "+" starts agents. Its "⋯" also gives access to folder-scoped app starts.
+  // A folder's "+" starts agents.
   startMenu: (g, f) => L.panes.startMenu(g, f, "Agents"),
   startOpening: (f) => {
     L.panes.closePops();
     aimStart(f ? f.id : null);
   },
   closePops: () => L.panes.closePops(),
-  folderMore: (g, f, crew) => {
-    const apps = g && L.panes.startMenu(g, f, "Apps");
-    return {
-      head: f.name,
-      items: [
-        { icon: "folderNew", text: "New folder", run: () => startFolderEdit(null, f.id) },
-        ...(apps && !apps.off
-          ? [
-              {
-                icon: "app",
-                text: "New app…",
-                run: (button: HTMLElement) => {
-                  aimStart(f.id);
-                  L.panes.openPop(apps.key, button, { menu: apps });
-                },
-              },
-            ]
-          : []),
-        { icon: "pencil", text: "Rename", run: () => startFolderEdit(f.id) },
-        { mark: H().hideIcon(), text: "Hide", run: () => void setHidden(f.id, true) },
-        {
-          icon: "bin",
-          text: crew ? "Delete (its coordinator agent closes)" : "Delete",
-          run: () => void deleteFolder(f.id),
-        },
-      ],
-    };
-  },
+  folderMore: (f, crew) => ({
+    head: f.name,
+    items: [
+      { icon: "folderNew", text: "New folder", run: () => startFolderEdit(null, f.id) },
+      { icon: "pencil", text: "Rename", run: () => startFolderEdit(f.id) },
+      { mark: H().hideIcon(), text: "Hide", run: () => void setHidden(f.id, true) },
+      {
+        icon: "bin",
+        text: crew ? "Delete (its coordinator agent closes)" : "Delete",
+        run: () => void deleteFolder(f.id),
+      },
+    ],
+  }),
   deleteFolder: (id) => void deleteFolder(id),
   reopenFolder: (id) => void reopenFolder(id),
   pressClose: (f) => pressClose(f, "list", renderAgents),

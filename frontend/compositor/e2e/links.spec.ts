@@ -20,7 +20,7 @@ import {
 } from "./test";
 import { CLAUDE, GATHERER, openActor } from "./home";
 import { desktopWindows } from "./desktop-windows";
-import { raise } from "./app-home";
+import { raise, useAppStartGroup } from "./app-home";
 import { listAppsAs } from "./list-calls";
 import { withViews } from "./list-tree";
 import { panelRouted } from "./panel-as";
@@ -111,6 +111,10 @@ async function addLink(page: Page) {
     }, LINK);
   return chat(page).locator("#a-link");
 }
+
+test.beforeEach(async ({ page }) => {
+  await useAppStartGroup(page);
+});
 
 test("a link of an actor with no app for it opens a new one in its task, at the link", async ({ page }) => {
   let opened = false;

@@ -49,7 +49,6 @@ test("a folder's × asks first, closes it into its parent's closed line, its boo
     await line.locator(".act.row-more").click();
     await expect(popupPage(page).locator(".row-menu[role=menu] [role=menuitem] .nm")).toHaveText([
       "New folder",
-      "New app…",
       "Rename",
       "Hide",
       "Delete",

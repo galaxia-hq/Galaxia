@@ -81,9 +81,9 @@ export interface PanesPart {
   appsAtWork(): void;
   appsOnlyKey(): string | null;
   appsSelected(): void;
-  cardStart(which: "new" | "more", g: Gatherer, f: Folder | null): CardStart | null;
+  cardStart(g: Gatherer, f: Folder | null): CardStart | null;
   /** a card's start button pressed: what it opens hung from `at` (its button; the card's place, from its page) */
-  cardStartPress(which: "new" | "more", g: Gatherer, f: Folder | null, at: HungFrom): void;
+  cardStartPress(g: Gatherer, f: Folder | null, at: HungFrom): void;
   closePane(p: ActorPane): void;
   closePop(): void;
   closePops(): void;

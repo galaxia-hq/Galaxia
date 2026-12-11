@@ -2,8 +2,8 @@
 // set on the Apps page to open on its own: its one menu entry opens it alone. (Started with its agent from the list's
 // menu, its box first: sidebar-starts.spec.ts.)
 import { expect, homeAs, oneProcess, test } from "./test";
-import { CLAUDE, openActor, GATHERER } from "./home";
-import { popupPage, folderLine, openFolderAppMenu } from "./sidebar";
+import { CLAUDE, openActor } from "./home";
+import { popupPage, openAppsMenu } from "./sidebar";
 
 oneProcess(); // (Esc in a popup of the Sidebar's, which closes it: e2e/test.ts)
 
@@ -21,8 +21,7 @@ test("an app set on the Apps page to open on its own: its one menu entry opens i
   expect((await request.post("/api/apps/settings", { data: { app: "scribe", agent: false } })).ok()).toBe(true);
   try {
     await openActor(page, CLAUDE);
-    const row = folderLine(page, GATHERER);
-    await openFolderAppMenu(page, row);
+    await openAppsMenu(page);
     const menu = popupPage(page).locator(".row-menu[role=menu]");
     await expect(menu.getByText("Scribe", { exact: true })).toHaveCount(1); // once, alone: no box to fill in
     await expect(menu.getByText("Scribe…", { exact: true })).toHaveCount(0);

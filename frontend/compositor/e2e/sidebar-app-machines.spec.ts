@@ -5,18 +5,19 @@
 // (32.4a) An app with a panel -- Notepad's, Scribe's -- is offered only where the platform runs: this server and its full
 // clients ("mac", a client of this home), never a backend-only client ("vm", reached by the server).
 import { GATHERER } from "./home";
-import { openSidebar, side, sideBox, sideMenu, sidebarAs, folderLine, openFolderAppMenu } from "./sidebar";
+import { openSidebar, side, sideBox, sideMenu, sidebarAs, openAppsMenu } from "./sidebar";
 import { CLAUDE_CHANNEL, machine, moreOf, startable, startWith } from "./sidebar-starts-kit";
 import { expect, oneProcess, test } from "./test";
 
 oneProcess(); // (Esc in a popup of the Sidebar's, which closes it: e2e/test.ts)
 
-test("the folder app menu's lines (step 27.3): the instance picked in each one's '…' where the home lists another, the app opened or started there", async ({
+test("the Apps menu with a start group (step 27.3): the instance picked in each one's '…' where the home lists another, the app opened or started there", async ({
   page,
 }) => {
   const asked: Record<string, unknown>[] = [];
   await sidebarAs(page, {
     home: startable("/work/demo", ["claude"], (home) => {
+      home.start_group = GATHERER;
       home.machines = [machine("local"), { ...machine("mac"), client: true }, machine("vm")];
     }),
     answers: {
@@ -31,8 +32,7 @@ test("the folder app menu's lines (step 27.3): the instance picked in each one's
     },
   });
   await openSidebar(page);
-  const row = folderLine(page, GATHERER);
-  await openFolderAppMenu(page, row);
+  await openAppsMenu(page);
   const line = sideMenu(page).getByRole("group", { name: "Notepad", exact: true });
   const where = line.getByRole("combobox", { name: "Runs on", exact: true });
   await expect(line.getByRole("combobox")).toHaveCount(0); // (an app picks no harness, and where it runs in its "…")
@@ -45,13 +45,13 @@ test("the folder app menu's lines (step 27.3): the instance picked in each one's
   await expect.poll(() => asked).toEqual([{ app: "notepad", group: GATHERER, folder: "/work/demo" }]);
   // on mac, a full client: (32.4c) Notepad works in a folder (per-folder), so the one an agent there would -- ~/<its
   // last part>, made there by the platform -- never the home's
-  await openFolderAppMenu(page, row);
+  await openAppsMenu(page);
   await moreOf(page, "Notepad").click();
   await where.selectOption("mac");
   await startWith(page).getByRole("button", { name: "Start" }).click();
   await expect.poll(() => asked.at(-1)).toEqual({ app: "notepad", group: GATHERER, folder: "~/demo", machine: "mac" });
   // an app with an agent of its own: the instance picked in its "…", then its box -- the app there, its agent here
-  await openFolderAppMenu(page, row);
+  await openAppsMenu(page);
   const scribe = sideMenu(page).getByRole("group", { name: "Scribe…", exact: true });
   await moreOf(page, "Scribe…").click();
   await scribe.getByRole("combobox", { name: "Runs on", exact: true }).selectOption("mac");

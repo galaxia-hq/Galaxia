@@ -57,15 +57,11 @@ export const sidebarMenu = (page: Page) =>
 export const sidebarBox = (page: Page) =>
   sidebarPopupPage(page).locator(".start-box[role=dialog]");
 
-/** Open the app picker for a folder through its More menu. */
-export async function openFolderAppMenu(
-  page: Page,
-  folder: Locator,
-): Promise<void> {
-  await folder.hover();
-  await folder.locator("button.row-more").click();
-  await sidebarMenu(page)
-    .getByRole("menuitem", { name: "New app…", exact: true })
+/** Open the app picker under the Apps heading. */
+export async function openAppsMenu(page: Page): Promise<void> {
+  await sidebar(page)
+    .getByRole("group", { name: "Apps", exact: true })
+    .getByRole("button", { name: "New app", exact: true })
     .click();
 }
 

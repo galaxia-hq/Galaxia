@@ -1,3 +1,4 @@
+import { useAppStartGroup } from "./app-home";
 // What an app adds to the shared screen without a panel (protocol 1.4; the interface's README, "Contributions"), drawn
 // by the page at its own points -- the command palette, the top bar's status, a tab's menu, a panel frame's menu -- and
 // the Sidebar's: an actor row's menu and badges in the list, a task's menu; each command run in the app's own process,
@@ -8,7 +9,7 @@ import { CLAUDE, open, GATHERER } from "./home";
 import { openSettings, settings } from "./settings-app";
 import { chat, expect, openApp, test } from "./test";
 import { cardOf, withAgents } from "./task-home";
-import { popupPage, side, folderLine, openFolderAppMenu } from "./sidebar";
+import { popupPage, side, openAppsMenu } from "./sidebar";
 
 const MAC = process.platform === "darwin";
 const paletteKey = MAC ? "Meta+Shift+Space" : "Control+Shift+Space";
@@ -16,8 +17,7 @@ const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 
 /** Beacon's panel opened from the gatherer's menu. */
 async function openBeacon(page: Page): Promise<{ pane: Locator; panel: FrameLocator }> {
-  const row = folderLine(page, GATHERER);
-  await openFolderAppMenu(page, row);
+  await openAppsMenu(page);
   await popupPage(page)
     .getByRole("menuitem")
     .filter({ has: popupPage(page).locator(".nm", { hasText: /^Beacon$/ }) })
@@ -30,6 +30,10 @@ async function openBeacon(page: Page): Promise<{ pane: Locator; panel: FrameLoca
 }
 const actorRow = (page: Page, name: string) =>
   side(page).locator("#agents .agent:not([data-of-app])").filter({ hasText: name }).first();
+
+test.beforeEach(async ({ page }) => {
+  await useAppStartGroup(page);
+});
 
 test("the command palette lists every command an app puts there, and runs the one picked; its status item too", async ({
   page,

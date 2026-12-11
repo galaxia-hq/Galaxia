@@ -1,4 +1,3 @@
-import { GATHERER } from "./home";
 // What the host's browser tests of apps share: a project to open -- a git repository the test makes, with a script that
 // draws an SVG -- an intent raised from a panel (Notepad's, a test app: tests/apps/notepad), as a page's link raises
 // it, and an app's pane and panel by its name.
@@ -7,8 +6,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { appFrame, expect } from "./test";
-import { popupPage, folderLine, openFolderAppMenu } from "./sidebar";
+import { appFrame, expect, homeAs } from "./test";
+import { GATHERER } from "./home";
+import { popupPage, openAppsMenu } from "./sidebar";
+
+/** Keep test apps in the seeded group when launched from Apps. */
+export async function useAppStartGroup(page: Page): Promise<void> {
+  await homeAs(page, (home) => ({ ...home, start_group: GATHERER }));
+}
 
 export function project(): { repo: string; plot: string } {
   const repo = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ag-preview-")));
@@ -32,9 +37,8 @@ export function project(): { repo: string; plot: string } {
 
 /** An intent raised from a panel, as a page's link raises it: through the test app's SDK (tests/apps/notepad). */
 export async function raise(page: Page, kind: string, data: Record<string, unknown>) {
-  const row = folderLine(page, GATHERER);
   if (!(await page.locator("#top-row > .app-pane[data-app=notepad]").count())) {
-    await openFolderAppMenu(page, row);
+    await openAppsMenu(page);
     await popupPage(page).locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
     await expect(
       page.locator("#top-row > .app-pane[data-app=notepad]").frameLocator("iframe").locator("body[data-ready='1']"),

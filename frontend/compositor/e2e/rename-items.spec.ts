@@ -1,3 +1,4 @@
+import { useAppStartGroup } from "./app-home";
 // A TASK or an APP NAMED by the user, as an actor is (apps/sidebar/panel/src/list/naming.ts's startItemRename): its name in its row
 // double-clicked (or F2 on its row), or its card's pencil -- a box with its name in it; Enter keeps what is typed, Esc
 // leaves it, nothing typed takes the name back. A task's name kept by the platform (POST /api/tasks rename), an app's
@@ -8,10 +9,14 @@ import { listViews } from "@galaxia/ui/home/list";
 import { expect, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { cardOf, taskHome, taskRow } from "./task-home";
-import { popupPage, side, folderLine, openFolderAppMenu } from "./sidebar";
+import { popupPage, side, openAppsMenu } from "./sidebar";
 
 const tasksNamed = async (page: Page) =>
   listViews(await (await page.request.get("/api/home")).json()).tasks.tasks.map((t) => t.name);
+
+test.beforeEach(async ({ page }) => {
+  await useAppStartGroup(page);
+});
 
 test("a task named from its row and from its card; nothing typed: named by what is in it again", async ({ page }) => {
   await taskHome(page, true);
@@ -49,8 +54,7 @@ test("a task named from its row and from its card; nothing typed: named by what 
 test("an app named from its row and its card, its panel told; nothing typed: its own title again", async ({ page }) => {
   await taskHome(page, false);
   await open(page);
-  const gatherer = folderLine(page, GATHERER); // a Notepad with no agent: a row of its own
-  await openFolderAppMenu(page, gatherer);
+  await openAppsMenu(page);
   await popupPage(page).locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
   const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
   await expect(pane).toHaveCount(1);

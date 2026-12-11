@@ -1,3 +1,4 @@
+import { useAppStartGroup } from "./app-home";
 // Sidebar close actions for tasks, apps and agents, including the compact rail and the task card.
 import type { Page } from "@playwright/test";
 import { listViews } from "@galaxia/ui/home/list";
@@ -5,7 +6,7 @@ import { expect, oneProcess, test } from "./test";
 import { GATHERER, open } from "./home";
 import { listCalls, PASS } from "./list-calls";
 import { addNotepad, cardOf, taskHome, taskRow } from "./task-home";
-import { popupPage, side, folderLine, openFolderAppMenu } from "./sidebar";
+import { popupPage, side, openAppsMenu } from "./sidebar";
 
 oneProcess(); // (a card hovered after a press in another frame: e2e/test.ts)
 
@@ -32,6 +33,10 @@ async function closings(page: Page) {
   );
   return asked;
 }
+
+test.beforeEach(async ({ page }) => {
+  await useAppStartGroup(page);
+});
 
 test("a task without an app panel can be unsaved and its agents closed", async ({ page }) => {
   await taskHome(page, true, true);
@@ -129,8 +134,7 @@ test("an app on its own is closed from its card's × or its tile's × in the fol
   await taskHome(page, false);
   await open(page);
   const notepadAlone = async () => {
-    const gatherer = folderLine(page, GATHERER); // a Notepad with no agent: a row of its own
-    await openFolderAppMenu(page, gatherer);
+    await openAppsMenu(page);
     await popupPage(page).locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
     await expect(notepad(page)).toHaveCount(1);
   };
