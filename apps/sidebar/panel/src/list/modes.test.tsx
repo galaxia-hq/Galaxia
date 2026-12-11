@@ -6,7 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { flushSync } from "react-dom";
 import { avatarSrc } from "@galaxia/ui/stage/model";
 import type { ExecutorAt } from "@galaxia/ui/home/executors";
-import { appListedOf } from "../core/api/testing";
+import { appListedOf, sessionOf } from "../core/api/testing";
 import { mountIn } from "../page/mounts";
 import { Card, type CardHost, type CardModel } from "./Card";
 import { drawRail, drawTotals, forget, loadRail } from "./modes-mount";
@@ -94,6 +94,22 @@ describe("the rail", () => {
     expect(calls(host).railFold).toHaveBeenCalledWith(1, true);
     fireEvent.click(box.querySelector('input[data-show="closed"]')!);
     expect(calls(host).setRailShow).toHaveBeenCalledWith("closed", true);
+  });
+
+  it("hides the context-build dot and keeps startup and approval dots", () => {
+    const agents = [
+      actor("g", "building", { building: true }),
+      actor("g", "starting", { session: sessionOf({ status: "starting" }) }),
+      actor("g", "asking", { status: "asking" }),
+    ];
+    const ctx = ctxOf({ gatherers: [gatherer("g", agents)], tree: { folders: [], filed: {} } });
+    drawRail(boxOf(), buildRail(ctx, viewOf(), rv), hostOf<RailHost>({ ctx }));
+
+    const dotFor = (label: string) => box.querySelector('.r-main[aria-label$="' + label + '"] .rd');
+    expect(box.querySelector('.r-main[aria-label$=": Building"]')).not.toBeNull();
+    expect(dotFor(": Building")).toBeNull();
+    expect(dotFor(": Starting")?.classList.contains("building")).toBe(true);
+    expect(dotFor(": Waiting for you")?.classList.contains("asking")).toBe(true);
   });
 });
 
