@@ -1117,7 +1117,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                          "server, in a new folder (the path), started -- with --on, on another machine; remove, "
                          "update: an instance on another machine, by its name; standby: prepare a whole server "
                          "copy in a new folder on another machine; standby-status: show its applied positions; "
-                         "prepare-client: validate a registered whole client and stage its replica routes; "
+                         "prepare-client: run beside the current data server to validate a registered whole client "
+                         "that can reach this server's client home and the other replicas; "
                          "switch: transfer this server to a prepared standby or client by name; "
                          "abort-switch: resume writes after an interrupted switch before the source is fenced")
     ap.add_argument("path", nargs="?", help="add: the new instance's folder (with --on: its home there); remove, "

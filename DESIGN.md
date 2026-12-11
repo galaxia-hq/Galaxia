@@ -16802,6 +16802,10 @@ its existing scope. The destination needs a configured machine entry that
 reaches the current authority's client home, and transports that can reach the
 other registered replicas using their saved addresses. Preparation checks these
 routes and records acknowledgements while the current server accepts writes.
+For a Mac that can dial GCP but cannot be dialed from GCP, this registered
+client preparation is refused. The new-standby move and its dedicated
+`this-client` return can use the Mac's outgoing link. The return requires
+that the active authority has no additional replicas.
 
 The source durably binds the move to one destination and the acknowledged
 roster. It rechecks the roster while writes are drained, before fencing.

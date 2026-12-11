@@ -797,7 +797,8 @@ class Machines:
         folder = homes.data(self.home)
         moved = moved_source(folder)
         if not moved and not (homes.split_here(self.home) and homes.is_server(folder)):
-            return {"available": False, "ready": False, "why": "This Galaxia has no local data server.", "standbys": []}
+            return {"available": False, "ready": False, "standbys": [],
+                    "why": "Open Settings in a client on the current data server's machine to start a move."}
         plan = write_gate.client_plan(folder)
         if moved and plan.get("target") and write_gate.read_state(folder) == ("fenced", plan["move"]):
             if not plan.get("complete"):
