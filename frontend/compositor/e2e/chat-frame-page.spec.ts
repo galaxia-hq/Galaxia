@@ -88,6 +88,54 @@ test("at a phone's width the pane is laid out for it, as the page is, and back w
   await expect(close).toBeVisible();
 });
 
+test("two agents in a split tab keep their header controls on one line", async ({ page }) => {
+  await openActor(page, CODEX);
+  await side(page)
+    .locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE })
+    .click({ modifiers: [BESIDE] });
+  const panes = page.locator("#panes > .pane");
+  await expect(panes).toHaveCount(2);
+
+  for (const width of [1300, 850]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const pane of await panes.all()) {
+      const header = paneChat(pane).locator("#pane-head");
+      await expect(header.locator(".pane-who .tx")).toBeVisible();
+      await expect(header.getByRole("button", { name: "Show", exact: true })).toBeVisible();
+      await expect(header.getByRole("button", { name: "Details", exact: true })).toBeVisible();
+      await expect
+        .poll(() =>
+          header.evaluate((head) => {
+            const { left, right } = head.getBoundingClientRect();
+            const boxes = [...head.querySelectorAll(".pane-who > .logo, button")]
+              .map((el) => el.getBoundingClientRect())
+              .filter((box) => box.width && box.height);
+            const centers = boxes.map((box) => box.top + box.height / 2);
+            return {
+              oneLine: Math.max(...centers) - Math.min(...centers) <= 1,
+              fits: boxes.every((box) => box.left >= left && box.right <= right),
+              noOverlap: boxes.every((box, i) => i === 0 || boxes[i - 1].right <= box.left),
+            };
+          }),
+        )
+        .toEqual({ oneLine: true, fits: true, noOverlap: true });
+    }
+  }
+
+  const header = paneChat(panes.last()).locator("#pane-head");
+  await header.getByRole("button", { name: "Show", exact: true }).click();
+  const menu = header.locator(".fl-shown-pop");
+  await expect(menu.getByRole("checkbox", { name: "Commands", exact: true })).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Collapse all" })).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Expand all" })).toBeVisible();
+  expect(
+    await menu.evaluate((el) => {
+      const { left, right } = el.getBoundingClientRect();
+      return left >= 0 && right <= document.documentElement.clientWidth;
+    }),
+  ).toBe(true);
+});
+
 test("a press in a pane marks it in focus as it comes, in its frame and on the page", async ({ page, browserName }) => {
   await openActor(page, CODEX);
   await side(page)

@@ -51,12 +51,7 @@
 .pane > main {
   flex: 1 1 auto;
 }
-/* A pane's top: its head, in the page's top row, as tall as the row (--top-h: the tallest of the page's name and
-   the heads), so the rule under the row runs straight across. Alone, the head is one line: the actor's controls,
-   at the right, as a header's, and its × (features/layout/render.ts's closeHerePane: the pane out of sight, what else is shown taking
-   its room); split, each pane's says whose it is too: who, the view's switch and Details,
-   the ×, and the view's own tools (filters, switches) on a line under them -- a narrow pane's, who and the × on a
-   line, the switch and Details under them, then the tools */
+/* In a split pane the agent's name and its controls share one line. */
 .pane-top {
   flex: none;
   display: flex;
@@ -77,41 +72,48 @@
   display: none;
 }
 .panes.split .pane-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-  grid-template-areas: "who views details close" "tools tools tools tools";
-  column-gap: 6px;
+  gap: 6px;
   padding: 4px 6px 4px 12px;
 }
 .panes.split :is(.pane-who, .pane-close) {
   display: flex;
 }
-.panes.split .controls {
-  display: contents;
+.panes.split .pane-who {
+  flex: 0 1 auto;
+  min-width: 20px;
+  margin-inline-end: auto;
 }
-.pane-who {
-  grid-area: who;
+.panes.split .pane-head .controls {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  gap: 6px;
 }
-.pane-close {
-  grid-area: close;
+.panes.split .pane-head :is(.views, .side-btns) {
+  flex: none;
+  display: inline-flex;
+  white-space: nowrap;
 }
-.pane-head .views {
-  grid-area: views;
-  flex-wrap: wrap;
+/* The event filters can exceed a narrow pane's available width even with the name truncated. */
+.panes.split .chat-tools:not(:has(> .fl-tools)) {
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
 }
-.pane-head .side-btns {
-  grid-area: details;
+.panes.split .chat-tools .filters {
+  flex-wrap: nowrap;
 }
-.panes.split .chat-tools {
-  grid-area: tools;
-  justify-content: flex-end;
-  margin-top: 6px;
-}
-/* a narrow pane's head stays one line -- its name cut short, the view switch icons alone (features/chat/chat.css) -- so the
-   conversation keeps the room; only the view's own tools go under it */
-@container pane (max-width: 460px) {
-  .panes.split .chat-tools {
-    justify-content: flex-start;
+@container pane (max-width: 360px) {
+  .panes.split .pane-head {
+    gap: 4px;
+    padding-inline: 6px 4px;
+  }
+  .panes.split .pane-head .controls {
+    gap: 4px;
+  }
+  .panes.split .pane-head .views button:has(svg) {
+    padding-inline: 4px;
   }
 }
 .pane.focused > .pane-top {

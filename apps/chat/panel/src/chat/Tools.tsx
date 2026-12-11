@@ -61,6 +61,35 @@ function kindsOf(k: Shown, st: ShownState): KindsOf | null {
   return null;
 }
 
+/** The same turn actions are available in the Show menu when its toolbar is too narrow. */
+function FoldButtons({ actor }: { actor: string }) {
+  const folds = () => foldsOf(actor).getState();
+  return (
+    <span className="fl-alls">
+      <button
+        type="button"
+        className="fl-all"
+        data-all="collapsed"
+        title="Collapse all: every earlier turn folded to your message"
+        aria-label="Collapse all"
+        onClick={() => folds().collapseAll()}
+      >
+        <StrokeIcon d={COLLAPSE} size={14} />
+      </button>
+      <button
+        type="button"
+        className="fl-all"
+        data-all="expanded"
+        title="Expand all: every turn shown whole, with all its messages"
+        aria-label="Expand all"
+        onClick={() => folds().expandAll()}
+      >
+        <StrokeIcon d={EXPAND} size={14} />
+      </button>
+    </span>
+  );
+}
+
 /** A switch's box: ticked, and partly so -- one with kinds by them: ticked while every kind shows, partly while some do
  * (a click on it then showing every kind, as one on a box not ticked does). */
 function ticks(k: Shown, st: ShownState) {
@@ -74,7 +103,6 @@ function ticks(k: Shown, st: ShownState) {
 export function Tools({ actor, acts = null }: { actor: string; acts?: ReactNode }) {
   const st = useShown();
   const { set } = st;
-  const folds = () => foldsOf(actor).getState();
   return (
     <div
       className={"fl-tools " + (acts ? "with-acts" : "in-head")}
@@ -98,30 +126,8 @@ export function Tools({ actor, acts = null }: { actor: string; acts?: ReactNode 
             );
           })}
         </span>
-        <ShownMenu />
-        {/* every turn folded, or shown whole: two icons beside the switches */}
-        <span className="fl-alls">
-          <button
-            type="button"
-            className="fl-all"
-            data-all="collapsed"
-            title="Collapse all: every earlier turn folded to your message"
-            aria-label="Collapse all"
-            onClick={() => folds().collapseAll()}
-          >
-            <StrokeIcon d={COLLAPSE} size={14} />
-          </button>
-          <button
-            type="button"
-            className="fl-all"
-            data-all="expanded"
-            title="Expand all: every turn shown whole, with all its messages"
-            aria-label="Expand all"
-            onClick={() => folds().expandAll()}
-          >
-            <StrokeIcon d={EXPAND} size={14} />
-          </button>
-        </span>
+        <ShownMenu actor={actor} />
+        <FoldButtons actor={actor} />
       </span>
       {acts}
     </div>
@@ -206,7 +212,7 @@ function Kinds({ on, of }: { on: boolean; of: KindsOf }) {
 
 /** The switches folded, where they don't fit on one line: a button, "Show" and the marks of those on, opening them as a
  * list -- each one's kinds under it (Commands', Messages'), set apart. */
-function ShownMenu() {
+function ShownMenu({ actor }: { actor: string }) {
   const st = useShown();
   const { on, set } = st;
   const { open, setOpen, at } = usePopup();
@@ -250,6 +256,7 @@ function ShownMenu() {
               </Fragment>
             );
           })}
+          <FoldButtons actor={actor} />
         </span>
       ) : null}
     </span>

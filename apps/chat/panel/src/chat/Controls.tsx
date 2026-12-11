@@ -66,8 +66,15 @@ function ChatTools({ actor, latest }: { actor: string; latest: () => unknown }) 
     <div className="chat-tools">
       <Tools actor={actor} />
       {picked === null ? null : (
-        <button type="button" className="fl-latest" title="Show the latest turn" onClick={() => latest()}>
-          Latest
+        <button
+          type="button"
+          className="fl-latest"
+          title="Show the latest turn"
+          aria-label="Latest"
+          onClick={() => latest()}
+        >
+          <StrokeIcon d="M8 2.5v8m-3-3 3 3 3-3M4 13.5h8" size={14} />
+          <span>Latest</span>
         </button>
       )}
     </div>
