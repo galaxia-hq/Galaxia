@@ -278,6 +278,21 @@ class RecordTest(RolloutBase):
                    item("t1", {"type": "CommandExecution", "process_id": "36309", "status": "completed", "exit_code": 0}))
         self.assertEqual(self.state().memory.tasks, {})
 
+    def test_a_command_ending_before_its_session_id_does_not_stay_running(self):
+        t0 = time.time() - 60
+        self.write(started("t1", at=t0),
+                   line("response_item", {"type": "custom_tool_call", "name": "exec", "call_id": "x1",
+                                          "input": 'await tools.exec_command({cmd:"ls",yield_time_ms:250});'}, t0 + 1),
+                   item("t1", {"type": "CommandExecution", "process_id": "1234",
+                               "status": "completed", "exit_code": 0}, at=t0 + 2))
+        self.assertEqual(self.tasks("command"), [])
+        reported = {"type": "input_text", "text": '{"value":{"session_id":1234,"output":""}}'}
+        self.write(line("response_item", {"type": "custom_tool_call_output", "call_id": "x1",
+                                          "output": [reported, reported]}, t0 + 3),
+                   complete("t1", at=t0 + 4))
+
+        self.assertEqual(self.state().memory.tasks, {})
+
 
 def codex_ask(*questions, asynchronous=False):
     return view_status.ask_view({"kind": "question", "call": "call_1", "at": time.time() - 5, "questions": list(questions),

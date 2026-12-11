@@ -79,7 +79,7 @@ def app_server(messages: List[dict], env=None, timeout: float = APP_SERVER_SECON
 #:     event_msg item_completed     a Plan item: the plan a Plan-mode turn proposes (its <proposed_plan>), which its
 #:                                  terminal then asks whether to implement; a SubAgentActivity: a subagent started,
 #:                                  or ended; a CommandExecution: a command ended, its `process_id` that of one left
-#:                                  running
+#:                                  running (can precede the response that reports its session)
 #:     response_item function_call  request_user_input: questions asked in the terminal, the turn waiting on them;
 #:                                  request_user_input_async: asked while the turn goes on
 #:     response_item function_call_output  a question's answer, the moment it is picked: {"answers": {id: {"answers":
@@ -105,7 +105,7 @@ RUNS = re.compile(r'(?:\\?"session_id\\?":\s*|Process running with session ID )(
 CMD = re.compile(r'\bcmd\\?"?\s*:\s*\\?"((?:[^"\\]|\\.)*?)\\?"')   # a call's command: {cmd: "..."}
 
 
-CALLS_KEPT = 20                 # the newest command calls kept, to name a command left running by its call
+CALLS_KEPT = 20                 # the newest command calls and unmatched completions kept
 
 
 REPORT_SECONDS = 60.0           # how long an ended subagent's report is looked for in its own rollout
@@ -198,6 +198,7 @@ class Rollout(Follower):
         self.agents: Dict[str, str] = {}      # a running subagent's thread -> its path
         self.commands: Dict[str, str] = {}    # a command left running, by its process -> its command
         self.calls: Dict[str, str] = {}       # the newest command calls: call id -> their command
+        self.command_ends: Dict[str, str] = {}  # process -> completion line, before its call's output
         self.reports: Dict[str, dict] = {}    # an ended subagent's thread -> {key, at, path, until}: its report, looked for
 
     def wanted(self, line: bytes) -> bool:
@@ -238,11 +239,21 @@ class Rollout(Follower):
         if kind in ("function_call_output", "custom_tool_call_output") and p.get("call_id") in self.calls:
             text = json.dumps(p.get("output"), ensure_ascii=False)
             if "exit_code" not in text and "Process exited with code" not in text:
+                reported = set(self.commands)
                 for i, m in enumerate(RUNS.finditer(text)):
-                    if m.group(1) not in self.commands:
-                        self.commands[m.group(1)] = self.calls[p["call_id"]]
-                        out.append(Fact(Facts.TASK_STARTED, f"{key}.{i}", when, {"task": m.group(1), "kind": "command",
-                                                                                  "label": self.calls[p["call_id"]] or None}))
+                    process = m.group(1)
+                    if process in reported:
+                        continue
+                    reported.add(process)
+                    label = self.calls[p["call_id"]]
+                    out.append(Fact(Facts.TASK_STARTED, f"{key}.{i}", when,
+                                    {"task": process, "kind": "command", "label": label or None}))
+                    ended = self.command_ends.pop(process, None)
+                    if ended is None:
+                        self.commands[process] = label
+                    else:
+                        # Pair the end with this start's timestamp so a replay can also clear a previously stored start.
+                        out.append(Fact(Facts.TASK_ENDED, ended, when, {"task": process, "kind": "command"}))
         if kind == "function_call" and p.get("name") == "update_plan":     # (step 30) its own list, whole each time
             plan = todos_of_plan(p.get("arguments"))
             if plan is not None:
@@ -312,11 +323,14 @@ class Rollout(Follower):
     def _item(self, p: dict, item: dict, key: str, when: Optional[float]) -> List[Fact]:
         if item.get("type") == "Plan" and self.turn is not None and p.get("turn_id") == self.turn["id"]:
             self.turn["plan"] = str(item.get("text") or "")
-        elif item.get("type") == "CommandExecution" and str(item.get("process_id") or "") in self.commands:
-            if item.get("status") != "in_progress":
-                process = str(item["process_id"])
+        elif item.get("type") == "CommandExecution" and item.get("process_id") and item.get("status") != "in_progress":
+            process = str(item["process_id"])
+            if process in self.commands:
                 del self.commands[process]
                 return [Fact(Facts.TASK_ENDED, key, when, {"task": process, "kind": "command"})]
+            self.command_ends[process] = key
+            if len(self.command_ends) > CALLS_KEPT:
+                self.command_ends.pop(next(iter(self.command_ends)))
         elif item.get("type") == "SubAgentActivity" and item.get("agent_thread_id"):
             thread, path = item["agent_thread_id"], item.get("agent_path")
             if item.get("kind") == "started":
