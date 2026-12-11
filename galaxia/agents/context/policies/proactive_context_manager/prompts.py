@@ -30,17 +30,16 @@ CONTEXT_GUIDE = ("About this context, from the gatherer.\n\n"
     "read them.\n"
     "- **Requests made in parallel** (\"The user sent this to another session working in parallel "
     "with you: ...\"): a request the user made to another session, where it arrived -- before "
-    "your user message, or after your latest step if it came mid-turn. It is not your task, but "
-    "the same user gave it, on the same material: a definition, convention, correction or "
-    "exclusion stated there applies to your work too.\n"
+    "your user message, or after your latest step if it came mid-turn. The other session handles "
+    "the quoted request. The same user gave it, on the same material, so a definition, convention, "
+    "correction or exclusion stated there applies to your work too.\n"
     "- **File-change notices**: a file you read has been modified by someone else since. What "
     "you read from it is out of date; read it again before relying on it.\n"
     "- **Messages from a stream** (\"Message in <stream> from <author> ...\"): information "
     "from outside the conversation, at the point it arrived.\n"
     "- **Left-out notes** (\"[Agent steps were left out here ...]\"): steps of this session "
     "dropped to keep the context within its limit; they name the rows to read them from.\n\n"
-    "None of these is the user speaking to you in this session: the user's own messages are the "
-    "requests you answer.")
+    "Answer the messages the user sends to this session, including any message that follows a gatherer note.")
 
 GROUP_GUIDE = CONTEXT_GUIDE + "\n\n" + ACTOR_GUIDE.replace("{", "{{").replace("}", "}}")
 
@@ -97,10 +96,10 @@ NOTICE_COUNTED = ("{count} files in your working directory were changed on disk 
 # all_task_tokens + parallel_index_tokens; past that, one block of the
 # newest that fit (read/parallel.py's `make_earlier_requests_block`).
 PARALLEL_MESSAGE = ("The user sent this to another session working in parallel with you:\n{text}\n\n"
-    "This is how the gatherer shows you what the user asks your group's other sessions, where it arrived in "
-    "your conversation. It is not addressed to you: do not answer it or take it up, and carry on with "
-    "your own task. But a definition, convention, correction or exclusion the user states in it "
-    "applies to your work too. That session's work is in {db_path}, table events, where "
+    "Leave the quoted request above for session {channel} to handle. "
+    "Answer the user's messages in your own session, including any message that follows this notice. "
+    "Any definition, convention, correction or exclusion in the quoted request applies to your work too. "
+    "That session's work is in {db_path}, table events, where "
     "{channel_column} = '{channel}'.")
 
 # The developer message shown, at its place in the history, for a change of groups that changes what this

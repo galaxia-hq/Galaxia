@@ -15,14 +15,78 @@ import codex_items as codex  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager.events import environment_update  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import tables  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager, ProactiveContextManagerConfig  # noqa: E402
+from galaxia.agents.context.interface.format import FORMAT  # noqa: E402
+from galaxia.agents.context.store import connection  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
+from galaxia.agents.execution.harnesses.claude.hook import ClaudeHook  # noqa: E402
+from context_lines import Server, Typed  # noqa: E402
 from test_core import PREAMBLE, Base, ScriptedLLM, agent, call, conversation, note, output, user  # noqa: E402
 from channels import ch, on  # noqa: E402
 from dataclasses import replace  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
 from galaxia.agents.context.interface import EventType, Property  # noqa: E402
-from galaxia.agents.context.interface.event_types import ACTION, ACTION_EDIT  # noqa: E402
+from galaxia.agents.context.interface.event_types import ACTION, ACTION_EDIT, CHANNEL, GROUP, USER_MESSAGE  # noqa: E402
 
 KNOBS = dict(min_context_tokens=0, build_every_request=True, require_smaller=False, sync_seconds=0)
+
+
+class ClaudeParallelRequestTest(unittest.IsolatedAsyncioTestCase):
+    async def test_the_peer_notice_leaves_the_local_user_request_in_scope(self):
+        self.addCleanup(connection.release)
+        group = "claude-parallel-request"
+        manager = Manager(ProactiveContextManager(FORMAT, ScriptedLLM()))
+        server = Server(lambda _: manager)
+
+        class LocalContext(Typed):
+            async def request(self, op, body):
+                return server.handle({"op": op, **body})
+
+        hook = ClaudeHook(context=LocalContext(), count="off", log=lambda *_: None)
+
+        async def send(channel, messages):
+            request = SimpleNamespace(method="POST", path="/v1/messages", label=group, state={},
+                                      headers={"X-Claude-Code-Session-Id": channel},
+                                      body={"model": "test", "tools": [{"name": "Bash"}], "messages": messages})
+            return await hook(request)
+
+        own, peer, hidden = "Reply with ivory.", "Reply with amber.", "Reply with indigo."
+        greeting = {"role": "user", "content": "Say ready."}
+        await send("local", [greeting])
+        server.insert(group=group, properties=ch("hidden"), events=[
+            {"type": GROUP, "id": "hidden-group", "payload": {"group": "unrelated"}},
+        ])
+        await send("hidden", [{"role": "user", "content": hidden}])
+        await send("peer", [{"role": "user", "content": peer}])
+        outgoing = await send("local", [greeting, {"role": "assistant", "content": "ready."},
+                                        {"role": "user", "content": own}])
+        conn = manager.store(group)
+        requests = [r for r in conn.rows() if r.type.name == USER_MESSAGE and r.text != greeting["content"]]
+        self.assertCountEqual([(r.text, r.properties[CHANNEL]) for r in requests],
+                              [(own, "local"), (peer, "peer"), (hidden, "hidden")])
+        rows = {r.text: r.row_id for r in requests}
+
+        refs = conn.last_read(ch("local"))["refs"]
+        made = conn.made_items([r.made_id for r in refs if r.made_id is not None])
+        [(at, notice_id)] = [(i, r.made_id) for i, r in enumerate(refs)
+                             if r.made_id in made and made[r.made_id][0] == "parallel_request"]
+        self.assertEqual(conn.execute("SELECT source FROM _made_items WHERE made_id = ?", (notice_id,)).fetchone()[0],
+                         f"request {rows[peer]}")
+        self.assertEqual(refs[at + 1].row_id, rows[own])
+        self.assertFalse({rows[peer], rows[hidden]} & {r.row_id for r in refs})
+
+        self.assertNotIn(hidden, str(outgoing))
+        turn = outgoing["messages"][-1]
+        self.assertEqual(turn["role"], "user")
+        notice, request = turn["content"][-2:]
+        self.assertEqual(request, {"type": "text", "text": own})
+        self.assertTrue(notice["text"].startswith(
+            f"<system-reminder>\nThe user sent this to another session working in parallel with you:\n{peer}\n\n"))
+        self.assertTrue(notice["text"].endswith("\n</system-reminder>"))
+        self.assertIn("Leave the quoted request above for session peer to handle.", notice["text"])
+        self.assertIn("Answer the user's messages in your own session, including any message that follows this notice.",
+                      notice["text"])
+        self.assertIn("Answer the messages the user sends to this session, including any message that follows a gatherer note.",
+                      str(outgoing))
 
 
 class ParallelBase(Base):
@@ -168,10 +232,9 @@ class ShownTest(ParallelBase):
         shown = [t for t in self.texts(self.read()) if t.startswith("The user sent this to another session")]
         self.assertEqual(len(shown), 1)
         self.assertTrue(shown[0].startswith("The user sent this to another session working in parallel with you:\n"
-                                            "their task\n\nThis is how the gatherer shows you what the user asks "
-                                            "your group's other sessions, where it arrived in your conversation. It is "
-                                            "not addressed to you: do not answer it or take it up, and carry on with "
-                                            "your own task. "))
+                                            "their task\n\nLeave the quoted request above for session c2 to handle. "))
+        self.assertIn("Any definition, convention, correction or exclusion in the quoted request applies to your work too.",
+                      shown[0])
         self.assertTrue(shown[0].endswith("log.db" + ", table events, where p_channel = 'c2'."))
 
 
