@@ -417,6 +417,10 @@ class Contributions(Base):
     pollers: List[PollerSpec] = field(default_factory=new_list)
     executor: Optional[Executor] = None
     """none: the harness runs its own machine tools"""
+    skills: Dict[str, str] = field(default_factory=new_dict)
+    """skill folder names and their SKILL.md text, for harnesses that can load them for this run"""
+    skill_instructions: Optional[str] = None
+    """launch instructions with guidance already supplied as skills omitted"""
 
 
 @dataclass

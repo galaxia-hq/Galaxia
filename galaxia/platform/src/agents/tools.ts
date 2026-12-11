@@ -78,53 +78,23 @@ import {
 import type { Instance, ToolResult } from "../interfaces/apps.ts";
 import { AppError } from "../interfaces/dispatch.ts";
 import { textOf } from "../shared/text.ts";
-import { AG_TOOL_NAMES, AG_TOOLS, gone, GROUP, instructions, paneOf, restarting, TASK } from "./told.ts";
+import { AG_TOOL_NAMES, AG_TOOLS, gone, GROUP, instructions, paneOf, restarting } from "./told.ts";
+import { APP_DISCOVERY, appSkill, CLI_SKILL, COORDINATION_DISCOVERY, COORDINATION_SKILL } from "./skills.ts";
 import { APP_OWN, argumentsOf, inOrder, LONG, ownedBy, said, toolsOf } from "./actor_tools.ts";
 import { Drain } from "./drain.ts";
 import { Flights } from "./flights.ts";
 import { identified } from "./identity.ts";
 import { HIDDEN_MACHINE_TOOLS, afterAnswer, outputOf, resultText, sweepAnswered, tellAnswered } from "./running.ts";
 import { TIMER, timerCall, timersOf, type Timers } from "./timer_host.ts";
-import {
-  described,
-  EXEC,
-  KILL,
-  OUTPUT,
-  Programs,
-  RUNNING,
-  type Caller,
-  type ProgramTool,
-} from "./exec.ts";
+import { described, EXEC, KILL, OUTPUT, Programs, RUNNING, type Caller, type ProgramTool } from "./exec.ts";
 import { programRecorder } from "./exec_records.ts";
 import { EXECUTOR } from "./executors.ts";
+import { launchKit } from "./launch_kit.ts";
 export { programRecords } from "./exec.ts"; // (main.ts's: a program's records, through the host's writer)
-
-/** a Hook's `when`: before each of the harness's own file edits (galaxia/agents/model/ports.py's EDIT) */
-export const EDIT = "edit";
-
-const NONE = (): LaunchKit => ({ tools: [], hooks: [], instructions: "", pollers: [] });
 
 /** MCP's result of a text (ToolResult.text, .error). */
 const text = (t: string): ToolResult => ({ content: [{ type: "text", text: t }], isError: false });
 const failed = (t: string): ToolResult => ({ content: [{ type: "text", text: t }], isError: true });
-
-/** urllib.parse.urlencode's form of a query: quote_plus of each key and value (letters, digits and `_.-~` kept, a
- * space a "+", every other byte of its UTF-8 %XX). */
-export function urlencode(pairs: Record<string, string>): string {
-  const q = (s: string) =>
-    [...Buffer.from(s, "utf8")]
-      .map((b) =>
-        /[A-Za-z0-9_.\-~]/.test(String.fromCharCode(b))
-          ? String.fromCharCode(b)
-          : b === 0x20
-            ? "+"
-            : `%${b.toString(16).toUpperCase().padStart(2, "0")}`,
-      )
-      .join("");
-  return Object.entries(pairs)
-    .map(([k, v]) => `${q(k)}=${q(v)}`)
-    .join("&");
-}
 
 export class AgentTools implements AgentToolsOffered {
   /** where the platform serves (http://127.0.0.1:<port>): "" until it listens */
@@ -197,11 +167,6 @@ export class AgentTools implements AgentToolsOffered {
     return this.p.offered(this.on(), gatherer, channels, head);
   }
 
-  /** The "task" apps with an instance open in its group: their instructions its own when it starts (`launchKit`). */
-  async taskApps(gatherer: string, channels: readonly string[] = []): Promise<Manifest[]> {
-    return (await this.offered(gatherer, channels)).filter((m) => m.access === TASK);
-  }
-
   /** The AgentAPI calls an agent may make itself, as agent_api.json defines them (connections/services/'). */
   agentCalls(): AgentCall[] {
     return this.p.agentCalls().calls;
@@ -221,10 +186,16 @@ export class AgentTools implements AgentToolsOffered {
 
   /** The tools for the apps themselves, what agents ask of one another, and the tools of the apps an agent of
    * `gatherer` is given (`offered`) -- but one an app names as one of the platform's is -- as MCP lists them. */
-  async tools(gatherer: string, channels: readonly string[] = [], head = false): Promise<ListedTool[]> {
+  async tools(
+    gatherer: string,
+    channels: readonly string[] = [],
+    head = false,
+    skillNames: readonly string[] = [],
+  ): Promise<ListedTool[]> {
     const agents = this.actorTools();
     const taken = new Set([...AG_TOOLS.map((t) => t.name), ...agents.map((t) => t.name)]);
     const offered = (await this.offered(gatherer, channels, head))
+      .filter((m) => !skillNames.includes(appSkill(m.name)))
       .flatMap((m) =>
         m.tools.map((t) => {
           const always = m.exact_tool_names && APP_OWN.includes(t.name); // (37.3c: words as agents always had them)
@@ -233,7 +204,26 @@ export class AgentTools implements AgentToolsOffered {
       )
       .filter((t) => !taken.has(t.name));
     const [inPlace, own] = inOrder(agents, offered); // (37.3c: the app's own watches where agents always found them)
-    return [...AG_TOOLS.map((t) => ({ ...t })), ...inPlace, ...own];
+    const skillBased = skillNames.includes(CLI_SKILL);
+    const platform = skillBased ? AG_TOOLS.filter((t) => [EXEC, RUNNING, OUTPUT, KILL].includes(t.name)) : AG_TOOLS;
+    return [
+      ...platform.map((t) =>
+        t.name === EXEC && skillBased
+          ? {
+              ...t,
+              description: [
+                APP_DISCOVERY,
+                skillNames.includes(COORDINATION_SKILL) ? COORDINATION_DISCOVERY : "",
+                "Print results.",
+              ]
+                .filter(Boolean)
+                .join(" "),
+            }
+          : { ...t },
+      ),
+      ...(skillNames.includes(COORDINATION_SKILL) ? [] : inPlace),
+      ...own,
+    ];
   }
 
   /** What a program of the actor of `row` may call, as it starts (exec.ts's start): its tools as MCP lists them (but
@@ -281,47 +271,12 @@ export class AgentTools implements AgentToolsOffered {
   }
 
   /** What every agent is told of the apps (told.ts): `cli`, with `galaxia apps`; `head`, for its coordinator. */
-  instructions(cli = false, head = false): string {
-    return instructions(this.on(), cli, head);
+  instructions(cli = false, head = false, skillNames: readonly string[] = []): string {
+    return instructions(this.on(), cli, head, skillNames);
   }
 
-  /** What the session `s` (a row of sessions' table) is given for the apps at launch, which the agent layer makes its
-   * harness's options of: the apps' MCP server, at /mcp/<actor> -- what it is told instead, where its harness takes
-   * none: how to reach them through `galaxia apps`; as its instructions, the "task" apps' it may use one of now (a
-   * gatherer agent, which has instructions of its own, is not given them as its own); for one asking `edit_guard`, the
-   * guard on its harness's own edit tools: an EDIT hook whose url is /api/apps/guard, which the agent layer runs as its
-   * harness takes one. Nothing when no app is installed. (What a harness takes of it -- none of it, for one the agent
-   * layer has no rules for -- is the agent layer's to say.) */
-  async launchKit(given: Row): Promise<LaunchKit> {
-    const s = this.p.marked(given); // (a lead: as the actor it was)
-    const gatherer = textOf(s.gatherer);
-    if (!this.origin || !gatherer) return NONE();
-    const executor = await this.executor(s);
-    if (!this.on().length && executor === null && !this.agentCalls().length) return NONE();
-    const channels = channelsOf(s);
-    const head = coordinatesGroup(s);
-    const mine = head ? [] : await this.taskApps(gatherer, channels);
-    const server = {
-      name: APPS_SERVER,
-      url: `${this.origin}/mcp/${actorOf(s)}`,
-      instead: this.instructions(true, head),
-    };
-    const hooks: LaunchKit["hooks"] = [];
-    if (this.on().some((m) => m.capabilities.edit_guard)) {
-      // (2026-12-10) every agent: an editor of its group, open now or later, holds its edits (apps/' `guard`)
-      const q = urlencode({ gatherer, channel: channels[0] });
-      hooks.push({ when: EDIT, url: `${this.origin}/api/apps/guard?${q}`, command: "" });
-    }
-    return {
-      tools: [server],
-      hooks,
-      instructions: mine
-        .map((m) => told(m).trim())
-        .filter((t) => t)
-        .join("\n\n"),
-      pollers: [],
-      ...(executor !== null ? { executor } : {}),
-    };
+  launchKit(given: Row): Promise<LaunchKit> {
+    return launchKit(this, this.p.marked(given));
   }
 
   // ---- a call

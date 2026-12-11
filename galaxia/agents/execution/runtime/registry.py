@@ -62,6 +62,7 @@ class Sessions:
         self.lock = threading.Lock()                # `runners`, the table of them, alone
         self.runners: Dict[str, Runner] = {}       # each session's runner, by its id, once a command came for it
         self.machines: Dict[str, Optional[Machine]] = {}   # where each one's machine tools go, as it last started
+        self.skill_roots: Dict[str, str] = {}              # native skill directory of each headless launch
         self.closing = False            # the platform stopping: what ends now is kept, and no command is taken
         self.detached = False           # this process let go of its agents: the supervisor holds them on (`detach`)
         # what the supervisor held for this process's sessions while none was there (drivers/held.py): taken back
@@ -134,7 +135,7 @@ class Sessions:
         `instructions`, by what this registry was given: coordination's scopes.py `instructions`); None for an actor."""
         return launch.instructions(s, self.role_instructions)
 
-    def extra_args(self, s: Agent, token: Optional[str] = None) -> List[str]:
+    def extra_args(self, s: Agent, token: Optional[str] = None, headless: bool = False) -> List[str]:
         """What the agent `s` is started with besides its harness's own options: what the application gives it
         (`contributions`, asked with the agent as AgentAPI's `session` gives it), as its harness takes it (launch.py's
         `contributed_args`: instructions of its own where its role tells it some -- a coordinator agent made so while it
@@ -143,7 +144,12 @@ class Sessions:
         its run's (run_tokens.py's `mint`), which its MCP servers' calls and its executor's commands carry."""
         given = self.contributions.launch(s.session())
         self.machines[s.id] = launch.machine_of(given, s, token)
-        return [*launch.contributed_args(given, s, own=bool(self.told(s)) if s.role else False, token=token),
+        self.skill_roots.pop(s.id, None)
+        skill_root = launch.app_skill_root(given, s, headless)
+        if skill_root and headless:
+            self.skill_roots[s.id] = skill_root
+        return [*launch.contributed_args(given, s, own=bool(self.told(s)) if s.role else False,
+                                         token=token, skill_root=skill_root),
                 *launch.own_subagents(s)]
 
     def machine(self, s: Agent) -> Optional[Machine]:

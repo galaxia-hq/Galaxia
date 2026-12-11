@@ -6,7 +6,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { endpoint, AgentRoutes } from "../src/connections/mcp/agent_routes.ts";
-import { AgentTools, urlencode } from "../src/agents/tools.ts";
+import { urlencode } from "../src/agents/launch_kit.ts";
+import { AgentTools } from "../src/agents/tools.ts";
 import { AG_TOOL_NAMES, LEAD } from "../src/agents/told.ts";
 import { AGENT_CALLS } from "../src/connections/services/agent_service.ts";
 import type { Instance } from "../src/interfaces/apps.ts";

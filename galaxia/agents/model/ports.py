@@ -338,6 +338,8 @@ class Contributions(Base):
     instructions: str = ""
     pollers: List[PollerSpec] = field(default_factory=new_list)
     executor: Optional[Executor] = None        # none: the harness runs its own machine tools
+    skills: Dict[str, str] = field(default_factory=new_dict)    # folder name -> SKILL.md
+    skill_instructions: Optional[str] = None   # launch instructions when skills are loaded, if different
 
 
 # What the application gives each agent it starts (DESIGN.md, "Two layers", rule 3: the agent layer reaches the

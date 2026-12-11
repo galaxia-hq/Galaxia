@@ -81,9 +81,14 @@ class AppServerDriver(drive.Driver):
             self._request("thread/start", given)
 
     def opening(self) -> List[str]:
-        return [self._request("initialize", {"clientInfo": {"name": CLIENT, "title": None, "version": "0"},
-                                             "capabilities": {"experimentalApi": True}}),
-                drive.line({"method": "initialized"}), self._thread(self.resume)]
+        out = [self._request("initialize", {"clientInfo": {"name": CLIENT, "title": None, "version": "0"},
+                                            "capabilities": {"experimentalApi": True}}),
+               drive.line({"method": "initialized"})]
+        if self.skill_root:
+            out.append(self._request("skills/extraRoots/set", {"extraRoots": [self.skill_root]}))
+        else:
+            out.append(self._thread(self.resume))
+        return out
 
     def taken_back(self, session: str, busy: bool) -> None:
         """Its thread the session's (a turn under way unknown by its id: a message waits for its end)."""
@@ -143,6 +148,9 @@ class AppServerDriver(drive.Driver):
         said = str(error.get("message") if isinstance(error, dict) else error or "")[:2000]
         out: List[Dict[str, Any]] = []
         result: Dict[str, Any] = got["result"] if isinstance(got.get("result"), dict) else {}
+        if method == "skills/extraRoots/set":
+            # Older Codex versions can still open the thread and use apps_help.
+            return [{drive.WRITE: self._thread(self.resume)}]
         if method in ("thread/start", "thread/resume"):
             thread = (result.get("thread") or {}).get("id") if not error else None
             if error and method == "thread/resume":          # none to resume (closed before its first turn): a new one

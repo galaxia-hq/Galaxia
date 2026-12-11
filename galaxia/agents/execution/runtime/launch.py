@@ -33,16 +33,19 @@ runtime's table (sessions.py).
 
 import contextlib
 import dataclasses
+import hashlib
 import inspect
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
 import tempfile
 import threading
+from pathlib import Path
 from typing import Callable, Dict, List, Optional, Set, Tuple
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 import galaxia
 from galaxia.agents.execution import harnesses
@@ -387,8 +390,37 @@ def told_of_machine(given: Contributions, s: Agent) -> str:
     return MACHINE_TOLD.format(exec=exec_name(given, s))
 
 
+def app_skill_root(given: Contributions, s: Agent, headless: bool) -> Optional[str]:
+    """Publish this launch's app skills under Galaxia's run directory for native harness discovery."""
+    if not given.skills or s.machine or not (s.harness == "claude" or (s.harness == "codex" and headless)):
+        return None
+    if any(len(name) > 64 or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name) for name in given.skills):
+        return None
+    digest = hashlib.sha256(json.dumps(given.skills, sort_keys=True).encode()).hexdigest()
+    root = Path(home.run(home.HOME)) / "app-skills" / digest
+    skills = root / ".claude" / "skills" if s.harness == "claude" else root / "skills"
+    try:
+        for name, text in given.skills.items():
+            path = skills / name / "SKILL.md"
+            path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+            if path.is_file() and path.read_text(encoding="utf-8") == text:
+                continue
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as fh:
+                tmp = fh.name
+                try:
+                    fh.write(text)
+                    fh.close()
+                    os.replace(tmp, path)
+                finally:
+                    with contextlib.suppress(FileNotFoundError):
+                        os.unlink(tmp)
+    except (OSError, UnicodeError):
+        return None
+    return str(root if s.harness == "claude" else skills)
+
+
 def contributed_args(given: Contributions, s: Agent, own: Optional[bool] = None,
-                     token: Optional[str] = None) -> List[str]:
+                     token: Optional[str] = None, skill_root: Optional[str] = None) -> List[str]:
     """What the agent `s` is started with for what the application gives it (`given`), besides
     its harness's own options: each tool server as an MCP server, where its harness takes one (`mcp_args`) -- where it
     takes none, what the server says to do instead is told; each carrying the run's `token` (`mcp_args`) -- each with
@@ -411,14 +443,24 @@ def contributed_args(given: Contributions, s: Agent, own: Optional[bool] = None,
     out: List[str] = []
     told: List[str] = []
     taken: List[str] = []
+    if skill_root and s.harness == "claude":
+        out += ["--add-dir", skill_root]
     for server in given.tools:
-        served = mcp_args(h, server.name, server.url, token)
+        url = server.url
+        if skill_root and given.skills and server.name == "ag-apps":
+            parts = urlsplit(url)
+            names = ",".join(name.removeprefix("galaxia-") for name in given.skills)
+            url = parts._replace(query=urlencode([*parse_qsl(parts.query), ("app_skills", names)])).geturl()
+        served = mcp_args(h, server.name, url, token)
         if served is None:
             told.append(server.instead)
         else:
             out += [*served, *(h.unasked_args(server.name, UNASKED) or [])]
             taken.append(server.name)
-    told = [t for t in (*told, given.instructions, told_of_tools(h, taken), told_of_machine(given, s)) if t]
+    guidance = given.skill_instructions if skill_root and given.skill_instructions is not None else given.instructions
+    chat = "Use galaxia.say(text, type) in a program for a message before your final reply." if skill_root else \
+        told_of_tools(h, taken)
+    told = [t for t in (*told, guidance, chat, told_of_machine(given, s)) if t]
     own = bool(s.role) if own is None else own   # a role of its own (an app's attachment is none): instructions of its own
     if told and not own:
         out += list(h.instruction_args("\n\n".join(told)) or [])

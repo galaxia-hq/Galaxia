@@ -1,0 +1,76 @@
+import type { Manifest } from "@galaxia/protocol";
+
+export const COORDINATION_SKILL = "coordination";
+export const CLI_SKILL = "cli";
+
+export function appSkill(app: string): string {
+  if (app === "notes") return app;
+  const slug = app.replaceAll("_", "-");
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) ? "app-" + slug : "appx-" + Buffer.from(app).toString("hex");
+}
+
+function skill(key: string, description: string, body: string): [string, string] {
+  const name = "galaxia-" + key;
+  return [
+    name,
+    ["---", "name: " + name, "description: " + JSON.stringify(description), "---", "", body, ""].join("\n"),
+  ];
+}
+
+export const APP_DISCOVERY =
+  "Use galaxia_exec to run Galaxia tools. In a program, use galaxia.tools() to list operations and " +
+  'print(galaxia.call("apps_list", {})) to find apps. Use print(galaxia.call("apps_help", {"app": "APP_NAME"})) ' +
+  'to get an app’s instructions and tools, then call them with galaxia.app("APP_NAME").';
+
+export const COORDINATION_DISCOVERY =
+  "In galaxia_exec, help(galaxia.actors) shows the agent tools. Use galaxia.actors.list() to find an agent and " +
+  'galaxia.actors.send(ref="agent id", text="message") to message it.';
+
+export function toolSkills(
+  apps: readonly Manifest[],
+  coordination: boolean,
+  platformGuide: string,
+): Record<string, string> {
+  const entries = [
+    skill(
+      CLI_SKILL,
+      "Discover Galaxia apps and instances, navigate folders, or run a Python program that calls Galaxia tools and the machine executor.",
+      [
+        platformGuide,
+        'Use galaxia_exec with a short description. The program can discover available tools with galaxia.tools(). Use help(galaxia.app("galaxia")) for app discovery and folder operations, help(galaxia.machine) for its executor, or help(galaxia.actors) for agents.',
+        "Use galaxia.call(name, arguments) to call a tool by its full name. Use print to return results. For progress in Chat, use galaxia.say(text, type).",
+        "For agent commands in a shell, use galaxia actors --help.",
+      ].join("\n\n"),
+    ),
+  ];
+  if (coordination) {
+    entries.push(
+      skill(
+        COORDINATION_SKILL,
+        "Find and message Galaxia agents, coordinate overlapping work, delegate authorized tasks, and wait for or watch another agent.",
+        [
+          "Use galaxia_exec. In the program, help(galaxia.actors) lists agent operations and their arguments. Use galaxia.actors.list, .show, or .who to identify an agent or check its work.",
+          'Send an identified agent a message with galaxia.actors.send(ref="agent id", text="message"). Where a shell is available, the equivalent is galaxia actors send <agent> "<message>". Return the action result when the user needs confirmation.',
+          'If work conflicts, stop touching the overlap and call galaxia.actors.send(ref="coordinator", text="the conflict and how you found it", with_actors=["other agent id"]). If there is no shared coordinator, tell the user what overlaps and give the other agent ID.',
+          "For authorized delegation, use galaxia.actors.new. Give a subagent its task and context because it does not see this conversation. Use galaxia.actors.when for completion notifications, or galaxia.actors.wait when a reply is needed before proceeding. Use stay=True for ongoing follow-ups. When delegated work makes you a coordinator, follow through until the subagents are done. Close a subagent you kept open or stopped early when it is done, unless the user interacted with it. Use the returned agent link when naming it to the user.",
+          'For actor folders and saved actors, discover the operations with help(galaxia.app("galaxia")).',
+        ].join("\n\n"),
+      ),
+    );
+  }
+  for (const app of apps) {
+    if (!app.tools.length) continue;
+    const name = JSON.stringify(app.name);
+    // App labels, descriptions, and instructions stay in apps_help. A native skill
+    // can interpret content before showing it to the model.
+    const about = "Use the Galaxia " + app.name.replace(/[^a-z0-9]+/gi, " ") + " app and discover its tools.";
+    const body =
+      'Use galaxia_exec. Start by reading the app’s guidance with print(galaxia.call("apps_help", {"app": ' +
+      name +
+      "})). Call its tools with galaxia.app(" +
+      name +
+      "), and use help() on that app for arguments.";
+    entries.push(skill(appSkill(app.name), about, body));
+  }
+  return Object.fromEntries(entries);
+}

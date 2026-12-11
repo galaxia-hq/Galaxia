@@ -206,6 +206,22 @@ class LaunchTest(SessionsBase):
         [row] = [r for r in given.asked if r["session_id"] == sid]
         self.assertEqual((row["gatherer"], row["harness"], row["cwd"]), ("g", "claude", self.work))
 
+    def test_claude_receives_its_app_skill_and_advertises_it_to_the_gateway(self):
+        name = "galaxia-notes"
+        skill = "---\nname: galaxia-notes\ndescription: Read the notebook.\n---\nUse notes_read.\n"
+        given = FakeContributions(Contributions(tools=[ToolServer("ag-apps", URL)], skills={name: skill}))
+        self.s.close()
+        self.s = sessions.Sessions(contributions=given)
+        sid = self.s.create("g", self.work, harness="claude").id
+        self.s.send(sid, "hi")
+        self.until(lambda: os.path.exists(self.log) and self.argvs())
+        [argv] = self.argvs()
+        directory = argv[argv.index("--add-dir") + 1]
+        with open(os.path.join(directory, ".claude", "skills", name, "SKILL.md"), encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), skill)
+        config = json.loads(argv[argv.index("--mcp-config") + 1])
+        self.assertEqual(config["mcpServers"]["ag-apps"]["url"], URL + "?app_skills=notes")
+
     def test_its_own_subagent_tool_left_out_as_the_settings_say_at_each_launch(self):
         """The setting read at each launch: a headless Claude Code started with `--disallowedTools=Agent,Workflow` once it says
         "actors", and without it again once it says "harness"."""

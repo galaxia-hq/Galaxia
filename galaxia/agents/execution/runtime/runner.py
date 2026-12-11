@@ -1149,6 +1149,7 @@ class Runner:
         a = self._started(s, fresh=True)
         a.driver = _rules(s.harness).headless_driver(self.registry._own(s), sessions.resumes(s), s.model,
                                                      s.permission_mode, s.cwd)
+        a.driver.skill_root = self.registry.skill_roots.pop(s.id, None)
         try:
             a.write(a.driver.opening())
         except (OSError, ValueError):
@@ -1204,7 +1205,7 @@ class Runner:
         told = self.registry.told(s)
         token = self._token(fresh)
         args = launch.headless_command(s, sessions.resumes(s), self.registry._own,
-                                       lambda a: self.registry.extra_args(a, token), told)
+                                       lambda a: self.registry.extra_args(a, token, headless=True), told)
         env = launch.actor_env(s, launch.agent_env(), token)
         log = self._log()
         log.write(f"--- {sessions.timestamp()} {s.harness} {shlex.join(launch.unsaid(args, told))}\n")

@@ -317,6 +317,15 @@ export class Programs {
     return ended;
   }
 
+  /** Whether this platform can run the program bridge used by tool skills. */
+  async available(): Promise<boolean> {
+    return (
+      this.jobs?.talk !== undefined &&
+      ["galaxia.py", "watch.py"].every((file) => fs.existsSync(path.join(this.folder, file))) &&
+      !("why" in (await this.sandboxes.made()))
+    );
+  }
+
   /** The galaxia_exec call of `agent` (`args`: {code, timeout} -- and its `description`, the user's, told.ts's:
    * Chat's line for the program, and galaxia_running's), its program given `tools` and making each call
    * through `call` -> what it printed, and how it ended (module doc); what it did recorded through `recorder` (none:

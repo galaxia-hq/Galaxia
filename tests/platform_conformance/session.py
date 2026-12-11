@@ -391,9 +391,28 @@ def recorded(part: str) -> Dict[str, Any]:
         return json.load(fh)
 
 
+def _seen_difference(expected: Any, actual: Any) -> Optional[str]:
+    """Some observations have complete expected values for each supported machine setup."""
+    from .normalise import same
+    if isinstance(expected, dict) and set(expected) == {"$alternatives"}:
+        differences = [same(option, actual) for option in expected["$alternatives"]]
+        if None in differences:
+            return None
+        return "no recorded alternative matches: " + "; ".join(differences)
+    return same(expected, actual)
+
+
 def record(part: str, got: Dict[str, Any]) -> str:
     os.makedirs(RECORDED, exist_ok=True)
     path = os.path.join(RECORDED, f"{part}.json")
+    previous = recorded(part)
+    # Recording on one machine keeps the already-checked alternatives from other machines.
+    for scenario, observations in got.items():
+        for index, (label, value) in enumerate(previous.get(scenario, [])):
+            if (isinstance(value, dict) and set(value) == {"$alternatives"}
+                    and index < len(observations) and observations[index][0] == label
+                    and _seen_difference(value, observations[index][1]) is None):
+                observations[index] = [label, value]
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(got, fh, indent=1, ensure_ascii=False, sort_keys=False)
         fh.write("\n")
@@ -457,7 +476,7 @@ def compare(part: str, got: Dict[str, Any], was: Optional[Dict[str, Any]] = None
                     if diff:
                         found.append(f"{part}/{name}: {a[i][0]}: {key}: {diff}")
                 continue
-            diff = same(a[i][1], b[i][1])
+            diff = _seen_difference(a[i][1], b[i][1])
             if diff:
                 found.append(f"{part}/{name}: {a[i][0]}: {diff}")
         out.extend(found[:before] if since is not None else found)

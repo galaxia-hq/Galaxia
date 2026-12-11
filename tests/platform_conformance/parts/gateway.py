@@ -22,6 +22,8 @@ import json
 import os
 import re
 import time
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from ..session import listed
 
@@ -270,13 +272,56 @@ _GUARD = re.compile(r"\S+ \S*/edit_guard\.py")
 
 
 def _given(launch) -> list:
-    """What a launch's arguments say, after its harness's name (the edit guard's command made a placeholder: the
-    agent service's Python)."""
+    """The harness arguments, with only machine-specific paths made into placeholders."""
     if launch is None:
         return ["not launched"]
     argv = launch["argv"]
     at = next((i for i, a in enumerate(argv) if a == launch.get("harness")), -1)
-    return [_GUARD.sub("<python> <edit_guard.py>", a) for a in argv[at + 1:]]
+    args = [_GUARD.sub("<python> <edit_guard.py>", a) for a in argv[at + 1:]]
+    if launch.get("harness") == "claude" and "--add-dir" in args:
+        root_at = args.index("--add-dir") + 1
+        root = Path(args[root_at])
+        assert root.parent.name == "app-skills" and re.fullmatch(r"[0-9a-f]{64}", root.name), root
+        args[root_at] = str(root.parent / "<skill digest>")
+    return args
+
+
+def _claude_launch(s, launch) -> list:
+    """Check the actual prompt, declared skill files, and tool list for the mode this launch uses."""
+    args = _given(launch)
+    config = json.loads(args[args.index("--mcp-config") + 1])
+    url = urlsplit(config["mcpServers"]["ag-apps"]["url"])
+    path = url.path + ("?" + url.query if url.query else "")
+    request = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+    status, listing = _quietly(s, "POST", path, json.dumps(request).encode())
+    assert status == 200, listing
+    tools = _tools(listing)
+    with s._page() as page:
+        installed = page.value("apps.list", {})["apps"]
+    has_chat = any(app["name"] == "chat" for app in installed)
+    prompt = args[args.index("--append-system-prompt") + 1]
+    if "--add-dir" not in args:
+        assert "app_skills" not in parse_qs(url.query) and "galaxia.say(text, type)" not in prompt
+        assert {"notepad_add", "actors_send", "galaxia_exec"} <= set(tools), tools
+        assert ("chat_say" in tools) == has_chat, tools
+        return args
+
+    raw = launch["argv"]
+    directory = Path(raw[raw.index("--add-dir") + 1]) / ".claude" / "skills"
+    names = parse_qs(url.query)["app_skills"][0].split(",")
+    expected = {"cli", "coordination", "app-galaxia", "app-notepad", "app-scribe", "app-shelf"}
+    if has_chat:
+        expected.add("app-chat")
+    assert set(names) == expected, names
+    assert sorted(item.name for item in directory.iterdir()) == sorted(f"galaxia-{key}" for key in names)
+    for key in names:
+        body = (directory / f"galaxia-{key}" / "SKILL.md").read_text(encoding="utf-8")
+        assert body.startswith(f"---\nname: galaxia-{key}\ndescription: ")
+        if key.startswith("app-"):
+            assert 'galaxia.call("apps_help"' in body
+    assert "galaxia.say(text, type)" in prompt and "chat_say" not in prompt, prompt
+    assert tools == ["galaxia_exec", "galaxia_kill", "galaxia_output", "galaxia_running"], tools
+    return args
 
 
 def scenario_what_an_agent_is_given_at_launch(s):
@@ -286,11 +331,14 @@ def scenario_what_an_agent_is_given_at_launch(s):
     guard on its own edits; what `galaxia apps` lists for it."""
     for harness in ("codex", "claude", "antigravity"):
         actor = _actor(s, harness)
-        s.saw(f"{harness}: given", _given(s.launched(actor)))
+        launch = s.launched(actor)
+        s.saw(f"{harness}: given", _claude_launch(s, launch) if harness == "claude" else _given(launch))
     for harness in ("claude", "codex"):
         actor = s.actor_new("hello", harness=harness, cwd=_made(os.path.join(s.work, harness)),
                             app="scribe")["actor"]["id"]
-        s.saw(f"Scribe's own agent, {harness}: given", _given(s.launched(actor)))
+        launch = s.launched(actor)
+        s.saw(f"Scribe's own agent, {harness}: given",
+              _claude_launch(s, launch) if harness == "claude" else _given(launch))
         s.http("POST", "/api/apps/agent", {"actor": actor}, label=f"Scribe's own agent, {harness}: galaxia apps")
 
 

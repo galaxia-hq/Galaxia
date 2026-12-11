@@ -12,6 +12,7 @@ import { ALL, paneHref, told, type Manifest } from "@galaxia/protocol";
 import type { ListedTool } from "../interfaces/agents.ts";
 import { EXEC, KILL, OUTPUT, RUNNING } from "./exec.ts";
 import { TIMER_TOOL } from "./timers.ts";
+import { APP_DISCOVERY, appSkill, CLI_SKILL, COORDINATION_DISCOVERY, COORDINATION_SKILL } from "./skills.ts";
 
 export const TASK = "task";
 export const GROUP = "group";
@@ -238,16 +239,34 @@ export function gone(name: string, apps: readonly Manifest[]): string {
  * use it, and the own words of the "group" apps and of those for every agent ("all": Chat's, how it shows the agent's
  * replies and its chat_say), each under its name -- for `head`, the gatherer's own agent, every app's. `cli`: with how
  * to reach them through `galaxia apps`, for a harness given no MCP server. With no app on yet, how they are used alone. */
-export function instructions(apps: readonly Manifest[], cli = false, head = false): string {
-  const parts = [ABOUT + (cli ? " " + CLI + " " + PYTHON : " " + PROGRAMS) + (head ? " " + LEAD : "")];
+export function instructions(
+  apps: readonly Manifest[],
+  cli = false,
+  head = false,
+  skillNames: readonly string[] = [],
+): string {
+  const intro = skillNames.includes(CLI_SKILL)
+    ? APP_DISCOVERY +
+      " Use the galaxia-cli skill for platform workflows when available. Use galaxia.say in a program for progress in Chat."
+    : ABOUT + (cli ? " " + CLI + " " + PYTHON : " " + PROGRAMS);
+  const parts = [intro + (head ? " " + LEAD : "")];
+  if (skillNames.includes(COORDINATION_SKILL))
+    parts.push(COORDINATION_DISCOVERY + " Use the galaxia-coordination skill for more workflows when available.");
+  if (skillNames.length)
+    parts.push(
+      "If your harness lists a skill's SKILL.md path, you can read it with galaxia.machine.read in galaxia_exec. You can discover and call tools in a program even when native skills are unavailable.",
+    );
   if (!apps.length) return parts.join("\n\n");
   parts.push(
     "Installed:\n" +
       apps.map((m) => `- ${m.label} (${m.name}): ${m.description || m.label} -- used by ${WHO[m.access]}`).join("\n"),
   );
   for (const m of apps)
-    if (m.access === GROUP || m.access === ALL || head) {
-      const about = (told(m) || m.description).trim();
+    if (skillNames.includes(appSkill(m.name)) || m.access === GROUP || m.access === ALL || head) {
+      const key = appSkill(m.name);
+      const about = skillNames.includes(key)
+        ? "Use the galaxia-" + key + " skill when you work with " + m.label + "."
+        : (told(m) || m.description).trim();
       parts.push(about ? `## ${m.label} (${m.name})\n${about}` : `## ${m.label} (${m.name})`);
     }
   return parts.join("\n\n");

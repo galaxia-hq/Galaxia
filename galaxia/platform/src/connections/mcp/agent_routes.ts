@@ -155,8 +155,9 @@ export class AgentRoutes {
       const g = String(row.gatherer);
       const channels = channelsOf(row);
       const head = coordinatesGroup(row); // a coordinator agent the user started: every app's (its row marked)
-      const tools = await this.tools.tools(g, channels, head);
-      const instructions = this.tools.instructions(false, head);
+      const skillNames = (req.query.app_skills ?? "").split(",").filter(Boolean);
+      const tools = await this.tools.tools(g, channels, head, skillNames);
+      const instructions = this.tools.instructions(false, head, skillNames);
       const [status, got] = await handle(
         req.body,
         {

@@ -611,6 +611,20 @@
      },
      "default": null,
      "doc": "none: the harness runs its own machine tools"
+    },
+    {
+     "name": "skills",
+     "type": {
+      "map": "string"
+     },
+     "default": {},
+     "doc": "skill folder names and their SKILL.md text, for harnesses that can load them for this run"
+    },
+    {
+     "name": "skill_instructions",
+     "type": {"optional": "string"},
+     "default": null,
+     "doc": "launch instructions with guidance already supplied as skills omitted"
     }
    ]
   },

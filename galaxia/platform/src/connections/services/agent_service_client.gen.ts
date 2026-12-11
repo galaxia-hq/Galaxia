@@ -208,6 +208,10 @@ export interface Contributions {
 	pollers: PollerSpec[];
 	/** none: the harness runs its own machine tools */
 	executor: Executor | null;
+	/** skill folder names and their SKILL.md text, for harnesses that can load them for this run */
+	skills: Record<string, string>;
+	/** launch instructions with guidance already supplied as skills omitted */
+	skill_instructions: string | null;
 }
 
 /** How to start an agent: its group, folder and harness, its model and name, how it runs, its first message, its role (a

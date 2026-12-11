@@ -120,6 +120,7 @@ class Driver:
 
     def __init__(self, harness: "Terminal"):
         self.harness = harness
+        self.skill_root: Optional[str] = None
 
     def opening(self) -> List[str]:
         return []

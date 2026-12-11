@@ -161,6 +161,8 @@ export interface LaunchKit {
   hooks: { when: string; url: string; command: string }[];
   instructions: string;
   pollers: unknown[];
+  skills?: Record<string, string>;
+  skill_instructions?: string;
   /** (AgentAPI 10.1) where its machine tools go: this server, and its executor's tools' prefix; none, its harness's */
   executor?: { server: string; prefix: string };
 }
@@ -258,9 +260,14 @@ export interface AgentToolsOffered {
   /** the session an actor's id names, of `rows`, else AppError 404 */
   rowOf(rows: readonly Row[], actor: string): Row;
   /** the tools an agent of `gatherer` (any of `channels`; `head`, its coordinator) is given, as MCP lists them */
-  tools(gatherer: string, channels?: readonly string[], head?: boolean): Promise<ListedTool[]>;
+  tools(
+    gatherer: string,
+    channels?: readonly string[],
+    head?: boolean,
+    skillNames?: readonly string[],
+  ): Promise<ListedTool[]>;
   /** what every agent is told of the apps (`cli`: with how to reach them through `galaxia apps`) */
-  instructions(cli?: boolean, head?: boolean): string;
+  instructions(cli?: boolean, head?: boolean, skillNames?: readonly string[]): string;
   /** a tool called by an actor: MCP's result, a refusal one too; `signal` aborted, its harness no longer waits for it
    * (an agent call cancelled at the agent service) */
   call(

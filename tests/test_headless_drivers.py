@@ -217,6 +217,21 @@ class AppServerDriverTest(unittest.TestCase):
         self.driver(mode="manual")
         self.assertNotIn("approvalPolicy", self.opened[-1]["params"])
 
+    def test_app_skills_register_before_thread_start_and_resume(self):
+        for resume, response in (
+            (False, {"result": {}}),
+            (True, {"error": {"code": -32601, "message": "Method not found"}}),
+        ):
+            with self.subTest(resume=resume):
+                d = harnesses.get("codex").headless_driver(THREAD, resume=resume, cwd="/w")
+                d.skill_root = "/app-skills"
+                opened = lines(d.opening())
+                self.assertEqual([item["method"] for item in opened],
+                                 ["initialize", "initialized", "skills/extraRoots/set"])
+                self.assertEqual(opened[-1]["params"], {"extraRoots": ["/app-skills"]})
+                [thread] = written(d.read({"id": opened[-1]["id"], **response}))
+                self.assertEqual(thread["method"], "thread/resume" if resume else "thread/start")
+
     def test_a_message_waits_for_the_thread_then_starts_a_turn_and_the_next_steers_into_it(self):
         d = self.driver()
         self.assertEqual(d.message("one", 1), [])                                     # no thread yet
