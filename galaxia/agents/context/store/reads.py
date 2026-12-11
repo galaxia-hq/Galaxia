@@ -139,9 +139,11 @@ def log_items(conn: sqlite3.Connection, context: int, read_id: int, items: List[
     same = 0
     while same < min(len(before), len(items)) and (before[same][1], before[same][2]) == tuple(items[same]):
         same += 1
-    conn.executemany("UPDATE _stays SET to_read = ? WHERE rowid = ?", [(prev, s[0]) for s in before[same:]])
-    conn.executemany("INSERT INTO _stays (context_id, position, row_id, made_id, from_read) VALUES (?, ?, ?, ?, ?)",
-                     [(context, i, r, m, read_id) for i, (r, m) in enumerate(items) if i >= same])
+    if same < len(before):
+        conn.executemany("UPDATE _stays SET to_read = ? WHERE rowid = ?", [(prev, s[0]) for s in before[same:]])
+    if same < len(items):
+        conn.executemany("INSERT INTO _stays (context_id, position, row_id, made_id, from_read) VALUES (?, ?, ?, ?, ?)",
+                         [(context, i, r, m, read_id) for i, (r, m) in enumerate(items[same:], same)])
 
 
 def read_items(conn: sqlite3.Connection, read_id: int) -> List[Tuple[Optional[int], Optional[int]]]:
@@ -222,10 +224,16 @@ def record_preamble(conn: sqlite3.Connection, name: str, text: str, tokenizer) -
     """The id of a harness's preamble part `name` (its system prompt, its tools...) with
     this `text`: stored the first time, found after -- each distinct text once."""
     sha = _preamble_sha(name, text)
+    lookup = "SELECT preamble_id FROM _preambles WHERE sha = ?"
+    found = conn.execute(lookup, (sha,)).fetchone()
+    if found:
+        return found[0]
     with conn:
-        conn.execute("INSERT OR IGNORE INTO _preambles (name, sha, text, tokens) VALUES (?, ?, ?, ?)",
-                     (name, sha, text, tokenizer.count(text)))
-    return conn.execute("SELECT preamble_id FROM _preambles WHERE sha = ?", (sha,)).fetchone()[0]
+        cur = conn.execute("INSERT OR IGNORE INTO _preambles (name, sha, text, tokens) VALUES (?, ?, ?, ?)",
+                           (name, sha, text, tokenizer.count(text)))
+    if cur.rowcount:
+        return cur.lastrowid
+    return conn.execute(lookup, (sha,)).fetchone()[0]  # another session inserted it first
 
 
 def record_counts(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], counts: Dict[str, int],

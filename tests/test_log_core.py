@@ -267,6 +267,21 @@ class ReadSchemaTest(unittest.TestCase):
 
 
 class QueryTest(unittest.TestCase):
+    def test_history_identity_checks_are_batched_per_channel(self):
+        from galaxia.core.log import store
+        conn = sqlite3.connect(":memory:")
+        self.addCleanup(conn.close)
+        log_schema.create(conn)
+        ids = store.declare(conn, [{"name": "a", "properties": [{"name": "channel", "identifies": True}]}])
+        sp = store.spec(conn)
+        store.insert_row(conn, sp.names, ("t", "existing", ids["a"], "{}", 1, "text", "c1"))
+        batch = [(("c1",), "existing"), (("c2",), "existing"), (("c1",), None), (("c1",), "existing")]
+        batch.extend((("c1",), str(i)) for i in range(600))
+        queries = []
+        conn.set_trace_callback(queries.append)
+        self.assertEqual(store.stored_indexes(conn, sp, batch), {0, 3})
+        self.assertEqual(len(queries), 3)
+
     def test_log_readers_use_memory_only_when_requested(self):
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "log.db")

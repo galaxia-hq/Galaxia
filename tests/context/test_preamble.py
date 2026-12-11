@@ -23,7 +23,7 @@ except ImportError:
 from galaxia.agents.context import building as ag_home  # noqa: E402
 from context_lines import serve, Service  # noqa: E402
 from context_lines import server_for  # noqa: E402
-from galaxia.agents.context.store import paths  # noqa: E402
+from galaxia.agents.context.store import paths, reads  # noqa: E402
 from galaxia.agents.execution.harnesses.codex import adaptor as codex  # noqa: E402
 from galaxia.agents.execution.model_calls.call import preamble_of  # noqa: E402
 
@@ -78,6 +78,8 @@ class StoredTest(HomeBase):
         self.assertTrue(all(r["tokens"] > 0 for r in stored))
         per_read = [json.loads(r[0]) for r in conn.execute("SELECT preamble_json FROM _reads ORDER BY read_id")]
         self.assertEqual(per_read, [[1, 2], [1, 2], [1, 3]])     # what was not a part is left out
+        conn.execute("PRAGMA query_only=ON")
+        self.assertEqual(reads.record_preamble(conn, "instructions", "You are codex.", None), 1)
         conn.close()
 
 

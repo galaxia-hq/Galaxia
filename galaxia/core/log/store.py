@@ -188,6 +188,24 @@ def stored(conn: sqlite3.Connection, sp: Spec, vals: tuple, event_id: str) -> bo
                         (*_keyed(sp, vals), event_id)).fetchone() is not None
 
 
+def stored_indexes(conn: sqlite3.Connection, sp: Spec, events: Iterable[Tuple[tuple, Optional[str]]]) -> set[int]:
+    """Positions of previously stored events in a submitted history, using the identity index in batches."""
+    groups: Dict[tuple, Dict[str, List[int]]] = {}
+    for index, (values_, event_id) in enumerate(events):
+        if event_id:
+            ids = groups.setdefault(tuple(_keyed(sp, values_)), {})
+            ids.setdefault(event_id, []).append(index)
+    found: set[int] = set()
+    for key, positions in groups.items():
+        ids_to_check = list(positions)
+        for start in range(0, len(ids_to_check), 500):
+            chunk = ids_to_check[start:start + 500]
+            sql = f"SELECT event_id FROM events WHERE {same(sp.identifying)}event_id IN ({','.join('?' * len(chunk))})"
+            for (event_id,) in conn.execute(sql, (*key, *chunk)):
+                found.update(positions[event_id])
+    return found
+
+
 def withdrawn_rows(conn: sqlite3.Connection, sp: Spec, vals: tuple, event_id: str) -> List[int]:
     """The rows of that event that are withdrawn."""
     return [r for (r,) in conn.execute(

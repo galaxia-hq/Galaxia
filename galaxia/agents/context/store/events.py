@@ -215,10 +215,11 @@ def insert_events(conn: sqlite3.Connection, evs: List[Event], tokenizer: Tokeniz
             except sqlite3.IntegrityError as exc:
                 raise unknown_type(conn, exc, event) from exc
         return rows, kept
+    known = log_store.stored_indexes(conn, sp, ((values, event.id) for event, values in checked))
     items = []
-    for event, values in checked:
+    for index, (event, values) in enumerate(checked):
         props = {k: v for k, v in (event.properties or {}).items() if v is not None}
-        if event.id and stored(conn, sp, values, event.id):
+        if index in known:
             items.append({"type_id": event.type_id, "id": event.id, "properties": props, "stored": True})
             continue
         at, event_id, type_id, raw, tokens, text, *_ = row_of(event, values, tokenizer)
