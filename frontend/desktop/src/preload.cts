@@ -157,8 +157,11 @@ contextBridge.exposeInMainWorld("agApp", {
   },
   learn: (word: unknown) => ipcRenderer.send("ag:learn", aWord(word)),
   // (step 29) an item in a window of its own -> whether one shows it now; this window closed (an item's own)
-  openWindow: (spec: unknown, at: unknown): Promise<boolean> =>
-    ipcRenderer.invoke("ag:open-window", { spec, at }).then((ok) => ok === true, () => false),
+  openWindow: (spec: unknown, at: unknown): Promise<boolean> => {
+    // Match the visible Galaxia page even when its theme differs from the system's.
+    const background = getComputedStyle(document.documentElement).getPropertyValue("--page").trim();
+    return ipcRenderer.invoke("ag:open-window", { spec, at, background }).then((ok) => ok === true, () => false);
+  },
   closeWindow: () => ipcRenderer.send("ag:close-window"),
   // (29.5) the page drawn: what it starts with laid out, its panels in sight drawn (a window made out of sight shown now)
   windowDrawn: () => ipcRenderer.send("ag:window-drawn"),

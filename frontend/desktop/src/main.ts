@@ -155,7 +155,15 @@ interface Shown {
 type Showing =
   | { kind: "home" }
   | { kind: "server"; server: ServerWindow; place?: Bounds }
-  | { kind: "window"; of: Shown; spec: WindowSpec; place: Bounds; hidden?: boolean; over?: BrowserWindow };
+  | {
+      kind: "window";
+      of: Shown;
+      spec: WindowSpec;
+      place: Bounds;
+      hidden?: boolean;
+      over?: BrowserWindow;
+      background?: string;
+    };
 
 let win: BrowserWindow | null = null; // this home's window
 let platform: URL | null = null;
@@ -319,7 +327,7 @@ const originOf = (s: Shown): string | null => (s.of ? originOf(s.of) : s.server 
 function openWindow(what: Showing): Shown | null {
   if (what.kind === "home") return openHome();
   if (what.kind === "server") return openServer(what.server, what.place);
-  return openOwn(what.of, what.spec, what.place, what.hidden, what.over);
+  return openOwn(what.of, what.spec, what.place, what.hidden, what.over, what.background);
 }
 
 /** A platform's window: `title`'s, its Browsers' pages in it, their downloads in `folder`'s apps' data folders.
@@ -414,7 +422,9 @@ function openServer(server: ServerWindow, place: Bounds | Partial<Bounds> = { wi
  * its pages go back to `of`'s window, kept open; its tabs closed with it. `hidden`: made out of sight, joining the
  * Browsers' pages -- and the windows that hold something -- once shown (`reveal`). `over`: the window it is opened
  * from -- in full screen, it opens over that one, in its Space, never in full screen of its own (`aside`). */
-function openOwn(of: Shown, spec: WindowSpec, place: Bounds, hidden = false, over?: BrowserWindow): Shown | null {
+function openOwn(
+  of: Shown, spec: WindowSpec, place: Bounds, hidden = false, over?: BrowserWindow, background?: string,
+): Shown | null {
   const origin = originOf(of);
   if (!origin || of.w.isDestroyed()) return null;
   const aside = !!over && !over.isDestroyed() && over.isFullScreen();
@@ -429,7 +439,7 @@ function openOwn(of: Shown, spec: WindowSpec, place: Bounds, hidden = false, ove
     minHeight: LEAST.height,
     title: spec.name || "Galaxia",
     icon: ICON,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? "#1b1b1d" : "#fafafa",
+    backgroundColor: background ?? (nativeTheme.shouldUseDarkColors ? "#1b1b1d" : "#fafafa"),
     webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(HERE, "preload.cjs") },
   });
   if (UNSEEN && !hidden) w.show();
@@ -679,7 +689,7 @@ ipcMain.on("ag:stages", (event, stages: Stage[]) => {
 // One it was dragging out, loaded out of sight: shown where the drag's snapshot is.
 ipcMain.handle("ag:open-window", async (event, asked: unknown) => {
   const from = shownBy(event.sender);
-  const a = (asked && typeof asked === "object" ? asked : {}) as { spec?: unknown; at?: unknown };
+  const a = (asked && typeof asked === "object" ? asked : {}) as { spec?: unknown; at?: unknown; background?: unknown };
   const spec = windowSpecOf(a.spec);
   if (!from || !spec) return false;
   const d = dragging;
@@ -693,7 +703,8 @@ ipcMain.handle("ag:open-window", async (event, asked: unknown) => {
   // out of the window), else as big as the window it is opened from, a little down and right of it (`nextTo`)
   const said = a.at !== undefined && a.at !== null;
   const place = said ? ownPlace(from, a.at) : nextPlace(from.w);
-  const s = openWindow({ kind: "window", of: from.of ?? from, spec, place, over: from.w, hidden: true });
+  const background = typeof a.background === "string" && /^#[0-9a-f]{6}$/i.test(a.background) ? a.background : undefined;
+  const s = openWindow({ kind: "window", of: from.of ?? from, spec, place, over: from.w, hidden: true, background });
   if (!s) return false;
   void shownCovered(s, place, said);
   return true;

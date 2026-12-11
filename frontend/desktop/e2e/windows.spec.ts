@@ -608,19 +608,26 @@ const mainFull = (app: ElectronApplication, full: boolean) =>
     if (!f) w.emit("leave-full-screen");
   }, full);
 
-/** (29.7, 29.5) From now on, each window of a page's own the app makes: whether a plain view covered its page as it was
- * first shown, and -- as that cover was taken away -- its page's app panels in sight (the list's, the Browser's...),
- * each ":drawing" if not drawn yet ("" none laid out yet; "?" not read). */
-async function uncoveredAs(app: ElectronApplication): Promise<() => Promise<{ covered?: boolean; drawn?: string }[]>> {
+type Opening = { cover?: { color: string; bounds: Electron.Rectangle }; drawn?: string };
+
+/** (29.7, 29.5) For each new window, read its cover when the desktop app shows it, then read the panels in sight as the
+ * cover comes off. A panel not drawn yet has a ":drawing" suffix ("" none laid out yet; "?" not read). */
+async function uncoveredAs(app: ElectronApplication): Promise<() => Promise<Opening[]>> {
   await app.evaluate(({ app: a, WebContentsView }) => {
-    type Seen = { w: Electron.BrowserWindow; covered?: boolean; drawn?: string };
+    type Seen = Opening & { w: Electron.BrowserWindow };
     const g = globalThis as unknown as { agSeen: Seen[] };
     g.agSeen = [];
     const plain = (v: Electron.View) => !(v instanceof WebContentsView);
     a.on("browser-window-created", (_e, w) => {
       const seen: Seen = { w };
       g.agSeen.push(seen);
-      w.once("show", () => (seen.covered = w.contentView.children.some(plain)));
+      const show = w.show.bind(w);
+      w.show = () => {
+        // Unseen Electron tests use showInactive(), which can omit the native show event on macOS.
+        const cover = w.contentView.children.find(plain);
+        if (cover && !seen.cover) seen.cover = { color: w.getBackgroundColor(), bounds: cover.getBounds() };
+        show();
+      };
       const view = w.contentView;
       const remove = view.removeChildView.bind(view);
       view.removeChildView = (v: Electron.View) => {
@@ -642,9 +649,9 @@ async function uncoveredAs(app: ElectronApplication): Promise<() => Promise<{ co
   });
   return () =>
     app.evaluate(() =>
-      (globalThis as unknown as { agSeen: { w: Electron.BrowserWindow; covered?: boolean; drawn?: string }[] }).agSeen
+      (globalThis as unknown as { agSeen: (Opening & { w: Electron.BrowserWindow })[] }).agSeen
         .filter((s) => !s.w.isDestroyed() && s.w.webContents.getURL().includes("?window="))
-        .map((s) => ({ covered: s.covered, drawn: s.drawn })),
+        .map((s) => ({ cover: s.cover, drawn: s.drawn })),
     );
 }
 /** The app's window put at the top left of its display's work area, `share` of it wide and high -> its bounds. */
@@ -677,6 +684,30 @@ const besides = (got: Electron.Rectangle, from: Electron.Rectangle) => {
     expect(Math.abs(got[k] - (from[k] + by))).toBeLessThanOrEqual(2);
 };
 
+test("a Browser link window starts with the Galaxia theme even when the system is light", async () => {
+  expect((await ask("/api/apps/settings", { app: "browser", links: "window" })).links).toBe("window");
+  const { app, page } = await launch();
+  try {
+    await app.evaluate(({ nativeTheme }) => {
+      nativeTheme.themeSource = "light";
+    });
+    await page.evaluate(() => localStorage.setItem("ag-platform-theme", "dark"));
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    const background = await page.locator("html").evaluate((el) => getComputedStyle(el).getPropertyValue("--page").trim());
+    const seen = await uncoveredAs(app);
+    await linkClicked(page, `${site}linked`);
+    const other = await ownPage(app);
+    const [{ cover }] = await seen();
+    expect(cover?.color.toLowerCase()).toBe(background.toLowerCase());
+    expect(cover?.bounds.width).toBeGreaterThan(0);
+    expect(cover?.bounds.height).toBeGreaterThan(0);
+    await expect(other.locator("html")).toHaveAttribute("data-theme", "dark");
+  } finally {
+    await app.close();
+  }
+});
+
 test("a web page's link, the Browser's links set to a new window: its panel in a window of its own, at that page", async () => {
   expect((await ask("/api/apps/settings", { app: "browser", links: "window" })).links).toBe("window");
   const { app, page } = await launch();
@@ -691,7 +722,7 @@ test("a web page's link, the Browser's links set to a new window: its panel in a
     // as the cover goes
     await until(async () => (await seen()).some((s) => s.drawn !== undefined && s.drawn !== "?"), 10_000);
     const [first] = await seen();
-    expect(first.covered).toBe(true);
+    expect(first.cover).toBeDefined();
     expect(first.drawn!.split(" ")).toEqual(expect.arrayContaining(["browser", "sidebar"]));
     expect(first.drawn).not.toContain(":drawing");
     // handed the link there: its page at it, drawn over its panel in that window
