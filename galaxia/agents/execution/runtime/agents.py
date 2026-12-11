@@ -108,6 +108,15 @@ def _db() -> sqlite3.Connection:
 def add(agent: Agent) -> Agent:
     """`agent` kept, its row made: its group as the one it is started in. -> it, as read back. ValueError for a role
     not the agent layer's own (COORDINATOR or None)."""
+    return _add(agent, False)[0]
+
+
+def add_reserved(agent: Agent) -> Tuple[Agent, bool]:
+    """Create a reserved session or return the existing row. The flag says whether this call inserted it."""
+    return _add(agent, True)
+
+
+def _add(agent: Agent, if_absent: bool) -> Tuple[Agent, bool]:
     if kept(agent.role) != agent.role:
         raise ValueError(f"role {agent.role!r}: an agent layer's own, or none")
     row = {"session_id": agent.id, "group_name": agent.started_in or agent.group, "harness": str(agent.harness),
@@ -118,13 +127,14 @@ def add(agent: Agent) -> Agent:
            "machine": agent.machine or None, "instance": own_instance}
     conn = _db()
     try:
-        conn.execute(f"INSERT INTO sessions ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})",
-                     tuple(row.values()))
+        conflict = " ON CONFLICT(session_id) DO NOTHING" if if_absent else ""
+        written = conn.execute(f"INSERT INTO sessions ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})" + conflict,
+                               tuple(row.values())).rowcount
     finally:
         conn.close()
     made = get(agent.id)
     assert made is not None, agent.id               # (its row, just made)
-    return made
+    return made, bool(written)
 
 
 def get(agent_id: str) -> Optional[Agent]:

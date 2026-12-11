@@ -19,6 +19,7 @@ export type StartSpec = {
   message?: string | null;
   role?: string | null;
   alone?: boolean;
+  reserved_id?: string;
   contributions?: unknown;
 };
 

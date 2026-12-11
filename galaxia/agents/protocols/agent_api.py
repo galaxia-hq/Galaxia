@@ -1,4 +1,4 @@
-"""agent_api 11.5's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 11.6's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "11.5"
+VERSION = "11.6"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -446,6 +446,9 @@ class StartSpec(Base):
     endpoints, on the server's commit -- its `cwd` a path there; none (or "local"): the home, as before. Claude Code and
     Codex alone; refused, in plain words, where it can't run there"""
     contributions: Optional[Contributions] = None
+    reserved_id: Optional[str] = None
+    """(11.6) a coordinator reservation's UUID, shared between platforms. A retry creates or returns the same
+    coordinator session."""
 
 
 @dataclass

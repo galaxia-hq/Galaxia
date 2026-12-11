@@ -13,11 +13,14 @@ import re
 import sqlite3
 import sys
 import time
+import uuid
 import unittest
 import unittest.mock
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stderr, redirect_stdout
+from threading import Barrier
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -45,6 +48,7 @@ from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.execution.runtime import sessions  # noqa: E402
 from galaxia.agents.protocols.agent_api import StartSpec  # noqa: E402
 from galaxia.agents.model.ports import NoApplication  # noqa: E402
+from galaxia.agents.model.errors import Refused  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.knowledge.agents.agents import session_of  # noqa: E402
 from galaxia.agents.model.agent import Agent, Listed, RunPhase, Running  # noqa: E402
@@ -412,6 +416,45 @@ class CoordinationTest(CoordinationBase):
 
 
 class RoleRecordTest(CoordinationBase):
+    def test_reserved_coordinator_start_reuses_one_session(self):
+        self.coordination._mark_roles = unittest.mock.Mock()
+        token = str(uuid.uuid4())
+        spec = StartSpec(group="g", cwd=self.work, role=sessions.COORDINATOR, reserved_id=token)
+        ready = Barrier(2, timeout=5)
+
+        def start():
+            ready.wait()
+            return self.api.start(spec).agent
+
+        with ThreadPoolExecutor(max_workers=2) as callers:
+            self.assertEqual(list(callers.map(lambda _: start(), range(2))), [token, token])
+
+        listed = [item.agent for item in self.s.list() if item.agent.role == sessions.COORDINATOR]
+        self.assertEqual([agent.id for agent in listed], [token])
+        with unittest.mock.patch.object(home, "merged", return_value=True), \
+                unittest.mock.patch.object(self.coordination.organization, "insert") as insert:
+            moved = StartSpec(group="h", cwd=self.work, role=sessions.COORDINATOR, alone=True, reserved_id=token)
+            self.assertEqual(self.api.start(moved).agent, token)
+            self.assertEqual(self.api.session(token)["gatherer"], "g")
+            insert.assert_not_called()
+
+    def test_a_reserved_coordinator_finishes_its_own_group_after_the_folder_moves(self):
+        self.coordination._mark_roles = unittest.mock.Mock()
+        token = str(uuid.uuid4())
+        with unittest.mock.patch.object(home, "merged", return_value=True), \
+                unittest.mock.patch.object(self.coordination.organization, "insert") as insert:
+            insert.side_effect = [RuntimeError("group unavailable"), None]
+            spec = StartSpec(group="g", cwd=self.work, role=sessions.COORDINATOR, alone=True, reserved_id=token)
+            with self.assertRaisesRegex(Refused, "group unavailable"):
+                self.api.start(spec)
+            moved = StartSpec(group="h", cwd=self.work, role=sessions.COORDINATOR, reserved_id=token)
+            self.assertEqual(self.api.start(moved).agent, token)
+        first, retry = insert.call_args_list
+        self.assertEqual(retry.args[0], "h")
+        first_events, retry_events = first.args[1], retry.args[1]
+        self.assertEqual([e["id"] for e in first_events], [e["id"] for e in retry_events])
+        self.assertEqual(retry_events[0]["payload"], {"group": "self:" + token, "under": "h", "name": ""})
+
     def test_a_coordinator_agent_in_a_group_shares_it_like_any_actor(self):
         """Step 26: its role record says what it is, and no longer `private` -- the policy then shows its channel to
         its group's other actors, as any actor's."""

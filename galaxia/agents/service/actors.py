@@ -221,7 +221,7 @@ class Coordination:
         return True
 
     def start(self, group: GroupId, cwd: Optional[str], harness: HarnessName, model: Optional[str] = None,
-              alone: bool = False) -> Agent:
+              alone: bool = False, reserved_id: Optional[str] = None) -> Agent:
         """A new coordinator agent, with no message yet: in `cwd` (else the user's home), on `harness` where it can run
         here (else the first harness that can, in harness_kit's order) and `model` -- a session of the group `group`, or
         (`alone`) one on its own run under `group`, its `group` record and its role record put in before its first call,
@@ -233,41 +233,41 @@ class Coordination:
         if alone and not home.merged():
             raise reaching.CoordinationError("a coordinator agent over several groups needs the home's one database: run "
                                     "`ag home merge` first")
+        if alone and not group:
+            raise reaching.CoordinationError("no group in this home to run a coordinator agent under")
         runs = self.runtime.HARNESSES
         can = self.runtime.available() or list(runs)
         fits = [h for h in runs if h in can]
         harness = harness if harness in fits else HarnessName(fits[0]) if fits else \
             harness if harness in runs else DEFAULT_HARNESS
         cwd = cwd if cwd and os.path.isdir(cwd) else os.path.expanduser("~")
-        if not alone:
-            made = self.started.create(group, cwd, "auto", harness=harness, model=model, role=reaching.COORDINATOR)
-        else:
-            made = self._alone(group, cwd, harness, model)
+        made = self.started.create(group, cwd, "auto", harness=harness, model=model, role=reaching.COORDINATOR,
+                                   alone=alone, reserved_id=reserved_id)
+        # Concurrent starts and lost replies reuse the stored row, including how the session was placed.
+        if _alone(made.started_in or made.group):
+            self._record_alone(made, group, reserved_id=reserved_id)
         if self.ring is not None:
             self.ring(made.group)
         threading.Thread(target=self._mark_roles, name="ag-roles", daemon=True).start()   # before its first call
         return made
 
-    def _alone(self, under: str, cwd: str, harness: HarnessName, model: Optional[str]) -> Agent:
-        """A new coordinator agent on its own, run under the group `under`: its `group` and `role` records put in
-        before its first call."""
-        if not under:
-            raise reaching.CoordinationError("no group in this home to run a coordinator agent under")
-        row: Agent = self.started.create(under, cwd, "auto", harness=harness, model=model, role=reaching.COORDINATOR,
-                                         alone=True)
+    def _record_alone(self, row: Agent, under: str, reserved_id: Optional[str] = None) -> None:
+        """Put a standalone coordinator's group and role records in before its first call."""
         ch = row.id
         role = self._role_payload(row)
-        events = [{"type": GROUP, "id": f"{GROUP}:{ch}:{uuid.uuid4().hex[:12]}", "properties": {"channel": ch},
+        suffix = "reserved" if reserved_id is not None else uuid.uuid4().hex[:12]
+        events = [{"type": GROUP, "id": f"{GROUP}:{ch}:{suffix}", "properties": {"channel": ch},
                    "payload": {"group": reaching.ALONE + ch, "under": under, "name": ""}},
-                  {"type": ROLE, "id": f"{ROLE}:{ch}:{uuid.uuid4().hex[:12]}", "properties": {"channel": ch}, "payload": role}]
+                  {"type": ROLE, "id": f"{ROLE}:{ch}:{suffix}", "properties": {"channel": ch}, "payload": role}]
         try:
             self.organization.insert(under, events)
         except (RuntimeError, OSError, ValueError) as exc:
+            if reserved_id is not None:
+                raise reaching.CoordinationError(f"Galaxia could not finish the reserved coordinator: {exc}") from None
             self.started.discard(ch)
             raise reaching.CoordinationError(f"Galaxia did not take it: {exc}; nothing was started") from None
         with self.lock:
             self.marked[ch] = role
-        return row
 
     # ---- who asks, and whom
 

@@ -269,12 +269,16 @@ export class Leads {
     const folder = fid as number;
     const before = over.overs()[lead] ?? null;
     const was = records.folderOf(lead);
-    over.setOver([lead], `folder:${folder}`); // (before its role: never taken for its group's meanwhile)
+    // Claim the folder before setting the role, so it is never mistaken for a legacy group coordinator.
+    if (!over.setOver(lead, folderNode(folder))) {
+      if (madeFolder) filing.folders.delete(folderNode(folder));
+      throw new Error("the subagent folder already has a coordinator agent");
+    }
     records.put(folder, lead); // (before its role too: a row of its, "coordinator" then, is always marked a lead's)
     try {
       await agents.setRole(lead, COORDINATOR);
     } catch (err) {
-      over.setOver([lead], before); // as it was: nothing made
+      over.setOver(lead, before); // as it was: nothing made
       if (was === null) records.drop(folder);
       else if (was !== folder) records.put(was, lead);
       if (madeFolder) filing.folders.delete(folderNode(folder));
@@ -473,7 +477,7 @@ export class Leads {
       } catch (err) {
         if (agentError(err)?.kind !== "not_found") throw err; // (none started here: nothing to drop)
       }
-      if (over.overs()[lead] === `folder:${fid}`) over.setOver([lead], null);
+      if (over.overs()[lead] === `folder:${fid}`) over.setOver(lead, null);
       coordinators.forget(lead);
       if (there && filing.read().nodes.get(folderNode(fid))?.kind === "folder") filing.folders.delete(folderNode(fid));
       records.drop(fid);

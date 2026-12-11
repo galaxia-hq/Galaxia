@@ -99,8 +99,8 @@ describe("where a subagent goes (step 26)", () => {
     ];
     const p = home(rows);
     const f = mk(p, "Team");
-    p.places.over.setOver(["cf"], `folder:${f}`);
-    p.places.over.setOver(["ca"], "all");
+    p.places.over.setOver("cf", `folder:${f}`);
+    p.places.over.setOver("ca", "all");
     assert.deepEqual(await p.places.application.place("cf", null, null, true), {
       group: "g",
       then: { folder: f, subagent: true },
@@ -336,7 +336,7 @@ describe("how long a lead's folder lasts (step 26)", () => {
 
   it("closes the lead and its subagents when closing their folder", async () => {
     const p = await led();
-    p.places.over.setOver(["parent"], `folder:${p.work}`);
+    p.places.over.setOver("parent", `folder:${p.work}`);
     await p.places.treeCalls.shut({ node: `folder:${p.fid}` }, "close");
     assert.deepEqual(
       p

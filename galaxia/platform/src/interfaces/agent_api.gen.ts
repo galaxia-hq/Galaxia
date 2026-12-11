@@ -1,4 +1,4 @@
-// agent_api 11.5's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 11.6's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -235,6 +235,10 @@ export interface StartSpec {
    */
   machine: string | null;
   contributions: Contributions | null;
+  /** (11.6) a coordinator reservation's UUID, shared between platforms. A retry creates or returns the same coordinator
+   * session.
+   */
+  reserved_id: string | null;
 }
 
 /** What `start` answers: the new agent, the version it appears at, and whether its harness can give its machine tools to

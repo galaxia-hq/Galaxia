@@ -275,7 +275,7 @@ class Sessions:
 
     def create(self, group: GroupId, cwd: str, permission_mode: str = "auto", *, harness: HarnessName,
                model: Optional[str] = None, role: Optional[str] = None, alone: bool = False,
-               machine: Optional[str] = None) -> Agent:
+               machine: Optional[str] = None, reserved_id: Optional[str] = None) -> Agent:
         """A new session of `harness` in `gatherer` (a new group if none has the name), to run in `cwd`
         on `model` (None: the harness's default), for `role` (roles.py's `parse`: a role of the agent layer's own;
         None: an actor like any other -- an app's own agent among them, the platform's to record). Its agent starts
@@ -308,13 +308,20 @@ class Sessions:
             raise SessionError(str(exc)) from None
         if machine is not None:                      # (32.3d1) asked there last: nothing made there for a start refused
             cwd, _window = on_machine.There(machine).probe(cwd, on_machine.commit(), make=True)
-        session_id = str(uuid.uuid4())
+        session_id = reserved_id or str(uuid.uuid4())
         its_group = ALONE + session_id if alone else group
-        made = agents.add(Agent(id=session_id, group=its_group, started_in=its_group, harness=harness, cwd=cwd,
-                                permission_mode=permission_mode, created_at=sessions.timestamp(), status=RunPhase.STOPPED,
-                                model=model, role=own, machine=machine))
-        facts.made(made.group, session_id, made)
-        self._changed(its_group, session_id)
+        row = Agent(id=session_id, group=its_group, started_in=its_group, harness=harness, cwd=cwd,
+                    permission_mode=permission_mode, created_at=sessions.timestamp(), status=RunPhase.STOPPED,
+                    model=model, role=own, machine=machine)
+        if reserved_id is None:
+            made, created = agents.add(row), True
+        else:
+            made, created = agents.add_reserved(row)
+            if made.role != own:
+                raise SessionError("the reserved coordinator ID belongs to a different session")
+        if created:
+            facts.made(made.group, session_id, made)
+            self._changed(made.group, session_id)
         return made
 
     def adopt(self, group: GroupId, session_id: str) -> Agent:

@@ -33,7 +33,7 @@ class Started(Protocol):
 
     def create(self, group: GroupId, cwd: str, permission_mode: str = "auto", *, harness: HarnessName,
                model: Optional[str] = None, role: Optional[str] = None, alone: bool = False,
-               machine: Optional[str] = None) -> Agent:
+               machine: Optional[str] = None, reserved_id: Optional[str] = None) -> Agent:
         """A new agent of `harness` in `group`, to run in `cwd` on `model`, for `role`; `alone`: listed on its own (its
         `group` record the caller's to write); `machine`: the client its runs run on (32.3c2; `cwd` a path there). It
         starts with its first message."""

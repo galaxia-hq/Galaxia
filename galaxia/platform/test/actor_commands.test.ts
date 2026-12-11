@@ -102,7 +102,7 @@ describe("galaxia actors, on one tree (step 35's untie)", () => {
             }
           : undefined,
     });
-    p.places.over.setOver(["ca"], "all");
+    p.places.over.setOver("ca", "all");
     const paper = mk(p, "Paper");
     const figs = mk(p, "Figures", paper);
     const lab = mk(p, "Lab");
@@ -158,7 +158,7 @@ describe("galaxia actors, on one tree (step 35's untie)", () => {
             }
           : undefined,
     });
-    p.places.over.setOver(["c"], "all");
+    p.places.over.setOver("c", "all");
     let got = await p.places.actors.answer("c", "move", { refs: ["a1", "b1"], folder: "Work/Drafts" });
     const drafts = view(p).folders.find((f) => f.name === "Drafts")?.id as number;
     assert.deepEqual([view(p).filed.a1, view(p).filed.b1], [drafts, drafts]);
@@ -232,7 +232,7 @@ describe("galaxia actors, on one tree (step 35's untie)", () => {
     const paper = mk(p, "Paper");
     const figs = mk(p, "Figures", paper);
     fileIn(p, ["a1"], figs);
-    p.places.over.setOver(["cf"], `folder:${paper}`);
+    p.places.over.setOver("cf", `folder:${paper}`);
     const got = await p.places.actors.answer("cf", "folders", {});
     assert.equal(got.node, "Paper");
     assert.deepEqual(walked(got), [
@@ -266,7 +266,7 @@ describe("galaxia actors, on one tree (step 35's untie)", () => {
         start: "g",
       },
     );
-    p.places.over.setOver(["ca"], "all");
+    p.places.over.setOver("ca", "all");
     const work = mk(p, "Work");
     fileIn(p, ["a1"], work);
     assert.deepEqual(await p.places.actors.placeNew("a1", null, null), { group: "g", folder: work });

@@ -111,11 +111,19 @@ class AgentsCalls:
         started = self.parts.execution
         harness = HarnessName(spec.harness or self.parts.runtime.start_harness())
         with _refused():
+            if spec.reserved_id is not None:
+                try:
+                    valid = str(uuid.UUID(spec.reserved_id, version=4)) == spec.reserved_id
+                except ValueError:
+                    valid = False
+                if spec.role != COORDINATOR or spec.message is not None or not valid:
+                    raise Invalid("only coordinator starts without a message accept a reserved UUID")
             if spec.role == COORDINATOR:
+                reserved = {"reserved_id": spec.reserved_id} if spec.reserved_id is not None else {}
                 if self.parts.coordination is None:
                     raise Refused("this platform runs no coordinator agents")
                 made = self.parts.coordination.start(spec.group, spec.cwd or None, harness, spec.model,
-                                                     alone=spec.alone)
+                                                     alone=spec.alone, **reserved)
             elif spec.alone:
                 if spec.machine:
                     raise Refused("an agent on its own is started on the home: start it in a group to place it on "

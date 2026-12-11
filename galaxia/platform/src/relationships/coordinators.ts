@@ -16,8 +16,9 @@
 //                                     -- but a lead (leads.ts: an actor made the coordinator agent of its subagents'
 //                                     folder), which goes on with its own task, made ordinary again there
 //     withOver(row)                   a session's row as the page reads it: its node beside it (`over`)
+import { randomUUID } from "node:crypto";
 import { compare, sortedBy } from "../shared/order.ts";
-import type { Agents, Row } from "./agent_calls.ts";
+import type { Agents, Row, StartSpec } from "./agent_calls.ts";
 import { agentError, Refused } from "./errors.ts";
 import { Lock } from "./lock.ts";
 import type { CoordinatorOver, Titles } from "./titles.ts";
@@ -88,7 +89,6 @@ export class Coordinators {
   /** Resolve an old group reference through the folder created for it by the untie, or its unique topmost folder
    * with that group setting. A group without a matching folder needs an explicit choice. */
   private groupFolder(t: Tree, group: string, migrated: ReadonlyMap<string, string>): string | null {
-    if (!t.groups.includes(group)) return null;
     const former = migrated.get(group);
     if (former && t.path(former) !== null) return former;
     const folders = [...t.s.nodes.values()].filter((n) => n.kind === "folder" && n.grp === group);
@@ -119,16 +119,13 @@ export class Coordinators {
 
   /** Convert each unambiguous row once. Preserve legacy scopes pending approval wherever two rows resolve to
    * the same folder or no folder can be resolved. */
-  private migrate(rows: Row[], t: Tree): Record<string, string> {
-    const overs = this.over.overs();
+  private migrate(rows: Row[], t: Tree, overs: Record<string, string>): void {
     for (const [folder, same] of this.byNode(rows, t, overs)) {
       if (same.length !== 1) continue;
       const id = String(same[0].session_id);
       if (overs[id] === folder) continue;
-      this.over.setOver([id], folder);
-      overs[id] = folder;
+      if (this.over.setOver(id, folder)) overs[id] = folder;
     }
-    return overs;
   }
 
   /** A session's row with the node its coordinator agent is over (null: a legacy group coordinator or an ordinary actor). */
@@ -149,7 +146,7 @@ export class Coordinators {
     const ref = String(node || "").trim();
     if (ref.startsWith(ALONE) || ref.startsWith(GROUP + ALONE))
       throw new Refused("an actor on its own has no coordinator agent");
-    const agent = await this.starting.run(async () => {
+    return this.starting.run(async () => {
       const [t, rows, start] = await Promise.all([this.tree(), this.agents.sessions(), this.startGroup()]);
       const migrated = this.migratedFolders();
       const target = kind(ref) ? ref : groupNode(ref);
@@ -158,14 +155,15 @@ export class Coordinators {
         throw new Refused(`no unique folder for ${target}; choose its folder explicitly`);
       if (n === null || t.path(n) === null)
         throw new Refused(`no folder ${ref} in this home to put a coordinator agent over`);
-      const overs = this.over.overs();
-      const same = this.byNode(rows, t, overs).get(n) ?? [];
+      const { over: overs, pending } = this.over.assignments();
+      const eligible = rows.filter((row) => !pending.has(String(row.session_id)));
+      const same = this.byNode(eligible, t, overs).get(n) ?? [];
       const row = same.find((r) => overs[String(r.session_id)] === n) ?? same[0];
       if (row !== undefined) {
-        if (same.length === 1 && overs[String(row.session_id)] !== n) await this.follow();
-        return { row: { ...row, over: n } as Row | undefined, agent: undefined as string | undefined };
+        if (same.length === 1) await this.follow();
+        return { ...row, over: n };
       }
-      let spec: { group: string; cwd: string; role: string; alone?: boolean; harness?: string };
+      let spec: StartSpec;
       if (n !== ALL) {
         const g = t.s.startGroup(n, start);
         spec = g.startsWith(ALONE)
@@ -183,14 +181,21 @@ export class Coordinators {
         spec = { group: under, cwd: cwd ?? "", role: COORDINATOR, alone: true };
       }
       if (harness) spec.harness = harness; // (none named: the home's default)
-      const made = await this.agents.start(spec);
+      const reserved = this.over.reserve(n, randomUUID());
+      if (!reserved.pending) {
+        const held = await this.agents.session(reserved.agent);
+        if (held.role !== COORDINATOR) throw new Refused("the folder's coordinator is changing; try again");
+        await this.follow();
+        return this.withOver(held);
+      }
+      // The current folder supplies the placement. The agent service reuses the session if its row already exists.
+      const made = await this.agents.start({ ...spec, reserved_id: reserved.agent });
+      if (made.agent !== reserved.agent) throw new Error("the agent service returned a different coordinator ID");
       started.machine = !!made.machine;
-      this.over.setOver([made.agent], n);
+      this.over.finish(n, made.agent);
       await this.follow();
-      return { row: undefined, agent: made.agent };
+      return this.withOver(await this.agents.session(made.agent));
     });
-    if (agent.row) return agent.row;
-    return this.withOver(await this.agents.session(agent.agent as string));
   }
 
   /** Every coordinator agent's scope worked out from the tree now (tree.ts's `scope`), and set where it differs from
@@ -202,10 +207,11 @@ export class Coordinators {
 
   private async followNow(): Promise<Record<string, Scope>> {
     const rows = await this.agents.sessions();
-    const mine = Coordinators.crews(rows);
+    const { over: overs, pending } = this.over.assignments();
+    const mine = Coordinators.crews(rows).filter((row) => !pending.has(String(row.session_id)));
     if (!mine.length) return {};
     const t = await this.tree();
-    const overs = this.migrate(rows, t);
+    this.migrate(mine, t, overs);
     const nodes: Record<string, string> = {};
     const member: Record<string, string> = {};
     for (const r of rows) member[String(r.session_id)] = String(r.gatherer || "");
