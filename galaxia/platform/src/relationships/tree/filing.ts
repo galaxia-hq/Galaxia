@@ -158,9 +158,9 @@ export class Filing {
 
   /** The folder `node` CLOSED (module doc): every actor in it, at any depth -- as `home` (the agent layer's,
    * AgentAPI's `home_agents`, read now) has them, whatever their group -- closed through `agents`, its bookmark taken
-   * off (`saved`, the marks'); and the coordinator agents over it or a folder in it (`overs`: {agent: its node}) --
-   * but a lead (`leads`, step 26), closed as any actor, only where it is filed in it; then it, and every folder in it,
-   * marked closed. -> the actors in it left open, each {channel, why}. FolderError for no such folder. */
+   * off (`saved`, the marks'); and the coordinator agents over it or a folder in it (`overs`: {agent: its node}).
+   * A lead (`leads`, step 26) also closes with the folder where it is filed. Then it and every folder in it are
+   * marked closed. -> the actors left open, each {channel, why}. FolderError for no such folder. */
   async close(
     node: string,
     agents: AgentCalls,
@@ -182,9 +182,12 @@ export class Filing {
       const keptMarks = marks[group] ?? {};
       for (const a of (g.agents ?? []) as Row[]) {
         const sess = (a.session ?? {}) as Row;
-        const keys = [String(a.channel), ...(sess.started_as ? [String(sess.started_as)] : [])];
-        const crew = a.role === COORDINATOR && !leads.has(String(a.channel));
-        if (crew ? !over.has(overs[String(a.channel)] ?? "") : !keys.some((k) => inside(filedIn(s, k)))) continue;
+        const channel = String(a.channel);
+        const keys = [channel, ...(sess.started_as ? [String(sess.started_as)] : [])];
+        const coordinator = a.role === COORDINATOR;
+        const coordinatesInside = coordinator && over.has(overs[channel] ?? "");
+        const filedInside = (!coordinator || leads.has(channel)) && keys.some((k) => inside(filedIn(s, k)));
+        if (!coordinatesInside && !filedInside) continue;
         for (const key of new Set(keys)) if (key in keptMarks) saved.choose(group, key, false); // its bookmark off
         if (a.status === CLOSED) continue;
         const sid = sess.session_id as string | undefined;

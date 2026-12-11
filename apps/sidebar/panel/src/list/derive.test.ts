@@ -30,6 +30,7 @@ import {
   within,
 } from "./tree";
 import { actor, app, ctxOf, gatherer } from "./testing";
+import { closeSays, closeWhat } from "./folder-edits";
 
 describe("an actor's status and group", () => {
   const g = gatherer("g", []);
@@ -204,6 +205,20 @@ describe("folders", () => {
     expect(folderTally(seen, 1)).toMatchObject({ open: 3, background: 1, finished: 1, idle: 1, running: 0 });
     const resting = gatherer("g", [a1, over("k1", "folder:1", "idle")]);
     expect(folderTally(ctxOf({ ...ctx.home, gatherers: [resting] }), 1)).toMatchObject({ open: 1, idle: 1 });
+  });
+  it("counts an idle lead in the confirmation for closing the folder it coordinates", () => {
+    const lead = actor("g", "lead", { role: "coordinator", lead: true, over: "folder:2" });
+    const parent = actor("g", "parent", { role: "coordinator", over: "folder:1", status: "running" });
+    const sub = actor("g", "sub", { status: "closed" });
+    const c = ctxOf({
+      ...ctx.home,
+      gatherers: [gatherer("g", [lead, parent, sub])],
+      tree: { folders, filed: { lead: 1, sub: 2 } },
+      saved: { g: { sub: "2026-01-01" } },
+    });
+    expect(closeWhat(c, 2)).toEqual({ open: 1, busy: 0, marks: 1 });
+    expect(closeSays(closeWhat(c, 2))).toBe("closes 1 actor and removes 1 bookmark");
+    expect(closeWhat(c, 1)).toEqual({ open: 2, busy: 1, marks: 1 });
   });
   it("lists a box's open actors -- a coordinator agent over a group first -- newest first, then its saved and closed ones latest first", () => {
     const top = boxGroups(ctx, null);

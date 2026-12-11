@@ -10943,7 +10943,9 @@ Two things the user saw in the list once subagents ran as actors:
   the others (4c845a86). The user wants it in the folder it made, marked as a coordinator agent: the shared
   `isCoordinator` takes a lead in (`coordinates` gone), so the list, the rail and the "+" menu draw, fold, close and
   reopen it as any coordinator agent (48443f8c's rules). It stays filed where it was: once ordinary again (its folder
-  gone), it is drawn there. Closing its folder from the list still closes it only where it is filed in it (26.2).
+  gone), it is drawn there. Closing a folder closes the lead if the folder it coordinates or its filing is inside
+  the folder being closed, including the folder itself. The close confirmation counts an idle lead among the actors
+  that will close.
 - **Finished only for a turn the user opened** (the user, later the same day: "For any actor, do not create a finished
   mark unless the message to it was started by a user ... even for a coordinator"). The first item's rule made
   general, and `startersToRead` gone with it: the reducer (knowledge/state/step.py) keeps, of each turn, the messages

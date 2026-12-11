@@ -272,6 +272,7 @@ describe("how long a lead's folder lasts (step 26)", () => {
       { session_id: "p1", gatherer: "g", cwd: "", name: "Lead" },
       { session_id: "s1", gatherer: "g", cwd: "" },
       { session_id: "s2", gatherer: "g", cwd: "" },
+      { session_id: "parent", gatherer: "g", cwd: "", role: "coordinator" },
     ];
     const p = home(rows, { status });
     const work = mk(p, "Work");
@@ -333,24 +334,29 @@ describe("how long a lead's folder lasts (step 26)", () => {
     );
   });
 
-  it("closes a lead's folder from the list without its lead: a lead closes as any actor, where it is filed", async () => {
+  it("closes the lead and its subagents when closing their folder", async () => {
     const p = await led();
+    p.places.over.setOver(["parent"], `folder:${p.work}`);
     await p.places.treeCalls.shut({ node: `folder:${p.fid}` }, "close");
     assert.deepEqual(
-      p.asked("stop").map((a) => a.agent),
-      ["s1", "s2"],
-      "its subagents closed, not its lead",
-    );
-    assert.equal(p.status.p1, undefined, "the lead left open");
-    const q = await led();
-    await q.places.treeCalls.shut({ node: `folder:${q.work}` }, "close");
-    assert.deepEqual(
-      q
+      p
         .asked("stop")
         .map((a) => a.agent)
         .sort(),
       ["p1", "s1", "s2"],
-      "the folder it is filed in closed: the lead too, as any actor in it",
+    );
+    assert.equal(p.places.leads.folderOf("p1"), p.fid, "closing keeps the coordinator role and scope");
+  });
+
+  it("closes the lead once when closing a folder containing its filing and scope", async () => {
+    const p = await led();
+    await p.places.treeCalls.shut({ node: `folder:${p.work}` }, "close");
+    assert.deepEqual(
+      p
+        .asked("stop")
+        .map((a) => a.agent)
+        .sort(),
+      ["p1", "s1", "s2"],
     );
   });
 

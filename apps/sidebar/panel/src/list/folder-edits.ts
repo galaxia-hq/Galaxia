@@ -2,7 +2,9 @@
 // before the server answers (folders.ts's folderPost), and the words and names it checks first -- apart from the page.
 import { plural } from "@galaxia/ui/format";
 import type { ListTree as Tree } from "@galaxia/ui/home/list";
-import type { Folder } from "./types";
+import { groupOf, isCoordinator, isOpen, savedAs } from "@galaxia/ui/home/status";
+import { crewFolder, folderOf, membersOf, within } from "@galaxia/ui/home/tree";
+import type { Folder, ListCtx } from "./types";
 
 /** A folder's name: as long as the server keeps. */
 export const FOLDER_CHARS = 60;
@@ -77,6 +79,25 @@ export interface CloseWhat {
   open: number;
   busy: number;
   marks: number;
+}
+/** The actors closed with this folder, including a lead filed elsewhere. */
+export function actorsToClose(ctx: ListCtx, id: number) {
+  return membersOf(ctx).filter(({ a }) => {
+    const over = crewFolder(a);
+    const filed = folderOf(ctx, a);
+    return within(ctx, over, id) || ((!isCoordinator(a) || a.lead) && within(ctx, filed, id));
+  });
+}
+
+export function closeWhat(ctx: ListCtx, id: number): CloseWhat {
+  const counts: CloseWhat = { open: 0, busy: 0, marks: 0 };
+  for (const { g, a } of actorsToClose(ctx, id)) {
+    const group = groupOf(ctx, g, a);
+    if (isOpen(group)) counts.open++;
+    if (group === "Running" || group === "Waiting for you") counts.busy++;
+    if (savedAs(ctx, g.name, a)) counts.marks++;
+  }
+  return counts;
 }
 /** What a folder's × asks first: what closing it does, in words ("closes 2 actors (stopping 1 mid-turn) and removes a
  * bookmark"). */

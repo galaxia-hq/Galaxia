@@ -203,17 +203,8 @@ export const setFolderClosing = (v: typeof folderClosing): void => {
 export const dropFolderClosing = (from: "list" | "card"): void => {
   if (folderClosing && folderClosing.from === from) folderClosing = null;
 };
-function closeWhat(f: TreeFolder): FE.CloseWhat {
-  const inside = actorsWithin(f.id),
-    t = LT.folderTally(CTX, f.id);
-  return {
-    open: t.open,
-    busy: t.running + t.asking,
-    marks: inside.filter(({ g, a }) => savedAs(CTX, g.name, a)).length,
-  };
-}
 export function pressClose(f: TreeFolder, from: "list" | "card", redraw: () => void): void {
-  const w = closeWhat(f);
+  const w = FE.closeWhat(CTX, f.id);
   if (!w.open && !w.marks) {
     void closeFolder(f);
     return;
@@ -227,7 +218,7 @@ export function pressClose(f: TreeFolder, from: "list" | "card", redraw: () => v
 export function closeAskSays(f: TreeFolder): { said: string; where: string } {
   const up = parentOf(f),
     where = up === null ? "the list's top" : folderById(up)!.name;
-  return { where, said: FE.closeSays(closeWhat(f)) };
+  return { where, said: FE.closeSays(FE.closeWhat(CTX, f.id)) };
 }
 // the question's button that had the focus, given it again once drawn anew (`now`: the question just asked -- Cancel)
 export function askRefocus(now = false): void {
@@ -247,7 +238,7 @@ export async function closeFolder(f: TreeFolder): Promise<void> {
     ids = new Set(tree.folders.filter((x) => within(x.id, f.id)).map((x) => x.id));
   const was = { saved: home.saved };
   const saved = Object.fromEntries(Object.entries(home.saved || {}).map(([g, kept]) => [g, { ...kept }]));
-  for (const { g, a } of actorsWithin(f.id)) {
+  for (const { g, a } of FE.actorsToClose(CTX, f.id)) {
     const k = savedAs(CTX, g.name, a);
     if (k && saved[g.name]) delete saved[g.name][k];
   }
