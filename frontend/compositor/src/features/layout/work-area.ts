@@ -12,6 +12,7 @@ import { parse as parseKey, taskNumber } from "../../core/model/keys";
 import { appMinimized, sweepKept } from "./app-panels";
 import { clearWork, closeTaskHere, enterTasks, openTaskBeside, openTaskHereBeside, showTaskItems } from "./enter";
 import { NARROW } from "./heads";
+import { closeTabItems } from "./lifecycle";
 import { gathererNamed, renderAgents, snap, state, statusOf } from "./common";
 import * as model from "../../core/model/layout";
 import { carriedRow } from "./moves";
@@ -33,6 +34,8 @@ import * as avatar from "../../core/page/avatar";
 
 /** The work area's placer (work.ts), once the page has started placing (startPlacing). */
 export let workPlacer: Work | null = null;
+import { showPlacedPanel } from "./place";
+
 let placedFor = "";
 const shownSig = () => JSON.stringify([isAway(), shownPanels().map((s) => [s.key, s.item])]);
 /** The work area placed (a failure placing it breaks nothing that called it -- a panel being opened, the panels kept being
@@ -42,6 +45,7 @@ export function placeWork(): void {
   try {
     placedFor = shownSig();
     workPlacer.place();
+    if (NARROW.matches) for (const panel of shownPanels()) showPlacedPanel(panel.node);
   } catch (e) {
     setTimeout(() => {
       throw e;
@@ -93,6 +97,7 @@ export function startPlacing(): void {
     about: blockAbout,
     look: cellLook,
     closeTask: closeTaskHere,
+    closeTabItems,
     openBeside: openTaskHereBeside,
     listed: () => {
       sweepKept();

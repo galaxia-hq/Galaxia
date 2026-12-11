@@ -140,7 +140,7 @@ describe("the header's controls", () => {
     ],
     current: "files",
     details: false,
-    minimize: { title: "Minimize chat" },
+    minimize: { title: "Collapse chat" },
     detailsTitle: "Details",
     icons: { minimize: "M1 1h1", info: "M2 2h2" },
     show: (id) => calls.push(`show:${id}`),
@@ -162,7 +162,7 @@ describe("the header's controls", () => {
     const pressed = box.querySelector(".views button[aria-pressed=true]")!;
     expect(pressed.getAttribute("aria-label")).toBe("Chat");
     act(() => (box.querySelector("button[aria-label=Terminal]") as HTMLElement).click());
-    act(() => (box.querySelector("button[aria-label='Minimize the chat']") as HTMLElement).click());
+    act(() => (box.querySelector("button[aria-label='Collapse chat']") as HTMLElement).click());
     act(() => (box.querySelector("button[aria-label=Details]") as HTMLElement).click());
     expect(calls).toEqual(["show:terminal", "minimize", "details"]);
     // a turn picked: Chat's "Latest", after the bar
@@ -177,6 +177,6 @@ describe("the header's controls", () => {
     expect(head.childNodes.length).toBe(1);
     expect(box.querySelector(".chat-tools")!.firstChild).toBe(chip);
     expect(box.querySelector("button[aria-label=Details]")!.getAttribute("aria-expanded")).toBe("true");
-    expect(box.querySelector("button[aria-label='Minimize the chat']")).toBeNull();
+    expect(box.querySelector("button[aria-label='Collapse chat']")).toBeNull();
   });
 });

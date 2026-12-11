@@ -7,6 +7,7 @@ import { frames } from "../../core/page/frames";
 import { refresh, render } from "./page-data";
 import { connect } from "./page-stream";
 import { home as homeCalls, layout } from "./provide";
+import { bindPaneActions } from "./lifecycle";
 import { apps } from "../apps/provide";
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -22,8 +23,7 @@ export function start(): void {
     },
   });
   if (SNAPSHOT) useChrome.setState({ snapshot: true }); // (no Pause)
-  $("pane-close").addEventListener("click", () => layout.closeHerePane());
-  if (SNAPSHOT) $("pane-close").hidden = true; // (a page kept as it was: nothing else placed to show)
+  bindPaneActions(frames.here);
   $("pane-here").addEventListener("pointerdown", () => layout.focusPane(frames.here), true);
   layout.watchTop($("pane-head"), "here");
   if (SNAPSHOT) void refresh(true);

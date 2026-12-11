@@ -2,6 +2,7 @@
 // across: each says how tall it is by itself (`tops`), and all are given the tallest (--top-h). Not where the page is a
 // phone's, its panes one under the other. A head put in its Chat view's bar (the Editor open) is hidden, of no height.
 // Each head says whose pane it is (drawWho); a line over the panes for a moment says why nothing opened (paneNote).
+import { drawPaneActions } from "./lifecycle";
 import { frames } from "./common";
 import { layoutState, setLayoutState } from "../../core/store/layout";
 import { allPanes } from "./open";
@@ -51,6 +52,7 @@ export function drawWho(p?: Pane): void {
     for (const q of allPanes()) drawWho(q);
     return;
   }
+  drawPaneActions(p);
   if (p === frames.here && !frames.others.length) return;
   const info = paneView.paneInfo(p);
   const sig = JSON.stringify([

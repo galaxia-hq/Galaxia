@@ -10,7 +10,7 @@
 // The switches on one line, never two: where they don't fit (the room left beside the view's switch or the head's icons,
 // a narrow pane), folded into one button, "Show" and the marks of those on, that opens them as a list (ShownMenu; the CSS
 // picks which shows, by the room the switches and the two icons have: container "shown").
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { StrokeIcon } from "@galaxia/ui/Icon";
 import { CMD_KINDS, MSG_KINDS, SHOWN, useShown, type ShownState, type Shown } from "./shown";
 import { foldsOf } from "./store";
@@ -216,6 +216,20 @@ function ShownMenu({ actor }: { actor: string }) {
   const st = useShown();
   const { on, set } = st;
   const { open, setOpen, at } = usePopup();
+  const menu = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const anchor = at.current;
+    const popup = menu.current;
+    if (!open || !anchor || !popup) return;
+    const fit = () => {
+      const width = document.documentElement.clientWidth;
+      const left = anchor.getBoundingClientRect().left;
+      popup.style.left = `${Math.max(0, Math.min(left, width - popup.offsetWidth)) - left}px`;
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [at, open]);
   const now = SHOWN.filter(([k]) => on[k]);
   return (
     <span className="fl-shown-menu" ref={at}>
@@ -237,7 +251,7 @@ function ShownMenu({ actor }: { actor: string }) {
         <StrokeIcon d={CARET} size={12} />
       </button>
       {open ? (
-        <span className="fl-pop fl-shown-pop" role="group" aria-label="What the conversation shows">
+        <span ref={menu} className="fl-pop fl-shown-pop" role="group" aria-label="What the conversation shows">
           {SHOWN.map(([k, words, what]) => {
             const t = ticks(k, st),
               of = kindsOf(k, st);

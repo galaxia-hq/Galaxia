@@ -6,6 +6,7 @@ import { galaxia } from "../core/features";
 import { el } from "../core/page/dom";
 import { harnessBadge, harnessLogo, harnessName } from "../core/page/harness";
 import type { PageActor, Pane } from "../core/page/types";
+import { strokeIcon } from "../core/page/icons";
 import { paneInfo } from "./pane";
 import { saidApp } from "./shim";
 import { frameState } from "./ui";
@@ -51,6 +52,7 @@ export function actorLogo(a: PageActor): Element {
 
 /** The head says whose the pane is -- not the page's own pane alone. */
 export function drawWho(p: Pane): void {
+  p.close.hidden = !frameState.pane?.closeable;
   const info = frameState.pane?.alone ? null : paneInfo(p);
   const sig = JSON.stringify([
     p.g,
@@ -78,9 +80,25 @@ export function drawWho(p: Pane): void {
     : "";
 }
 
-/** The ×: the pane closed by the page (the actor left open). */
+export const minimizePane = () => void galaxia.ui.close().catch(() => {});
+
 export function start(p: Pane): void {
-  p.close.title = "Close pane (the actor stays open)";
+  p.close.title = "Close session";
   p.close.setAttribute("aria-label", p.close.title);
-  p.close.addEventListener("click", () => void galaxia.ui.close().catch(() => {}));
+  p.close.hidden = true;
+  p.close.addEventListener("click", () => {
+    if (p.c && frameState.pane?.closeable) void galaxia.ui.close({ channel: p.c }).catch(() => {});
+  });
+  const minimize = el(
+    "button",
+    {
+      type: "button",
+      class: "pane-minimize",
+      title: "Minimize pane · remove from the tab",
+      "aria-label": "Minimize pane",
+      onclick: minimizePane,
+    },
+    strokeIcon("M4 8h8", 16),
+  );
+  p.close.before(minimize);
 }

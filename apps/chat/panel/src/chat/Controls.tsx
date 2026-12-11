@@ -14,7 +14,7 @@ import { PaneMenu } from "./PaneMenu";
 import { Tools } from "./Tools";
 
 /** The minimize button's words. */
-export const MIN_TIP = "Minimize chat";
+export const MIN_TIP = "Collapse chat";
 
 export interface ViewChoice {
   id: string;
@@ -117,7 +117,7 @@ export function Controls(p: ControlsProps) {
           <button
             type="button"
             className="details-btn"
-            aria-label="Minimize the chat"
+            aria-label="Collapse chat"
             title={p.minimize.title}
             onClick={() => p.doMinimize()}
           >

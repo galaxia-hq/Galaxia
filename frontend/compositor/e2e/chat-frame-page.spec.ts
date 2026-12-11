@@ -78,14 +78,20 @@ test("an actor whose harness has a turn ag has not stored yet is running in the 
 
 test("at a phone's width the pane is laid out for it, as the page is, and back when it widens", async ({ page }) => {
   await openActor(page, CLAUDE);
-  const close = chat(page).locator(".pane-close").first(); // (alone at a phone's width: nothing to show in its place)
-  await expect(close).toBeVisible();
+  const minimize = chat(page).getByRole("button", { name: "Minimize pane", exact: true });
+  await expect(minimize).toBeVisible();
   await page.setViewportSize({ width: 700, height: 900 });
   await expect(chat(page).locator("html")).toHaveClass(/(^| )page-narrow( |$)/);
-  await expect(close).toBeHidden();
+  await expect(minimize).toBeVisible();
   await page.setViewportSize({ width: 1300, height: 900 });
   await expect(chat(page).locator("html")).not.toHaveClass(/(^| )page-narrow( |$)/);
-  await expect(close).toBeVisible();
+  await expect(minimize).toBeVisible();
+  await page.setViewportSize({ width: 700, height: 900 });
+  await minimize.click();
+  await expect(page.locator("#pane-here")).toBeHidden();
+  await page.setViewportSize({ width: 1300, height: 900 });
+  await side(page).locator("#agents .agent", { hasText: CLAUDE }).click();
+  await expect(page.locator("#pane-here")).toBeVisible();
 });
 
 test("two agents in a split tab keep their header controls on one line", async ({ page }) => {

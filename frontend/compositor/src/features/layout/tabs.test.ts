@@ -175,7 +175,7 @@ describe("screen tabs", () => {
     expect(strip(t)).toEqual(["A, B *"]);
   });
 
-  it("closing the tab shown shows the next first; the last one is not closed, nor has a ×", async () => {
+  it("closing the tab shown shows the next first; the last occupied tab keeps its controls", async () => {
     const t = tabs();
     t.fresh();
     setShown(["b"]);
@@ -187,7 +187,8 @@ describe("screen tabs", () => {
     await t.close(first); // the only one: kept
     expect(shown).toEqual(["a"]);
     expect(strip(t)).toEqual(["A *"]);
-    expect(work.querySelectorAll(".lay-close").length).toBe(0);
+    expect(work.querySelectorAll(".lay-close").length).toBe(1);
+    expect(work.querySelectorAll(".lay-minimize").length).toBe(1);
   });
 
   it("the close key: the tab shown closed, the next shown; the only one emptied, a new tab -- already one, as it is", async () => {

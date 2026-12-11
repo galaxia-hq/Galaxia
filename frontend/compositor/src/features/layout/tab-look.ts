@@ -34,6 +34,7 @@ export function tabLook(
   page: string;
   name: string;
   given: boolean;
+  occupied: boolean;
   on: boolean;
   map: Drawn[];
   says: string[];
@@ -58,6 +59,7 @@ export function tabLook(
     page: tasks.length ? "" : t.page || "",
     name: t.name || said,
     given: !!t.name,
+    occupied: !!(tasks.length || t.page || t.name || t.draft),
     on: t.id === current,
     map,
     says: tasks.filter((k) => states.get(k)?.said).map(title),

@@ -737,6 +737,7 @@ svg.stage.arriving { transform-origin: 30% 90%; animation: w-arrive .55s cubic-b
   .panes.split .chat-tools .fl-shown-btn > .m { display: none; }
 }
 @container pane (max-width: 360px) {
+  .panes.split .chat-tools .fl-shown-btn > .lbl { display: none; }
   .panes.split .chat-tools .fl-shown-at > .fl-alls { display: none; }
   .panes.split .chat-tools .fl-shown-pop .fl-alls { display: inline-flex; }
   .panes.split .fl-latest { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; }

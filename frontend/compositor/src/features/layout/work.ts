@@ -69,6 +69,7 @@ export interface WorkHooks {
   /** A task closed by its card head's ×, or moved to another tab: its panels out of the tab shown, kept as they are (its
    * agents go on). */
   closeTask?: (key: string) => void | Promise<void>;
+  closeTabItems?: (tasks: string[], shown: boolean) => Promise<boolean>;
   /** A block's faces (its task's actors', its apps' marks) and what is in it, in words: on its card's head. */
   faces?: (block: string) => HTMLElement[];
   about?: (block: string) => string;
@@ -155,6 +156,7 @@ export class Work {
       enter: hooks.enter,
       canon: hooks.canon,
       clear: hooks.clear,
+      closeItems: hooks.closeTabItems,
       remember: hooks.remember,
       name: hooks.label,
       look: hooks.look,

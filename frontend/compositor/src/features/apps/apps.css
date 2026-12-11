@@ -34,7 +34,7 @@
 /* its × (host.ts): over its frame's top right corner -- its panel closed, the app left open -- the same × as an actor
    pane's (core/page/base.css's icon button, var(--ib)), 6px in; over the app's own page, so on a little of the panel's surface.
    A panel's bars along its top keep that corner clear (frontend/packages/kit/src/galaxia.js's --ag-corner: 40px). */
-.app-pane > :is(.app-x, .app-min) {
+.app-pane > :is(.app-x, .app-min, .app-hide) {
   position: absolute;
   top: 6px;
   right: 6px;
@@ -50,14 +50,20 @@
   color: var(--muted);
   cursor: pointer;
 }
-.app-pane > :is(.app-x, .app-min):hover {
+.app-pane > :is(.app-x, .app-min, .app-hide):hover {
   background: var(--wash);
   color: var(--ink);
 }
 /* its minimize button (host.ts), left of its ×, where the layout lets it be minimized: the corner it keeps clear then is
    72px (galaxia.js's --ag-corner, as the page tells the panel) */
-.app-pane > .app-min {
+.app-pane > :is(.app-min, .app-hide) {
   right: 38px;
+}
+.app-pane:has(> .app-hide) > .app-min {
+  right: 70px;
+}
+.app-pane > .app-x:is(:hover, :focus-visible) {
+  color: var(--critical);
 }
 .app-pane > .app-min[hidden] {
   display: none;
@@ -80,8 +86,11 @@
   color: var(--muted);
   cursor: pointer;
 }
-.app-pane.min-shown > .app-more {
+.app-pane:has(> :is(.app-min:not([hidden]), .app-hide)) > .app-more {
   right: 70px;
+}
+.app-pane:has(> .app-min:not([hidden])):has(> .app-hide) > .app-more {
+  right: 102px;
 }
 .app-pane > .app-more:hover {
   background: var(--wash);
@@ -99,7 +108,7 @@
   align-items: stretch;
   background: var(--surface);
 }
-.app-pane.mini > :is(.app-x, .app-min) {
+.app-pane.mini > :is(.app-x, .app-min, .app-hide) {
   display: none;
 }
 .app-pane.mini:not(.compact) > .app-frame {
@@ -194,7 +203,7 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.app-mini > :is(.app-mini-back, .app-mini-x) {
+.app-mini > :is(.app-mini-back, .app-mini-x, .app-mini-hide) {
   flex: none;
   width: var(--ib);
   height: var(--ib);
@@ -207,10 +216,11 @@
   color: var(--muted);
   cursor: pointer;
 }
-.app-mini > :is(.app-mini-back, .app-mini-x):is(:hover, :focus-visible) {
+.app-mini > :is(.app-mini-back, .app-mini-x, .app-mini-hide):is(:hover, :focus-visible) {
   background: var(--wash);
   color: var(--ink);
 }
+.app-mini > .app-mini-x:is(:hover, :focus-visible) { color: var(--critical); }
 /* a POPUP of an app's (popups.ts): its own page in a frame over the page, at the hover cards' level, over a native page
    too (class floats: native.ts) -- kept loaded and waiting out of sight first; placed, not shown till its page has said
    its height and the native pages under it are out of sight; then grown in from its anchor's side */

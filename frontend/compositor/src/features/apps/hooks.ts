@@ -13,6 +13,8 @@ export interface Selection {
 /** What the page around a pane gives it. */
 export interface PaneHooks {
   close: () => void;
+  minimize?: () => void;
+  end?: (channel?: string) => void | Promise<void>;
   intent: (kind: string, data: Record<string, unknown>, from: AppPane) => Promise<void>;
   selection: () => Selection | null;
   /** An actor as the page has it now (its status, whether its turn is over, what it asks, ...), else null. */
@@ -75,6 +77,7 @@ export interface PaneSaid {
   channel: string | null;
   view: string | null;
   minimizable: boolean;
+  closeable: boolean;
   alone: boolean;
   focused: boolean;
   top: boolean;

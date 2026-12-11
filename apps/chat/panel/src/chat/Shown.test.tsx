@@ -199,6 +199,7 @@ describe("what a turn shows", () => {
       details: false,
       detailsTitle: "Details",
       minimize: null,
+      minimizePane: () => {},
       closeTitle: "Close",
       show: () => {},
       toggleDetails: () => {},

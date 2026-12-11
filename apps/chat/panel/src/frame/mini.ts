@@ -13,6 +13,7 @@ import type { PageActor, Pane } from "../core/page/types";
 import { galaxia } from "../core/features";
 import { miniCard, miniHistory, miniRest } from "../chat/mini-history";
 import { statusOf } from "./words";
+import { minimizePane } from "./head";
 import { frameState } from "./ui";
 
 /** The pane minimized now: its own small form shown. */
@@ -24,7 +25,7 @@ export const canMinimize = (p: Pane | null | undefined): boolean => !!p && !chat
 export function setChatMin(_p: Pane, on: boolean): void {
   void galaxia.ui.setMode(on ? "compact" : "whole").catch(() => {});
 }
-export const MIN_TIP = "Minimize chat";
+export const MIN_TIP = "Collapse chat";
 
 /** What a minimized pane's footer is drawn with. */
 export interface MiniCtx {
@@ -45,21 +46,36 @@ export const MINI_VIEW = {
   footer: (ctx: MiniCtx) => miniFoot(ctx),
 };
 const icon = (name: string, size: number) => strokeIcon(ICONS[name], size);
-// its × (its head, hidden while minimized, has it), at its far right
-const miniClose = (p: Pane) => {
-  const x = p.close;
+function miniActions(p: Pane): HTMLElement {
   return el(
-    "button",
-    {
-      type: "button",
-      class: "mini-x",
-      title: x.title,
-      "aria-label": x.title,
-      onclick: () => x.click(),
-    },
-    icon("x", 16),
+    "div",
+    { class: "mini-actions" },
+    el(
+      "button",
+      {
+        type: "button",
+        class: "mini-minimize",
+        title: "Minimize pane · remove from the tab",
+        "aria-label": "Minimize pane",
+        onclick: minimizePane,
+      },
+      strokeIcon("M4 8h8", 16),
+    ),
+    frameState.pane?.closeable
+      ? el(
+          "button",
+          {
+            type: "button",
+            class: "mini-x",
+            title: p.close.title,
+            "aria-label": p.close.title,
+            onclick: () => p.close.click(),
+          },
+          icon("x", 16),
+        )
+      : null,
   );
-};
+}
 // right of the box, the conversation's last two lines, hovered: the whole of it -- pressed, the chat shown again --
 // the line between them dragged (miniGrip); none shown (no turn yet, or a pane too narrow for them), the actor's avatar
 // alone does that
@@ -69,7 +85,7 @@ const miniFoot = (ctx: MiniCtx): Node[] => {
     lines,
     lines ? miniGrip() : null,
     miniMe(ctx.pane, ctx.info, miniRest(ctx as never)),
-    miniClose(ctx.pane),
+    miniActions(ctx.pane),
   ].filter((n) => !!n) as Node[];
 };
 const MINI_SPLIT_KEY = "ag-platform-mini-split",

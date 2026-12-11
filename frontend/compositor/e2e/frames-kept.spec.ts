@@ -90,7 +90,7 @@ test("the page's frames stay where they are as two panes are minimized under an 
   await addNotepad(page, taskRow(page)); // Notepad above both
   await expect(page.locator("#top-row > .app-pane[data-app=notepad]")).toHaveCount(1);
   const other = paneChat(panes.nth(1));
-  await chat(page).locator("button[aria-label='Minimize the chat']:visible").first().click(); // both minimized
+  await chat(page).locator("button[aria-label='Collapse chat']:visible").first().click(); // both minimized
   await expect(other.locator("main > .chat.mini")).toHaveCount(1);
   await other.locator("main > .chat.mini .mini-hist .mh-row").first().click(); // both whole again
   await expect(other.locator("main > .chat.mini")).toHaveCount(0);

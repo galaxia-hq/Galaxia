@@ -181,9 +181,7 @@ test("a panel that connects before the page has read its agents is told them whe
   await expect(panel.locator("#agents")).toHaveText(CODEX_CHANNEL);
 });
 
-test("an app's panel closed by the × over its top right corner: the app left open, its row in the list", async ({
-  page,
-}) => {
+test("an app's panel can be minimized and reopened or closed for good", async ({ page }) => {
   await openActor(page, CLAUDE);
   const { pane, panel, instance } = await openNotepad(page);
   const x = pane.locator(".app-x");
@@ -196,11 +194,17 @@ test("an app's panel closed by the × over its top right corner: the app left op
     .poll(() =>
       notepadFrame(page).evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ag-corner")),
     )
-    .toBe("40px");
+    .toBe("72px");
   await expect(panel.locator("body[data-ready='1']")).toHaveCount(1);
+  const row = side(page).locator(`#agents .app-row[data-instance="${instance}"]`);
+  await pane.getByRole("button", { name: "Minimize Notepad", exact: true }).click();
+  await expect(page.locator("#top-row > .app-pane:not([hidden])")).toHaveCount(0);
+  await expect(row).toHaveCount(1);
+  await row.locator(".a-main").click();
+  await expect(x).toBeVisible();
   await x.click();
-  await expect(page.locator("#top-row > .app-pane")).toHaveCount(0);
-  await expect(side(page).locator(`#agents .app-row[data-instance="${instance}"]`)).toHaveCount(1); // the app still open
+  await expect(page.locator("#top-row > .app-pane[data-app=notepad]")).toHaveCount(0);
+  await expect(row).toHaveCount(0);
 });
 
 test("an app that ends its instance itself: its panel and its row gone at once, as the user's × closes them", async ({

@@ -4,7 +4,7 @@
 // × -- the "New tab" a task dragged over the bar may go to, and "+". What a press, a drag or a right-click on it does is
 // the Tabs' own (BarActs). Each tab is drawn by its id, so a tab drawn again is the same element: a tab dragged along
 // the bar keeps the slide bar-drag.ts gives it.
-import { GlyphIcon } from "@galaxia/ui/Icon";
+import { GlyphIcon, StrokeIcon } from "@galaxia/ui/Icon";
 import { useLayoutEffect, useRef, type CSSProperties, type DragEvent, type MouseEvent } from "react";
 import type { StoreApi, UseBoundStore } from "zustand";
 import type { TabLook } from "./tab-look";
@@ -30,6 +30,7 @@ export const BAR: BarState = { looks: [], many: false, naming: null, ghost: fals
 /** What the bar's parts do: the Tabs' (tabs.ts). */
 export interface BarActs {
   show(id: string): void;
+  minimize(id: string): void;
   close(id: string): void;
   blank(): void;
   /** its name typed: kept (`name`), or left as it was (null) */
@@ -108,19 +109,35 @@ function TabChip({ look, bar, acts }: { look: TabLook; bar: BarStore; acts: BarA
           {look.name}
         </span>
       )}
-      {many ? (
-        <button
-          type="button"
-          className="lay-close"
-          title="Close tab (actors keep running)"
-          aria-label="Close tab (actors keep running)"
-          onClick={(ev) => {
-            ev.stopPropagation();
-            acts.close(look.id);
-          }}
-        >
-          <GlyphIcon name="x" size={13} />
-        </button>
+      {many || look.occupied ? (
+        <div className="lay-tab-actions">
+          {look.occupied ? (
+            <button
+              type="button"
+              className="lay-minimize"
+              title="Minimize tab · keep its apps and agents open"
+              aria-label="Minimize tab"
+              onClick={(ev) => {
+                ev.stopPropagation();
+                acts.minimize(look.id);
+              }}
+            >
+              <StrokeIcon d="M4 8h8" size={13} />
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="lay-close"
+            title={look.occupied ? "Close tab and its apps and agents" : "Close tab"}
+            aria-label="Close tab"
+            onClick={(ev) => {
+              ev.stopPropagation();
+              acts.close(look.id);
+            }}
+          >
+            <GlyphIcon name="x" size={13} />
+          </button>
+        </div>
       ) : null}
     </div>
   );

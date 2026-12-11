@@ -22,6 +22,8 @@ import { canMinimize, chatMin, setChatMin, topShown } from "./top";
 import { ownOf } from "./agent-own";
 import { IN_SIGHT } from "./place";
 import { closeHerePane, closePane, savePanes } from "./render";
+import { closeItem } from "./items";
+import { canCloseAgent, closeAgent } from "./lifecycle";
 import type { AppFrame, AppManifest, Instance, Pane } from "./types";
 import * as H from "./home";
 import * as appHost from "../apps/host";
@@ -97,6 +99,7 @@ const paneSaid = (p: Pane) => ({
   channel: p.c || null,
   view: p.view || null,
   minimizable: canMinimize(p),
+  closeable: canCloseAgent(p.g, p.c),
   alone: p === frames.here && !frames.others.length,
   focused: focusedPane() === p,
   top: topShown(),
@@ -125,7 +128,8 @@ function setOpened(id: string, k: string | null): void {
 
 /** Its pane closed, as its × did: the page's own (its actor out of sight, the next pane's moved in), or one beside it. */
 function closeOf(p: Pane): void {
-  if (p === frames.here) void closeHerePane();
+  if (p.g && p.c) void closeItem(p.g, p.c);
+  else if (p === frames.here) void closeHerePane();
   else closePane(p);
 }
 
@@ -145,6 +149,9 @@ function frameOf(p: Pane): AppFrame | null {
     {
       ...base,
       close: () => closeOf(p),
+      end: async (channel) => {
+        if (p.g && p.c === channel && p.node.checkVisibility()) await closeAgent(p.g, channel);
+      },
       openLink: (href) => {
         // (a href with no scheme from Chat: a file's path, relative, its folder not known there -- links.ts in its frame)
         const path = !/^[a-z][a-z0-9+.-]*:|^\/\//i.test(href.trim());

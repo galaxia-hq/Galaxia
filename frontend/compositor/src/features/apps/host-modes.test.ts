@@ -94,7 +94,7 @@ describe("an app's pane minimized", () => {
     expect(button.hidden).toBe(true);
     p.minimized(false, true);
     expect(button.hidden).toBe(false);
-    expect(button.getAttribute("aria-label")).toBe("Minimize Scribe");
+    expect(button.getAttribute("aria-label")).toBe("Collapse Scribe");
     button.click();
     expect(h.setMin).toHaveBeenLastCalledWith(true);
     p.minimized(true, true);

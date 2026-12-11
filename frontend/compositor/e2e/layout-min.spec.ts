@@ -18,7 +18,7 @@ const box = async (l: Locator) => (await l.boundingBox())!;
 const notes = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]");
 const other = (page: Page) => page.locator("#panes > .pane").nth(1);
 const here = (page: Page) => page.locator("#pane-here");
-const minimize = (pane: Locator) => paneChat(pane).locator("button[aria-label='Minimize the chat']:visible").first(); // (in Chat's panel: its frame)
+const minimize = (pane: Locator) => paneChat(pane).locator("button[aria-label='Collapse chat']:visible").first(); // (in Chat's panel: its frame)
 /** The page's own pane, minimized, as it stays once a reload has drawn it: its last two lines in -- they come with its
  * feed, after its strip, which grows as they do and moves the line above it up -- and the work area placed for it, a
  * frame on (it is placed again as a panel's size changes: ResizeObserver, at the next frame). A bar measured before

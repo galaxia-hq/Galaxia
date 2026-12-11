@@ -46,7 +46,7 @@ export type { Actors, AgentState, OwnSaid, PaneHooks, PaneSaid, Selection } from
 export const COMPACT = { least: 28, most: 240, first: 48 } as const;
 /** What the page's buttons over a panel's top right corner cover: its × alone; its minimize button too; (1.4) its
  * frame's menu ("⋯"), where apps offer something on it, a button more. */
-const CORNER = { x: 40, both: 72, more: 32 } as const;
+const CORNER = { x: 40, button: 32 } as const;
 type Msg = Record<string, unknown> & { ag?: number; id?: number; op?: string; stream?: boolean };
 
 export {
@@ -140,7 +140,6 @@ export class AppPane {
    * (`paneChanged`); its head, its × and its small form its own -- none of the page's drawn over it. */
   readonly agentPane: boolean;
   private toldPane = "";
-  private canMin = false;
   private readonly offChange: () => void;
   /** (1.4) Its panel takes what is dropped on it (it registered a `drop` handler: galaxia.ui.onDrop). */
   takesDrops = false;
@@ -177,8 +176,9 @@ export class AppPane {
         const items = this.offered();
         if (items.length) hooks.menu?.(button, paneName(app, this.instance), items, `panel:${this.instance.id}`);
       },
-      minimize: () => void hooks.setMin?.(true),
-      close: () => hooks.close(),
+      collapse: () => void hooks.setMin?.(true),
+      minimize: hooks.minimize,
+      close: () => void (hooks.end ?? hooks.close)(),
       whole: () => void this.hooks.setMin?.(false),
     };
     const parts = this.agentPane
@@ -302,15 +302,15 @@ export class AppPane {
   drawMore(): void {
     const any = !this.mini && !this.agentPane && this.offered().length > 0; // (an agent pane: none of the page's)
     this.setParts({ more: any });
-    this.node.classList.toggle("min-shown", this.parts.getState().min);
     this.tellCorner();
+  }
+  private cornerButtons(): number {
+    const { min, more } = this.parts.getState();
+    return Number(min) + Number(more) + Number(!!this.hooks.minimize);
   }
   private tellCorner(): void {
     const corner =
-      this.mini || this.agentPane
-        ? 0
-        : (this.hooks.corner ??
-          (this.canMin ? CORNER.both : CORNER.x) + (this.parts.getState().more ? CORNER.more : 0));
+      this.mini || this.agentPane ? 0 : (this.hooks.corner ?? CORNER.x + CORNER.button * this.cornerButtons());
     if (corner !== this.told.corner) this.push("corner", { value: corner });
     this.told = { ...this.told, corner };
   }
@@ -515,7 +515,6 @@ export class AppPane {
     this.setParts({ min: !(on || !can || this.agentPane) });
     this.drawMini();
     if (on) closePopupOf(this, "gone");
-    this.canMin = can;
     const mode = on ? "compact" : "whole";
     this.paneChanged(); // (an agent pane: whether it can be minimized, told with its pane)
     if (mode !== this.told.mode) this.push("mode", { value: mode });

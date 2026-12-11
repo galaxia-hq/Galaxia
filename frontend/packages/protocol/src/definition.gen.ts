@@ -92,7 +92,7 @@ export const CALLS: Readonly<Record<string, CallDef>> = {
   "ui.native_drawn": { where: "panel", params: ["target"], capability: "native_view", stream: false },
   "ui.spelling_check": { where: "panel", params: ["word"], capability: null, stream: false },
   "ui.spelling_learn": { where: "panel", params: ["word"], capability: null, stream: false },
-  "ui.close": { where: "panel", params: [], capability: null, stream: false },
+  "ui.close": { where: "panel", params: ["channel?"], capability: null, stream: false },
   "ui.request_focus": { where: "panel", params: [], capability: null, stream: false },
   "ui.mode": { where: "panel", params: [], capability: null, stream: true },
   "ui.compact_height": { where: "panel", params: ["px"], capability: null, stream: false },
@@ -803,7 +803,7 @@ export const TYPED: Readonly<{
       capability: null,
       stream: false,
     },
-    "ui.close": { where: "panel", params: {}, returns: "null", capability: null, stream: false },
+    "ui.close": { where: "panel", params: { "channel?": "string" }, returns: "null", capability: null, stream: false },
     "ui.request_focus": { where: "panel", params: {}, returns: "null", capability: null, stream: false },
     "ui.mode": { where: "panel", params: {}, returns: "string", capability: null, stream: true },
     "ui.compact_height": {

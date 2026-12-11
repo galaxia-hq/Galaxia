@@ -47,7 +47,8 @@ main:has(> .chat.mini) {
 .chat.mini > .mini-me {
   grid-area: me;
 }
-.chat.mini > .mini-x {
+.chat.mini > .mini-actions {
+  display: flex;
   grid-area: x;
   align-self: center;
 } /* on the box's line, with the avatar: the bar's one centre line */
@@ -130,7 +131,7 @@ main:has(> .chat.mini) {
   max-height: 168px;
   margin: 6px 16px;
 }
-.mini-x {
+:is(.mini-x, .mini-minimize) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -144,11 +145,11 @@ main:has(> .chat.mini) {
   color: var(--muted);
   cursor: pointer;
 }
-.mini-x:hover,
-.mini-x:focus-visible {
+:is(.mini-x, .mini-minimize):is(:hover, :focus-visible) {
   background: var(--wash);
   color: var(--ink);
 }
+.mini-x:is(:hover, :focus-visible) { color: var(--critical); }
 /* the actor's avatar, still, alone (features/layout/top.ts's miniMe): pressed, the chat shown again */
 .mini-me {
   position: relative;

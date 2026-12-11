@@ -52,7 +52,7 @@ test("a kept panel goes with its tab: the tab closed, its task is in no tab; ope
   await expect(tabs(page)).toHaveCount(2);
   await expect(notepads(page)).toHaveCount(1);
   await tabs(page).nth(0).hover();
-  await tabs(page).nth(0).locator(".lay-close").click(); // tab 1 closed: its task in no tab
+  await tabs(page).nth(0).locator(".lay-minimize").click(); // tab 1 minimized: its task in no tab
   await expect(tabs(page)).toHaveCount(1);
   await expect(notepads(page)).toHaveCount(0);
   await row(page, CLAUDE).click(); // opened again: a new tab, its Notepad's panel made anew

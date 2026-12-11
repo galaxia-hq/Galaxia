@@ -38,6 +38,8 @@ import * as H from "./home";
 import * as dom from "../../core/page/dom";
 import * as appHost from "../apps/host";
 import { newPanel } from "./common";
+import { closeApp } from "./lifecycle";
+import { closeItem } from "./items";
 
 /** An app's mark, as its menus and boxes show it. */
 export const appMarkNode = (a: AppManifest): HTMLElement =>
@@ -75,6 +77,8 @@ export function addAppPane(app: AppManifest, instance: Instance, size = 1, held 
         workClosed(p.node);
         closeAppPane(p);
       },
+      minimize: () => void closeItem(p.g, H.appItem(p.instance.id)),
+      end: () => void closeApp(p.g, p.instance.id),
       setMin: (on) => setAppMin(p, on),
       notices: () => (gathererNamed(p.instance.gatherer)?.apps?.[p.instance.id]?.notices || []).length,
       closed: () => void instanceClosed(p.g, p.instance.id),
@@ -321,7 +325,7 @@ export function closeAppPane(p: AppPanel): void {
 }
 /** Instance `id` of group `g` closed elsewhere -- by its app itself, another page -- as the reader's × closes one (the
  * list's closeApp): out of the screen tabs, its panel gone, its row with the group's apps read again. */
-async function instanceClosed(g: string, id: string): Promise<void> {
+export async function instanceClosed(g: string, id: string): Promise<void> {
   const item = H.appItem(id);
   await closedInTabs(taskKey(g, item), item);
   appClosed(id);

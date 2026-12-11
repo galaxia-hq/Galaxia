@@ -67,6 +67,7 @@ export interface TabsHooks {
   screen: () => Node | null;
   setScreen: (screen: Node | null) => void;
   hold: (on: boolean) => void;
+  closeItems?: (tasks: string[], shown: boolean) => Promise<boolean>;
   /** A tab shown, made, closed: the work area placed again (and the list marked again). */
   changed: () => void;
   /** A tab's name picked up to be dragged (its id), or let go (null): dropped on the work area, its tasks open there. */
@@ -142,7 +143,8 @@ export class Tabs {
   private acts(): BarActs {
     return {
       show: (id) => void this.show(id),
-      close: (id) => void this.close(id),
+      minimize: (id) => void this.minimize(id),
+      close: (id) => void this.endTab(id),
       blank: () => void this.blank(),
       naming: (id) => this.show_({ naming: id }),
       // its name typed in place: Enter or leaving it keeps it (none: its tasks' names again), Esc as it was
@@ -410,6 +412,29 @@ export class Tabs {
   async step(by: number): Promise<void> {
     const at = this.tabs.findIndex((t) => t.id === this.current);
     if (this.tabs.length > 1) await this.show(this.tabs[(at + by + this.tabs.length) % this.tabs.length].id);
+  }
+
+  private async minimize(id: string): Promise<void> {
+    if (this.switching) await this.settling;
+    if (!this.tabs.some((tab) => tab.id === id)) return;
+    if (this.tabs.length === 1) await this.closeShown();
+    else await this.close(id);
+  }
+
+  private readonly ending = new Set<string>();
+
+  private async endTab(id: string): Promise<void> {
+    if (this.switching) await this.settling;
+    const tab = this.tabs.find((candidate) => candidate.id === id);
+    if (!tab || this.ending.has(id)) return;
+    this.ending.add(id);
+    try {
+      const keys = this.tasksOf(tab);
+      if (!keys.length || !this.hooks.closeItems || (await this.hooks.closeItems(keys, id === this.current)))
+        await this.minimize(id);
+    } finally {
+      this.ending.delete(id);
+    }
   }
 
   /** A tab closed (not the only one): the one shown, the next shown first. Its actors go on. */

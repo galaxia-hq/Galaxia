@@ -100,7 +100,7 @@ async function minimizedClaude(page: Page, never = false) {
   const claude = row(page, CLAUDE);
   await claude.click();
   await addNotepad(page, claude);
-  await chat(page).locator("button[aria-label='Minimize the chat']:visible").first().click();
+  await chat(page).locator("button[aria-label='Collapse chat']:visible").first().click();
   await expect(lines(page)).toHaveCount(2);
   return {
     hold,

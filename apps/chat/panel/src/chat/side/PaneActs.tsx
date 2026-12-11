@@ -16,7 +16,8 @@ export interface PaneActsProps {
   detailsTitle: string;
   /** the chat can be minimized: its button's title */
   minimize: string | null;
-  closeTitle: string;
+  closeTitle: string | null;
+  minimizePane(): unknown;
   show(id: string): unknown;
   toggleDetails(): unknown;
   doMinimize(): unknown;
@@ -55,16 +56,24 @@ export function PaneActs({ icons, ...p }: PaneActsProps & { icons: Record<string
         ),
       )}
       {act("Details", p.detailsTitle, <StrokeIcon d={icons.info} size={14} />, p.toggleDetails, p.details)}
-      {p.minimize
-        ? act("Minimize the chat", p.minimize, <StrokeIcon d={icons.minimize} size={14} />, p.doMinimize)
-        : null}
+      {p.minimize ? act("Collapse chat", p.minimize, <StrokeIcon d={icons.minimize} size={14} />, p.doMinimize) : null}
       <PaneMenu
         items={p.offered || []}
         icon={(name, size) => p.contributionIcon?.(name, size) || null}
         more={<StrokeIcon d={icons.more} size={14} />}
         className="fl-act"
       />
-      {act("Close this pane", p.closeTitle, <StrokeIcon d={icons.x} size={16} />, p.close, undefined, "close")}
+      {act(
+        "Minimize pane",
+        "Minimize pane · remove from the tab",
+        <StrokeIcon d="M4 8h8" size={16} />,
+        p.minimizePane,
+        undefined,
+        "minimize",
+      )}
+      {p.closeTitle
+        ? act(p.closeTitle, p.closeTitle, <StrokeIcon d={icons.x} size={16} />, p.close, undefined, "close")
+        : null}
     </div>
   );
 }

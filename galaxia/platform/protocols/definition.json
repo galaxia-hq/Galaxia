@@ -607,12 +607,12 @@
     },
     "ui.close": {
       "where": "panel",
-      "params": {},
+      "params": {"channel?": "string"},
       "returns": "null",
       "capability": null,
       "stream": false,
       "since": "1.0",
-      "doc": "the panel closed"
+      "doc": "the panel removed from view. An agent pane can pass the channel it shows to close that agent's session."
     },
     "ui.request_focus": {
       "where": "panel",

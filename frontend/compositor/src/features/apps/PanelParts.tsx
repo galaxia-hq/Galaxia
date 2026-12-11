@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { Html } from "../../core/ui/PageNode";
 import { Guard } from "../../core/ui/mounts";
-import { GlyphIcon } from "@galaxia/ui/Icon";
+import { GlyphIcon, StrokeIcon } from "@galaxia/ui/Icon";
 import type { StoreApi, UseBoundStore } from "zustand";
 
 /** What a panel's parts show. */
@@ -31,7 +31,8 @@ export interface PanelActs {
   /** the "⋯"'s mark (the contributions' "list" icon), none: the character */
   moreIcon: Element | null;
   more(button: HTMLElement): void;
-  minimize(): void;
+  collapse(): void;
+  minimize?: () => void;
   close(): void;
   whole(): void;
 }
@@ -50,7 +51,8 @@ export function PanelParts({ parts, acts }: { parts: PanelStore; acts: PanelActs
   const min = parts((s) => s.min);
   const mini = parts((s) => s.mini);
   const down = parts((s) => s.down ?? null);
-  const closeSays = `Close ${acts.label} panel (app stays open)`;
+  const closeSays = `Close ${acts.label}`;
+  const minimizeSays = `Minimize ${acts.label}`;
   return (
     <>
       {down ? (
@@ -75,16 +77,30 @@ export function PanelParts({ parts, acts }: { parts: PanelStore; acts: PanelActs
       <button
         type="button"
         className="app-min"
-        title={`Minimize ${acts.label}`}
-        aria-label={`Minimize ${acts.label}`}
+        title={`Collapse ${acts.label} to a strip`}
+        aria-label={`Collapse ${acts.label}`}
         hidden={!min}
         onClick={(ev) => {
           ev.stopPropagation();
-          acts.minimize();
+          acts.collapse();
         }}
       >
         <GlyphIcon name="minimize" size={16} />
       </button>
+      {acts.minimize ? (
+        <button
+          type="button"
+          className="app-hide"
+          title={`${minimizeSays} · remove from the tab`}
+          aria-label={minimizeSays}
+          onClick={(ev) => {
+            ev.stopPropagation();
+            acts.minimize?.();
+          }}
+        >
+          <StrokeIcon d="M4 8h8" size={16} />
+        </button>
+      ) : null}
       <button
         type="button"
         className="app-x"
@@ -126,6 +142,17 @@ export function PanelParts({ parts, acts }: { parts: PanelStore; acts: PanelActs
           >
             <GlyphIcon name="restore" size={14} />
           </button>
+          {acts.minimize ? (
+            <button
+              type="button"
+              className="app-mini-hide"
+              title={minimizeSays}
+              aria-label={minimizeSays}
+              onClick={acts.minimize}
+            >
+              <StrokeIcon d="M4 8h8" size={16} />
+            </button>
+          ) : null}
           <button type="button" className="app-mini-x" title={closeSays} aria-label={closeSays} onClick={acts.close}>
             <GlyphIcon name="x" size={16} />
           </button>

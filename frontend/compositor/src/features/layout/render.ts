@@ -4,9 +4,10 @@
 // renderApps), what is in focus. And THE PANES BESIDE this page's own, which follow the store's `frames.others`: what opens
 // or closes one says so to the store (show.ts's openBeside, closePane, closeHere) and renderPanes makes them match --
 // each wanted one opened at its place, each open one no longer wanted gone.
+import { bindPaneActions } from "./lifecycle";
 import { frameGone, framesChanged } from "./chat-frames";
 import { renderApps } from "./app-panels";
-import { NARROW, drawWho, topRow, watchTop, whoGone } from "./heads";
+import { drawWho, topRow, watchTop, whoGone } from "./heads";
 import { isAt, maxPanes, frames, renderAgents, snap, state } from "./common";
 import * as model from "../../core/model/layout";
 import { newPane } from "./pane";
@@ -139,10 +140,7 @@ function addPane(id: string, at: number): OtherPane {
   // made in the panes' box, after the others, and kept there: its place among them its `order` (layout); its actor,
   // view and width its entry's in the store
   const p = paneFrame(id, newPane(document.getElementById("panes")!), at) as OtherPane;
-  p.close.addEventListener("click", () => {
-    workClosed(p.node);
-    closePane(p);
-  });
+  bindPaneActions(p);
   p.node.addEventListener("pointerdown", () => focusPane(p), true);
   p.top.draggable = true; // dragged by its head (moves.ts's MOVE_FROM)
   watchTop(p.head, p);
@@ -244,7 +242,7 @@ export async function closeHere(): Promise<unknown> {
  * closes it: out of its task's tab shown (workClosed); the next pane's actor moved into it, or, none, it out of sight
  * (away) and what else is shown taking its room (nothing: the tab's new-tab page) -- an app of its task selected. Its
  * actor, or terminal, goes on; a click on it in the list shows it again. Its task remembered so (rememberTask's `shut`):
- * left and opened again, its apps alone. At a phone's width, none placed, there is nothing to show instead: it stays. */
+ * left and opened again, its apps alone. */
 export async function closeHerePane(): Promise<unknown> {
   if (!state.selected || isAway()) return;
   const hk = taskKey(...state.selected);
@@ -253,7 +251,6 @@ export async function closeHerePane(): Promise<unknown> {
     workClosed(frames.here.node);
     return closeHere();
   }
-  if (NARROW.matches) return;
   workClosed(frames.here.node);
   const k = taskKey(...state.selected);
   void renderLayout(herePlan(openNow())); // out of sight, closed by the reader; an app of its task selected

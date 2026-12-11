@@ -75,7 +75,7 @@
   gap: 6px;
   padding: 4px 6px 4px 12px;
 }
-.panes.split :is(.pane-who, .pane-close) {
+.panes.split .pane-who {
   display: flex;
 }
 .panes.split .pane-who {
@@ -111,6 +111,9 @@
   }
   .panes.split .pane-head .controls {
     gap: 4px;
+  }
+  .panes.split .pane-head :is(.pane-close, .pane-minimize) {
+    width: 22px;
   }
   .panes.split .pane-head .views button:has(svg) {
     padding-inline: 4px;
@@ -153,7 +156,7 @@
 .panes.split .views button {
   padding: 3px 8px;
 }
-.pane-close {
+:is(.pane-close, .pane-minimize) {
   flex: none;
   border: 0;
   background: none;
@@ -165,19 +168,16 @@
   justify-content: center;
   color: var(--muted);
 }
-.pane-close:hover {
+:is(.pane-close, .pane-minimize):is(:hover, :focus-visible) {
   color: var(--ink);
   background: var(--wash);
 }
 .pane-close[hidden] {
   display: none;
 }
-/* a phone's width, the pane alone: nothing else placed to show in its place -- its × (the head's, its Chat bar's, its
-   minimized box's) not offered */
-:root.page-narrow {
-  .panes:not(.split) :is(.pane-close, .fl-act.close, .mini-x) {
-    display: none;
-  }
+.pane-close:is(:hover, :focus-visible),
+.files .fl-act.close:is(:hover, :focus-visible) {
+  color: var(--critical);
 }
 /* a pane beside the page's own: its Details over its view, from its right */
 .panes > .pane:not(#pane-here) .drawer {

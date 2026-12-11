@@ -275,7 +275,7 @@ test("further up: its pane minimized and shown whole again, the conversation is 
   await expect(page.locator("#top-row > .app-pane[data-app=notepad]")).toHaveCount(1);
   await expect(chat(page).locator("#main .fl-earlier")).toHaveText("11 earlier turns · scroll up for more");
   const was = await halfway(page);
-  await chat(page).locator("button[aria-label='Minimize the chat']:visible").first().click();
+  await chat(page).locator("button[aria-label='Collapse chat']:visible").first().click();
   await expect(chat(page).locator("#main > .chat.mini")).toHaveCount(1);
   await chat(page).locator("#main > .chat.mini .mini-hist .mh-row").first().click(); // whole again
   await expect(chat(page).locator("#main > .chat.mini")).toHaveCount(0);

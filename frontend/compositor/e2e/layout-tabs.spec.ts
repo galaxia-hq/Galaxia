@@ -361,7 +361,7 @@ test("a task moved from its card head's menu: to a new tab; or, its only panel's
   await expect(mark(page, CODEX)).toHaveClass(/here/);
 });
 
-test("a tab named by a double-click keeps its name; × closes a tab, its actors go on; kept after a reload", async ({
+test("a tab named by a double-click keeps its name; Minimize removes a tab, its actors go on; kept after a reload", async ({
   page,
 }) => {
   await twoTabs(page);
@@ -372,11 +372,11 @@ test("a tab named by a double-click keeps its name; × closes a tab, its actors 
   await page.reload();
   await expect(tabs(page)).toHaveCount(2);
   await expect(tabs(page).nth(1)).toContainText("Review");
-  await expect(tabs(page).nth(0).locator(".lay-close")).toBeHidden(); // its × only while pointed at
+  await expect(tabs(page).nth(0).locator(".lay-tab-actions")).toHaveCSS("opacity", "0");
   await tabs(page).nth(0).hover();
-  await tabs(page).nth(0).locator(".lay-close").click(); // Claude's tab closed: Codex's shown, alone, no ×
+  await tabs(page).nth(0).locator(".lay-minimize").click(); // Claude's tab minimized: Codex's shown
   await expect(tabs(page)).toHaveCount(1);
-  await expect(tabs(page).locator(".lay-close")).toHaveCount(0);
+  await expect(tabs(page).locator(".lay-close")).toHaveCount(1);
   await expect(row(page, CODEX).locator(".a-main")).toHaveAttribute("aria-current", "true");
   await expect(row(page, CLAUDE)).toHaveCount(1); // still in the list, as it was
   await expect(mark(page, CLAUDE)).toHaveCount(0);

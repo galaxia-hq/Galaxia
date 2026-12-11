@@ -86,8 +86,12 @@ export const ANSWERS: Record<string, Answer> = {
     d.learn(text(a.word));
     return null;
   },
-  "ui.close": (p) => {
-    p.hooks.close();
+  "ui.close": async (p, a) => {
+    if (typeof a.channel === "string") {
+      if (!p.app.first_party || !p.agentPane || !p.hooks.end)
+        throw new Error("This panel cannot close an agent session");
+      await p.hooks.end(a.channel);
+    } else p.hooks.close();
     return null;
   },
   // 1.3: the panel minimized, as an actor's pane is (host.ts's `minimized`); its popups (popups.ts)

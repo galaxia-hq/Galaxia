@@ -1,12 +1,17 @@
-// An actor's pane CLOSED by its ×, as an app's panel is (features/layout/panes.js's closeHerePane): in every view of it -- its head,
+// An actor's pane MINIMIZED by its minus, as an app's panel is (features/layout/panes.js's closeHerePane): in every view of it -- its head,
 // its Chat bar (a panel above it), its minimized box -- even alone. Its actor goes on; what else is shown takes its room
 // (nothing: the tab's new-tab page); a click on it in the list shows it again. Its task, left and opened again (another
 // tab shown and back, the page reloaded), shows its apps alone, the actor's pane still closed.
 import type { Locator, Page } from "@playwright/test";
-import { chat, expect, oneProcess, test } from "./test";
+import { chat, expect, homeAs, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
+import { CLAUDE_CHANNEL } from "./sidebar-starts-kit";
+
 import { addNotepad, cardOf } from "./task-home";
 import { side } from "./sidebar";
+import { listCalls, PASS } from "./list-calls";
+
+const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -31,12 +36,12 @@ async function withNotepad(page: Page) {
   await page.mouse.move(700, 700); // the task's card put away
 }
 
-test("the × of an actor's Chat under an app closes its pane alone: the app takes the room; clicked, it is back", async ({
+test("the minus of an actor's Chat under an app closes its pane alone: the app takes the room; clicked, it is back", async ({
   page,
 }) => {
   await withNotepad(page);
   const tall = (await box(notes(page))).height;
-  const x = chat(page).locator(".fl-act.close"); // the pane's head put in its Chat bar, a panel above
+  const x = chat(page).locator(".fl-act.minimize"); // the pane's head put in its Chat bar, a panel above
   await expect(x).toBeVisible();
   await x.click();
   await expect(here(page)).toBeHidden();
@@ -50,22 +55,22 @@ test("the × of an actor's Chat under an app closes its pane alone: the app take
   await expect(notes(page)).toHaveCount(1);
 });
 
-test("a minimized Chat has its ×: the pane closed, the app above left", async ({ page }) => {
+test("a compact Chat has its Minimize button: the pane closed, the app above left", async ({ page }) => {
   await withNotepad(page);
-  await chat(page).locator("button[aria-label='Minimize the chat']:visible").first().click();
+  await chat(page).locator("button[aria-label='Collapse chat']:visible").first().click();
   const mini = chat(page).locator("#main > .chat.mini");
   await expect(mini).toHaveCount(1);
-  await mini.locator(".mini-x").click();
+  await mini.locator(".mini-minimize").click();
   await expect(here(page)).toBeHidden();
   await expect(notes(page)).toBeVisible();
 });
 
-test("an actor's pane alone has its × too: closed, the tab shows its new-tab page; clicked, it is back", async ({
+test("an actor's pane alone has a Minimize button too: closed, the tab shows its new-tab page; clicked, it is back", async ({
   page,
 }) => {
   await open(page);
   await row(page, CODEX).click();
-  const x = chat(page).locator("#pane-close"); // (Chat's head, in its panel: the page closes the pane)
+  const x = chat(page).getByRole("button", { name: "Minimize pane", exact: true }); // (Chat's head, in its panel: the page closes the pane)
   await expect(x).toBeVisible(); // in its head, though no other pane is beside it
   await x.click();
   await expect(here(page)).toBeHidden();
@@ -79,7 +84,7 @@ test("a task left with its actor's pane closed comes back with its app alone: an
   page,
 }) => {
   await withNotepad(page);
-  await chat(page).locator(".fl-act.close").click();
+  await chat(page).locator(".fl-act.minimize").click();
   await expect(here(page)).toBeHidden();
   await row(page, CODEX).click(); // Codex, open nowhere: a tab of its own
   await expect(tabs(page)).toHaveCount(2);
@@ -94,4 +99,80 @@ test("a task left with its actor's pane closed comes back with its app alone: an
   await actorInCard(page); // asked for: shown beside it again
   await expect(here(page)).toBeVisible();
   await expect(notes(page)).toHaveCount(1);
+});
+
+async function closeableSessions(page: Page) {
+  await homeAs(page, (home) => {
+    for (const group of home.gatherers as { agents: Record<string, unknown>[] }[])
+      for (const actor of group.agents)
+        if (actor.channel === CLAUDE_CHANNEL || actor.channel === CODEX_CHANNEL)
+          Object.assign(actor, {
+            session: { ...(actor.session as object), session_id: actor.channel, status: "idle", pid: 42 },
+            chattable: true,
+          });
+    return home;
+  });
+  return listCalls(page, (call) => (call.call === "apps.close" ? PASS : null), /^(agents|apps)\.close$/);
+}
+
+test("Close session in Chat stops that agent and removes its pane", async ({ page }) => {
+  const calls = await closeableSessions(page);
+  await open(page);
+  await row(page, CODEX).click();
+  await chat(page).getByRole("button", { name: "Close session", exact: true }).click();
+  await expect.poll(() => calls.map((call) => call.channel)).toEqual([CODEX_CHANNEL]);
+  await expect(here(page)).toBeHidden();
+});
+
+test("tab Minimize keeps its session and tab Close ends only the selected tab's session", async ({ page }) => {
+  const calls = await closeableSessions(page);
+  await open(page);
+  await row(page, CODEX).click();
+  await row(page, CLAUDE).click();
+  const codex = tabs(page).filter({ hasText: CODEX });
+  await expect(codex).toHaveCount(1);
+  await codex.hover();
+  await codex.getByRole("button", { name: "Minimize tab" }).click();
+  await expect(codex).toHaveCount(0);
+  expect(calls).toEqual([]);
+  await row(page, CODEX).click();
+  const claude = tabs(page).filter({ hasText: CLAUDE });
+  await claude.hover();
+  await claude.getByRole("button", { name: "Close tab" }).click();
+  await expect(claude).toHaveCount(0);
+  await expect(codex).toHaveAttribute("aria-selected", "true");
+  await expect.poll(() => calls.map((call) => call.channel)).toEqual([CLAUDE_CHANNEL]);
+});
+
+test("Close tab ends the open app and leaves an individually minimized agent running", async ({ page }) => {
+  const calls = await closeableSessions(page);
+  await withNotepad(page);
+  const id = await notes(page)
+    .locator("iframe")
+    .evaluate((frame: HTMLIFrameElement) => new URL(frame.src).searchParams.get("instance"));
+  await chat(page).getByRole("button", { name: "Minimize pane", exact: true }).click();
+  await expect(here(page)).toBeHidden();
+  const tab = tabs(page).filter({ hasText: CLAUDE });
+  await tab.hover();
+  await tab.getByRole("button", { name: "Close tab" }).click();
+  await expect.poll(() => calls).toEqual([{ call: "apps.close", group: "demo", id }]);
+  await expect(notes(page)).toHaveCount(0);
+});
+
+test("Close tab ends both an open app and its visible agent", async ({ page }) => {
+  const calls = await closeableSessions(page);
+  await withNotepad(page);
+  const id = await notes(page)
+    .locator("iframe")
+    .evaluate((frame: HTMLIFrameElement) => new URL(frame.src).searchParams.get("instance"));
+  const tab = tabs(page).filter({ hasText: CLAUDE });
+  await tab.hover();
+  await tab.getByRole("button", { name: "Close tab" }).click();
+  await expect
+    .poll(() => calls)
+    .toEqual([
+      { call: "agents.close", channel: CLAUDE_CHANNEL },
+      { call: "apps.close", group: "demo", id },
+    ]);
+  await expect(notes(page)).toHaveCount(0);
 });

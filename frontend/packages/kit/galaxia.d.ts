@@ -304,8 +304,8 @@ export interface Galaxia {
     nativeDrawn(target: string): Promise<void>;
     spellingCheck(word: string): Promise<JSONObject>;
     spellingLearn(word: string): Promise<void>;
-    /** the panel closed */
-    close(): Promise<void>;
+    /** the panel removed from view. An agent pane can pass the channel it shows to close that agent's session. */
+    close(options?: { channel?: string }): Promise<void>;
     /** the keyboard asked for: the page focuses the panel's frame (a frame's script can't take focus from the page in every browser: Firefox's). 1.1 */
     requestFocus(): Promise<void>;
     /** the panel's mode as it changes, what is now first: "whole", or "compact" -- minimized: its own small form shown, as tall as ui.compact_height asked (an app whose manifest's [panel] says compact), else its frame kept as it is but out of sight, the page's one-line bar in its place. 1.3 */

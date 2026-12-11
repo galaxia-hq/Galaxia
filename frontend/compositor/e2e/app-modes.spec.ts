@@ -85,7 +85,7 @@ test("an app's panel above a pane: minimized by its button to its own small form
   const whole = await box(here(page));
   const min = pane.locator("button.app-min");
   await expect(min).toBeVisible(); // something below it whole to take the room: offered
-  await expect(min).toHaveAttribute("aria-label", "Minimize Notepad");
+  await expect(min).toHaveAttribute("aria-label", "Collapse Notepad");
   await min.click();
   await expect(pane).toHaveClass(/\bmini\b/);
   await expect(pane).toHaveClass(/\bcompact\b/);
@@ -137,7 +137,7 @@ test("an app's panel dragged past its least is minimized; dragged back, whole --
   await page.mouse.up();
   await expect(pane).toHaveClass(/\bmini\b/);
   await expect(bar).toHaveAttribute("title", "Drag to expand");
-  await expect(chat(page).locator("button[aria-label='Minimize the chat']:visible")).toHaveCount(0); // nothing whole left above
+  await expect(chat(page).locator("button[aria-label='Collapse chat']:visible")).toHaveCount(0); // nothing whole left above
   const b2 = await box(bar);
   await page.mouse.move(x, b2.y + b2.height / 2);
   await page.mouse.down();
@@ -212,7 +212,7 @@ test("a popup opens below its anchor, or above where below has no room; talks to
   // as tall as its page: grown with it
   await expect.poll(async () => (await placed(pop)).height).toBeGreaterThan(at.height);
   // anchored at its panel's bottom, the panel as tall as the page: no room below -- above it
-  await chat(page).locator("button[aria-label='Minimize the chat']:visible").first().click();
+  await chat(page).locator("button[aria-label='Collapse chat']:visible").first().click();
   await expect(chat(page).locator("#main > .chat.mini")).toHaveCount(1);
   await expect(pop).toHaveCount(0); // (a press away)
   await expect.poll(async () => (await box(pane.locator("iframe"))).height).toBeGreaterThan(600);

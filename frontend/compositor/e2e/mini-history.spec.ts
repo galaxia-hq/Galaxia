@@ -16,7 +16,7 @@ const box = async (l: Locator) => (await l.boundingBox())!;
 const notes = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]");
 const other = (page: Page) => page.locator("#panes > .pane").nth(1);
 const here = (page: Page) => page.locator("#pane-here");
-const minimize = (pane: Locator) => paneChat(pane).locator("button[aria-label='Minimize the chat']:visible").first(); // (in Chat's panel: its frame)
+const minimize = (pane: Locator) => paneChat(pane).locator("button[aria-label='Collapse chat']:visible").first(); // (in Chat's panel: its frame)
 // what the card shows after the user's last message, each child as "<its class> <its first words>"
 const afterLast = (card: Locator) =>
   card.locator(".mh-body").evaluate((b) => {

@@ -15,7 +15,7 @@ test("a task opened again has its chat minimized under its apps as it was left, 
   await claude.click();
   await addNotepad(page, claude); // Claude and Notepad: one task
   await expect(notes).toHaveCount(1);
-  await chat(page).locator("button[aria-label='Minimize the chat']:visible").first().click();
+  await chat(page).locator("button[aria-label='Collapse chat']:visible").first().click();
   await expect(mini).toHaveCount(1); // only its message box, under Notepad
   await codex.click(); // another task, with no app: its chat whole
   await expect(notes).toHaveCount(0);

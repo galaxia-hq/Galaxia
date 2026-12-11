@@ -5,7 +5,7 @@ import { pointerOffList, side, popupPage } from "./sidebar";
 
 const beside = process.platform === "darwin" ? "Meta" : "Control";
 
-test("opens a second actor beside the first, and closes it", async ({ page }) => {
+test("opens a second actor beside the first, and minimizes its pane", async ({ page }) => {
   await openActor(page, CODEX);
   await side(page)
     .locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE })
@@ -16,8 +16,7 @@ test("opens a second actor beside the first, and closes it", async ({ page }) =>
   await pointerOffList(page);
   await expect(popupPage(page).locator("#actor-card")).toBeHidden();
   await expect(page).toHaveScreenshot("panes-two.png", { mask: masks(page) });
-  // each pane beside the first is a pane of the page too, its × in its head
-  await paneChat(panes.nth(1)).locator(".pane-close").click(); // (in its head: Chat's, in its panel)
+  await paneChat(panes.nth(1)).getByRole("button", { name: "Minimize pane", exact: true }).click();
   await expect(panes).toHaveCount(1);
   await expect(page).toHaveScreenshot("panes-one.png", { mask: masks(page) });
 });

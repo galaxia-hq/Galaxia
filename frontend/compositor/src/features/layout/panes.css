@@ -24,10 +24,11 @@
 .pane-head { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 4px 8px 4px 16px; }
 .pane-who { display: none; }
 .panes.split .pane-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto;
-  grid-template-areas: "who views details close" "tools tools tools tools"; column-gap: 6px; padding: 4px 6px 4px 12px; }
-.panes.split :is(.pane-who, .pane-close) { display: flex; }
+  grid-template-areas: "who views details actions" "tools tools tools tools"; column-gap: 6px; padding: 4px 6px 4px 12px; }
+.panes.split .pane-who { display: flex; }
 .panes.split .controls { display: contents; }
-.pane-who { grid-area: who; } .pane-close { grid-area: close; }
+.pane-who { grid-area: who; }
+.pane-actions { grid-area: actions; display: flex; align-items: center; }
 .pane-head .views { grid-area: views; flex-wrap: wrap; } .pane-head .side-btns { grid-area: details; }
 .panes.split .chat-tools { grid-area: tools; justify-content: flex-end; margin-top: 6px; }
 /* a narrow pane's head stays one line -- its name cut short, the view switch icons alone (features/chat/chat.css) -- so the
@@ -42,13 +43,11 @@
 .pane-who .badge, .pane-who .app-badge { display: none; }
 .pane-who .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .panes.split .views button { padding: 3px 8px; }
-.pane-close { flex: none; border: 0; background: none; width: var(--ib); height: var(--ib); padding: 0; border-radius: 7px; align-items: center;
+:is(.pane-close, .pane-minimize) { display: grid; place-items: center; flex: none; border: 0; background: none; width: var(--ib); height: var(--ib); padding: 0; border-radius: 7px; align-items: center;
   justify-content: center; color: var(--muted); }
-.pane-close:hover { color: var(--ink); background: var(--wash); }
-.pane-close[hidden] { display: none; }
-/* a phone's width, the pane alone: nothing else placed to show in its place -- its × (the head's, its Chat bar's, its
-   minimized box's) not offered */
-@media (max-width: 760px) { .panes:not(.split) :is(.pane-close, .fl-act.close, .mini-x) { display: none; } }
+.pane-minimize:is(:hover, :focus-visible) { color: var(--ink); background: var(--wash); }
+.pane-close:is(:hover, :focus-visible) { color: var(--critical); background: var(--wash); }
+:is(.pane-close, .pane-actions)[hidden] { display: none; }
 /* a pane beside the page's own: its Details over its view, from its right */
 .panes > .pane:not(#pane-here) .drawer { position: absolute; inset: 0 0 0 auto; width: min(100%, 600px); box-shadow: -8px 0 24px rgba(0,0,0,.10); z-index: 3; }
 .empty { color: var(--muted); padding: 40px; text-align: center; }
@@ -140,6 +139,6 @@ details summary { cursor: pointer; color: var(--ink-2); font-size: var(--fs-meta
 .files .fl-act.fl-grip { cursor: grab; }
 /* a panel out of sight till it is placed (place.ts shows it once it is): this page's own pane away -- its actor not in its
    task's tab shown (features/layout/open.ts's away) -- and a panel shown again, out of sight meanwhile */
-.work.placed .lay-away { display: none; }
+.work.placed .lay-away, .work:not(.placed) .pane.lay-away { display: none; }
 /* a pane beside held out of sight while a tab not shown holds its task (render.ts's keepPaneForTab): its frame as it is */
 .pane.lay-held { display: none; }

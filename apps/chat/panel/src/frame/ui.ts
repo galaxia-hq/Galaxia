@@ -16,6 +16,7 @@ export interface PaneSaid {
   channel: string | null;
   view: string | null;
   minimizable: boolean;
+  closeable?: boolean;
   /** the page's own pane with no other beside it: its head names no one */
   alone?: boolean;
   /** the pane in focus */

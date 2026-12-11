@@ -2,6 +2,8 @@
 // own: how the actor at work is drawn, an actor's face, a Browser's message, a message's words as matched, the icons;
 // the pane showing an actor -- its turn picked, its files and commands folded or shown, its view switched, its head in
 // the files' bar; a permission's call and words as the cards show them, and what follows an answer (asking/Cards.tsx).
+import { minimizePane } from "../frame/head";
+import { frameState } from "../frame/ui";
 import { MIN_TIP } from "./Controls";
 import { setFilesTurn } from "./files-view";
 import { P, type Pane } from "./link";
@@ -52,7 +54,8 @@ function paneActs(actor: string): ReturnType<TurnsHost["paneActs"]> {
     details: !!p.details,
     detailsTitle: page.detailsTip,
     minimize: page.canMinimize(p) ? MIN_TIP : null,
-    closeTitle: p.close.title,
+    closeTitle: frameState.pane?.closeable ? p.close.title : null,
+    minimizePane,
     show: (id) => setChatView(p, id),
     toggleDetails: () => page.setDetails(p, !p.details),
     doMinimize: () => page.setChatMin(p, true),
