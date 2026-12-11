@@ -452,7 +452,18 @@ class PreparedStandbyLink(Remote):
         self.assertTrue(until(lambda: all(copy.standby_positions(self.inst).values()), 20))
         homes.point_data(self.tmp, self.srv)
         local = self.router_link(homes.router_socket(self.tmp), "old-side", [])
-        server.switch_standby(self.srv, "standby")
+        activate = remote.Remote.activate_standby
+
+        def switch_forward(name, destination):
+            def activate_after_fence(operation, record, move, copy_id, folder):
+                self.assertEqual(write_gate.read_state(self.srv), ("fenced", move))
+                self.assertFalse(homes.is_server(destination))
+                activate(operation, record, move, copy_id, folder)
+
+            with patch.object(remote.Remote, "activate_standby", activate_after_fence):
+                server.switch_standby(self.srv, name)
+
+        switch_forward("standby", self.data)
         self.assertTrue(until(lambda: local.connected and server.moved_status(self.srv)[0], 15))
         vm = self.router_link(homes.router_socket(vm_home), "vm-client", [])
         vm_data_pid = sv.running(self.data)
@@ -467,6 +478,16 @@ class PreparedStandbyLink(Remote):
         self.assertEqual(ready["standbys"][0]["folder"], self.srv)
         switch = ["switch", "this-client", "--home", self.tmp]
         remote_return = remote.Remote.return_source
+        promote = server.promote_standby
+
+        def switch_return(destination, expected_exit):
+            def promote_after_fence(home, move, copy_id, former_home, **kwargs):
+                self.assertEqual(write_gate.read_state(destination), ("fenced", move))
+                self.assertNotEqual(write_gate.read_state(self.srv)[0], "open")
+                return promote(home, move, copy_id, former_home, **kwargs)
+
+            with patch.object(server, "promote_standby", promote_after_fence):
+                self.assertEqual(server.main(switch), expected_exit)
 
         def interrupt_conversion(operation, record, route, action):
             if action == "finish":
@@ -476,7 +497,7 @@ class PreparedStandbyLink(Remote):
                 remote_return(operation, record, route, action)
 
         with patch.object(remote.Remote, "return_source", interrupt_conversion):
-            self.assertEqual(server.main(switch), 1)
+            switch_return(self.data, 1)
         self.assertTrue(settings.starting("move-status", store.LOCAL, path="this-client")["ready"])
         self.assertEqual(server.main(switch), 0)
         route = endpoints.return_route(self.srv)
@@ -500,6 +521,66 @@ class PreparedStandbyLink(Remote):
             writer.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'after return')")
             self.assertEqual(writer.execute("SELECT name FROM folders ORDER BY id DESC LIMIT 2").fetchall(),
                              [("after return",), ("after forward move",)])
+
+        # Retire the first VM replica before preparing a new standby. The
+        # return path currently requires the source's only replica.
+        stop_supervisor(self.data)
+        self.assertTrue(remote.unlist_copy(self.srv, "standby1"))
+        self.assertTrue(remote._drop(self.srv, "standby"))
+        next_home = instance_home(self.tmp, "next-standby", "data")
+        next_data = homes.data(next_home)
+        self.closing.append(lambda: stop_supervisor(next_home))
+        self.closing.append(lambda: stop_supervisor(next_data))
+        copy.mark(next_data, self.srv, "standby2")
+        with open(os.path.join(next_data, homes.ROLE_FILE), "w", encoding="utf-8") as marker:
+            json.dump({"role": "copy", "copy": "standby2", "server": self.srv, "standby": True}, marker)
+        # A reused machine may also hold the old return's routing metadata.
+        for name in ("server-return.json", "server-return-positions.json"):
+            shutil.copyfile(os.path.join(self.data, name), os.path.join(next_data, name))
+        remote.list_copy(self.srv, "standby2", {"scope": "whole"})
+        remote._keep(self.srv, {"name": "next", "standby": True, "link": "next", "machine": "next",
+                                "copy": "standby2", "home": next_home, "reach": [PY, "-"],
+                                "code": code, "scope": "whole"})
+        machine_client = machines_client.connect(homes.socket_path(self.srv, service.SOCKET))
+        try:
+            self.assertTrue(machine_client.remove("vm"))
+            machine_client.add("next", [PY, "-"], next_home, instance=True)
+        finally:
+            machine_client.rpc.close()
+        server.start_standby(next_home)
+        self.assertTrue(until(lambda: all(copy.standby_positions(next_home).values()), 20))
+
+        switch_forward("next", next_data)
+        self.assertEqual(write_gate.read_state(self.srv), ("fenced", "standby2"))
+        self.assertEqual(write_gate.read_state(next_data), ("open", "standby2"))
+        self.assertEqual(write_gate.read_state(self.data), ("fenced", returned))
+        with db_client.connect(os.path.join(next_data, "galaxia.db"), socket=homes.db_socket(next_home),
+                               isolation_level=None) as writer:
+            writer.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'second forward')")
+        self.assertTrue(settings.starting("move-status", store.LOCAL, path="this-client")["ready"])
+        with patch.object(remote.Remote, "return_source", interrupt_conversion):
+            switch_return(next_data, 1)
+        second_return = endpoints.return_route(self.srv)
+        with open(os.path.join(next_data, "server-return-positions.json"), encoding="utf-8") as saved:
+            self.assertEqual(json.load(saved)["move"], second_return["move"])
+        self.assertEqual(write_gate.read_state(self.srv), ("open", second_return["move"]))
+        self.assertEqual(write_gate.read_state(next_data), ("fenced", second_return["move"]))
+        self.assertTrue(settings.starting("move-status", store.LOCAL, path="this-client")["ready"])
+        self.assertEqual(server.main(switch), 0)
+        self.assertEqual(second_return["prior"], "standby2")
+        self.assertNotEqual(second_return["move"], returned)
+        self.assertEqual(write_gate.read_state(self.srv), ("open", second_return["move"]))
+        self.assertEqual(write_gate.read_state(next_data), ("fenced", second_return["move"]))
+        self.assertEqual(write_gate.read_state(self.data), ("fenced", returned))
+        with db_client.connect(os.path.join(next_data, "galaxia.db"), socket=homes.db_socket(next_home),
+                               isolation_level=None) as writer:
+            writer.execute("INSERT INTO folders(group_name, name) VALUES ('g', 'second return')")
+            self.assertEqual(writer.execute("SELECT name FROM folders ORDER BY id DESC LIMIT 1").fetchone(),
+                             ("second return",))
+        with db_client.connect(local_path, socket=homes.db_socket(self.tmp), isolation_level=None) as reader:
+            self.assertEqual(reader.execute("SELECT name FROM folders ORDER BY id").fetchall(), [
+                ("first",), ("after forward move",), ("after return",), ("second forward",), ("second return",),
+            ])
 
 
 class OutgoingServerLink(Remote):

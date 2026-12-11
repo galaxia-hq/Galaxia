@@ -737,6 +737,29 @@ def reconnect_source(folder: str, destination: str, copy_id: str, move: str, pos
 RETURN_DESTINATION = "this-client"
 
 
+def local_return_plan(folder: str) -> Optional[Dict[str, Any]]:
+    """The saved plan for the local authority or its current forward-move replica."""
+    from galaxia.core.db import copy, write_gate
+    from galaxia.core.machines import endpoints
+
+    plan = endpoints.return_route(folder)
+    if plan is None or plan["destination"] != folder:
+        return None
+    phase, move = write_gate.read_state(folder)
+    if (phase, move) == ("staged", plan["move"]):
+        return plan
+    if (phase, move) == ("open", plan["move"]) and homes.is_server(folder):
+        return plan
+    if (phase, move) != ("fenced", plan["prior"]) or plan.get("complete"):
+        return None
+    role = copy.role(folder)
+    outgoing = endpoints.data_route(folder)
+    if (role and outgoing and (role["server"], role["copy"]) == (plan["source"], f"former-{move}")
+            and outgoing["machine"] == plan["link"]):
+        return plan
+    return None
+
+
 def return_status(folder: str) -> Dict[str, Any]:
     """Whether a former source has a full replica and a live route for returning authority."""
     from galaxia.core.db import changes, copy, write_gate
@@ -744,8 +767,8 @@ def return_status(folder: str) -> Dict[str, Any]:
     from galaxia.utils import rpc
 
     ready: Dict[str, Any] = {"ready": False, "can_resume": False, "why": ""}
-    plan = endpoints.return_route(folder)
     try:
+        plan = local_return_plan(folder)
         if plan is not None:
             phase, move = write_gate.read_state(folder)
             if (phase, move) in (("open", plan["move"]), ("staged", plan["move"])):
@@ -761,6 +784,8 @@ def return_status(folder: str) -> Dict[str, Any]:
                 matching = plan is not None and state["move"] == plan["move"]
                 return dict(ready, ready=matching, can_resume=matching and state["phase"] == "paused",
                             why="" if matching else "The data server is held by another move.")
+            if (state["phase"], state["move"]) != ("open", write_gate.read_state(folder)[1]):
+                return dict(ready, why="The server does not match the current forward move.")
             copies = source.call("return_copies", {"copy": role["copy"], "move": state["move"]})
             if copies:
                 return dict(ready, why="Replicas still need a route to this client: " + ", ".join(sorted(copies)))
@@ -782,7 +807,7 @@ def switch_to_local(folder: str) -> None:
     from galaxia.core.machines import endpoints, remote as remotes, service
 
     with _switch_lock(folder):
-        plan = endpoints.return_route(folder)
+        plan = local_return_plan(folder)
         if returned_source(folder):
             raise ServerError("this client has no prepared route for a server move")
         if plan is not None and plan.get("complete") and homes.is_server(folder):
@@ -848,7 +873,7 @@ def abort_local_switch(folder: str) -> None:
     from galaxia.core.machines import endpoints
 
     with _switch_lock(folder):
-        plan = endpoints.return_route(folder)
+        plan = local_return_plan(folder)
         if plan is None or homes.is_server(folder):
             raise ServerError("there is no pending move to this client")
         with write_gate.connect(folder, socket=endpoints.data_socket_paths(folder)["control"]) as source:
@@ -877,13 +902,13 @@ def finish_return_source(folder: str, route: Dict[str, str]) -> None:
                 with open(os.path.join(folder, checkpoint), encoding="utf-8") as saved:
                     frozen = json.load(saved)
             except FileNotFoundError:
+                frozen = {}
+            if frozen.get("move") != move:
                 with write_gate.connect(folder, socket=write_gate.export_socket(folder)) as previous:
                     positions = previous.call("checkpoints", {"move": move})
-                _route_file(folder, checkpoint, {"move": move, "positions": positions})
-            else:
-                if frozen["move"] != move:
-                    raise ServerError("the saved return positions belong to a different move")
-                positions = frozen["positions"]
+                frozen = {"move": move, "positions": positions}
+                _route_file(folder, checkpoint, frozen)
+            positions = frozen["positions"]
             route_control = endpoints.data_socket_paths(folder)["control"]
             if rpc.ping(route_control, timeout=write_gate.HOLD) is None:
                 raise ServerError("the Mac's return route did not reconnect")
@@ -965,8 +990,18 @@ def _switch_standby(folder: str, name: str) -> None:
     route = operation.standby_route(record)
     destination = route["folder"]
     link = f"move-{move[:12]}"
-    endpoints.save_data_route(folder, link, route["sockets"])
     with _data_supervisor(folder) as (client, env):
+        previous = endpoints.data_route(folder)
+        returned = local_return_plan(folder)
+        if (previous and previous["machine"] != link and returned and returned.get("complete")
+                and previous["machine"] == returned["link"]):
+            running = next((p for p in client.list() if p["name"] == endpoints.DATA_JOB), None)
+            if running is not None and running["state"] != "exited":
+                client.stop(endpoints.DATA_JOB)
+                if client.wait(endpoints.DATA_JOB, 20.0) is None:
+                    raise ServerError("the previous server's outgoing endpoints did not stop")
+            endpoints.clear_data_route(folder)
+        endpoints.save_data_route(folder, link, route["sockets"])
         declared = service.server_declared()
         machine = services.ensure(declared, folder, client, env, folder)
         if not machine.answers:

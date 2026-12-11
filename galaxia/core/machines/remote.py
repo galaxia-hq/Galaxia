@@ -265,13 +265,17 @@ from galaxia.core.machines import endpoints
 folder, action, text = sys.argv[1:]
 route = json.loads(text)
 if action == "stage":
-    old = endpoints.return_route(folder)
-    if old is not None and old != route:
-        raise ValueError("a different return route is already staged")
+    from galaxia.core import home
+    if route["source"] != folder or not home.is_server(folder):
+        raise ValueError("the return source must be the current server folder")
     phase, move = write_gate.read_state(folder)
-    if (phase, move) != ("open", route["prior"]) and (phase, move) not in (
+    current_authority = (phase, move) == ("open", route["prior"])
+    if not current_authority and (phase, move) not in (
             ("paused", route["move"]), ("fenced", route["move"])):
         raise ValueError("the server is held by another move")
+    old = endpoints.return_route(folder)
+    if old is not None and old != route and (not current_authority or old["prior"] == move):
+        raise ValueError("a different return route is already staged for this authority")
     endpoints.save_return_route(folder, route)
 else:
     server.finish_return_source(folder, route)

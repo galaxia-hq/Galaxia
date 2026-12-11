@@ -305,6 +305,14 @@ def save_data_route(home: str, machine: str, sockets: Dict[str, str]) -> None:
             os.unlink(temp)
 
 
+def clear_data_route(home: str) -> None:
+    """Retire the previous move's route after its outgoing endpoints stop."""
+    from galaxia.core.db.write_gate import sync_directory
+
+    os.unlink(os.path.join(home, DATA_ROUTE))
+    sync_directory(home)
+
+
 def serve_data(home: str, remote: Dict[str, str], link: str, token: str) -> List[Endpoint]:
     """Carry the future server's sockets through an already configured, outgoing machine link."""
     local = data_socket_paths(home)

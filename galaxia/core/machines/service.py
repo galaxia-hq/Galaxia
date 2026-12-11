@@ -779,15 +779,15 @@ class Machines:
             raise rpc.Invalid(str(exc)) from None
 
     def _move_status(self, name: Optional[str]) -> Dict[str, Any]:
-        from galaxia.cli.server import RETURN_DESTINATION, moved_source, return_status
+        from galaxia.cli.server import RETURN_DESTINATION, local_return_plan, moved_source, return_status
         from galaxia.core.db import client as db, copy, write_gate
-        from . import endpoints, remote
+        from . import remote
 
         folder = homes.data(self.home)
         moved = moved_source(folder)
         if not moved and not (homes.split_here(self.home) and homes.is_server(folder)):
             return {"available": False, "ready": False, "why": "This Galaxia has no local data server.", "standbys": []}
-        returning = endpoints.return_route(folder)
+        returning = local_return_plan(folder)
         if moved or name == RETURN_DESTINATION or (returning is not None and not returning.get("complete")):
             local = {"name": RETURN_DESTINATION, "machine": "This client", "folder": folder}
             state = return_status(folder)
