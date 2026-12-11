@@ -4,7 +4,8 @@
 import { withAgents } from "./task-home";
 import type { Page } from "@playwright/test";
 import { CLAUDE, CODEX, GATHERER } from "./home";
-import { openSidebar, side, sideCard, sideMenu, sidePopup, sideRows, SIDE, folderLine } from "./sidebar";
+import { openSidebar, side, sideCard, sideMenu, sidePopup, sideRows, SIDE, folderLine, sidebarAs } from "./sidebar";
+import type { Group } from "./sidebar-starts-kit";
 import { expect, oneProcess, test } from "./test";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
@@ -45,6 +46,25 @@ test("a row's hover card is a popup beside the list's column, level with the row
   // off the list: gone
   await page.mouse.move(frame.x + frame.width + 400, frame.y + frame.height - 20);
   await expect(sidePopup(page)).toHaveCount(0);
+});
+
+test("a folder hover preview keeps an app agent's badge out of the rows below it", async ({ page }) => {
+  await sidebarAs(page, {
+    home: (home) => {
+      const group = (home.gatherers as Group[]).find((g) => g.name === GATHERER)!;
+      const actor = group.agents.find((a) => a.harness === "claude")!;
+      actor.role = JSON.stringify({ app: "scribe", key: "hover-preview" });
+      actor.avatar = "animal/hamster";
+      return home;
+    },
+  });
+  await openSidebar(page);
+  await folderLine(page, GATHERER).locator(".fname").hover();
+  const avatar = sideCard(page).locator(".c-tree .c-row .avatar.app-agent");
+  await expect(avatar.locator("img").first()).toBeVisible();
+  const badge = avatar.locator("img.app-badge");
+  await expect(badge).toHaveCount(1);
+  await expect(badge).toHaveCSS("display", "none");
 });
 
 test("a task's card is one to use: the pointer onto it keeps it, a press on an actor in it shows that actor", async ({

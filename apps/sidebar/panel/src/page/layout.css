@@ -356,7 +356,7 @@ button.agent-group:hover { color: var(--ink-2); }
 .actor-card .c-row .status { flex: none; padding: 0 3px; }
 .actor-card .c-row .status i { width: 7px; height: 7px; }
 .actor-card .c-row .avatar { position: relative; flex: none; }
-.actor-card .c-row :is(.logo, .avatar img) { width: 16px; height: 16px; display: block; -webkit-mask-image: none; mask-image: none; }
+.actor-card .c-row :is(.logo, .avatar > img:first-child) { width: 16px; height: 16px; display: block; -webkit-mask-image: none; mask-image: none; }
 .actor-card .c-row :is(.badge, .app-badge) { display: none; }
 .actor-card .c-row .nm { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .actor-card .c-row .st { flex: none; color: var(--muted); font-size: var(--fs-label); }
