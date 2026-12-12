@@ -322,15 +322,27 @@ def discard_actor(conn: sqlite3.Connection, group: GroupId, actor: str) -> None:
     _tidy(conn, changed, group)
 
 
+def history_files(name: str) -> Tuple[str, Optional[str]]:
+    """The event log and context records in the same row namespace as the agent's writes."""
+    if home.copied(home.HOME):
+        from galaxia.agents.context.store import owner
+        for source in (home.log_db(home.HOME), home.context_db(home.HOME)):
+            if not os.path.exists(source):
+                raise FileNotFoundError(source)
+        pair = owner.seed(home.HOME)
+        return str(pair / "log.db"), str(pair / "context.db")
+    return home.db_path(name), None
+
+
 def group_db(name: str) -> Optional[sqlite3.Connection]:
     """The log, every group's events (`name`: any), read-only, the context side's database attached to it (core's query
     library's `connect`), its rows as sqlite3.Row; None while there is none."""
     from galaxia.core.log import query
-    p = home.db_path(name)
-    if not os.path.exists(p):
+    try:
+        p, context = history_files(name)
+    except FileNotFoundError:
         return None
-    conn = query.connect(p, TIMEOUT)
-    return conn
+    return query.connect(p, TIMEOUT, context=context) if os.path.exists(p) else None
 
 
 #: Connections to the log kept open between asks (`kept_group_db`), by its file: each lent to one thread at a time.
@@ -349,8 +361,8 @@ def kept_group_db(name: str) -> Generator[Optional[sqlite3.Connection], None, No
     while there is no log. What reads through it reads as
     through `group_db`'s, and does not close it."""
     from galaxia.core.log import query
-    p = home.db_path(name)
     try:
+        p, context = history_files(name)
         inode = os.stat(p).st_ino
     except FileNotFoundError:
         yield None
@@ -368,9 +380,9 @@ def kept_group_db(name: str) -> Generator[Optional[sqlite3.Connection], None, No
             else:
                 c.close()
     if conn is None:
-        conn = query.connect(p, TIMEOUT)
+        conn = query.connect(p, TIMEOUT, context=context)
     else:
-        query.attach_context(conn, p)            # (the context side's database, made since it was opened)
+        query.attach_context(conn, p, context=context)            # (the context side's database, made since it was opened)
     ok = False
     try:
         yield conn

@@ -33,6 +33,7 @@ def metadata(home, local, seed):
         while batch := list(islice(ids, 256)):
             with local:
                 local.execute("BEGIN IMMEDIATE")
+                owner_scope.check_import(local, replica)
                 for remote in batch:
                     found = local.execute("SELECT local FROM log._owner_events WHERE server=?", (remote,)).fetchone()
                     key = found[0] if found else remote if remote <= seed else None
@@ -59,9 +60,8 @@ def policy(home, local, seed):
     """Follow other channels' built-in policy state from the current replica.
     The owner's channels keep their own tasks and build progress while offline."""
     from .owner import _insert
+    from .owner_policy import cut_after_end
     local_tables = {r[0] for r in local.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    if not {"tasks", "_builds", "_boundaries", "cleaned_messages"} <= local_tables:
-        return
     path = homes.context_db(home)
     with closing(owner.readonly(path)) as replica:
         replica.execute("BEGIN")
@@ -69,6 +69,9 @@ def policy(home, local, seed):
         if not {"tasks", "_builds", "_boundaries", "cleaned_messages"} <= tables:
             return
         names = ("tasks", "_builds", "_boundaries", "cleaned_messages")
+        if not set(names) <= local_tables:
+            from ..policies.proactive_context_manager import tables as policy_tables
+            policy_tables.create(local)
         version = replica.execute("SELECT max(seq) FROM _db_copy_table_positions WHERE tbl IN (?,?,?,?)", names
                                   ).fetchone()[0] if "_db_copy_table_positions" in tables else 0
         stamp = str((owner_scope.identity(path), version))
@@ -89,6 +92,7 @@ def policy(home, local, seed):
         build_seed = local.execute("SELECT high FROM _owner_seed WHERE kind='build'").fetchone()[0]
         with local:
             local.execute("BEGIN IMMEDIATE")
+            owner_scope.check_import(local, replica)
             # Capture ownership under the write lock so a concurrent first read wins.
             owned.update(r[0] for r in local.execute("SELECT channel FROM _owner_channels"))
             build_ids = {}
@@ -98,11 +102,12 @@ def policy(home, local, seed):
                     continue
                 remote = row["build_id"]
                 try:
+                    exclusive = cut_after_end(row)
                     for c in ("through_row", "parallel_mark"):
                         row[c] = event(row[c])
                     cut = row["open_from_row"]
                     try:
-                        row["open_from_row"] = event(cut)
+                        row["open_from_row"] = row["through_row"] + 1 if exclusive else event(cut)
                     except LookupError:
                         row["open_from_row"] = event(cut - 1) + 1
                 except LookupError:

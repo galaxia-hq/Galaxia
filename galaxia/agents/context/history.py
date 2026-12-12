@@ -47,21 +47,14 @@ def connect(*, channel: Optional[str] = None, read_id: Optional[int] = None) -> 
     from .store import owner, paths
     if home.copied(paths.home()):
         pair = owner.seed(paths.home())
-        if channel is not None or read_id is not None:
+        if read_id is not None:
             from contextlib import closing
             with closing(owner.readonly(pair / "context.db")) as state:
-                mine = (state.execute("SELECT 1 FROM _owner_channels WHERE channel=?", (channel,)).fetchone()
-                        if channel is not None else state.execute("SELECT 1 FROM _owner_reads WHERE local=?", (read_id,)).fetchone())
-            if not mine:
+                found = state.execute("SELECT 1 FROM _reads WHERE read_id=?", (read_id,)).fetchone()
+            if not found:
+                # A caller can still hold a server read handle from before the cutover.
                 return query.connect(home.log_db(paths.home()), TIMEOUT)
-        conn = owner.readonly(pair / "log.db")
-        try:
-            conn.execute("ATTACH DATABASE ? AS context", ((pair / "context.db").as_uri() + "?mode=ro",))
-            conn.row_factory = sqlite3.Row
-            return conn
-        except BaseException:
-            conn.close()
-            raise
+        return query.connect(str(pair / "log.db"), TIMEOUT, context=str(pair / "context.db"))
     path = home.home_db()
     if not os.path.exists(path):
         return None

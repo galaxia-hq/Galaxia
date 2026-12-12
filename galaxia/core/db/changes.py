@@ -46,7 +46,7 @@ import os
 import sqlite3
 import time
 import re
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, cast
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple, cast
 
 from galaxia.core.db.sql import value_out
 
@@ -58,7 +58,7 @@ TRIGGER = "_db_changes_"                # each table's triggers: <TRIGGER><table
 COMMITS = "_db_service_commits"         # (server.py's): the service's own, never copied
 EVENTS = "events"                       # log.db's
 EVENTS_MUTABLE = ("tokens", "counted")  # what of an event changes in place (core/log/schema.py's MUTABLE)
-NOT_COPIED = frozenset((CHANGES, PRUNED, COMMITS, "_db_copy", "_db_copy_mutations", "_db_copy_table_positions", "sqlite_sequence", "sqlite_stat1", "sqlite_stat4"))
+NOT_COPIED = frozenset((CHANGES, PRUNED, COMMITS, "_db_copy", "_db_copy_mutations", "_db_copy_read_mutations", "_db_copy_table_positions", "sqlite_sequence", "sqlite_stat1", "sqlite_stat4"))
 LIMIT_CHANGES = 20000
 LIMIT_EVENTS = 5000
 LIMIT_BYTES = 8 * 1024 * 1024
@@ -642,20 +642,27 @@ def _event_mutations(conn: sqlite3.Connection, answer: Dict[str, Any], rows: Dic
     before = int(previous["seq"]) if previous else 0
     if seq <= before and not rows and not answer.get("counts"):
         return
-    conn.execute("CREATE TABLE IF NOT EXISTS _db_copy_mutations (row_id INTEGER PRIMARY KEY, seq INTEGER NOT NULL)")
-    conn.execute("INSERT OR IGNORE INTO _db_copy_mutations VALUES (0,?)", (before,))
     withdrawn = rows.get("_withdrawn") or {}
-    if withdrawn.get("whole") or (rows.get(EVENTS) or {}).get("whole"):
-        conn.execute("UPDATE _db_copy_mutations SET seq=? WHERE row_id=0", (seq,))
     ids = {int(r[0]) for r in answer.get("counts") or ()}
     ids.update(int(r[0]) for r in withdrawn.get("put") or ())
     ids.update(int(k) for k in withdrawn.get("gone") or ())
+    changed_rows(conn, "_db_copy_mutations", ids, seq, before,
+                 bool(withdrawn.get("whole") or (rows.get(EVENTS) or {}).get("whole")))
+
+
+def changed_rows(conn: sqlite3.Connection, table: str, ids: Iterable[int], seq: int, before: int,
+                 whole: bool) -> None:
+    """Bounded keys for a local reader whose rows use a different namespace. Row zero is the oldest valid cursor."""
+    conn.execute(f"CREATE TABLE IF NOT EXISTS {table} (row_id INTEGER PRIMARY KEY, seq INTEGER NOT NULL)")
+    conn.execute(f"INSERT OR IGNORE INTO {table} VALUES (0,?)", (before,))
+    if whole:
+        conn.execute(f"UPDATE {table} SET seq=? WHERE row_id=0", (seq,))
     if ids:
-        conn.executemany("INSERT OR REPLACE INTO _db_copy_mutations VALUES (?,?)", [(i, seq) for i in ids])
+        conn.executemany(f"INSERT OR REPLACE INTO {table} VALUES (?,?)", [(i, seq) for i in ids])
     if seq - before >= LIMIT_CHANGES or seq // LIMIT_CHANGES != before // LIMIT_CHANGES:
         floor = max(0, seq - 2 * LIMIT_CHANGES)
-        conn.execute("DELETE FROM _db_copy_mutations WHERE row_id>0 AND seq<=?", (floor,))
-        conn.execute("UPDATE _db_copy_mutations SET seq=max(seq,?) WHERE row_id=0", (floor,))
+        conn.execute(f"DELETE FROM {table} WHERE row_id>0 AND seq<=?", (floor,))
+        conn.execute(f"UPDATE {table} SET seq=max(seq,?) WHERE row_id=0", (floor,))
 
 
 def apply(conn: sqlite3.Connection, answer: Dict[str, Any], log: bool = False) -> List[str]:
@@ -705,6 +712,10 @@ def apply(conn: sqlite3.Connection, answer: Dict[str, Any], log: bool = False) -
         conn.execute("CREATE TABLE IF NOT EXISTS _db_copy_table_positions (tbl TEXT PRIMARY KEY, seq INTEGER)")
         conn.executemany("INSERT OR REPLACE INTO _db_copy_table_positions VALUES (?,?)",
                          [(t, answer.get("seq")) for t in rows_of])
+    if "_reads" in rows_of:
+        entry = rows_of["_reads"]
+        changed_rows(conn, "_db_copy_read_mutations", [r[0] for r in entry.get("put", ())],
+                     int(answer["seq"]), (held(conn) or {}).get("seq", 0), bool(entry.get("whole")))
     if log:
         _event_mutations(conn, answer, rows_of)
     pos = {k: answer.get(k) for k in ("seq", "events", "schema", "scope")}

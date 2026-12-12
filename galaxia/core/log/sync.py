@@ -121,6 +121,7 @@ def receive(writer: "Database", conn: sqlite3.Connection, req: dict):
     conn.execute("CREATE TABLE IF NOT EXISTS _event_sync (position INTEGER PRIMARY KEY AUTOINCREMENT, "
                  "instance TEXT NOT NULL, sequence INTEGER NOT NULL, digest TEXT NOT NULL, event_row INTEGER NOT NULL, "
                  "UNIQUE(instance, sequence))")
+    conn.execute("CREATE INDEX IF NOT EXISTS _event_sync_row ON _event_sync(event_row)")
     through = conn.execute("SELECT max(sequence) FROM _event_sync WHERE instance=?", (instance,)).fetchone()[0] or 0
     if first > through + 1:
         raise ValueError(f"missing origin sequence {through + 1}")

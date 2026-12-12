@@ -34,6 +34,11 @@ def state(conn, table, item):
     return [dict(zip(fields, r)) for r in cur]
 
 
+def cut_after_end(row):
+    """An exclusive end is anchored to the preceding event, even if a later write took the next integer."""
+    return row.get("through_row") is not None and row.get("open_from_row") == row["through_row"] + 1
+
+
 def upload(local, server, instance, seed, entry):
     from .owner import _insert
     _, seq, table, item = entry
@@ -47,7 +52,7 @@ def upload(local, server, instance, seed, entry):
     finally:
         local.rollback()
     points = {r[col] for r in rows for col in ("first_row", "last_row", "row_id", "through_row", "open_from_row", "parallel_mark")
-              if r.get(col) is not None and r[col] > 0}
+              if r.get(col) is not None and r[col] > 0 and not (col == "open_from_row" and cut_after_end(r))}
     if key == "row_id":
         points.add(item)
     # open_from_row can be the insertion point just beyond the end of a build.
@@ -60,10 +65,13 @@ def upload(local, server, instance, seed, entry):
         if target is not None:
             server.execute(f"DELETE FROM {table} WHERE {key}=?", (target,))
         for r in rows:
+            exclusive = cut_after_end(r)
             for col in ("first_row", "last_row", "row_id", "through_row", "open_from_row", "parallel_mark"):
                 if col in r and r[col] in ids:
                     r[col] = ids[r[col]]
             if table == "_builds":
+                if exclusive:
+                    r["open_from_row"] = r["through_row"] + 1
                 r["build_id"] = target
             elif r.get("build_id") is not None:
                 mapped = build_id(local, server, instance, r["build_id"])

@@ -4,10 +4,14 @@ import json
 import sqlite3
 
 
-def track(conn):
+def create(conn):
     for database in ("main", "log"):
         conn.execute(f"CREATE TABLE IF NOT EXISTS {database}._owner_updates_{database} "
                      "(seq INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, item, packet TEXT, UNIQUE(kind,item))")
+
+
+def track(conn):
+    create(conn)
     from . import owner_policy
     tables = {row[0] for row in conn.execute("SELECT name FROM main.sqlite_master WHERE type='table'")}
     if owner_policy.KEYS.keys() <= tables:
@@ -36,23 +40,31 @@ def pending(conn):
 
 
 def event_ids(local, server, ids, seed, instance):
-    mapped = {i: i for i in ids if i <= seed}
-    seqs = {}
-    for i in set(ids) - mapped.keys():
-        mapping = local.execute("SELECT server,seq FROM log._owner_events WHERE local=?", (i,)).fetchone()
-        if mapping is None:
-            raise sqlite3.OperationalError(f"context record refers to unmapped event {i}")
-        server_id, seq = mapping
-        if server_id is None:
-            seqs[seq] = i
-        else:
-            mapped[i] = server_id
-    if seqs:
-        for seq, row in server.execute("SELECT sequence,event_row FROM log._event_sync WHERE instance=? "
-                                       "AND sequence IN (SELECT value FROM json_each(?))", (instance, json.dumps(list(seqs)))):
-            mapped[seqs[seq]] = row
-        if len(mapped) != len(set(ids)):
-            raise sqlite3.OperationalError("context record waiting for an event upload")
+    """Translate exact members, including foreign-origin events, before writing the record.
+    Older events and direct server writes are addressed in this destination log's row namespace.
+    For new client writes the permanent address is the origin and its sequence.
+    """
+    mapped = {}
+    origins = []
+    rows = local.execute("SELECT id.value,m.server,m.seq,o.instance,o.sequence FROM json_each(?) id "
+                         "LEFT JOIN log._owner_events m ON m.local=id.value "
+                         "LEFT JOIN log._owner_origins o ON o.local=id.value", (json.dumps(list(ids)),))
+    for key, remote, seq, other, foreign_seq in rows:
+        if seq is not None:
+            origins.append((key, instance, seq))
+        elif other is not None:
+            origins.append((key, other, foreign_seq))
+        elif remote is not None:
+            mapped[key] = remote
+        elif key <= seed:
+            mapped[key] = key
+    if origins:
+        mapped.update(server.execute(
+            "SELECT json_extract(ref.value,'$[0]'),s.event_row FROM json_each(?) ref JOIN log._event_sync s "
+            "ON s.instance=json_extract(ref.value,'$[1]') AND s.sequence=json_extract(ref.value,'$[2]')",
+            (json.dumps(origins),)).fetchall())
+    if len(mapped) != len(ids):
+        raise sqlite3.OperationalError("context record waiting for an event upload")
     return mapped
 
 

@@ -62,8 +62,8 @@ export const TAIL = 60;
  * the turns' starts and those of the latest turn kept as the agent layer gives them -- step 36's (B): one kept before
  * set aside, disk.ts's `setAside`); 13: an agent's message its answer ended with marked `ends_turn` (ends.ts's
  * `answerGoesOn`), which Chat keeps open; 14: a galaxia_exec program's galaxia.say calls counted among its calls, each a
- * command in its place, its messages after them all; 15: Codex program records visible as they arrive. */
-export const FORMAT = 15;
+ * command in its place, its messages after them all; 15: Codex program records visible as they arrive; 16: cursors refer to the local event log. */
+export const FORMAT = 16;
 
 function isProgramEvent(e: Event): boolean {
   return !!e.parts.length && (e.type === "exec_started" || e.type === "exec_call" || e.type === "exec_ended");

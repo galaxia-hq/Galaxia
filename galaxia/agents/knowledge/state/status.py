@@ -353,7 +353,10 @@ RECORDED_KEPT = 4096                               # the most kept (the oldest l
 def newest_row(group: GroupId, channel: str) -> Optional[int]:
     """The channel's newest row, as the home's index has it (home_index.py's `newest`): caught up by the read asking."""
     from galaxia.agents.knowledge.agents import home_index
-    return home_index.newest(paths.db_path(group), channel)
+    try:
+        return home_index.newest(store.history_files(group)[0], channel)
+    except FileNotFoundError:
+        return None
 
 
 def answer_result(group: GroupId, channel: str, call: Optional[str], newest: Optional[int] = None) -> Optional[str]:
@@ -369,7 +372,10 @@ def answer_result(group: GroupId, channel: str, call: Optional[str], newest: Opt
     from galaxia.agents.knowledge.agents import home_index
     if not call:
         return None
-    key = (paths.db_path(group), channel, call)
+    try:
+        key = (store.history_files(group)[0], channel, call)
+    except FileNotFoundError:
+        return None
     with _RECORDED_LOCK:
         if key in _RECORDED:
             return _RECORDED[key]

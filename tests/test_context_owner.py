@@ -81,6 +81,149 @@ class LocalContext(CopyBed):
                 self.assertEqual(local.execute("SELECT count(*) FROM events WHERE payload_json=?", ('"another client"',)).fetchone()[0], 1)
                 self.assertEqual(local.execute("SELECT count(*) FROM events WHERE event_id='first'").fetchone()[0], 1)
 
+    def test_offline_chat_and_ordered_read_on_another_client(self):
+        import fcntl
+        import threading
+        from pathlib import Path
+        from galaxia.agents.context.interface.store import Ref
+        from galaxia.agents.context.store import reads
+        from galaxia.agents.knowledge.history.events import events
+        from galaxia.core.db import changes, copy
+        from galaxia.core.log import log_client
+
+        # Start a second copy before any of the test events exist.
+        with open(os.path.join(self.server, changes.COPIES_FILE), "w") as f:
+            json.dump({"copies": {key: {"scope": "whole"} for key in ("vm1", "vm2")}}, f)
+        peer = Path(self.tmp, "vm2")
+        peer.mkdir()
+        (peer / homes.DATA_FILE).write_text(json.dumps({"folder": "data"}))
+        copy.mark(str(peer / "data"), self.server, "vm2")
+        for target, upstream in ((homes.db_socket, homes.upstream_db_socket), (homes.log_socket, homes.upstream_log_socket)):
+            link = Path(upstream(str(peer)))
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(target(self.server))
+        other = copy.serve(str(peer), threading.Event(), wait_ready=30)
+        self.addCleanup(other.stop)
+        with building.at(str(peer)) as h:
+            h.ensure()
+            connection.connection("g")
+            connection.release()
+
+        with building.at(self.home) as h, mock.patch.object(homes, "HOME", self.home):
+            h.ensure()
+            self.addCleanup(connection.release)
+            ops = Ops(h.manager)
+            self.stop_server()
+            props = {"channel": "c"}
+
+            def insert(kind, key):
+                return ops.insert(group="g", events=[{"type": kind, "id": key, "payload": key}], properties=props)["rows"][0]
+
+            with mock.patch.object(self.running.svc.up, "call", side_effect=AssertionError("upstream in local read")):
+                first = insert("user_message", "question")
+                cursor = events("g", "c").next
+                seen = []
+                notified = threading.Event()
+                from galaxia.agents.knowledge import feed
+                hub = feed.Hub()
+
+                def on_commit(group, channel, what, row):
+                    if what == "events" and channel == "c":
+                        seen.extend(e.row for e in events(group, channel, after=cursor, stored=True).events)
+                        notified.set()
+
+                hub.on_change = on_commit
+                homes.run(self.home, make=True)
+                server = rpc.serve(homes.context_socket(self.home), service.interface(), ops)
+                follower = feed.ContextFollower(hub)
+                try:
+                    self.assertTrue(_wait(lambda: ops.hub.count() == 1))
+                    second = insert("reply_part", "reply")
+                    self.assertTrue(notified.wait(2), "an already-open watcher must wake on the local commit")
+                finally:
+                    follower.close()
+                    server.stop()
+                self.assertEqual(seen, [second])
+                connection.release()
+                self.assertEqual([e.row for e in events("g", "c", after=cursor, stored=True).events], [second])
+                local = connection.connection("g")
+                reads.record_read(local, props, [Ref(second), Ref(first), Ref(second)], manager="test", row_id=second)
+                from galaxia.agents.context.policies.proactive_context_manager import tables
+                build = tables.create_build(local, "c")
+                tables.settle_build(local, build, "ready", through_row=first, open_from_row=first + 1)
+            self.proc = start_service(self.server)
+            remote = log_client.connect(homes.log_socket(self.server))
+            self.addCleanup(remote.rpc.close)
+            remote.declare(db=homes.log_db(self.server), types=[{"name": "unrelated"}])
+            # A server-origin event lands between this client's events, under different row numbers.
+            with open(owner.folder(self.home) / "send.lock", "a") as busy:
+                fcntl.flock(busy, fcntl.LOCK_EX)
+                with mock.patch("galaxia.core.log.sync.BATCH", 1):
+                    server_log = self.there("log.db")
+                    while not server_log.execute("SELECT 1 FROM events WHERE event_id='question'").fetchone():
+                        self.assertGreater(owner._locked(self.home, "events.lock", owner.send_events), 0)
+                remote.insert(db=homes.log_db(self.server), events=[{"type": "unrelated", "payload": "other"}])
+                self.assertGreater(owner._locked(self.home, "events.lock", owner.send_events), 0)
+            owner.synchronize(self.home)
+            self.assertTrue(self.running.svc.copy_of(homes.log_db(self.home)).settle())
+            owner.synchronize(self.home)
+            self.assertEqual([e.row for e in events("g", "c", after=cursor, stored=True).events], [second])
+            read_db = self.there("agents/context.db")
+            self.assertEqual(read_db.execute("SELECT open_from_row-through_row FROM _builds WHERE channel_key='c'").fetchone(), (1,))
+        for file in (homes.log_db, homes.context_db):
+            self.assertTrue(other.svc.copy_of(file(str(peer))).settle())
+        with building.at(str(peer)), mock.patch.object(homes, "HOME", str(peer)):
+            owner.synchronize(str(peer))
+            page = events("g", "c", stored=True, reads_after=0)
+            replies = [e for e in page.events if e.type == "reply_part"]
+            self.assertEqual(len(replies), 1)
+            self.assertNotEqual(replies[0].row, second)
+            with closing(owner.connect(str(peer))) as local:
+                items = reads.read_items(local, page.reads[-1].id)
+                self.assertEqual([local.execute("SELECT event_id FROM events WHERE row_id=?", (row,)).fetchone()[0]
+                                  for row, _ in items], ["reply", "question", "reply"])
+
+            # Counts are filled in after the immutable read is imported.
+            central = self.there("agents/context.db")
+            central.execute("UPDATE _reads SET real_tokens=57 WHERE manager='test'")
+            self.assertTrue(other.svc.copy_of(homes.context_db(str(peer))).settle())
+            owner.synchronize(str(peer))
+            with closing(owner.connect(str(peer))) as local:
+                self.assertEqual(local.execute("SELECT real_tokens FROM _reads WHERE manager='test'").fetchall(), [(57,)])
+
+    def test_event_upload_while_remote_context_transaction_is_open(self):
+        import threading
+        from concurrent.futures import ThreadPoolExecutor
+        from galaxia.agents.knowledge.history.events import events
+        with building.at(self.home) as h, mock.patch.object(homes, "HOME", self.home):
+            h.ensure()
+            self.addCleanup(connection.release)
+            ops = Ops(h.manager)
+            props = {"channel": "c"}
+            ops.rewrite(group="g", properties=props, events=[{"type": "user_message", "payload": "one"}])
+            owner._locked(self.home, "events.lock", owner.send_events)
+            entered, finish = threading.Event(), threading.Event()
+            project = owner.write_read
+
+            def pause(*args, **kwargs):
+                entered.set()  # The real server is inside BEGIN IMMEDIATE on the context database.
+                if not finish.wait(12):
+                    raise AssertionError("event upload was blocked behind the remote context transaction")
+                return project(*args, **kwargs)
+
+            with mock.patch.object(owner, "write_read", side_effect=pause), ThreadPoolExecutor(1) as pool:
+                pending = pool.submit(owner._locked, self.home, "send.lock", owner.send_records)
+                try:
+                    self.assertTrue(entered.wait(5))
+                    local = ops.insert(group="g", properties=props, events=[{"type": "reply_part", "payload": "new"}])
+                    self.assertEqual(events("g", "c", types=["reply_part"]).events[0].row, local["rows"][0])
+                    self.assertGreater(owner._locked(self.home, "events.lock", owner.send_events), 0)
+                    server = self.there("log.db")
+                    self.assertEqual(server.execute("SELECT count(*) FROM events WHERE payload_json=?", ('"new"',)).fetchone()[0], 1)
+                finally:
+                    finish.set()
+                pending.result()
+
     def test_rewrite_reads_portable_harness_history_from_the_durable_log(self):
         with building.at(self.home) as h, mock.patch.dict(os.environ, {
                 "GALAXIA_LOG_SOCKET": homes.log_socket(self.home), "GALAXIA_DB_SOCKET": homes.db_socket(self.home)}):

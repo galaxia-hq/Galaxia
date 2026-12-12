@@ -249,7 +249,12 @@ def files() -> Dict[Optional[str], Any]:
     told (the context server restarting, or none running: a write the context side's feed could not tell), within
     FALLBACK_SECONDS. A change of a database rings every group (hub.ring's None)."""
     seen: Dict[Optional[str], Any] = {None: _stat(home.llm_log_dir())}
-    for db in (home.home_db(), home.context_db(home.HOME)):
+    databases = [home.home_db(), home.context_db(home.HOME)]
+    if home.copied(home.HOME):
+        from galaxia.agents.context.store import owner
+        pair = owner.folder(home.HOME) / "current"
+        databases.extend(str(pair / name) for name in ("log.db", "context.db"))
+    for db in databases:
         seen[db] = (_stat(db), _stat(db + "-wal"))
     return seen
 

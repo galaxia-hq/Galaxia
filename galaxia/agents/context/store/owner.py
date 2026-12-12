@@ -118,7 +118,8 @@ class Connection(sqlite3.Connection):
     def next_read(self):
         # Local read handles use the upper half of JavaScript's exact positive integer range.
         # The server assigns its own compact id. Receipts bind the two namespaces.
-        return self.execute("SELECT max(4503599627370496,high,coalesce((SELECT max(local) FROM _owner_reads),0))+1 "
+        return self.execute("SELECT max(4503599627370496,high,coalesce((SELECT max(local) FROM _owner_reads),0),"
+                            "coalesce((SELECT max(read_id) FROM _reads),0),coalesce((SELECT max(local) FROM _owner_foreign_reads),0))+1 "
                             "FROM _owner_seed WHERE kind='read'").fetchone()[0]
 
     def enqueue_event(self, row, event):
@@ -136,6 +137,10 @@ def connect(home: str, *, check: bool = True) -> Connection:
         # The outbox tables must be in the log, beside the event they describe.
         instance = conn.execute("SELECT instance FROM log._owner_position").fetchone()[0]
         conn.outbox = Outbox(conn, instance, schema="log")
+        conn.execute("CREATE INDEX IF NOT EXISTS _owner_reads_server ON _owner_reads(server)")
+        conn.execute("CREATE TABLE IF NOT EXISTS _owner_foreign_reads (server INTEGER PRIMARY KEY, local INTEGER UNIQUE)")
+        conn.execute("CREATE TABLE IF NOT EXISTS log._owner_origins "
+                     "(local INTEGER PRIMARY KEY, instance TEXT NOT NULL, sequence INTEGER NOT NULL)")
         return conn
     except BaseException:
         conn.close()
@@ -171,23 +176,37 @@ def receive_events(home, local):
             (through,)).fetchall()
         if not entries:
             return 0
-        if any(entry[3] is None for entry in entries) and local.execute(
-                "SELECT 1 FROM log._owner_events WHERE seq IS NOT NULL AND server IS NULL LIMIT 1").fetchone():
-            return 0
         receipts = {}
         if replica.execute("SELECT 1 FROM sqlite_master WHERE name='_event_sync'").fetchone():
-            receipts = dict(replica.execute("SELECT event_row,sequence FROM _event_sync WHERE instance=? "
-                                            "AND event_row>? AND event_row<=?", (instance, through, entries[-1][0])))
+            for remote, origin, seq in replica.execute("SELECT event_row,instance,sequence FROM _event_sync "
+                                                       "WHERE event_row>? AND event_row<=?", (through, entries[-1][0])):
+                if remote not in receipts or origin == instance:
+                    receipts[remote] = (origin, seq)
+        # Schema changes and a paged copy can deliver an event before its receipt.
+        # Defer only an anonymous event that could actually be an echo of a local write.
+        if any(e[3] is None and e[0] not in receipts for e in entries):
+            waiting = set(local.execute("SELECT e.inserted_at,e.payload_json FROM log._owner_events m "
+                                        "JOIN events e ON e.row_id=m.local WHERE m.seq IS NOT NULL AND m.server IS NULL "
+                                        "AND e.event_id IS NULL"))
+            for index, entry in enumerate(entries):
+                if entry[3] is None and entry[0] not in receipts and (entry[2], entry[4]) in waiting:
+                    entries = entries[:index]
+                    break
+            if not entries:
+                return 0
+        from . import owner_scope
         from .schema import CONTEXT_PROPERTY_TABLES
         with local:
             local.execute("BEGIN IMMEDIATE")
+            owner_scope.check_import(local, replica)
             if local.execute("SELECT through FROM log._owner_position").fetchone()[0] != through:
                 return 0
             log_store.declare(local, declarations(replica), CONTEXT_PROPERTY_TABLES)
             spec = log_store.spec(local)
             for server_id, name, at, eid, raw, tokens, text, counted, *values in entries:
+                origin, seq = receipts.get(server_id, (None, None))
                 known = local.execute("SELECT local FROM log._owner_events WHERE server=? OR seq=?",
-                                      (server_id, receipts.get(server_id))).fetchone()
+                                      (server_id, seq if origin == instance else None)).fetchone()
                 if server_id <= seed_row and local.execute("SELECT 1 FROM events WHERE row_id=?", (server_id,)).fetchone():
                     continue
                 if known and local.execute("SELECT 1 FROM events WHERE row_id=?", (known[0],)).fetchone():
@@ -203,6 +222,8 @@ def receive_events(home, local):
                                                  (*keys, eid)).fetchone()[0]
                 local.execute("INSERT INTO log._owner_events(local,server) VALUES (?,?) "
                               "ON CONFLICT(local) DO UPDATE SET server=excluded.server", (local_id, server_id))
+                if origin is not None:
+                    local.execute("INSERT OR IGNORE INTO log._owner_origins VALUES (?,?,?)", (local_id, origin, seq))
                 if counted:
                     local.execute("UPDATE events SET tokens=?, counted=1 WHERE row_id=?", (tokens, local_id))
                 withdrawn = replica.execute("SELECT withdrawn_at FROM _withdrawn WHERE row_id=?", (server_id,)).fetchone()
@@ -213,9 +234,47 @@ def receive_events(home, local):
         return len(entries)
 
 
+def receive_receipts(home, local):
+    """Receipts can arrive on a different copy page than their events, including pre-upgrade events."""
+    from . import owner_scope
+    with closing(readonly(homes.log_db(home))) as replica:
+        replica.execute("BEGIN")
+        if not replica.execute("SELECT 1 FROM sqlite_master WHERE name='_event_sync'").fetchone():
+            return 0
+        local.execute("CREATE TABLE IF NOT EXISTS log._owner_receipt_cursor (position INTEGER NOT NULL)")
+        after = local.execute("SELECT position FROM log._owner_receipt_cursor").fetchone()
+        batch = replica.execute("SELECT position,event_row,instance,sequence FROM _event_sync "
+                                "WHERE position>? ORDER BY position LIMIT 256", (after[0] if after else 0,)).fetchall()
+        if not batch:
+            return 0
+        with local:
+            local.execute("BEGIN IMMEDIATE")
+            owner_scope.check_import(local, replica)
+            seed, _, mine = local.execute("SELECT * FROM log._owner_position").fetchone()
+            last = None
+            for position, remote, origin, seq in batch:
+                match = local.execute("SELECT local FROM log._owner_events WHERE server=? OR seq=?",
+                                      (remote, seq if mine == origin else None)).fetchone()
+                if match is None and remote > seed:
+                    break  # The event importer has yet to allocate the local row.
+                row = match[0] if match else remote
+                if mine == origin:
+                    local.execute("UPDATE log._owner_events SET server=? WHERE seq=? AND server IS NULL", (remote, seq))
+                local.execute("INSERT OR IGNORE INTO log._owner_origins VALUES (?,?,?)", (row, origin, seq))
+                last = position
+            if last is None:
+                return 0
+            local.execute("DELETE FROM log._owner_receipt_cursor")
+            local.execute("INSERT INTO log._owner_receipt_cursor VALUES (?)", (last,))
+            return 1
+
+
 def _row(conn, table, key, value):
     cur = conn.execute(f"SELECT * FROM {table} WHERE {key}=?", (value,))
-    return dict(zip((c[0] for c in cur.description), cur.fetchone()))
+    row = cur.fetchone()
+    if row is None:
+        raise LookupError(f"missing {table} record {value}")
+    return dict(zip((c[0] for c in cur.description), row))
 
 
 def _insert(conn, table, fields):
@@ -233,10 +292,35 @@ def read_packet(conn, read_id):
     return record, refs, parts, made
 
 
+def write_read(dest, record, refs, parts, made, events, group, *, read_id=None):
+    """Store exactly the source item's order. Event rows are translated individually."""
+    from . import reads
+
+    def shared(table, key, row):
+        row = dict(row)
+        row.pop(key)
+        prior = dest.execute(f"SELECT {key} FROM {table} WHERE sha=?", (row["sha"],)).fetchone()
+        return prior[0] if prior else _insert(dest, table, row)
+    mids = {row["made_id"]: shared("_made_items", "made_id", row) for row in made}
+    pids = {row["preamble_id"]: shared("_preambles", "preamble_id", row) for row in parts}
+    record["read_id"] = read_id
+    record.pop("context_id")
+    record["row_id"] = events[record["row_id"]] if record["row_id"] is not None else None
+    if record["preamble_json"]:
+        record["preamble_json"] = json.dumps([pids[i] for i in json.loads(record["preamble_json"])])
+    target = _insert(dest, "_reads", record)
+    ctx = dest.execute("SELECT context_id FROM _reads WHERE read_id=?", (target,)).fetchone()[0]
+    if record["manager"] != reads.GAP:
+        reads.log_items(dest, ctx, target, [(events[i] if i is not None else None, mids[m] if m is not None else None) for i, m in refs])
+        if group is not None:
+            dest.execute("INSERT OR IGNORE INTO _group_policies VALUES (?,?,?)", (group, record["manager"], target))
+    return target
+
+
 def upload_read(local, server, instance, seed_row, queued):
     """Project the exact ordered items the owner sent. The receipt commits in the
     same transaction as the read, so losing the answer cannot duplicate it."""
-    from . import reads, owner_updates
+    from . import owner_updates
     read_id, group = queued
     local.execute("BEGIN")
     try:
@@ -247,6 +331,7 @@ def upload_read(local, server, instance, seed_row, queued):
     event_ids = {i for i, _ in refs if i is not None}
     if record["row_id"] is not None:
         event_ids.add(record["row_id"])
+    events = owner_updates.event_ids(local, server, event_ids, seed_row, instance)
     with server:
         server.execute("BEGIN IMMEDIATE")
         prior = server.execute("SELECT read_id FROM _context_owner_receipts WHERE instance=? AND local=?",
@@ -256,111 +341,157 @@ def upload_read(local, server, instance, seed_row, queued):
             server.execute("UPDATE _reads SET real_tokens=?,sent_tokens=? WHERE read_id=?",
                            (record["real_tokens"], record["sent_tokens"], target))
         else:
-            events = owner_updates.event_ids(local, server, event_ids, seed_row, instance)
-            def shared(table, key, row):
-                row = dict(row)
-                row.pop(key)
-                prior = server.execute(f"SELECT {key} FROM {table} WHERE sha=?", (row["sha"],)).fetchone()
-                return prior[0] if prior else _insert(server, table, row)
-            mids = {row["made_id"]: shared("_made_items", "made_id", row) for row in made}
-            pids = {row["preamble_id"]: shared("_preambles", "preamble_id", row) for row in parts}
             if record["manager"] == "proactive_context_manager" and str(record.get("basis") or "").isdigit():
                 from . import owner_policy
                 mapped = owner_policy.build_id(local, server, instance, int(record["basis"]))
                 if mapped is None:
                     raise sqlite3.OperationalError("read is waiting for its policy build")
                 record["basis"] = str(mapped)
-            record.pop("read_id")
-            record.pop("context_id")
-            record["row_id"] = events.get(record["row_id"])
-            if record["preamble_json"]:
-                record["preamble_json"] = json.dumps([pids[i] for i in json.loads(record["preamble_json"])])
-            target = _insert(server, "_reads", record)
-            ctx = server.execute("SELECT context_id FROM _reads WHERE read_id=?", (target,)).fetchone()[0]
-            if record["manager"] != reads.GAP:
-                reads.log_items(server, ctx, target, [(events.get(i), mids.get(m)) for i, m in refs])
-                if group is not None:
-                    server.execute("INSERT OR IGNORE INTO _group_policies VALUES (?,?,?)", (group, record["manager"], target))
+            target = write_read(server, record, refs, parts, made, events, group)
             server.execute("INSERT INTO _context_owner_receipts VALUES (?,?,?)", (instance, read_id, target))
     with local:
         local.execute("UPDATE _owner_reads SET server=?,packet=NULL WHERE local=?", (target, read_id))
 
 
-def synchronize(home: str) -> int:
+SyncJob = tuple[str, Callable[[str, Connection], int]]
+
+
+def _locked(home: str, name: str, work: Callable[[str, Connection], int]) -> int:
     root = folder(home)
     if not (root / "current").is_dir():
         return 0
-    with open(root / "send.lock", "a") as lock:
+    with open(root / name, "a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return 0
-        return _synchronize(home)
+        with closing(connect(home, check=False)) as local:
+            return work(home, local)
 
 
-def _synchronize(home):
-    from galaxia.core.db import client as db
+def send_events(home: str, local: Connection) -> int:
     from galaxia.core.log import log_client
-    from . import owner_incoming, owner_policy, owner_scope, owner_updates, schema
-    valid = owner_scope.check(home, draining=True, refresh=True)
-    with closing(connect(home, check=False)) as local:
-        received = receive_events(home, local) if valid else 0
-        seed_row, _, instance = local.execute("SELECT * FROM log._owner_position").fetchone()
-        queued = local.execute("SELECT local,grp FROM _owner_reads WHERE server IS NULL ORDER BY local LIMIT 16").fetchall()
-        pending = local.execute("SELECT 1 FROM log._event_outbox LIMIT 1").fetchone()
-        if not local.execute("SELECT 1 FROM sqlite_master WHERE name='_owner_updates_main'").fetchone():
-            return received
-        if valid:
-            owner_incoming.metadata(home, local, seed_row)
-            owner_incoming.policy(home, local, seed_row)
-        updates = owner_updates.pending(local)
-        unmapped = [r[0] for r in local.execute("SELECT seq FROM log._owner_events WHERE seq IS NOT NULL AND server IS NULL "
-                                               "ORDER BY seq LIMIT 256")]
-        if not queued and not pending and not updates and not unmapped:
-            return received
-        log_path = homes.log_db(home)
-        client = log_client.connect(homes.log_socket(home), lazy=True)
+    from galaxia.utils import rpc
+    pending = local.execute("SELECT 1 FROM log._event_outbox LIMIT 1").fetchone()
+    tracked = local.execute("SELECT 1 FROM log.sqlite_master WHERE name='_owner_updates_log'").fetchone()
+    declared = local.execute("SELECT seq FROM log._owner_updates_log WHERE kind='types'").fetchall() if tracked else []
+    if not pending and not declared:
+        return 0
+    path = homes.log_db(home)
+    client = log_client.connect(homes.log_socket(home), lazy=True)
+    try:
+        if declared or not tracked:
+            client.declare(db=path, types=declarations(local))
         try:
-            client.declare(db=log_path, types=declarations(local))
-            declared = [u[1] for u in updates if u[2] == "types"]
+            sent = local.outbox.send_batch(client, path) if pending else 0
+        except rpc.Refused as exc:
+            # A server restore, or a type declared between the two local reads.
+            if "no event type" not in exc.message and "declares no property" not in exc.message:
+                raise
+            client.declare(db=path, types=declarations(local))
+            sent = local.outbox.send_batch(client, path)
+    finally:
+        client.rpc.close()
+    if declared:
+        with local:
+            local.executemany("DELETE FROM log._owner_updates_log WHERE seq=?", declared)
+    return sent + len(declared)
+
+
+def pull_events(home: str, local: Connection) -> int:
+    from . import owner_scope, owner_updates, schema
+    from ..feed import changed
+    if not owner_scope.check(home, draining=True):
+        return 0
+    if not local.execute("SELECT 1 FROM sqlite_master WHERE name='_owner_updates_main'").fetchone():
+        schema.create(local)
+        owner_updates.create(local)
+    received = receive_events(home, local)
+    if received:
+        changed(None, "events", home=home)
+    return received + receive_receipts(home, local)
+
+
+def pull_records(home: str, local: Connection) -> int:
+    from ..feed import changed
+    from . import owner_incoming, owner_reads, owner_scope
+    if not owner_scope.check(home, draining=True, refresh=True):
+        return 0
+    if not local.execute("SELECT 1 FROM sqlite_master WHERE name='_owner_updates_main'").fetchone():
+        return 0
+    seed_row = local.execute("SELECT seed FROM log._owner_position").fetchone()[0]
+    before = local.total_changes
+    owner_incoming.metadata(home, local, seed_row)
+    owner_incoming.policy(home, local, seed_row)
+    received = owner_reads.receive(home, local, seed_row)
+    if before != local.total_changes:
+        changed(None, "counts", home=home)
+    return received
+
+
+def send_records(home: str, local: Connection) -> int:
+    from galaxia.core.db import client as db
+    from . import owner_policy, owner_updates, schema
+    if not local.execute("SELECT 1 FROM sqlite_master WHERE name='_owner_updates_main'").fetchone():
+        return 0
+    seed_row, _, instance = local.execute("SELECT * FROM log._owner_position").fetchone()
+    queued = local.execute("SELECT local,grp FROM _owner_reads WHERE server IS NULL ORDER BY local LIMIT 16").fetchall()
+    updates = [u for u in owner_updates.pending(local) if u[2] != "types"]
+    unmapped = [r[0] for r in local.execute("SELECT seq FROM log._owner_events WHERE seq IS NOT NULL AND server IS NULL "
+                                           "AND NOT EXISTS (SELECT 1 FROM log._event_outbox WHERE sequence=seq) "
+                                           "ORDER BY seq LIMIT 256")]
+    if not (queued or updates or unmapped):
+        return 0
+    log_path = homes.log_db(home)
+    with closing(db.connect(homes.context_db(home), socket=homes.db_socket(home),
+                            attach=[{"db": log_path, "as": "log"}], name="owner read upload")) as server:
+        if unmapped:
+            got = server.execute("SELECT sequence,event_row FROM log._event_sync WHERE instance=? AND "
+                                 "sequence IN (SELECT value FROM json_each(?))", (instance, json.dumps(unmapped))).fetchall()
             with local:
-                local.executemany("DELETE FROM log._owner_updates_log WHERE seq=?", [(seq,) for seq in declared])
-            updates = [u for u in updates if u[2] != "types"]
-            sent = local.outbox.send_batch(client, log_path) if pending else 0
-        finally:
-            client.rpc.close()
-        if (queued or updates or unmapped) and not local.execute("SELECT 1 FROM log._event_outbox LIMIT 1").fetchone():
-            with closing(db.connect(homes.context_db(home), socket=homes.db_socket(home),
-                                    attach=[{"db": log_path, "as": "log", "write": True}], name="owner read upload")) as server:
-                if unmapped:
-                    got = server.execute("SELECT sequence,event_row FROM log._event_sync WHERE instance=? AND "
-                                         "sequence IN (SELECT value FROM json_each(?))", (instance, json.dumps(unmapped))).fetchall()
-                    with local:
-                        local.executemany("UPDATE log._owner_events SET server=? WHERE seq=?", [(r, seq) for seq, r in got])
-                schema.create(server)
-                server.execute("CREATE TABLE IF NOT EXISTS _context_owner_receipts "
-                               "(instance TEXT, local INTEGER, read_id INTEGER, PRIMARY KEY(instance,local))")
-                policies = [u for u in updates if u[2] in owner_policy.KEYS]
-                if policies:
-                    from ..policies.proactive_context_manager import tables
-                    tables.create(server)
-                    server.execute("CREATE TABLE IF NOT EXISTS _context_owner_builds "
-                                   "(instance TEXT, local INTEGER, remote INTEGER, PRIMARY KEY(instance,local))")
-                    for entry in sorted(policies, key=lambda u: u[2] != "_builds"):
-                        owner_policy.upload(local, server, instance, seed_row, entry)
-                for entry in queued:
-                    upload_read(local, server, instance, seed_row, entry)
-                owner_updates.upload(local, server, [u for u in updates if u[2] not in owner_policy.KEYS], seed_row, instance)
-        return sent + len(queued) + len(updates) + received
+                local.executemany("UPDATE log._owner_events SET server=? WHERE seq=?", [(r, seq) for seq, r in got])
+        schema.create(server)
+        server.execute("CREATE TABLE IF NOT EXISTS _context_owner_receipts "
+                       "(instance TEXT, local INTEGER, read_id INTEGER, PRIMARY KEY(instance,local))")
+        policies = [u for u in updates if u[2] in owner_policy.KEYS]
+        if policies:
+            from ..policies.proactive_context_manager import tables
+            tables.create(server)
+            server.execute("CREATE TABLE IF NOT EXISTS _context_owner_builds "
+                           "(instance TEXT, local INTEGER, remote INTEGER, PRIMARY KEY(instance,local))")
+            for entry in sorted(policies, key=lambda u: u[2] != "_builds"):
+                owner_policy.upload(local, server, instance, seed_row, entry)
+        for entry in queued:
+            upload_read(local, server, instance, seed_row, entry)
+        owner_updates.upload(local, server, [u for u in updates if u[0] == "main" and u[2] not in owner_policy.KEYS],
+                             seed_row, instance)
+    log_updates = [u for u in updates if u[0] == "log"]
+    if log_updates:
+        # Only corrections to log rows need a writable attachment. Long read and policy
+        # projections can now hold a context transaction while another client appends to the log.
+        with closing(db.connect(homes.context_db(home), socket=homes.db_socket(home),
+                                attach=[{"db": log_path, "as": "log", "write": True}], name="owner log corrections")) as server:
+            owner_updates.upload(local, server, log_updates, seed_row, instance)
+    return len(queued) + len(updates) + (len(got) if unmapped else 0)
 
 
-def run(home: str, stopping: threading.Event, warn: Callable[[str], None]) -> None:
+# Separate processes can briefly overlap on service restart. Each job has one sender.
+JOBS: tuple[SyncJob, ...] = (("events.lock", send_events), ("incoming.lock", pull_events),
+        ("incoming-records.lock", pull_records), ("send.lock", send_records))
+
+
+def synchronize(home: str) -> int:
+    """One pass over each queue, for callers that explicitly request synchronization."""
+    return sum(_locked(home, name, work) for name, work in JOBS)
+
+
+def run(home: str, stopping: threading.Event, warn: Callable[[str], None], job: SyncJob) -> None:
     previous = ""
     while not stopping.is_set():
         try:
             if homes.copied(home):
                 seed(home, check=False)
-                if synchronize(home):
+                if _locked(home, *job):
                     continue
             previous = ""
         except Exception as exc:  # keep durable work queued and retry independently of the request lane

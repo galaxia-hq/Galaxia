@@ -373,7 +373,11 @@ class Kept:
         ag wrote, `row` its row (galaxia/agents/context/notify.py's)."""
         if what == "counts":
             from galaxia.agents.knowledge.agents import home_index
-            home_index.counted(paths.db_path(group) if group else None, channel, row)
+            try:
+                file = store.history_files(group)[0] if group else None
+            except FileNotFoundError:
+                return
+            home_index.counted(file, channel, row)
 
     def agents(self, conn: sqlite3.Connection, group: GroupId, now: float) -> List[AgentRead]:
         """The group's agents as `_agents` reads them, newest created first: the caller's to change. sqlite3.Error:

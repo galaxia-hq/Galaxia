@@ -59,19 +59,20 @@ def context_beside(path: str) -> Optional[str]:
     return found if os.path.exists(found) else None
 
 
-def attach_context(conn: sqlite3.Connection, path: str) -> None:
+def attach_context(conn: sqlite3.Connection, path: str, *, context: Optional[str] = None) -> None:
     """The context side's database beside the log `path` attached to `conn` (read only), where there is one."""
-    found = context_beside(path)
+    found = context or context_beside(path)
     if found is not None and not any(row[1] == CONTEXT_SCHEMA for row in conn.execute("PRAGMA database_list")):
         conn.execute(f"ATTACH DATABASE ? AS {CONTEXT_SCHEMA}", (f"file:{quote(found)}?mode=ro",))
 
 
-def connect(path: str, timeout: float = TIMEOUT, *, memory_temp: bool = False) -> sqlite3.Connection:
+def connect(path: str, timeout: float = TIMEOUT, *, memory_temp: bool = False,
+            context: Optional[str] = None) -> sqlite3.Connection:
     conn = sqlite3.connect(f"file:{quote(path)}?mode=ro", uri=True, timeout=timeout, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     if memory_temp:
         conn.execute("PRAGMA temp_store = MEMORY")
-    attach_context(conn, path)
+    attach_context(conn, path, context=context)
     return conn
 
 

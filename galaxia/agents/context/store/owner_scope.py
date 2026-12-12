@@ -55,9 +55,20 @@ def check(home: str, *, draining: bool = False, refresh: bool = False) -> bool:
                 with closing(sqlite3.connect(path, timeout=8)) as conn, conn:
                     if path.name == "log.db" and (revoked or set(now.get("channels", ())) != set(was.get("channels", ()))):
                         conn.execute("UPDATE _owner_position SET through=0")
+                        if conn.execute("SELECT 1 FROM sqlite_master WHERE name='_owner_receipt_cursor'").fetchone():
+                            conn.execute("DELETE FROM _owner_receipt_cursor")
                     changes.hold(conn, now)
             _checked[home] = key
             return True
+
+
+def check_import(local, replica):
+    """Check the scoped snapshot under the local write lock. A reader may have pruned a grant mid-import."""
+    source = changes.held(replica) or {}
+    for db in ("main", "log"):
+        row = local.execute(f"SELECT scope,channels FROM {db}.{changes.POSITION}").fetchone()
+        if not row or row[0] != source.get("scope") or set(json.loads(row[1] or "[]")) != set(source.get("channels") or ()):
+            raise sqlite3.OperationalError("membership changed while importing history")
 
 
 def _freeze(conn, log):
