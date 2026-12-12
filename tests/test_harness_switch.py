@@ -1,0 +1,143 @@
+"""Switching a Galaxia channel between Claude Code and Codex."""
+import asyncio
+import concurrent.futures
+from types import SimpleNamespace
+from unittest import mock
+
+from test_harness_launch import until
+from test_local_api_agents import AgentsBase
+from galaxia.agents import db
+from galaxia.agents.context.interface import Ref
+from galaxia.agents.context.interface.policy import Context
+from galaxia.agents.context.manager import Manager
+from galaxia.agents.execution.harnesses import handoff
+from galaxia.agents.execution.harnesses.claude.adaptor import ClaudeAdaptor, Continuity
+from galaxia.agents.execution.harnesses.claude.hook import ClaudeHook
+from galaxia.agents.execution.harnesses.codex.adaptor import CodexAdaptor
+from galaxia.agents.execution.harnesses.codex.hook import CodexHook
+from galaxia.agents.execution.harnesses.records import reply_end, reply_parts
+from galaxia.agents.execution.model_calls.relay import Request
+from galaxia.agents.execution.runtime import sessions
+from galaxia.agents.execution.runtime.errors import SessionError
+from galaxia.agents.model import harness_history
+from galaxia.agents.organization import members
+
+
+class HarnessSwitchTest(AgentsBase):
+    def test_idle_round_trip_keeps_channel_and_starts_fresh_native_session(self):
+        channel = self.made(model="sonnet")
+        with mock.patch.object(self.api.parts.runtime, "available", return_value=["claude", "codex"]):
+            self.api.switch_harness(channel, "codex")
+            codex = self.s._row(channel)
+            self.assertEqual((codex.id, codex.harness, codex.harness_id), (channel, "codex", None))
+            self.assertFalse(sessions.resumes(codex))
+            members.insert("g", [{"type": "model_call", "properties": {"channel": channel},
+                                  "payload": {"harness": "codex", "session": "thread-one"}}])
+            self.assertEqual(sessions.own_id(codex), "thread-one")
+            self.assertTrue(sessions.resumes(codex))
+            self.api.switch_harness(channel, "claude")
+        claude = self.s._row(channel)
+        self.assertEqual((claude.id, claude.harness, claude.cwd, claude.model), (channel, "claude", self.work, None))
+        self.assertNotEqual(sessions.own_id(claude), channel)
+        self.assertFalse(sessions.resumes(claude))
+
+    def test_switch_can_be_retried_after_the_boundary_store_is_unavailable(self):
+        channel = self.made()
+        original = handoff.record_boundary
+        with mock.patch.object(handoff, "record_boundary", side_effect=RuntimeError("Context unavailable.")):
+            with self.assertRaisesRegex(SessionError, "still uses claude"):
+                self.s.switch_harness(channel, "codex", lambda: True)
+        self.assertEqual(self.s._row(channel).harness, "claude")
+        self.assertIsNone(self.s._row(channel).switch_id)
+        with mock.patch.object(handoff, "record_boundary", wraps=original) as recorded:
+            self.s.switch_harness(channel, "codex", lambda: True)
+            recorded.assert_called_once()
+        self.assertEqual(self.s._row(channel).harness, "codex")
+        with db.kept_group_db("g") as conn:
+            self.assertEqual(len(harness_history.boundaries(conn, channel)), 1)
+
+    def test_active_claude_switch_waits_for_the_next_call_and_records_tool_results(self):
+        items = [
+            {"role": "user", "content": "Check the result."},
+            {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_1", "name": "Read",
+                                               "input": {"file_path": "sample.txt"}}]},
+            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_1",
+                                           "content": "The file contains maple."}]},
+        ]
+        self.check_active("claude", "codex", ClaudeHook, "/v1/messages", "X-Claude-Code-Session-Id",
+                          {"model": "test", "tools": [{"name": "Read"}], "messages": items})
+
+    def test_active_codex_switch_waits_for_the_next_call_and_records_tool_results(self):
+        items = [
+            {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Check it."}]},
+            {"type": "function_call", "call_id": "call_one", "name": "exec_command",
+             "arguments": "{}"},
+            {"type": "function_call_output", "call_id": "call_one", "output": "The file contains maple."},
+        ]
+        self.check_active("codex", "claude", CodexHook, "/v1/responses", "thread-id",
+                          {"model": "test", "input": items})
+
+    def check_active(self, source, target, implementation, endpoint, session_header, body):
+        self.chat("terminal")
+        channel = self.made(harness=source)
+        self.s.terminal(channel)
+        runner = self.s._runner_of(channel)
+        until(lambda: self.s.output(channel, -1) and b"fake terminal" in self.s.output(channel, -1)[0])
+        terminal = runner.terminal
+        run = str(terminal.pid)
+        path = handoff.request_path(channel, run)
+        client = SimpleNamespace(insert=mock.AsyncMock(return_value={"rows": [1, 2, 3]}),
+                                 latest=mock.AsyncMock(return_value={"events": []}))
+        hook = implementation(context=client, cwd=self.work, log=lambda *_: None)
+        hook.sessions = None
+        headers = {session_header: channel if source == "claude" else "native-thread"}
+        request = Request("POST", endpoint, "g", headers=headers, body=body, run=run, actor=channel)
+        with (
+            mock.patch.object(hook, "refused", new=mock.AsyncMock(return_value=None), create=True),
+            mock.patch.object(runner, "_take", wraps=runner._take) as continue_turn,
+            concurrent.futures.ThreadPoolExecutor() as threads,
+        ):
+            switched = threads.submit(self.s.switch_harness, channel, target, lambda: False)
+            until(path.exists)
+            self.assertFalse(switched.done())
+            answer = asyncio.run(hook(request))
+            switched.result(timeout=12)
+            continue_turn.assert_called_once_with(harness_history.CONTINUE, 120, 32, False)
+        self.assertEqual(answer.status, 409)
+        self.assertEqual(self.s._row(channel).harness, target)
+        self.assertIsNot(runner.terminal, terminal)
+        self.assertEqual(runner.terminal.harness, target)
+        until(lambda: any(harness_history.CONTINUE in " ".join(e.get("argv", ())) + e.get("typed", "")
+                          for e in self.logged()))
+        stored = client.insert.await_args.kwargs
+        self.assertEqual(stored["properties"]["channel"], channel)
+        self.assertTrue(any(e["type"] == "tool_output" and "maple" in e["text"] for e in stored["events"]))
+        self.assertFalse(path.exists())
+
+    def test_final_streamed_reply_is_in_the_new_context_once(self):
+        channel = self.made()
+        properties = {"channel": channel}
+        old = ClaudeAdaptor().to_events([{"role": "user", "content": "Remember maple."}])
+        response = ClaudeAdaptor().to_events([{"role": "assistant", "content": "Maple is remembered."}])
+        events = old + reply_parts("answer-one", response) + [reply_end("answer-one", "end_turn")]
+        start, *_ = members.insert("g", [dict(e, properties={**e.get("properties", {}), **properties}) for e in events])
+        self.s.switch_harness(channel, "codex", lambda: True)
+        next_items = [{"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Which tree?"}]}]
+        end, = members.insert("g", [dict(e, properties=properties) for e in CodexAdaptor().to_events(next_items)])
+        with db.kept_group_db("g") as conn:
+            switches = harness_history.boundaries(conn, channel)
+            self.assertEqual(switches[0].final_reply, ("Maple is remembered.",))
+            ctx = Context(items=[None, None], refs=[Ref(row_id=start), Ref(row_id=end)])
+            stored = Manager.as_events(conn, ctx, channel=channel)
+        rendered = CodexAdaptor().to_messages(stored, next_items)
+        words = [part["text"] for item in rendered for part in item["content"]]
+        self.assertEqual(sum("Remember maple." in word for word in words), 1)
+        self.assertEqual(sum("Maple is remembered." in word for word in words), 1)
+        self.assertEqual(words[-1], "Which tree?")
+        self.assertTrue(all(item["role"] == "user" for item in rendered))
+
+    def test_fresh_claude_ids_are_isolated_from_an_earlier_native_session(self):
+        messages = [{"role": "user", "content": "Check this."}]
+        first, = ClaudeAdaptor().for_channel(Continuity(seed="first")).to_events(messages)
+        second, = ClaudeAdaptor().for_channel(Continuity(seed="second")).to_events(messages)
+        self.assertNotEqual(first["id"], second["id"])

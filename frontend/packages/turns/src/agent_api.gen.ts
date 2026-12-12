@@ -3,7 +3,7 @@
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
 
-/** an agent's id: the session id its harness keeps it under (ag's channel) */
+/** an agent's stable Galaxia channel id */
 export type AgentId = string;
 
 /** a harness's name: "claude", "codex", "antigravity", "pi", "opencode", or one of the user's own their settings name
@@ -988,6 +988,8 @@ export interface HarnessInfo {
   mark: string | null;
   /** a session can be started on it from here */
   runs: boolean;
+  /** harnesses that can take over this one's Galaxia channel */
+  switch_targets?: string[];
   fullscreen: boolean;
   stopped: StoppedSays;
   ask_says: AskSays;

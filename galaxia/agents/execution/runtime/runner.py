@@ -34,7 +34,8 @@ import time
 from typing import Any, Callable, Dict, List, Optional, Set, TextIO, Tuple, TypeVar, cast
 
 from galaxia.agents.execution import harnesses
-from galaxia.agents.execution.harnesses import driver as drive
+from galaxia.agents.execution.harnesses import driver as drive, handoff
+from galaxia.agents.model import harness_history
 from galaxia.agents.model.agent import Agent, Answered, GroupId, HarnessName, Listed, RunPhase, SentMessage, \
     UnsentMessage
 from galaxia.agents.model.ask import QUESTION, Asked, Choice
@@ -140,6 +141,7 @@ class Runner:
         #                                          first message typed later, one held, one waiting for its agent's turn):
         #                                          recorded as sent (chat_sent, delivered) once given (`_given`)
         self.unsent: List[UnsentMessage] = []    # those it never gave, and why (`_not_given`): Chat says them
+        self.switching = False                  # the relay is waiting for a harness handoff
         self.closing = False                     # the platform's end: commands refused
         self.ending: Tuple[Optional[Terminal], Optional[HeadlessAgent]] = (None, None)   # what it ended (`begin_close`)
         self._commands: "collections.deque[_Command]" = collections.deque()
@@ -315,6 +317,8 @@ class Runner:
         registry's SentMessage; None for a command of the harness's, `/...`): taken (`later`) until it is given its
         harness, and recorded as sent then (`_given`) -- not before: a message never given is never recorded as sent
         or delivered. Refused: not taken."""
+        if self.switching:
+            raise SessionError("The harness is switching. Send this message once the new harness opens.")
         if sent is not None:
             with self.lock:
                 self.later.append(sent)
@@ -390,6 +394,110 @@ class Runner:
             else:
                 self._changed(s.group)         # it waits: shown as waiting
             return self.listed()
+
+    def switch_harness(self, target: HarnessName, idle: Callable[[], bool]) -> None:
+        """Wait outside the runner's lane so an outgoing permission prompt can still be answered."""
+        s, process, path, switch_id = self.call(self._arm_handoff, target)
+        if s.harness == target:
+            return
+        ready = handoff.receipt(path, switch_id) if path is not None else None
+        deadline = time.monotonic() + handoff.WAIT
+        try:
+            while ready is not None and not ready.exists() and not self._idle_for_handoff(process, idle):
+                if self.closing or self.registry.closing or time.monotonic() >= deadline:
+                    raise SessionError("The harness has not reached a model-call boundary.")
+                time.sleep(0.2)
+            receipt = handoff.read(ready) if ready is not None else None
+            if receipt and receipt.get("error"):
+                raise SessionError(receipt["error"])
+            self.call(self._finish_handoff, s, target, process, bool(receipt and receipt.get("id") == switch_id))
+        finally:
+            if path is not None:
+                path.unlink(missing_ok=True)
+            if ready is not None:
+                ready.unlink(missing_ok=True)
+            with self.lock:
+                self.switching = False
+
+    def _idle_for_handoff(self, process, idle: Callable[[], bool]) -> bool:
+        # The log may still say the last turn ended while a new prompt is reaching the harness.
+        if isinstance(process, Terminal):
+            if process.first or process.held or process.shown or self.keys_ahead():
+                return False
+        elif isinstance(process, HeadlessAgent) and process.busy:
+            return False
+        return idle()
+
+    def _arm_handoff(self, target: HarnessName):
+        with self.lock:
+            s = self._agent_now()
+            if s.harness == target:
+                return s, None, None, ""
+            source = harnesses.get(s.harness)
+            if source is None or target not in source.switch_targets:
+                raise SessionError(f"Switching from {s.harness} to {target} is unavailable.")
+            if s.machine:
+                raise SessionError("Harness switching requires an agent running on this machine.")
+            if self.switching:
+                raise SessionError("This agent is already switching harness.")
+            if self.later:
+                raise SessionError("Wait for queued messages to be delivered before switching harness.")
+            t, a = self.terminal, self.agent
+            process = t or (a if a is not None and a.running() else None)
+            if t is not None and t.drafted:
+                raise SessionError("Send or clear the draft in the terminal first.")
+            if process is None and sessions.holder(s.group, s.id) is not None:
+                raise SessionError("This agent is open in another process.")
+            path = handoff.request_path(s.id, str(process.pid)) if process is not None else None
+            if process is not None and path is None:
+                raise SessionError("The current harness run has no usable model-call route.")
+            switch_id = uuid.uuid4().hex
+            if path is not None:
+                handoff.write(path, {"id": switch_id, "source": s.harness, "expires": time.time() + handoff.WAIT})
+            self.switching = True
+            return s, process, path, switch_id
+
+    def _finish_handoff(self, s: Agent, target: HarnessName, process, continuing: bool) -> None:
+        with self.lock:
+            t, a = self.terminal, self.agent
+            if (t is not None and t is not process) or (a is not None and a is not process):
+                raise SessionError("The outgoing harness process changed during the handoff.")
+            if t is not None and t.drafted:
+                raise SessionError("Send or clear the draft in the terminal first.")
+            self._retire()
+            if t is not None:
+                t.hang_up()
+            if a is not None:
+                a.ended = True
+                a.end_input()
+                a.cut_off()
+        if t is not None:
+            t.gone()
+        if a is not None and a.reader is not None:
+            a.reader.join(timeout=10)
+        with self.lock:
+            if self.terminal is not None or self.agent is not None:
+                raise SessionError("The outgoing harness is still running.")
+            native = str(uuid.uuid4()) if not launch.picks_id(target) else None
+            # The preceding binding plus the target identifies a retry even if the
+            # context committed the marker and the runtime failed before saving its binding.
+            switch_id = "harness-switch:" + uuid.uuid5(
+                uuid.NAMESPACE_URL, f"{s.id}/{s.switch_id or ''}/{s.harness}/{target}").hex
+            try:
+                handoff.record_boundary(s.group, s.id, switch_id, s.switch_id, s.harness, target)
+            except (RuntimeError, OSError, sqlite3.Error) as exc:
+                raise SessionError(f"{exc} The agent still uses {s.harness}.") from exc
+            self._set(harness=target, harness_id=native, switch_id=switch_id, model=None,
+                      status=RunPhase.STOPPED, last_error=None, ended=0, kept=s.kept)
+            self.answered = None
+            self.rename_held = None
+        if continuing:
+            cols, lines = (t.screen.cols, t.screen.rows) if t is not None and t.screen is not None else (120, 32)
+            fullscreen = t.fullscreen if t is not None else False
+            try:
+                self._take(harness_history.CONTINUE, cols, lines, fullscreen)
+            except SessionError as exc:
+                raise SessionError(f"Harness changed to {target}, but continuation could not start: {exc}") from exc
 
     def stop(self, gone: bool = False) -> Listed:
         """The registry's `stop`: its terminal hung up, its end recorded before this returns; its agent's stdin closed,

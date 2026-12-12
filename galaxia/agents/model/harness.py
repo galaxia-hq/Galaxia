@@ -23,6 +23,7 @@ class HarnessInfo:
     esc_takes_back: bool = False               # stopped before its answer came, the message is back in its box
     queue_ends_with_process: bool = False      # what it holds for its turn's end goes with its process
     record_ends_turns: bool = False            # its own record says when a turn is over
+    switch_targets: tuple[str, ...] = ()   # harnesses that can take over this one's channel
     asks_shown_again: bool = True              # a terminal opened after it asked still asks it
     messages_answer_asks: bool = False         # a message answers what it asks (no keys for it)
     asks_recorded: bool = False                # its calls record what it asks

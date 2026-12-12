@@ -11,6 +11,7 @@ class ClaudeInfo(InfoBase):
     """Claude's info part (its harness class's members of it)."""
 
     name = "claude"
+    switch_targets = ("codex",)
     label = "Claude Code"
     esc_takes_back = True            # stopped before its answer came, the message is back in its box
     queue_ends_with_process = True   # its queue is in memory: what it held as its process ended is never sent

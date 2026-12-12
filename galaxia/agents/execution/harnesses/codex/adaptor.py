@@ -54,6 +54,7 @@ from typing import Optional
 from galaxia.agents.execution.model_calls.adaptor import CHANNEL, AG, CWD, HarnessAdaptor
 
 
+from galaxia.agents.model.harness_history import CONTINUE, PORTABLE
 from galaxia.agents.model.event_types import (AGENT_MESSAGE, AGENT_REASONING, CONTEXT,  # noqa: E402
                                               CONVERSATION, TOOL_CALL, TOOL_OUTPUT, USER_MESSAGE)
 from galaxia.agents.execution.harnesses import registry
@@ -103,6 +104,8 @@ def event(item, kind: str = None, part=None) -> dict:
     nothing of what it costs."""
     out = {"type": kind or classify(item), "id": item_id(item), "payload": item}
     text = text_of(item)
+    if out["type"] == USER_MESSAGE and text == CONTINUE:
+        out["type"] = CONTEXT
     if text is not None:
         out["text"] = text
     if isinstance(item, dict) and item.get("type") == "reasoning":
@@ -155,7 +158,10 @@ def to_messages(context: list, items: Optional[list] = None) -> list:
     for entry in context:
         if not isinstance(entry, dict):
             continue
-        if entry.get("type") == AG:
+        if entry.get("type") == AG and entry.get("name") == PORTABLE:
+            out.append({"type": "message", "role": "user", "content": [
+                {"type": "input_text", "text": f"Earlier conversation record:\n{entry.get('text') or ''}"}]})
+        elif entry.get("type") == AG:
             out.append(ag_message(str(entry.get("text") or "")))
         elif "payload" in entry:
             out.append(entry["payload"])

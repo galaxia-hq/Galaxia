@@ -28,7 +28,7 @@ VERSION = "11.7"
 Number = Union[int, float]
 
 
-#: an agent's id: the session id its harness keeps it under (ag's channel)
+#: an agent's stable Galaxia channel id
 AgentId = str
 
 
@@ -1122,6 +1122,8 @@ class HarnessInfo(TypedDict):
     """an SVG"""
     runs: bool
     """a session can be started on it from here"""
+    switch_targets: NotRequired[List[str]]
+    """harnesses that can take over this one's Galaxia channel"""
     fullscreen: bool
     stopped: StoppedSays
     ask_says: AskSays
@@ -1990,6 +1992,11 @@ class Handlers(Protocol):
         `fullscreen` as `open_terminal` takes it (None: as its harness runs best)."""
         ...
 
+    def switch_harness(self, agent: AgentId, harness: str) -> Version:
+        """Change the harness on an existing Galaxia channel at the next model-call boundary or when the current turn
+        ends."""
+        ...
+
     def stop(self, agent: AgentId) -> Version:
         """Its turn stopped (Esc); an idle agent's process ended."""
         ...
@@ -2802,6 +2809,12 @@ class Client:
         `fullscreen` as `open_terminal` takes it (None: as its harness runs best)."""
         return typed(Sent, self.rpc.call("send", plain({"agent": agent, "text": text, "sender": sender, "said": said, "note": note, "cid": cid, "group": group, "cols": cols, "rows": rows, "fullscreen": fullscreen}),
                                                  timeout=timeout))
+
+    def switch_harness(self, agent: AgentId, harness: str, *, timeout: Optional[float] = None) -> Version:
+        """Change the harness on an existing Galaxia channel at the next model-call boundary or when the current turn
+        ends."""
+        return typed(Version, self.rpc.call("switch_harness", plain({"agent": agent, "harness": harness}),
+                                                              timeout=timeout))
 
     def stop(self, agent: AgentId, *, timeout: Optional[float] = None) -> Version:
         """Its turn stopped (Esc); an idle agent's process ended."""

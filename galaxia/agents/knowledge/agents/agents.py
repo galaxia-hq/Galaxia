@@ -76,6 +76,7 @@ def harness_info() -> Dict[str, Dict[str, Any]]:
         reply_block a block its model writes in a reply that its terminal draws apart, as a card (`reply_block`)
         mcp         whether a run of it can be given an MCP server's tools (`mcp_args`): a DocWriter's, a Browser's
         memory_folder  where it keeps its memory of a directory, a pattern of the folder's path (`memory_folder`)
+        switch_targets  the registered harnesses that can take over this one's channel
         saves       what History can save where it reads it, by kind (`saves`)
     Read once: what harness_kit says does not change while the platform runs."""
     global _HARNESS_INFO
@@ -83,7 +84,8 @@ def harness_info() -> Dict[str, Dict[str, Any]]:
         _HARNESS_INFO = {n: {"label": i.label, "mark": i.mark, "runs": i.terminal, "fullscreen": i.fullscreen,  # pyright: ignore[reportConstantRedefinition]
                              "stopped": dict(i.stopped_says), "ask_says": dict(i.ask_says),
                              "asks_shown_again": i.asks_shown_again, "reply_block": i.reply_block, "mcp": i.mcp,
-                             "memory_folder": i.memory_folder, "saves": dict(i.saves)}
+                             "memory_folder": i.memory_folder, "saves": dict(i.saves),
+                             **({"switch_targets": list(i.switch_targets)} if i.switch_targets else {})}
                          for n in registry.load() for p in [registry.get(HarnessName(n))] if p is not None for i in [p.info]}
     return _HARNESS_INFO
 

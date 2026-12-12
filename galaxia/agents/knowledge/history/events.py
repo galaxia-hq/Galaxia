@@ -62,6 +62,7 @@ import re
 import threading
 from typing import Any, Collection, Dict, List, Optional, Sequence, Tuple
 
+from galaxia.agents.model import harness_history
 from galaxia.agents.model.plain import NO_OBJECT, is_list, is_object
 from galaxia.agents.execution import harnesses
 from galaxia.agents.execution.harnesses import Kind
@@ -183,11 +184,18 @@ class _Calls:
 
     def __init__(self, conn: sqlite3.Connection, channel: str, harness: Optional[str], cols: "_Columns"):
         self.conn, self.channel, self.harness, self.cols = conn, channel, harness, cols
+        self.switches = harness_history.boundaries(conn, channel)
         path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
         self.key = (path, channel)
         self._delivered: Optional[Dict[str, Dict[str, Any]]] = None
         self._delivered_rows: Optional[Dict[int, Dict[str, Any]]] = None
         self._fired: Optional[Dict[str, List[Tuple[float, Dict[str, Any], bool]]]] = None
+
+    def binding_at(self, row: int) -> int:
+        return next((switch.row for switch in reversed(self.switches) if row >= switch.row), 0)
+
+    def harness_at(self, row: int) -> Optional[str]:
+        return harness_history.harness_at(self.switches, row, self.harness)
 
     @property
     def delivered_rows(self) -> Dict[int, Dict[str, Any]]:
@@ -222,7 +230,7 @@ class _Calls:
                 self._fired = {}
         return self._fired
 
-    def take(self, part: Dict[str, Any]) -> None:
+    def take(self, part: Dict[str, Any], row: int) -> None:
         if not part.get("id"):
             return
         v = agent_log.obj(part.get("view"))
@@ -237,8 +245,9 @@ class _Calls:
             if kept is None:
                 kept = _CALLS[self.key] = collections.OrderedDict()
             _CALLS.move_to_end(self.key)
-            kept[part["id"]] = own
-            kept.move_to_end(part["id"])
+            key = (self.binding_at(row), part["id"])
+            kept[key] = own
+            kept.move_to_end(key)
             while len(kept) > KEPT_CALLS:
                 kept.popitem(last=False)
             while len(_CALLS) > KEPT_CHANNELS:
@@ -247,23 +256,25 @@ class _Calls:
     def find(self, cid: str, row: int) -> Optional[Dict[str, Any]]:
         """The call `cid`, made before row `row`, as kept ({id, name, input, action, view: what a result's reading
         reads of it, calls}); None: none found."""
+        binding = self.binding_at(row)
+        key = (binding, cid)
         with _CALLS_LOCK:
-            got = (_CALLS.get(self.key) or NO_OBJECT).get(cid)
+            got = (_CALLS.get(self.key) or NO_OBJECT).get(key)
         if got is not None:
             return got
         kind = "e.p_kind" if "p_kind" in self.cols.props else "NULL"
-        for typ, raw, text, k in self.conn.execute(
-                f"SELECT t.name, e.payload_json, e.text, {kind} FROM events e JOIN event_types t ON t.event_type_id = "
+        for found, typ, raw, text, k in self.conn.execute(
+                f"SELECT e.row_id, t.name, e.payload_json, e.text, {kind} FROM events e JOIN event_types t ON t.event_type_id = "
                 f"+e.event_type_id WHERE ifnull(e.{agent_log.CHANNEL}, '') = ? AND e.row_id < ? AND e.row_id >= ? AND "
                 f"instr(e.payload_json, ?) > 0 ORDER BY e.row_id DESC LIMIT 4",
-                (self.channel, row, row - CALL_SPAN, json.dumps(cid))):
+                (self.channel, row, max(binding, row - CALL_SPAN), json.dumps(cid))):
             if is_record(typ or "?"):
                 continue
-            for p in view_parts.parts(typ or "?", raw, text, None, self.harness, k):
+            for p in view_parts.parts(typ or "?", raw, text, None, self.harness_at(found), k):
                 if p.get("id") == cid and p.get("kind") in ("call", "text"):   # (a chat_say call: a text of its id)
-                    self.take(p if p.get("kind") == "call" else {"id": cid, "name": message_types.SAY, "input": None})
+                    self.take(p if p.get("kind") == "call" else {"id": cid, "name": message_types.SAY, "input": None}, found)
                     with _CALLS_LOCK:
-                        return (_CALLS.get(self.key) or NO_OBJECT).get(cid)
+                        return (_CALLS.get(self.key) or NO_OBJECT).get(key)
         return None
 
 
@@ -353,7 +364,7 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
     programs_said: Dict[int, List[Dict[str, Any]]] = {}         # a program's result: its chat_say messages, put before it
     for p in parts:
         if p.get("kind") == "text" and p.get("id") and calls is not None:     # (a chat_say call: its result found by it)
-            calls.take({"id": p["id"], "name": message_types.SAY, "input": None})
+            calls.take({"id": p["id"], "name": message_types.SAY, "input": None}, row)
         if p.get("kind") == "call":
             ran: List[Tuple[Any, ...]] = []
             line: Optional[str] = None                   # (a script's own, where a program it ran was described)
@@ -373,7 +384,7 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
                 if writes:
                     p["writes"] = writes
             if calls is not None:
-                calls.take(p)
+                calls.take(p, row)
         elif p.get("kind") == "result" and p.get("id") and rules is not None and calls is not None:
             started = calls.find(p["id"], row)
             if started is not None and message_types.bare(started.get("name")) == message_types.SAY:
@@ -443,6 +454,8 @@ def _event(r: Sequence[Any], cols: _Columns, channel: str, harness: Optional[str
     none -- but an answer's piece recorded as it came (`reply_part`): that piece's, as the conversation's event of its
     type would have them (agent_records.py's `replies`). Each with what `_read` puts in. `lean`: as `_read`'s."""
     typ = cols.names.get(r[1]) or "?"
+    if calls is not None:
+        harness = calls.harness_at(r[0])
     raw: Any = r[4]
     text: Any = r[3]
     properties: Dict[str, Any] = {c[2:]: r[5 + i] for i, c in enumerate(cols.props) if r[5 + i] is not None}
@@ -547,12 +560,13 @@ def _opening_words(conn: sqlite3.Connection, channel: str) -> List[Tuple[int, st
         where = f"ifnull(e.{agent_log.CHANNEL}, '') = ? AND +e.event_type_id = ?"
         args = (channel, tid)
     harness = None
+    switches = harness_history.boundaries(conn, channel)
     out: List[Tuple[int, str]] = []
     for row, stored, words, text in conn.execute(f"SELECT e.row_id, {kind}, {said}, e.text FROM events e WHERE {where} "
                                                  f"ORDER BY e.row_id", args):
         if not stored or words is None:
             harness = harness or agent_harness(conn, channel) or ""
-            read_kind, read_words = harnesses.words(text or "", harness or None)
+            read_kind, read_words = harnesses.words(text or "", harness_history.harness_at(switches, row, harness or None))
             stored, words = stored or read_kind, words if words is not None else read_words
         if stored in OPENS:
             out.append((row, words))

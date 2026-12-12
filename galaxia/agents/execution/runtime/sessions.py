@@ -183,7 +183,10 @@ def resumes(s: Agent) -> bool:
     harness keeps a record of it already (harness_kit's `record_path`). Claude Code writes its record once its first
     message is entered, before any call, and then refuses to start a session of that id again ("Session ID ... is
     already in use"): one closed before its first call was recorded is resumed so."""
-    if s.turns or has_calls(s.group, s.id):
+    if s.switch_id:
+        if picks_id(s.harness):
+            return bool(s.harness_id or _named_id(s.group, s.id, s.switch_id, s.harness))
+    elif s.turns or has_calls(s.group, s.id):
         return True
     h = harnesses.get(s.harness)
     try:
@@ -261,18 +264,24 @@ def session_harness(group: GroupId, session_id: str) -> HarnessName:
     return got if got in HARNESSES else DEFAULT_HARNESS
 
 
-def _named_id(group: GroupId, channel: str) -> Optional[str]:
+def _named_id(group: GroupId, channel: str, switch_id: Optional[str] = None, harness: Optional[str] = None) -> Optional[str]:
     """The harness's own id for the session kept in `channel` under another (`ag --channel`), as the newest of its
     turns' calls recorded it (its `model_call`'s `session`); None: none named (one kept under its own id, or no call
     yet)."""
-    conn = store.group_db(group)
+    from galaxia.agents.model import harness_history
+    conn = harness_history.open_log(group) if switch_id else store.group_db(group)
     if conn is None:
         return None
     try:
+        after = harness_history.marker_row(conn, channel, switch_id)
+        if after is None:
+            return None
         row = conn.execute(
             "SELECT json_extract(e.payload_json, '$.session') FROM events e WHERE ifnull(e.p_channel, '') = ? "
             "AND e.event_type_id = (SELECT event_type_id FROM event_types WHERE name = 'model_call') "
-            "AND json_extract(e.payload_json, '$.session') IS NOT NULL ORDER BY e.row_id DESC LIMIT 1", (channel,)).fetchone()
+            "AND e.row_id > ? AND (? IS NULL OR json_extract(e.payload_json, '$.harness') = ?) "
+            "AND json_extract(e.payload_json, '$.session') IS NOT NULL ORDER BY e.row_id DESC LIMIT 1",
+            (channel, after, harness, harness)).fetchone()
     except sqlite3.Error:                        # a group from before events
         return None
     finally:
@@ -286,7 +295,7 @@ def own_id(s: Agent) -> str:
     --channel`), as the group has it where the row does not yet; else the session's id."""
     if s.harness_id:
         return s.harness_id
-    return (picks_id(s.harness) and _named_id(s.group, s.id)) or s.id
+    return (picks_id(s.harness) and _named_id(s.group, s.id, s.switch_id, s.harness if s.switch_id else None)) or s.id
 
 
 def why_ended(session_id: str) -> Optional[str]:

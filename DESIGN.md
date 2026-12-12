@@ -208,7 +208,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 
 | Group | Calls |
 |---|---|
-| Agents | `start`, `send`, `stop`, `answer`, `dismiss_notice`, `close`, `reopen`, `discard`, `rename`; `agents`, `state`, `agent_now`, `detail`, `harnesses`, `models`; `run_of` (32.2b: whose run a call's token is); `old_rule` (32.3a: the runs still on the old rule) |
+| Agents | `start`, `send`, `stop`, `answer`, `dismiss_notice`, `close`, `reopen`, `discard`, `rename`; `agents`, `state`, `agent_now`, `detail`, `harnesses`, `models`; `run_of` (32.2b: whose run a call's token is); `old_rule` (32.3a: the runs still on the old rule); `switch_harness` |
 | An agent's terminal | `open_terminal`, `type`, `resize`, `output` |
 | What agents ask of one another | `actors_list`, `actors_coordinators`, `actors_show`, `actors_who`, `actors_send`, `actors_new`, `actors_apps`, `actors_wait`, `actors_close`; `actors_reach`, `actors_find` -- the platform's alone since 11.0 (37.3c), each made as the agent it names: the galaxia app's actors_* tools pass the first nine through (coordinate's actors.call_as), as an agent's galaxia actors reaches them; and, for the galaxia app's watches and subagents (step 37.3a, 10.31), `watch_look`, `watch_tell`, `subagents_look`, `watches_handover`, `watches_handed`, (10.35) `subagents_handover` -- the agent service's own look and telling, nothing kept here (the three handovers go in 12.0) |
 | Organization | `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `set_scope`, `scopes`, `covering`, `set_role`. A coordinator is `start` with `role="coordinator"`, then whom it coordinates `set_scope` (step 19b, phase 4: the list's folders are the platform's); a running agent made one, or ordinary again, `set_role` (step 26). |
@@ -261,6 +261,7 @@ step; "now" what changed.
 | `start` | `StartSpec` | `Started` | yes | |
 | `send` | agent, text; sender, cid, group, cols, rows, fullscreen | `Sent` | yes | |
 | `stop`, `discard` | agent | `v` | yes | |
+| `switch_harness` | agent, harness | `v` | yes | Change harness at the next main model call or when the turn ends. |
 | `answer` | agent, ask_id, choice: dict | `v` | yes | |
 | `rename` | agent, name; group, harness, cwd | `Renamed` | yes | |
 | `detail` | agent; group | dict | yes | |

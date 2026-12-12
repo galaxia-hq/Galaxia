@@ -433,6 +433,8 @@ class InfoBase:
     record_ends_turns = False
     #: Whether a terminal opened after it asked something still asks it (its dialog drawn again when the session is
     #: resumed): else it is answered in a message, not with its dialog's keys.
+    records_program_runs = False  # the executor records this harness's programs as distinct calls
+    switch_targets: Tuple[str, ...] = ()  # harnesses that can take over this one's channel
     asks_shown_again = True
     #: Whether a message typed into its terminal while it asks would answer what it asks -- its keys picking an option,
     #: its Enter taking the plan it offers -- rather than wait in its message box: a message to it then answers its plan

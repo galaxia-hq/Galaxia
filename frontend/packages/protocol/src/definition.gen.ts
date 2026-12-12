@@ -336,6 +336,12 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
     stream: false,
   },
   "agents.coordinator": { where: "both", params: ["over", "cwd?", "harness?"], capability: "organize", stream: false },
+  "agents.switch_harness": {
+    where: "both",
+    params: ["group", "channel", "harness"],
+    capability: "chat",
+    stream: false,
+  },
   "agents.executor": {
     where: "both",
     params: ["group", "channel", "machine", "folder"],
@@ -1435,6 +1441,13 @@ export const TYPED: Readonly<{
       params: { over: "string", "cwd?": "string", "harness?": "string" },
       returns: "object",
       capability: "organize",
+      stream: false,
+    },
+    "agents.switch_harness": {
+      where: "both",
+      params: { group: "string", channel: "string", harness: "string" },
+      returns: "object",
+      capability: "chat",
       stream: false,
     },
     "agents.executor": {

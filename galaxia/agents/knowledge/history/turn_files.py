@@ -36,7 +36,7 @@ from galaxia.agents import db as store
 from galaxia.agents import log as agent_log
 from galaxia.agents.execution import harnesses
 from galaxia.agents.knowledge.history import call_files, calls as readings, events, parts as view_parts, programs
-from galaxia.agents.model import agent as kept_agents, event_types
+from galaxia.agents.model import agent as kept_agents, event_types, harness_history
 from galaxia.agents.model.agent import GroupId
 
 COMMAND_OUTPUT = 4000       # the most of a command's output, and of a call's input or view, sent (parts.ts's)
@@ -285,7 +285,7 @@ class _Pass:
     def __init__(self, conn: sqlite3.Connection, channel: str, cwd: str) -> None:
         self.conn, self.channel, self.cwd = conn, channel, cwd
         self.harness = events.agent_harness(conn, channel)
-        self.rules = harnesses.get(kept_agents.harness_of(self.harness))
+        self.switches = harness_history.boundaries(conn, channel)
         self.rec = _Rec()
         #: Its commands alone made, not its files (`counts`): no call's files read.
         self.counting = False
@@ -357,7 +357,11 @@ class _Pass:
         else:                               # the latest turn: the answer's pieces after its newest event, not stored yet
             evs += _pending(_read(self.conn, self.channel, last_conv, types=REPLIES))
         runs: Dict[str, Dict[str, Any]] = {}
-        if self.harness == "codex":
+        used = {harness_history.harness_at(self.switches, span.start, self.harness)}
+        used.update(s.target for s in self.switches
+                    if s.row >= span.start and (span.next is None or s.row < span.next))
+        if any(rules and rules.records_program_runs
+               for rules in (harnesses.get(kept_agents.harness_of(name)) for name in used)):
             runtime = _read(self.conn, self.channel, span.start - 1, span.next, types=[event_types.EXEC_STARTED])
             if runtime:
                 parents = {p["parent"] for e in runtime for p in e["parts"] if p.get("parent")}
@@ -453,7 +457,9 @@ class _Pass:
                 if run is not None:
                     ran, views, _ = programs.split(run)
                     part = {**x, "calls": views, "ran": ran}
-            inner = readings.opened(self.rules, part, result) if (part.get("calls") or part.get("ran")) else [(part, result)]
+            source = harness_history.harness_at(self.switches, part.get("_row") or 0, self.harness)
+            rules = harnesses.get(kept_agents.harness_of(source))
+            inner = readings.opened(rules, part, result) if (part.get("calls") or part.get("ran")) else [(part, result)]
             if len(inner) == 1 and inner[0][0] is part:
                 items.append(("call", mine, (x, result)))
                 continue

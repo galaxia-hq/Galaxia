@@ -410,6 +410,12 @@ class Sessions:
             raise SessionError(f"no session {session_id} started from the platform")
         return runner.call(runner.send, text, cols, rows, fullscreen, sent)
 
+    def switch_harness(self, session_id: str, harness: HarnessName, idle: Callable[[], bool]) -> None:
+        runner = self._runner_of(session_id)
+        if runner is None:
+            raise SessionError(f"no session {session_id} started from the platform")
+        runner.switch_harness(harness, idle)
+
     def stop(self, session_id: str) -> Listed:
         """The session's agent ended: its stdin closed, so it exits and the session shows Closed until
         the next message resumes it; a kept session with no process is closed so at once, and so is one that ran

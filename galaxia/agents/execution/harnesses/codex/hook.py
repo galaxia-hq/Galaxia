@@ -310,6 +310,9 @@ class CodexHook(ProxyHook):
         if compaction is not None:
             self.called(group, channel, call)
             return await self.compaction(request, group, channel, body, cwd, *compaction)
+        handoff = await self.harness_handoff(request, group, channel, self.adaptor, items, cwd)
+        if handoff is not None:
+            return handoff
         preamble = preamble_of({"instructions": body.get("instructions"), "tools": body.get("tools")})
         learn = lambda out: self.counter.learn(group, channel, out.get("context"))   # noqa: E731 - reasoning as
         messages, out = await self.turn(request, call, group, channel, cwd, items, "input", body, preamble, since,

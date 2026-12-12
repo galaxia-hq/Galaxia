@@ -41,7 +41,7 @@
  },
  "types": {
   "AgentId": {
-   "doc": "an agent's id: the session id its harness keeps it under (ag's channel)",
+   "doc": "an agent's stable Galaxia channel id",
    "alias": "string"
   },
   "HarnessName": {
@@ -2721,6 +2721,12 @@
      "name": "runs",
      "type": "boolean",
      "doc": "a session can be started on it from here"
+    },
+    {
+     "name": "switch_targets",
+     "type": {"list": "string"},
+     "optional": true,
+     "doc": "harnesses that can take over this one's Galaxia channel"
     },
     {
      "name": "fullscreen",
@@ -5689,6 +5695,16 @@
    "callers": [
     "platform"
    ]
+  },
+  "switch_harness": {
+   "group": "agents",
+   "doc": "Change the harness on an existing Galaxia channel at the next model-call boundary or when the current turn ends.",
+   "params": [
+    {"name": "agent", "type": "AgentId"},
+    {"name": "harness", "type": "string"}
+   ],
+   "returns": "Version",
+   "callers": ["platform"]
   },
   "stop": {
    "group": "agents",

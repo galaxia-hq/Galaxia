@@ -50,12 +50,13 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS sessions (
     role            TEXT,
     harness_id      TEXT,
     machine         TEXT,
-    instance        TEXT
+    instance        TEXT,
+    switch_id       TEXT
 )"""
 COLUMNS = ("session_id", "group_name", "harness", "cwd", "permission_mode", "created_at", "turns", "status",
-           "last_error", "kept", "model", "started_as", "ended", "role", "harness_id", "machine")
+           "last_error", "kept", "model", "started_as", "ended", "role", "harness_id", "machine", "switch_id")
 ADDED = (("kept", "REAL NOT NULL DEFAULT 0"), ("model", "TEXT"), ("started_as", "TEXT"),
-         ("ended", "REAL NOT NULL DEFAULT 0"), ("role", "TEXT"), ("harness_id", "TEXT"),
+         ("ended", "REAL NOT NULL DEFAULT 0"), ("role", "TEXT"), ("harness_id", "TEXT"), ("switch_id", "TEXT"),
          ("machine", "TEXT"), ("instance", "TEXT"))   # what one from before lacks (32.3c2's `machine`: none, every
                                                      # run on the home; step 43's `instance`: none, the first's)
 #: The model's names for the fields the table names otherwise
@@ -65,7 +66,7 @@ NAMES = {"id": "session_id", "started_in": "group_name"}
 #: process's, as before instances were kept (a test's agent layer)
 own_instance: Optional[str] = None
 #: What a change may set (`change`): the runtime's facts of what it did, and what an agent is
-CHANGES = {"turns", "status", "last_error", "kept", "model", "ended", "role", "harness_id", "started_as"}
+CHANGES = {"turns", "status", "last_error", "kept", "model", "ended", "role", "harness_id", "started_as", "harness", "switch_id"}
 
 
 def _added(conn: sqlite3.Connection, column: str) -> None:
@@ -90,7 +91,8 @@ def _agent(row: sqlite3.Row, recorded: Dict[str, Optional[str]]) -> Agent:
                  turns=r["turns"], status=RunPhase(r["status"]), last_error=r["last_error"], kept=r.get("kept") or 0,
                  model=r.get("model"), started_as=r.get("started_as"), ended=r.get("ended") or 0,
                  role=kept(r.get("role")),
-                 harness_id=r.get("harness_id"), started_in=started_in, machine=r.get("machine") or None)
+                 harness_id=r.get("harness_id"), started_in=started_in, machine=r.get("machine") or None,
+                 switch_id=r.get("switch_id"))
 
 
 def _recorded() -> Dict[str, Optional[str]]:

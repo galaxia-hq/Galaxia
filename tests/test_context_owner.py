@@ -7,10 +7,12 @@ from unittest import mock
 
 import _suite_home  # noqa: F401
 from test_db_copy_service import CopyBed, start_service, _wait
-from galaxia.agents.context import building
+from galaxia.agents.context import building, service
 from galaxia.agents.context.ops import Ops
 from galaxia.agents.context.store import connection, owner
+from galaxia.agents.execution.harnesses import handoff
 from galaxia.core import home as homes
+from galaxia.utils import rpc
 
 
 class LocalContext(CopyBed):
@@ -78,6 +80,61 @@ class LocalContext(CopyBed):
                 self.assertEqual(local.execute("SELECT event_id FROM events JOIN _withdrawn USING(row_id)").fetchall(), [("first",)])
                 self.assertEqual(local.execute("SELECT count(*) FROM events WHERE payload_json=?", ('"another client"',)).fetchone()[0], 1)
                 self.assertEqual(local.execute("SELECT count(*) FROM events WHERE event_id='first'").fetchone()[0], 1)
+
+    def test_rewrite_reads_portable_harness_history_from_the_durable_log(self):
+        with building.at(self.home) as h, mock.patch.dict(os.environ, {
+                "GALAXIA_LOG_SOCKET": homes.log_socket(self.home), "GALAXIA_DB_SOCKET": homes.db_socket(self.home)}):
+            h.ensure()
+            self.addCleanup(connection.release)
+            self.stop_server()
+            props = {"channel": "c"}
+            ops = Ops(h.manager)
+            with mock.patch.object(self.running.svc.up, "call", side_effect=AssertionError("foreground upstream call")):
+                first = ops.rewrite(group="g", properties=props, events=[
+                    {"type": "user_message", "payload": "first", "id": "first", "text": "Earlier instruction."}])
+                self.assertIn("first", [item.get("id") for item in first["context"]])
+                old = [
+                    {"type": "reply_part", "id": "part", "properties": {"answer_id": "reply"},
+                     "payload": {"type": "agent_message", "text": "Earlier reply."}},
+                    {"type": "reply_end", "id": "end", "properties": {"answer_id": "reply"}, "payload": {}},
+                    {"type": "tool_output", "id": "result", "payload": "done", "text": "Stored tool result."},
+                ]
+                ops.insert(group="g", properties=props, events=old)
+                homes.run(self.home, make=True)
+                socket = homes.context_socket(self.home)
+                class LostAck(Ops):
+                    def insert(self, *args, **kwargs):
+                        result = super().insert(*args, **kwargs)
+                        if result["rows"][0] is not None:
+                            raise rpc.Lost("the switch committed before the connection was lost")
+                        return result
+
+                server = rpc.serve(socket, service.interface(), LostAck(h.manager))
+                self.addCleanup(server.stop)
+                with mock.patch.object(homes, "galaxia", return_value=self.home):
+                    handoff.record_boundary("g", "c", "switch", None, "claude", "codex")
+                    handoff.record_boundary("g", "c", "switch", None, "claude", "codex")
+                connection.release()
+                second = ops.rewrite(group="g", properties=props, events=[
+                    {"type": "user_message", "payload": "second", "id": "second", "text": "Next question."}])
+                side = ops.context(group="g", properties=props, events=[], latest_types=["user_message"])
+                for result in (second, side):
+                    items = result["context"]
+                    portable = [item["text"] for item in items if item.get("name") == "Earlier conversation"]
+                    self.assertEqual(portable, ["User: Earlier instruction.", "Earlier tool result: Stored tool result.",
+                                                "Assistant: Earlier reply."], result)
+                    self.assertNotIn("first", [item.get("id") for item in items])
+                    self.assertIn("second", [item.get("id") for item in items])
+                local = connection.connection("g")
+                sizes = local.execute("SELECT sent_tokens FROM _reads WHERE read_id=?", (second["read_id"],))
+                self.assertEqual(second["sent_tokens"], sizes.fetchone()[0])
+                self.assertIsNone(side["read_id"])
+                ordered = "SELECT event_id FROM events WHERE event_id IN ('result', 'switch') ORDER BY row_id"
+                self.assertEqual(local.execute(ordered).fetchall(), [("result",), ("switch",)])
+            self.proc = start_service(self.server)
+            owner.synchronize(self.home)
+            owner.synchronize(self.home)
+            self.assertEqual(self.there("log.db").execute(ordered).fetchall(), [("result",), ("switch",)])
 
     def test_scope_change_removes_the_old_groups_history(self):
         from galaxia.core.db import changes, copy

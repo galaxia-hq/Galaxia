@@ -122,6 +122,12 @@ class ProxyHook(Turns):
         own = mains.setdefault((getattr(request, "label", None), getattr(request, "run", None), actor), session)
         return actor if own == session else session
 
+    async def harness_handoff(self, request, group: str, channel: str, adaptor, items: list, cwd: Optional[str]):
+        """Seal the departing session before forwarding its next model request."""
+        from galaxia.agents.execution.harnesses import handoff
+
+        return await handoff.intercept(self.context, request, group, channel, self.harness.name, adaptor, items, cwd)
+
     # ---- recording, in the background
 
     def keep(self, coro) -> None:

@@ -284,10 +284,11 @@ def picks_id(harness: Optional[HarnessName]) -> bool:
 
 
 def channel_of(s: Agent) -> Optional[str]:
-    """The channel the agent `s` is kept in, as its launch names it (`Run.channel`, `ag --channel`): for a
-    harness that picks its session's id only at its first call (codex's thread, agy's conversation), the session's id,
-    from that call on; None for one that is given its id (Claude Code's --session-id), which is the channel already."""
-    return s.id if picks_id(s.harness) else None
+    """The managed channel for a switched agent or a harness that picks its native id.
+
+    An original Claude Code session already uses the channel as its native id.
+    """
+    return s.id if s.switch_id or picks_id(s.harness) else None
 
 
 def launch_group(s: Agent) -> str:

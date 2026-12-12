@@ -79,6 +79,7 @@ def info_of(h: Harness) -> HarnessInfo:
                        headless=h.headless, fullscreen=h.fullscreen, mcp=h.mcp_args("x", "http://x") is not None,
                        picks_session_id=h.picks_session_id, esc_takes_back=h.esc_takes_back,
                        queue_ends_with_process=h.queue_ends_with_process, record_ends_turns=h.record_ends_turns,
+                       switch_targets=h.switch_targets,
                        asks_shown_again=h.asks_shown_again, messages_answer_asks=h.messages_answer_asks,
                        asks_recorded=h.asks_recorded, stopped_says=dict(h.stopped_says), ask_says=dict(h.ask_says),
                        reply_block=h.reply_block, memory_folder=h.memory_folder, saves=dict(h.saves))

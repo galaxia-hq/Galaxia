@@ -367,6 +367,10 @@
      "invalid",
      "agents.interrupt: channel is required"
     ],
+    "agents.live_reply": [
+     "invalid",
+     "agents.live_reply: channel is required"
+    ],
     "agents.now": [
      "invalid",
      "agents.now: channel is required"
@@ -406,6 +410,10 @@
     "agents.stored_events": [
      "invalid",
      "agents.stored_events: rows is required"
+    ],
+    "agents.switch_harness": [
+     "invalid",
+     "agents.switch_harness: group is required"
     ],
     "agents.tasks": [
      "invalid",

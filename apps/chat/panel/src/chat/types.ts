@@ -30,7 +30,7 @@ export type {
 
 /** The harnesses' facts, as the home has them (data.py's `harness_info`, and the one a session that names none runs on):
  * all Chat reads of the home but its actors. agents.view's {harnesses} ({info, default}), as Chat keeps them. */
-export type Harnesses = Pick<Home, "harness_info" | "harness_default">;
+export type Harnesses = Pick<Home, "harness_info" | "harness_default"> & Partial<Pick<Home, "harnesses">>;
 
 /** Chat's backend's `chat/<agent>/files`: the actor's turns, and the one shown (`turn`, its index) -- the latest, unless
  * one is picked -- with its files and commands. */

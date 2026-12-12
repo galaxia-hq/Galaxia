@@ -21,7 +21,7 @@ from typing import Any, Dict, Iterable, List, NewType, Optional, Sequence, Tuple
 from .plain import new_list
 
 
-AgentId = str      # an agent's id: the session id its harness keeps it under (ag's channel)
+AgentId = str      # the agent's stable Galaxia channel
 GroupId = str      # a group's name: what its agents' `group` records say, `self:<its id>` for an agent alone (group.py)
 
 #: A harness's name: "claude", "codex", "antigravity", "pi", "opencode", or one of the user's own their settings name
@@ -69,7 +69,7 @@ class Driver(str, enum.Enum):
 
 @dataclass
 class Agent:
-    id: str                        # the session's id: its channel in the log, as the agent layer started it
+    id: str                        # its stable Galaxia channel in the log
     group: GroupId                 # its group now (module doc)
     harness: HarnessName           # never empty (DEFAULT_HARNESS)
     cwd: str
@@ -87,6 +87,8 @@ class Agent:
     started_in: GroupId = ""       # the group it was started in (module doc)
     machine: Optional[str] = None  # (32.3c2) the client its runs run on, fixed at its start (its `cwd` a path
                                    # there); None: the home
+
+    switch_id: Optional[str] = None  # the log event that started the current harness session
 
     @property
     def coordinator(self) -> bool:

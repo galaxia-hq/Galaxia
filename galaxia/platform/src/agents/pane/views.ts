@@ -150,6 +150,7 @@ export class Views {
         {
           info: truthy(home.harness_info) ? home.harness_info : {},
           default: home.harness_default ?? null,
+          ...(Array.isArray(home.harnesses) ? { available: home.harnesses } : {}),
           ...("terminals" in home ? { terminals: home.terminals } : {}),
         },
       ],

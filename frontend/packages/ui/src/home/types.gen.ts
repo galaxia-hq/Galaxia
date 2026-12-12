@@ -466,6 +466,8 @@ export interface components {
       mark: string | null;
       /** @description a session can be started on it from here */
       runs: boolean;
+      /** @description harnesses that can take over this one's Galaxia channel */
+      switch_targets?: string[];
       fullscreen: boolean;
       stopped: components["schemas"]["StoppedSays"];
       ask_says: components["schemas"]["AskSays"];

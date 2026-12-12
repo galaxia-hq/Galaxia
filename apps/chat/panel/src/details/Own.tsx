@@ -20,7 +20,7 @@ import { executorChoices, LOCAL, machineTrouble } from "@galaxia/ui/home/executo
 import { instanceName } from "@galaxia/ui/home/instances";
 import { StrokeIcon } from "@galaxia/ui/Icon";
 import { failed } from "../core/api/types";
-import { harnessLabel } from "../core/model/harness";
+import { harnessLabel, harnessOf, runsHere } from "../core/model/harness";
 import { ICONS } from "../core/page/icons";
 import { GroupRow } from "./Group";
 import type { AgentOwn, DetailsFeed, DetailsHost, GivenApp } from "./types";
@@ -109,6 +109,50 @@ function ExecutorRow({ feed, host, own }: { feed: DetailsFeed; host: DetailsHost
   );
 }
 
+function HarnessRow({ feed, host, current }: { feed: DetailsFeed; host: DetailsHost; current: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const change = host.switchHarness;
+  const allowed = change && !feed.snapshot && feed.info.session && !feed.info.session.machine && !feed.info.instance;
+  const targets = allowed
+    ? (harnessOf(feed.home, current)?.switch_targets ?? []).filter(
+        (target) => target !== current && feed.home?.harnesses?.includes(target) && runsHere(feed.home, target),
+      )
+    : [];
+  async function switchToTarget(target: string) {
+    if (!change) return;
+    setBusy(true);
+    setError("");
+    try {
+      await change(target);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="own-row harness">
+      <span className="lbl">Harness</span>
+      <span className="nm">{harnessLabel(feed.home, current)}</span>
+      {busy ? (
+        <span role="status">Waiting for a model-call boundary…</span>
+      ) : (
+        targets.map((target) => (
+          <button key={target} type="button" className="change" onClick={() => void switchToTarget(target)}>
+            Switch to {harnessLabel(feed.home, target)}
+          </button>
+        ))
+      )}
+      {error ? (
+        <span role="alert" className="trouble">
+          {error}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 /** An app given to it: its mark (else an app's icon) and name; a click shows one with a panel. */
 function Given({ o, host }: { o: GivenApp; host: DetailsHost }) {
   const face = o.mark ? <img src={o.mark} alt="" draggable={false} /> : <StrokeIcon d={ICONS.app} size={14} />;
@@ -136,10 +180,10 @@ function Given({ o, host }: { o: GivenApp; host: DetailsHost }) {
 
 /** The section (module doc). */
 export function AgentSection({ feed, host }: { feed: DetailsFeed; host: DetailsHost }) {
-  const { info, home } = feed,
+  const { info } = feed,
     own = feed.own || null;
   const got = feed.agent && !failed(feed.agent) ? feed.agent : null;
-  const harness = harnessLabel(home, info.harness || got?.harness || null);
+  const harness = info.session?.harness || info.harness || got?.harness || null;
   const apps = own ? own.apps : [];
   // (32.3d1) the machine its runs run on: a client of the home's, else this one (its row's `machine` none)
   const runsOn = info.session?.machine || LOCAL;
@@ -152,12 +196,7 @@ export function AgentSection({ feed, host }: { feed: DetailsFeed; host: DetailsH
         Agent
         <span>what it runs on and is given</span>
       </h4>
-      {harness ? (
-        <div className="own-row harness">
-          <span className="lbl">Harness</span>
-          <span className="nm">{harness}</span>
-        </div>
-      ) : null}
+      {harness ? <HarnessRow key={feed.key} feed={feed} host={host} current={harness} /> : null}
       {peer ? (
         <div
           className="own-row runs-on peer"

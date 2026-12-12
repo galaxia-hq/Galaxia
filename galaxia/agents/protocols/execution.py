@@ -63,6 +63,10 @@ class Execution(Started, Protocol):
         (model/sender.py's Sender), kept beside it as the runtime's `delivered` record; None: the user's."""
         ...
 
+    def switch_harness(self, session_id: str, harness: HarnessName, idle: Callable[[], bool]) -> None:
+        """Change a managed agent's harness at a model-call boundary."""
+        ...
+
     def stop(self, session_id: str) -> Listed:
         """Its turn cut off, its idle agent ended, or its terminal closed."""
         ...

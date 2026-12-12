@@ -69,6 +69,7 @@ export const frameState = {
       gatherers,
       harness_info: h ? h.harness_info : {},
       harness_default: h ? h.harness_default : "",
+      harnesses: h?.harnesses,
       terminals: this.terminals,
       home_dir: this.actors?.home_dir,
       cwd: this.actors?.cwd,

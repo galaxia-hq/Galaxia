@@ -210,6 +210,20 @@ class AgentsCalls:
             raise Refused(f"the note was not kept: {exc}") from None
         return Sent(v=self._version(), queued=False)
 
+    def switch_harness(self, agent: AgentId, harness: str) -> Version:
+        runtime = self.parts.runtime
+        if harness not in runtime.available():
+            raise Refused(f"{harness} is unavailable on this Galaxia instance.")
+        session = runtime.row(agent)
+        if session is None:
+            raise Refused("Only managed Galaxia agents can change harness.")
+        def idle() -> bool:
+            state = self.parts.knowledge.agent_now(self.parts.sessions, session.group, agent)
+            return state.turn_over and state.asking is None
+        with _refused():
+            self.parts.execution.switch_harness(agent, HarnessName(harness), idle)
+        return self._version()
+
     def stop(self, agent: AgentId) -> Version:
         """Its turn cut off, its idle agent ended, or its terminal closed (sessions.py's `stop`)."""
         with _refused():

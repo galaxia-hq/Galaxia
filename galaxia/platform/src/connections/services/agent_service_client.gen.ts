@@ -7,7 +7,7 @@ import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from ".
 export const INTERFACE = "agent_api";
 export const VERSION = "11.7";
 
-/** an agent's id: the session id its harness keeps it under (ag's channel) */
+/** an agent's stable Galaxia channel id */
 export type AgentId = string;
 
 /** a harness's name: "claude", "codex", "antigravity", "pi", "opencode", or one of the user's own their settings name
@@ -992,6 +992,8 @@ export interface HarnessInfo {
 	mark: string | null;
 	/** a session can be started on it from here */
 	runs: boolean;
+	/** harnesses that can take over this one's Galaxia channel */
+	switch_targets?: string[];
 	fullscreen: boolean;
 	stopped: StoppedSays;
 	ask_says: AskSays;
@@ -2049,6 +2051,12 @@ export interface SendArgs {
 	fullscreen?: boolean | null;
 }
 
+/** switch_harness's arguments. */
+export interface SwitchHarnessArgs {
+	agent: AgentId;
+	harness: string;
+}
+
 /** stop's arguments. */
 export interface StopArgs {
 	agent: AgentId;
@@ -2733,6 +2741,11 @@ export class AgentApiClient {
 	 */
 	send(args: SendArgs, options: CallOptions = {}): Promise<Sent> {
 		return this.rpc.call("send", args, options) as Promise<Sent>;
+	}
+
+	/** Change the harness on an existing Galaxia channel at the next model-call boundary or when the current turn ends. */
+	switch_harness(args: SwitchHarnessArgs, options: CallOptions = {}): Promise<Version> {
+		return this.rpc.call("switch_harness", args, options) as Promise<Version>;
 	}
 
 	/** Its turn stopped (Esc); an idle agent's process ended. */

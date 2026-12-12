@@ -1564,6 +1564,14 @@
       "stream": false,
       "doc": "the coordinator agent over `over` (\"folder:<id>\" or \"all\" for the list root), started if it has none. A legacy group name is accepted when it resolves to one folder -> its session"
     },
+    "agents.switch_harness": {
+      "where": "both",
+      "params": {"group": "string", "channel": "string", "harness": "string"},
+      "returns": "object",
+      "capability": "chat",
+      "stream": false,
+      "doc": "Switch an existing agent's harness at its next model-call boundary."
+    },
     "agents.executor": {
       "where": "both",
       "params": {"group": "string", "channel": "string", "machine": "string", "folder": "string"},

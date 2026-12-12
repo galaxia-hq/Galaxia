@@ -136,6 +136,7 @@ import copy
 from typing import Optional
 
 
+from galaxia.agents.model.harness_history import CONTINUE, PORTABLE
 from galaxia.agents.model.event_types import (AGENT_MESSAGE, AGENT_REASONING, CONTEXT,  # noqa: E402
                                               CONVERSATION, TOOL_CALL, TOOL_OUTPUT, USER_MESSAGE)
 from galaxia.agents.execution.harnesses import registry
@@ -191,9 +192,9 @@ def key_id(key: str, previous: str = "") -> str:
     return "sha256:" + hashlib.sha256((previous + "\n" + key).encode("utf-8")).hexdigest()
 
 
-def chain_ids(items: list) -> List[str]:
+def chain_ids(items: list, seed: str = "") -> List[str]:
     """Each piece's id, chained from the request's start."""
-    ids, previous = [], ""
+    ids, previous = [], seed
     for item in items:
         previous = item_id(item, previous)
         ids.append(previous)
@@ -213,7 +214,8 @@ class Continuity:
     """Where a request carries on from its channel's history as the group stored it: `stored`, the
     channel's last TAIL events as (payload, id), oldest first (the server's `latest`)."""
 
-    def __init__(self, stored: Iterable[Tuple[object, str]] = ()):
+    def __init__(self, stored: Iterable[Tuple[object, str]] = (), seed: str = ""):
+        self.seed = seed
         self.known: Dict[str, List[str]] = {}       # piece_key, or its merged_key -> the ids it is stored with
         self.stored: Dict[str, str] = {}            # id -> the piece_key it is the hash of
         self.order: Dict[str, int] = {}             # id -> when it was stored among them: the newest highest
@@ -235,7 +237,7 @@ class Continuity:
         found = self.carry_on(items, keys, parts)
         self.at = found[0] + len(found[1]) if found else None
         if found is None:
-            return chain_ids(items), 0
+            return chain_ids(items, self.seed), 0
         start, run = found
         ids: List[Optional[str]] = [None] * start + run
         for key in keys[start + len(run):]:
@@ -352,6 +354,8 @@ def event(item, item_id: str, kind: Optional[str] = None, part=None) -> dict:
     they read as its properties (`part_properties`)."""
     out = {"type": kind or classify(item), "id": item_id, "payload": item}
     text = (typed_command(item) if out["type"] == USER_MESSAGE else None) or text_of(item)
+    if out["type"] == USER_MESSAGE and text == CONTINUE:
+        out["type"] = CONTEXT
     if text is not None:
         out["text"] = text
     if out["type"] == AGENT_REASONING:
@@ -776,7 +780,10 @@ def to_messages(context: list, messages: Optional[list] = None, system_messages:
     for entry in context:
         if not isinstance(entry, dict):
             continue
-        if entry.get("type") == AG:
+        if entry.get("type") == AG and entry.get("name") == PORTABLE:
+            items.append({"role": "user", "content": [
+                {"type": "text", "text": f"Earlier conversation record:\n{entry.get('text') or ''}"}]})
+        elif entry.get("type") == AG:
             items.append(ag_message(str(entry.get("text") or "")))
         elif isinstance(entry.get("payload"), dict):
             items.append(entry["payload"])
@@ -807,7 +814,12 @@ class ClaudeAdaptor(HarnessAdaptor):
         return a
 
     def to_events(self, messages: list):
-        return to_events(messages, self.continuity, self.event_types)
+        events = to_events(messages, self.continuity, self.event_types)
+        seed = self.continuity.seed if self.continuity is not None else ""
+        if seed:
+            for event in events:
+                event["id"] = seed + ":" + event["id"]
+        return events
 
     def to_messages(self, context: list, messages: list):
         return to_messages(context, messages, self.system_messages, self.offered)

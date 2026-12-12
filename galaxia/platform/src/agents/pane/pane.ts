@@ -434,6 +434,12 @@ export class Pane {
     const table: Record<string, Answer> = {
       "agents.view": (c, a) => this.views.view(c, a),
       "agents.live_reply": (c, a) => this.views.liveReply(c, a),
+      "agents.switch_harness": async (_c, a) => {
+        const channel = channelOf(a);
+        const session = await this.session(channel);
+        if (session?.gatherer !== a.group) throw new AppError("No managed agent in this group", 404);
+        return ag.call("switch_harness", { agent: channel, harness: asText(a.harness) }, { timeoutMs: 250_000 });
+      },
       "agents.dismiss_notice": async (c, a) => {
         await ag.call("dismiss_notice", { agent: channelOf(a), group: await g(c, a), notice: objectOf(a.notice) });
         return null;

@@ -548,6 +548,10 @@ class SystemAgents(parts.Part):
         legacy group name is accepted when it resolves to one folder -> its session (capability `organize`)"""
         return self._call("agents.coordinator", {"over": over, "cwd": cwd, "harness": harness})
 
+    def switch_harness(self, group: str, channel: str, harness: str) -> Dict[str, Any]:
+        """Switch an existing agent's harness at its next model-call boundary. (capability `chat`)"""
+        return self._call("agents.switch_harness", {"group": group, "channel": channel, "harness": harness})
+
     def executor(self, group: str, channel: str, machine: str, folder: str) -> Dict[str, Any]:
         """(step 25) agent `channel` of `group` given its own executor on `machine` (`local`: the home's own, This
         Mac; else one machines.list names) at `folder` (a full path there, `~/...` from its user's home there):

@@ -192,7 +192,10 @@
          "where": "your Claude Code sessions there see each memory's line, and read it when it matters",
          "user": "Claude Code keeps memories per directory: save them to a directory"
         }
-       }
+       },
+       "switch_targets": [
+        "codex"
+       ]
       },
       "codex": {
        "label": "Codex",
@@ -231,7 +234,10 @@
        },
        "mcp": true,
        "memory_folder": null,
-       "saves": {}
+       "saves": {},
+       "switch_targets": [
+        "claude"
+       ]
       },
       "antigravity": {
        "label": "Antigravity",
@@ -537,7 +543,10 @@
          "where": "your Claude Code sessions there see each memory's line, and read it when it matters",
          "user": "Claude Code keeps memories per directory: save them to a directory"
         }
-       }
+       },
+       "switch_targets": [
+        "codex"
+       ]
       },
       "codex": {
        "label": "Codex",
@@ -576,7 +585,10 @@
        },
        "mcp": true,
        "memory_folder": null,
-       "saves": {}
+       "saves": {},
+       "switch_targets": [
+        "claude"
+       ]
       },
       "antigravity": {
        "label": "Antigravity",

@@ -102,11 +102,11 @@ describe("Chat's own streams", () => {
     const record = actorOf("a", { status: "running", session: sessionOf({ session_id: "a", terminal: true }) });
     pushView(fake, view(1));
     fake.push("agents.view", { actor: record });
-    fake.push("agents.view", { harnesses: HARNESSES });
+    fake.push("agents.view", { harnesses: { ...HARNESSES, available: ["claude"] } });
     await settled();
     expect(viewOf(A)?.version).toEqual([1]);
     expect(recordOf(A)).toMatchObject({ channel: "a", status: "running", key: A }); // keyed, as the list keys its own
-    expect(harnessesOf()).toEqual({ harness_info: HARNESSES.info, harness_default: "claude" });
+    expect(harnessesOf()).toEqual({ harness_info: HARNESSES.info, harness_default: "claude", harnesses: ["claude"] });
     expect(redrawn).toBeGreaterThan(0);
     // what Chat draws: the actor as its stream lists it, else as the page has it
     const page = actorOf("a", { status: "idle" });

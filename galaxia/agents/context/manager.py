@@ -28,6 +28,7 @@ from typing import Callable, Iterable, List, Optional, Tuple
 
 from galaxia.agents.context.interface import AG, ContextManager, Event, EventType, Tokenizer, is_ag
 from galaxia.agents.context.interface.policy import COMPACTION, READER, Context, Policy, Read
+from galaxia.agents.model.harness_history import PORTABLE, boundaries, portable_text
 from .store import connection, log_writes, paths, reads
 from .store import properties as types_store
 from .store import events as event_store
@@ -314,7 +315,8 @@ class Manager(ContextManager):
             sizes["sent_tokens"] = self.sent_tokens(side, ctx, preamble)
             opened = reads.basis_opened(side, properties, ctx.basis)     # no read made from it before: now
             return self.as_events(side, ctx, made_ids=False,
-                                  opened=row_id if opened is None and ctx.basis is not None else opened), sizes
+                                  opened=row_id if opened is None and ctx.basis is not None else opened,
+                                  channel=(properties or {}).get("channel")), sizes
         finally:
             side.close()
 
@@ -338,27 +340,46 @@ class Manager(ContextManager):
             return [], None, sizes
         conn = self._conn(group)
         sizes["sent_tokens"] = conn.execute("SELECT sent_tokens FROM _reads WHERE read_id=?", (read_id,)).fetchone()[0]
-        return self.as_events(conn, ctx, opened=reads.basis_opened(conn, properties, ctx.basis)), read_id, sizes
+        return self.as_events(conn, ctx, opened=reads.basis_opened(conn, properties, ctx.basis),
+                              channel=(properties or {}).get("channel")), read_id, sizes
 
     @staticmethod
-    def as_events(conn, ctx: Context, made_ids: bool = True, opened: Optional[int] = None) -> List[dict]:
+    def as_events(conn, ctx: Context, made_ids: bool = True, opened: Optional[int] = None,
+                  channel: Optional[str] = None) -> List[dict]:
         """A context as the server answers it: a stored event as it was given, `{"type", "id",
         "payload"}`, with its size as stored (`tokens`) and whether that is the provider's count
         (`counted`) -- and, when the context switched to its basis at the row `opened`
         (`reads.basis_opened`), `before_basis` on an event from before that row and `opens_basis` on
         that row's; the policy's own message an `ag` message, `{"type": "ag", "name", "text"}`, with
         its `made_id` (unless `made_ids` is false: an id a read-only read made names nothing)."""
+        switches = boundaries(conn, channel) if channel else []
+        switch = switches[-1] if switches else None
         ids = sorted({r.row_id for r in ctx.refs if r.row_id is not None})
-        rows = {row: {"type": name, "id": event_id, "payload": json.loads(payload), "tokens": tokens,
-                      "counted": counted == 1}
-                for row, name, event_id, payload, tokens, counted in conn.execute(
-                    f"SELECT e.row_id, t.name, e.event_id, e.payload_json, e.tokens, e.counted "
+        # Use the same batched lookup for native and portable history. Groups without a switch
+        # need neither the event's text nor its channel column.
+        extra = ", e.p_channel, e.text" if switch else ", NULL, NULL"
+        rows = {row: (name, event_id, payload, tokens, counted, event_channel, words)
+                for row, name, event_id, payload, tokens, counted, event_channel, words in conn.execute(
+                    f"SELECT e.row_id, t.name, e.event_id, e.payload_json, e.tokens, e.counted{extra} "
                     f"FROM {event_store.EVENT_ROWS} WHERE e.row_id IN (SELECT value FROM json_each(?))",
                     (json.dumps(ids),))} if ids else {}
+        replies = iter(boundary for boundary in switches if boundary.final_reply)
+        pending = next(replies, None)
         out = []
         for item, ref in zip(ctx.items, ctx.refs):
+            while pending is not None and ref.row_id is not None and pending.row < ref.row_id:
+                out.extend({"type": AG, "name": PORTABLE, "text": f"Assistant: {text}"}
+                           for text in pending.final_reply)
+                pending = next(replies, None)
             if ref.row_id in rows:
-                event = dict(rows[ref.row_id])
+                name, event_id, payload, tokens, counted, event_channel, words = rows[ref.row_id]
+                if switch and ref.row_id < switch.row and event_channel == channel:
+                    text = portable_text(name, words)
+                    if text:
+                        out.append({"type": AG, "name": PORTABLE, "text": text})
+                    continue
+                event = {"type": name, "id": event_id, "payload": json.loads(payload), "tokens": tokens,
+                         "counted": counted == 1}
                 if opened is not None and ref.row_id <= opened:
                     event["before_basis" if ref.row_id < opened else "opens_basis"] = True
                 out.append(event)

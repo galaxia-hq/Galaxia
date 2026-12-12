@@ -528,7 +528,7 @@ class PlatformTest(HomeBase):
         for field in ("channel", "harness", "cwd", "avatar", "session", "asking", "taken_back"):
             self.assertEqual(seen["actor"].get(field), listed.get(field), field)
         self.assertEqual(seen["harnesses"], {"info": home["harness_info"], "default": home["harness_default"],
-                                             "terminals": home["terminals"]})
+                                             "terminals": home["terminals"], "available": home["harnesses"]})
         self.assertIn("claude", seen["harnesses"]["info"])
         self.cancel(sid)
         agent = self.started("codex")                                                # one started from the platform

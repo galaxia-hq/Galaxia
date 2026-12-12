@@ -540,7 +540,7 @@ class ClaudeHook(ProxyHook):
         adaptor = self.adaptors[mode]
         continuity = None
         if isinstance(adaptor, ClaudeAdaptor):                    # its ids carry on from the channel's stored history
-            continuity = await self.continuity(client, group, channel)
+            continuity = await self.continuity(client, group, channel, session if session != channel else "")
             adaptor = adaptor.for_channel(continuity, body.get("tools"))
         if call.kind == CallKind.RECAP and isinstance(getattr(request, "state", None), dict):
             request.state[RECAPPED] = (group, channel)
@@ -551,6 +551,9 @@ class ClaudeHook(ProxyHook):
                                         adaptor, mode, op, call.kind)
 
         cwd = cwd_of(messages) or self.cwd
+        handoff = await self.harness_handoff(request, group, channel, adaptor, messages, cwd)
+        if handoff is not None:
+            return handoff
 
         def fell_back(out):                                # Claude Code went back: which case ag took it for
             said = continuity.fallback() if continuity is not None else None      # (adaptor.py's `to_events`)
@@ -582,12 +585,12 @@ class ClaudeHook(ProxyHook):
                  preamble: list) -> None:
         self.counter.start(request, client, group, {CHANNEL: channel}, body, items, sent, out)
 
-    @staticmethod
-    def where(request, session: str) -> Tuple[str, str]:
-        """(gatherer, channel) of a call of `session`: the request's label and the session, else the session for both."""
-        return (request.label, session) if request.label else (session, session)
+    def where(self, request, session: str) -> Tuple[str, str]:
+        """The gatherer and stable channel of a native Claude Code session."""
+        channel = self.channel_of(request, session)
+        return request.label or channel, channel
 
-    async def continuity(self, client, group: str, channel: str) -> Continuity:
+    async def continuity(self, client, group: str, channel: str, native: str = "") -> Continuity:
         """Where the channel's next request carries on (adaptor.py's `to_events`): its last stored events -- TAIL of them
         counted without Claude Code's own notes (COUNTED), the notes among them too -- read from the
         group on every call -- nothing of it is kept here, so a hook server started again carries on as
@@ -602,8 +605,12 @@ class ClaudeHook(ProxyHook):
         if not isinstance(events, list):
             self.log(group, f"[{channel}] the stored history's end not read "
                                f"({answer.get('error') if isinstance(answer, dict) else answer!r}): ids chained from the start")
-            return Continuity()
-        return Continuity((e["payload"], e["id"]) for e in events if isinstance(e, dict) and isinstance(e.get("id"), str))
+            return Continuity(seed=native)
+        found = [(e["payload"], e["id"]) for e in events if isinstance(e, dict) and isinstance(e.get("id"), str)]
+        if native:
+            prefix = native + ":"
+            found = [(payload, key[len(prefix):]) for payload, key in found if key.startswith(prefix)]
+        return Continuity(found, seed=native)
 
     async def refused(self, client, group: str, channel: str, process: Optional[dict]):
         """None when the call may go on: its process opens the session (execution's claims: runtime/claims.py, in

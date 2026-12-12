@@ -121,6 +121,10 @@ const detailsHost = (p: Pane) => ({
   },
   // (step 25.4) its executor moved (agents.executor: the system tier's, capability `chat`), and an app given to it shown
   // (ui.link: a link naming its instance, no path -- the page shows that instance)
+  switchHarness: (harness: string) => {
+    const { group, id } = parseKey(paneKey(p));
+    return galaxia.system.agents.switchHarness(group, id, harness);
+  },
   moveExecutor: (machine: string, folder: string) => {
     const { group, id } = parseKey(paneKey(p));
     return galaxia.system.agents.executor(group, id, machine, folder);

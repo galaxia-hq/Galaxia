@@ -10,6 +10,8 @@ class CodexInfo(InfoBase):
     """Codex's info part (its harness class's members of it)."""
 
     name = "codex"
+    switch_targets = ("claude",)
+    records_program_runs = True
     label = "Codex"
     fullscreen = False               # its classic inline screen (`--no-alt-screen`): scrolled in the terminal's own scrollback
     picks_session_id = True          # its thread's id, which it picks
