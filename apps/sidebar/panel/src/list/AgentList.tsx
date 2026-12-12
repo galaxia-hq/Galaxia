@@ -4,7 +4,7 @@ import { useList } from "./store";
 import { drops, Kids, NewForm } from "./Boxes";
 import type { ListHost } from "./host";
 import { PlusMenu } from "./Menus";
-import { AppDock, PinAppsButton } from "./PinnedApps";
+import { AppDock } from "./PinnedApps";
 import { HeadParts } from "./Head";
 import type { HiddenRow } from "./rows";
 
@@ -43,7 +43,6 @@ function Head({ host }: { host: ListHost }) {
         <div className="part-heading part-name dock-heading" role="heading" aria-level={3}>
           Apps
         </div>
-        <PinAppsButton host={host} />
       </HeadParts>
     </div>
   );

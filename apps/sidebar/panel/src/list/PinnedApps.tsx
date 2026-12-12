@@ -5,20 +5,6 @@ import { PageMenu } from "./Menus";
 import { NameBox } from "./Parts";
 import { drags } from "./RowViews";
 
-export function PinAppsButton({ host }: { host: DockHost }) {
-  if (host.snapshot || !host.pinMenu()) return null;
-  return (
-    <PageMenu
-      host={host}
-      trigger={{ className: "section-add", "data-pop": "pin-apps", title: "Pin apps", "aria-label": "Pin apps" }}
-      menu={host.pinMenu}
-      opening={host.closePops}
-    >
-      <Html node={host.icon("pin", 15)} />
-    </PageMenu>
-  );
-}
-
 export type DockHost = Pick<
   ListHost,
   | "snapshot"
@@ -26,7 +12,6 @@ export type DockHost = Pick<
   | "dockApps"
   | "openDockApp"
   | "dockMenu"
-  | "pinMenu"
   | "launcherMark"
   | "icon"
   | "closePops"

@@ -7,10 +7,10 @@ import { expect, homeStill, oneProcess, PASS, test } from "./test";
 oneProcess();
 
 test("the expanded dock centers larger apps and wraps its add button", async ({ page, request }) => {
-  const opened = await request.post("/api/apps/open", {
-    data: { app: "notepad", gatherer: GATHERER, folder: "/w/pinned-notepad" },
-  });
-  expect(opened.ok()).toBe(true);
+  for (const app of ["notepad", "scribe", "shelf"]) {
+    const opened = await request.post("/api/apps/open", { data: { app, gatherer: GATHERER } });
+    expect(opened.ok()).toBe(true);
+  }
   await open(page);
 
   const sidebar = side(page);
@@ -25,10 +25,7 @@ test("the expanded dock centers larger apps and wraps its add button", async ({ 
     expect(button.x).toBeGreaterThan(label.x);
   }
 
-  await apps.getByRole("button", { name: "Pin apps" }).click();
-  await menuItem(page, "Pin Scribe").click();
-  await apps.getByRole("button", { name: "Pin apps" }).click();
-  await menuItem(page, "Pin Shelf").click();
+  await expect(apps.getByRole("button", { name: "Pin apps", exact: true })).toHaveCount(0);
   const dock = apps.getByRole("group", { name: "App Dock", exact: true });
   const marks = dock.locator(".dock-app");
   const add = dock.getByRole("button", { name: "New app" });
@@ -143,7 +140,12 @@ test("one dock icon lists and opens either app instance", async ({ page, request
   );
 });
 
-test("a pinned app that starts with an agent opens its usual setup", async ({ page }) => {
+test("an app pinned from its Dock menu stays after close and reopens its usual setup", async ({ page, request }) => {
+  const opened = await request.post("/api/apps/open", {
+    data: { app: "scribe", gatherer: GATHERER, folder: "/w/pinned-scribe" },
+  });
+  expect(opened.ok()).toBe(true);
+  const { id } = (await opened.json()) as { id: string };
   const routed = await sidebarAs(page, {
     home: startable("/work/demo", ["claude"], (home) => {
       home.merged = true;
@@ -151,10 +153,19 @@ test("a pinned app that starts with an agent opens its usual setup", async ({ pa
     answers: { "apps.open": () => PASS, "apps.start": () => PASS },
   });
   await open(page);
-  const sidebar = side(page);
-  await sidebar.getByRole("button", { name: "Pin apps", exact: true }).click();
-  await menuItem(page, "Pin Scribe").click();
-  await sidebar.getByRole("button", { name: "Open Scribe", exact: true }).click();
+  const scribe = side(page).getByRole("button", { name: "Open Scribe", exact: true });
+  await expect(scribe).toHaveAttribute("data-open", "true");
+  await scribe.click({ button: "right" });
+  await menuItem(page, "Remove from Dock").click();
+  await scribe.click({ button: "right" });
+  await menuItem(page, "Pin to Dock").click();
+
+  const closed = await request.post("/api/apps/close", { data: { gatherer: GATHERER, instance: id } });
+  expect(closed.ok()).toBe(true);
+  await expect(scribe).not.toHaveAttribute("data-open", "true");
+  await page.reload();
+  await expect(scribe).toBeVisible();
+  await scribe.click();
   await expect(sideBox(page).locator(".head")).toContainText("New Scribe");
   expect(routed.calls.filter((call) => call.call === "apps.open" || call.call === "apps.start")).toEqual([]);
 });

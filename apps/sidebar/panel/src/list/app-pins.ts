@@ -1,7 +1,6 @@
 // The dock keeps apps by name, while its status and instance actions come from the current home.
 import type { MouseEvent } from "react";
 import { appItem, key } from "@galaxia/ui/home/keys";
-import { appMarkImg } from "../frame/apps";
 import { appPanels, appSelected } from "../frame/shown";
 import { launchPinnedApp, openableApps } from "../frame/starts";
 import * as prefs from "../page/prefs";
@@ -103,23 +102,6 @@ function keepApp(name: string, keep: boolean): void {
   renderAgents();
 }
 
-export function pinMenu(): MenuInfo | null {
-  const apps = choices();
-  if (!apps.length) return null;
-  return {
-    head: "Pin apps",
-    items: apps.map((app) => {
-      const keep = !retained.names.includes(app.name);
-      return {
-        text: `${keep ? "Pin" : "Unpin"} ${app.label}`,
-        mark: app.mark ? appMarkImg(app) : null,
-        icon: "app",
-        run: () => keepApp(app.name, keep),
-      };
-    }),
-  };
-}
-
 export function dockApps(): (DockApp & { card?: string; editing: boolean })[] {
   const open = openInstances();
   const available = new Map(choices().map((app) => [app.name, app]));
@@ -196,7 +178,7 @@ export function dockMenu(entry: DockApp): MenuInfo {
     }
   }
   const kept = retained.names.includes(app.name);
-  items.push({ text: kept ? "Remove from Dock" : "Keep in Dock", icon: "pin", run: () => keepApp(app.name, !kept) });
+  items.push({ text: kept ? "Remove from Dock" : "Pin to Dock", icon: "pin", run: () => keepApp(app.name, !kept) });
   return { head: app.label, items };
 }
 

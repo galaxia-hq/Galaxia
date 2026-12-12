@@ -23,7 +23,6 @@ function hostOf(more: Partial<ListHost> = {}): ListHost {
     taskKind: (k) => k || "",
     avatarSrc: (a) => avatarSrc(a),
     aloneMenu: () => null,
-    pinMenu: () => null,
     dockApps: () => [],
     listButtons: () => ({ mode: "list", hidden: false, pane: false }),
     iconPath: () => "M2 2h12",

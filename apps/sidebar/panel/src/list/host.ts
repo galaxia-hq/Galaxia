@@ -141,7 +141,6 @@ export interface ListHost extends PageParts {
   toggleFolder(id: number): void;
   toggleFold(name: string, key: string): void;
   toggleAgents(): void;
-  pinMenu(): MenuInfo | null;
   dockApps(): (DockApp & { card?: string; editing: boolean })[];
   dockMenu(entry: DockApp): MenuInfo;
   openDockApp(entry: DockApp, ev: MouseEvent<HTMLButtonElement>): void;

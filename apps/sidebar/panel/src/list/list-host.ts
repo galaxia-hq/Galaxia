@@ -37,7 +37,7 @@ import {
 import { aloneMenu, aloneOpening } from "./group-moves";
 import type { ListHost } from "./host";
 import { appMarkImg } from "../frame/apps";
-import { pinMenu, dockApps, dockMenu, openDockApp } from "./app-pins";
+import { dockApps, dockMenu, openDockApp } from "./app-pins";
 import { L, S, snap } from "./link";
 import {
   agentsFolded,
@@ -160,7 +160,6 @@ export const LIST_HOST: ListHost = {
   toggleFolder,
   toggleFold,
   toggleAgents,
-  pinMenu,
   dockApps,
   dockMenu,
   openDockApp: (app, ev) => {
