@@ -6,7 +6,7 @@ import { expect, homeStill, oneProcess, PASS, test } from "./test";
 
 oneProcess();
 
-test("an app pin focuses its existing instance, survives closing and reload, and opens a new instance", async ({
+test("an open app joins the dock, stays after closing and reload, and launches from the folded rail", async ({
   page,
   request,
 }) => {
@@ -20,15 +20,12 @@ test("an app pin focuses its existing instance, survives closing and reload, and
   await open(page);
 
   const sidebar = side(page);
-  const pinApps = sidebar.getByRole("button", { name: "Pin apps", exact: true });
-  const pin = sidebar.getByRole("group", { name: "Pinned apps", exact: true }).getByRole("button", {
+  const pin = sidebar.getByRole("group", { name: "App Dock", exact: true }).getByRole("button", {
     name: "Open Notepad",
     exact: true,
   });
   const pane = appPane(page, "notepad");
   const shownInstance = async () => new URL((await pane.locator("iframe").getAttribute("src"))!).searchParams;
-  await pinApps.click();
-  await menuItem(page, "Pin Notepad").click();
   await expect(pin).toHaveAttribute("data-open", "true");
 
   await pin.click();
@@ -44,7 +41,7 @@ test("an app pin focuses its existing instance, survives closing and reload, and
   await expect(pin).toBeVisible();
 
   await sidebar.locator("#agents .lb-fold").click();
-  await expect(sidebar.locator("#rail .pinned-app")).toBeVisible();
+  await expect(sidebar.locator("#rail .dock-app")).toBeVisible();
   await homeStill(page); // The compositor must show the new instance before its home watcher hears about the group.
   await pin.click();
   await expect(pane).toBeVisible();
@@ -55,12 +52,42 @@ test("an app pin focuses its existing instance, survives closing and reload, and
   await expect(pin).toHaveAttribute("data-open", "true");
 
   await sidebar.locator("#list-btns .lb-fold").click();
-  await pinApps.click();
-  await menuItem(page, "Unpin Notepad").click();
-  await expect(pin).toHaveCount(0);
+  await pin.click({ button: "right" });
+  await menuItem(page, "Remove from Dock").click();
+  await expect(pin).toBeVisible();
   await expect(pane).toBeVisible();
   await pane.locator(".app-x").click();
   await expect(pane).toHaveCount(0);
+  await expect(pin).toHaveCount(0);
+});
+
+test("one dock icon lists and opens either app instance", async ({ page, request }) => {
+  const opened = await Promise.all(
+    ["first", "second"].map(async (name) => {
+      const response = await request.post("/api/apps/open", {
+        data: { app: "notepad", gatherer: GATHERER, folder: "/w/" + name },
+      });
+      expect(response.ok()).toBe(true);
+      const { id } = (await response.json()) as { id: string };
+      const renamed = await request.post("/api/apps/rename", { data: { gatherer: GATHERER, instance: id, name } });
+      expect(renamed.ok()).toBe(true);
+      return id;
+    }),
+  );
+  await open(page);
+  const notepad = side(page).getByRole("button", { name: "Open Notepad", exact: true });
+  await expect(notepad).toHaveCount(1);
+  const pane = appPane(page, "notepad");
+  await notepad.click({ button: "right" });
+  await expect(menuItem(page, "first")).toBeVisible();
+  await menuItem(page, "second").click();
+  await expect(pane.locator("iframe")).toHaveAttribute("src", new RegExp("instance=" + opened[1]));
+  await notepad.click({ button: "right" });
+  await menuItem(page, "first").click();
+  await expect(pane.filter({ visible: true }).locator("iframe")).toHaveAttribute(
+    "src",
+    new RegExp("instance=" + opened[0]),
+  );
 });
 
 test("a pinned app that starts with an agent opens its usual setup", async ({ page }) => {

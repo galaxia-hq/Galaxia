@@ -24,7 +24,7 @@ function hostOf(more: Partial<ListHost> = {}): ListHost {
     avatarSrc: (a) => avatarSrc(a),
     aloneMenu: () => null,
     pinMenu: () => null,
-    pinnedApps: () => [],
+    dockApps: () => [],
     listButtons: () => ({ mode: "list", hidden: false, pane: false }),
     iconPath: () => "M2 2h12",
     startMenu: () => ({
@@ -110,24 +110,25 @@ describe("the list in React", () => {
     expect(aside.querySelector(".aside-head h2")?.textContent).toBe("Apps and agents"); // (44.8: a screen reader's)
     expect(aside.querySelector(".gatherer-row")).toBeNull();
     // (DESIGN.md 44.8) its Apps part first -- its line, its apps -- then "Agents" over the agents
-    expect([...aside.querySelectorAll(".list-part .part-name")].map((e) => e.textContent)).toEqual(["Apps", "Agents"]);
-    expect(aside.querySelector("#apps-part button.list-part")?.getAttribute("aria-expanded")).toBe("true");
+    expect(
+      [...aside.querySelectorAll(".part-heading .part-name, .part-heading.dock-heading")].map((e) => e.textContent),
+    ).toEqual(["Apps", "Agents"]);
+    expect(aside.querySelector("#apps-part button.list-part")).toBeNull();
     const folderButton = aside.querySelector<HTMLButtonElement>('#agents-part button[aria-label="New folder"]');
     expect(folderButton).not.toBeNull();
     expect(aside.querySelectorAll('button[aria-label="New folder"]')).toHaveLength(1);
     fireEvent.click(folderButton!);
     expect(calls(host).newFolder).toHaveBeenCalledOnce();
     const rows = [...aside.querySelectorAll("div.agent")];
-    expect(rows.map((r) => r.getAttribute("data-key"))).toEqual(["g/app:i1", "g/a1", "g/a2"]);
-    expect(rows[0].closest("#apps-part")).not.toBeNull();
+    expect(rows.map((r) => r.getAttribute("data-key"))).toEqual(["g/a1", "g/a2"]);
+    expect(rows[0].closest("#apps-part")).toBeNull();
     expect(rows.map((r) => r.querySelector(":scope > button.a-main .name")?.className)).toEqual([
-      "name",
       "name",
       "name unnamed",
     ]);
-    expect(rows[2].querySelector(":scope > .a-main > .dot")?.getAttribute("aria-label")).toBe("Running");
+    expect(rows[1].querySelector(":scope > .a-main > .dot")?.getAttribute("aria-label")).toBe("Running");
     // its own buttons beside its main one, real buttons each with its name: none inside another
-    expect(rows[1].querySelector(":scope > .a-acts > button.save-btn")?.getAttribute("aria-label")).toBe(
+    expect(rows[0].querySelector(":scope > .a-acts > button.save-btn")?.getAttribute("aria-label")).toBe(
       "Save for later",
     );
     expect(aside.querySelectorAll("button button, [role=button]")).toHaveLength(0);
@@ -204,46 +205,6 @@ describe("the list in React", () => {
     expect(more?.getAttribute("aria-label")).toBe("Apps' commands");
   });
 
-  it("(44.8) draws an app's several windows as one line -- its name, how many, its icon -- pressed, listing them", () => {
-    const host = hostOf();
-    const two = { g: [app("g", "i1", { title: "Shop" }), app("g", "i2", { title: "Docs" })] };
-    const line = draw(home, host, viewOf(), two).querySelector('#apps-part [data-key="app-kind:notepad"]')!;
-    expect(line.querySelector(".name")?.textContent).toBe("Notepad2▶");
-    expect(line.querySelectorAll(".a-face > .app-face")).toHaveLength(1);
-    expect(line.querySelector("button.a-main")?.getAttribute("aria-expanded")).toBe("false");
-    expect(box.querySelector('#apps-part [data-key="g/app:i1"]')).toBeNull(); // folded
-    fireEvent.click(line.querySelector("button.a-main")!);
-    expect(calls(host).toggleAppKind).toHaveBeenCalledWith("notepad");
-    const open = draw(home, host, viewOf({ appKindsOpen: new Set(["notepad"]) }), two);
-    expect(
-      [...open.querySelectorAll("#apps-part .kind-kids div.agent")].map((r) => r.getAttribute("data-key")),
-    ).toEqual(["g/app:i2", "g/app:i1"]);
-  });
-
-  it("(44.8) folds Apps, keeps shown apps visible, and uses Close even if the app’s agents have stopped", () => {
-    const host = hostOf();
-    const open = draw(home, host);
-    fireEvent.click(open.querySelector("#apps-part button.list-part")!);
-    expect(calls(host).toggleApps).toHaveBeenCalled();
-    const folded = draw(home, host, viewOf({ appsFolded: true }));
-    expect(folded.querySelector("#apps-part button.list-part")?.getAttribute("aria-expanded")).toBe("false");
-    expect(folded.querySelector('#apps-part [data-key="g/app:i1"]')).toBeNull();
-    const shown = draw(home, host, viewOf({ appsFolded: true, appSelected: "i1" }));
-    expect(shown.querySelector('#apps-part [data-key="g/app:i1"]')).not.toBeNull(); // (selected: in view)
-    const done = {
-      ...home,
-      gatherers: [gatherer("g", [actor("g", "a1", { status: "closed" })])],
-      tasks: { tasks: [{ id: 3, name: null }], tasked: { a1: 3, "app:i1": 3 } },
-    };
-    const aside = draw(done, host);
-    expect(aside.querySelector("#apps-part .fold-line")).toBeNull();
-    const row = aside.querySelector('#apps-part [data-key="g/task:3"]')!;
-    const close = row.querySelector('.close-btn[aria-label="Close Notepad"]');
-    expect(close).not.toBeNull();
-    fireEvent.click(close!);
-    expect(calls(host).closeApp).toHaveBeenCalledWith("g", expect.objectContaining({ id: "i1" }));
-    expect(calls(host).closeTask).toBeUndefined();
-  });
   it("folds Agents independently and keeps the shown agent accessible", () => {
     const host = hostOf();
     const aside = draw(home, host);
@@ -253,20 +214,16 @@ describe("the list in React", () => {
     expect(folded.querySelector("#agents-part button.list-part")?.getAttribute("aria-expanded")).toBe("false");
     expect(folded.querySelector('[data-key="g/a1"]')).not.toBeNull();
     expect(folded.querySelector('[data-key="g/a2"]')).toBeNull();
-    expect(folded.querySelector('#apps-part [data-key="g/app:i1"]')).not.toBeNull();
   });
 
-  it("minimizes a pane without closing its agent or app", () => {
+  it("minimizes an agent pane without closing its agent", () => {
     const host = hostOf();
     const aside = draw(home, host, viewOf({ open: [["g", "a1"]], appSelected: "i1" }));
-    for (const selector of ['[data-key="g/a1"]', '[data-key="g/app:i1"]']) {
+    for (const selector of ['[data-key="g/a1"]']) {
       const row = aside.querySelector(selector)!;
       fireEvent.click(row.querySelector(".minimize-btn")!);
     }
-    expect(calls(host).minimize.mock.calls).toEqual([
-      ["g", "a1"],
-      ["g", "app:i1"],
-    ]);
+    expect(calls(host).minimize.mock.calls).toEqual([["g", "a1"]]);
     expect(calls(host).closeActor).toBeUndefined();
     expect(calls(host).closeApp).toBeUndefined();
   });
@@ -284,7 +241,7 @@ describe("the list in React", () => {
     expect(calls(host).saveTask).toHaveBeenCalledWith("g", 3, false);
     // (44.8) its agents under Agents, each its own row: no bookmark, as they go with their app -- one saved, its own
     const agents = draw(tasked, hostOf());
-    expect(agents.querySelector('[data-key="g/task:3"]')!.closest("#apps-part")).not.toBeNull();
+    expect(agents.querySelector('[data-key="g/task:3"]')!.closest("#apps-part")).toBeNull();
     expect(agents.querySelector('[data-key="g/a1"] .save-btn')).toBeNull();
     const kept = draw({ ...tasked, saved: { g: { a1: "2026-01-01" } } }, hostOf());
     expect(kept.querySelector('[data-key="g/a1"] .save-btn.on')).not.toBeNull();
@@ -292,7 +249,7 @@ describe("the list in React", () => {
     // an app with no panel (its task alone shown): its row in the Apps part, its agents' faces; they each theirs too
     const bare = { ...home, tasks: { tasks: [{ id: 3, name: "Pair" }], tasked: { a1: 3, a2: 3 } } };
     const drawn = draw(bare, hostOf());
-    const faces = drawn.querySelector('#apps-part [data-key="g/task:3"]')!;
+    const faces = drawn.querySelector('[data-key="g/task:3"]')!;
     expect(faces.querySelectorAll(".t-faces .t-face")).toHaveLength(2);
     expect(faces.querySelector(".app-face")).toBeNull();
     expect(drawn.querySelector('[data-key="g/a1"]')?.getAttribute("data-of-app")).toBeNull(); // (no app shown)

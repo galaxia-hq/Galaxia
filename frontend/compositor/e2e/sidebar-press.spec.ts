@@ -18,8 +18,8 @@ test("a task's row is marked as it is pressed, before the page says what it show
   const calls = await sidebarHeld(page, ["layout.show"]);
   await openSidebar(page);
   const task = side(page).locator("#agents .agent.task"),
-    app = side(page).locator("#agents .agent.app-row");
-  await app.locator(".a-main").click(); // shown: the task no longer the one selected
+    app = side(page).locator("#agents .dock-app");
+  await app.click(); // shown: the task no longer the one selected
   await expect(task).not.toHaveAttribute("data-current", "true");
   await calls.hold(true); // (the page told nothing from now: its word never comes)
   await task.locator(".a-main").click();

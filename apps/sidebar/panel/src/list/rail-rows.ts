@@ -74,18 +74,7 @@ export interface RTask {
   saved: boolean;
   closable: boolean;
 }
-export interface RApp {
-  kind: "app";
-  key: string;
-  card: string;
-  g: Gatherer;
-  o: AppItem;
-  item: string;
-  chosen: boolean;
-  shown: boolean;
-  told: Status | null;
-}
-export type RTile = RActor | RTask | RApp;
+export type RTile = RActor | RTask;
 /** A folder: open, its name over what is in it (`kids`); folded, its name and counts. */
 export interface RFolder {
   kind: "folder";
@@ -138,26 +127,10 @@ export interface RHere {
   counts: Tally | null;
   kids: RNode[];
 }
-export type RNode = RTile | RFolder | RFold | RMore | RNone | RHere | RAppKind;
-
-/** (DESIGN.md 44.8) An app with several windows open: one tile, its icon and how many; its windows' tiles after it while
- * open (rows.ts's AppKindNode, as the list has it). */
-export interface RAppKind {
-  kind: "app-kind";
-  key: string;
-  openKey: string;
-  label: string;
-  face: AppItem;
-  n: number;
-  open: boolean;
-  status: Status | null;
-  kids: RTile[];
-}
+export type RNode = RTile | RFolder | RFold | RMore | RNone | RHere;
 
 export interface RailModel {
-  /** (DESIGN.md 44.8) the apps open, over the agents -- an app's several windows under one tile; drilled into a folder,
-   * none */
-  apps: (RTile | RAppKind)[];
+  tasks: RTask[];
   nodes: RNode[];
   /** its foot: none with nothing in the list */
   foot: boolean;

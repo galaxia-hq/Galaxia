@@ -6,7 +6,7 @@
 import type { Page } from "@playwright/test";
 import { expect, isPageOwn, pageRouted, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
-import { openAppLines, side } from "./sidebar";
+import { popupPage, side } from "./sidebar";
 
 const LATE_MS = 1500;
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
@@ -27,9 +27,13 @@ test(`a lone app's row clicked, then "+" at once, its group's apps read late: th
   }
   await pageRouted(page);
   await open(page);
-  await openAppLines(page, side(page).locator("#agents .agent.app-row", { hasText: "k1" })); // (DESIGN.md 44.8: several Notepads under one line)
-  const lone = (folder: string) => side(page).locator("#agents .agent.app-row", { hasText: folder });
-  await lone("k1").click();
+  const lone = async (folder: string) => {
+    await side(page).getByRole("button", { name: "Open Notepad", exact: true }).click({ button: "right" });
+    return popupPage(page)
+      .getByRole("menuitem")
+      .filter({ hasText: new RegExp("^" + folder + "(?:$|\\s|/)") });
+  };
+  await (await lone("k1")).click();
   await expect(at(page, "k1")).toBeVisible();
   // from now on the page's own reads of a group's apps come late
   (await pageRouted(page)).calls.push((call, args, go, url) => {
@@ -37,7 +41,7 @@ test(`a lone app's row clicked, then "+" at once, its group's apps read late: th
     setTimeout(() => go.pass(), LATE_MS);
     return true;
   });
-  await lone("k2").click();
+  await (await lone("k2")).click();
   await expect(at(page, "k2")).toBeVisible();
   const n = await tabs(page).count();
   await page.locator(".lay-tab-add").click();

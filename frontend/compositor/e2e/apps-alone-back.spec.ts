@@ -5,7 +5,7 @@
 // while a plan renders).
 import { expect, test } from "./test";
 import { CODEX, GATHERER, open } from "./home";
-import { openAppLines, side } from "./sidebar";
+import { popupPage, side } from "./sidebar";
 
 for (const n of [1, 2]) {
   test(`after ${n} lone app tab(s), a click on the actor put away leaves no app panel shown`, async ({ page }) => {
@@ -19,9 +19,12 @@ for (const n of [1, 2]) {
         ).ok(),
       ).toBe(true);
     await open(page);
-    await openAppLines(page, side(page).locator("#agents .agent.app-row", { hasText: folders[0] })); // (DESIGN.md 44.8: several Notepads under one line)
     for (const folder of folders) {
-      await side(page).locator("#agents .agent.app-row", { hasText: folder }).click();
+      await side(page).getByRole("button", { name: "Open Notepad", exact: true }).click({ button: "right" });
+      await popupPage(page)
+        .getByRole("menuitem")
+        .filter({ hasText: new RegExp("^" + folder + "(?:$|\\s|/)") })
+        .click();
       await expect(page.locator(`#top-row > .app-pane[aria-label="Notepad · ${folder}"]`)).toBeVisible();
     }
     await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX }).click();

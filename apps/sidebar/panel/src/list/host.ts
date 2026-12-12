@@ -5,6 +5,7 @@ import type { MouseEvent, KeyboardEvent, DragEvent } from "react";
 import type { BadgeShown, Offered } from "../frame/contributions";
 import type { AgentPicked, AgentPicks } from "./card-wire";
 import type { TreeFolder } from "@galaxia/ui/home/list";
+import type { DockApp } from "./app-pins";
 import type { TaskRow } from "./rows";
 import type { Actor, AppItem, AppManifest, Folder, Gatherer } from "./types";
 
@@ -139,15 +140,12 @@ export interface ListHost extends PageParts {
   openFolder(id: number): void;
   toggleFolder(id: number): void;
   toggleFold(name: string, key: string): void;
-  /** (DESIGN.md 44.8) the Apps part folded to its line, or open */
-  toggleApps(): void;
   toggleAgents(): void;
   pinMenu(): MenuInfo | null;
-  pinnedApps(): { app: AppManifest; open: boolean }[];
-  openPinnedApp(app: AppManifest, ev: MouseEvent<HTMLButtonElement>): void;
+  dockApps(): (DockApp & { card?: string; editing: boolean })[];
+  dockMenu(entry: DockApp): MenuInfo;
+  openDockApp(entry: DockApp, ev: MouseEvent<HTMLButtonElement>): void;
   launcherMark(app: AppManifest): Node;
-  /** (44.8) an app's several windows listed under its line, or folded (`key`: its openKey) */
-  toggleAppKind(key: string): void;
   /** a closed line's Show more: its next CLOSED_PAGE actors listed (`key`: its box's) */
   foldMore(key: string): void;
   pick(gname: string, c: string, ev: AnyEvent): void;

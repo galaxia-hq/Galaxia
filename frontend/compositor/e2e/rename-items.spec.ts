@@ -58,19 +58,17 @@ test("an app named from its row and its card, its panel told; nothing typed: its
   await popupPage(page).locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
   const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
   await expect(pane).toHaveCount(1);
-  const row = side(page).locator("#agents .agent.app-row");
+  const row = side(page).getByRole("button", { name: "Open Notepad", exact: true });
   await expect(row).toHaveCount(1);
-  const title = (await row.locator(".name").textContent()) || "";
+
   const named = async () =>
     ((await (await page.request.get(`/api/apps?gatherer=${GATHERER}`)).json()).instances as { name: string }[])[0].name;
 
-  await row.locator(".name").dblclick(); // its name in the list
-  const box = side(page).locator("#agents .agent.app-row input.name-box");
+  await row.press("F2"); // name this instance from the dock
+  const box = side(page).locator("#agents .dock-rename input.name-box");
   await expect(box).toBeFocused();
-  await expect(box).toHaveValue(title);
   await box.fill("Groceries");
   await page.keyboard.press("Enter");
-  await expect(row.locator(".name")).toHaveText("Groceries");
   await expect.poll(named).toBe("Groceries"); // kept with its instance
   await expect(pane).toHaveAttribute("aria-label", "Notepad · Groceries"); // its panel told
 
@@ -82,7 +80,6 @@ test("an app named from its row and its card, its panel told; nothing typed: its
   await card.locator("input.c-box").fill("");
   await page.keyboard.press("Enter"); // nothing typed: its own title again
   await expect.poll(named).toBe("");
-  await expect(row.locator(".name")).toHaveText(title);
   await expect(pane).not.toHaveAttribute("aria-label", /Groceries/);
   await expect(side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE })).toHaveCount(1); // the actors as they were
 });

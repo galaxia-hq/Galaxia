@@ -11,7 +11,6 @@ import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
 import { appWindow, chat, ONE_PROCESS, platformShown, sidebar, sidebarCard, sidebarPopup } from "./page.ts";
 import { configureHome } from "./home.ts";
 import { portsOf } from "./ports.ts";
-import { openAppLines } from "../../../galaxia/testing/e2e/sidebar.ts";
 import { systemCall } from "./system.ts";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -102,7 +101,7 @@ async function taskOf(c: string): Promise<number | undefined> {
 async function rowOf(page: Page, c: string) {
   const t = await taskOf(c);
   const row = sidebar(page).locator(t === undefined ? `#agents .agent[data-key$="${c}"]` : `#agents .agent.task[data-key$="/task:${t}"]`);
-  if (t !== undefined) await openAppLines(page, row); // (DESIGN.md 44.8: its task's row in the Apps part, under its app's line)
+  if (t !== undefined) await expect(row.first()).toBeVisible();
   return row;
 }
 /** Actor `c`'s task shown alone in the tab shown: its row ⌥-clicked (a plain click on a task shown already only puts it

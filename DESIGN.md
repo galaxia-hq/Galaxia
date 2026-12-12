@@ -16440,6 +16440,15 @@ differs: it is an agent of the instance's own, in its group, sharing context as 
   Mail's triage and Paper news's picks onto jobs is the apps' own change, after this lands; their manifests then say
   galaxia = "1.19".
 
+##### The app dock (44.9)
+
+The Sidebar and its compact rail show one icon per app. Opening an app adds its icon to the dock, where it stays across
+instance closes and browser reloads. The icon opens a focused or visible instance when available, then another open
+instance or the usual app launcher. A right-click lists the instances with their names and activity, along with panel
+and instance actions. The icon shows an open dot and a separate badge for the most pressing notification or task status.
+Remove an app from the dock to have its icon disappear when its last instance closes. Tasks with agents are available
+under Agents, alongside the agent tree.
+
 ##### As built (44.8): the list split into Apps and Agents, and the App agents folder
 
 The sidebar gives apps a flat list and agents a folder tree. An agent appears in the tree and in the hover card for

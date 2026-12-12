@@ -3,7 +3,7 @@
 // in (step 35's untie) -- and what it is built from besides the home: the reader's choices, and what is shown
 // (ListView).
 import type { TreeFolder } from "@galaxia/ui/home/list";
-import type { Actor, AppItem, AppNotices, Gatherer, Status, Task } from "./types";
+import type { Actor, AppItem, Gatherer, Status, Task } from "./types";
 import type { Totals } from "./groups";
 import type { Tally } from "./tree";
 import type { Peer } from "./peer";
@@ -72,10 +72,8 @@ export interface ListView {
   /** where a task is open in the screen tabs */
   tab(k: string | null): TabAt | null;
   /** (DESIGN.md 44.8) the Apps part folded to its line */
-  appsFolded: boolean;
   agentsFolded: boolean;
   /** (44.8) the apps whose windows are listed under their line, by its openKey */
-  appKindsOpen: ReadonlySet<string>;
 }
 
 export interface ActorRow {
@@ -151,29 +149,7 @@ export interface TaskRow {
   task: string;
   tab: TabAt | null;
 }
-export interface AppRow {
-  kind: "app";
-  key: string;
-  g: Gatherer;
-  o: AppItem;
-  /** its item ("app:<id>") */
-  item: string;
-  /** what its row says: its name, else what it shows, else its kind */
-  shownAs: string;
-  chosen: boolean;
-  shown: boolean;
-  told: Status | null;
-  /** its newest notification, if it has one unseen */
-  last: AppNotices["notices"][number] | null;
-  naming: boolean;
-  task: string;
-  tab: TabAt | null;
-  /** (step 34c) the Galaxia instance it is placed on, where it is not this one */
-  onInstance?: string;
-  /** (step 43, I5b) another Galaxia instance of this server that opened it, and runs it, and whether that is down */
-  peer?: Peer;
-}
-export type Row = ActorRow | TaskRow | AppRow;
+export type Row = ActorRow | TaskRow;
 
 export interface FolderNode {
   kind: "folder";
@@ -223,44 +199,18 @@ export interface FolderNewNode {
   kind: "folder-new";
   key: string;
 }
-/** (DESIGN.md 44.8) An app with several windows open, one line as the Dock has it: its icon, its name, how many; its
- * windows under it while open -- folded, those of them shown. An app with one window is that window's row. */
-export interface AppKindNode {
-  kind: "app-kind";
-  key: string;
-  /** what keeps it open (ListView's appKindsOpen): its app's name; in the Apps part's closed line, "closed:" before it */
-  openKey: string;
-  /** its app's label */
-  label: string;
-  /** its first window: its icon is the app's */
-  face: AppItem;
-  /** how many windows */
-  n: number;
-  open: boolean;
-  /** the most pressing of its windows' states (waiting on the reader, stopped on an error, a notice, at work); none */
-  status: Status | null;
-  kids: Row[];
-}
-export type Node = Row | FolderNode | FoldNode | FolderNewNode | AppKindNode;
+export type Node = Row | FolderNode | FoldNode | FolderNewNode;
 
 /** A hidden folder, in the list's line of them: shown again from there. */
 export interface HiddenRow {
   f: TreeFolder;
   title: string;
 }
-/** (DESIGN.md 44.8) The list's Apps part, over its agents: every app open (apps-part.ts), its line folding it. */
-export interface AppsPart {
-  folded: boolean;
-  /** its apps open, each a row (an app with its own agents, its task's: drawn as its app), an app's several windows
-   * under its line (AppKindNode); folded, the rows of those shown */
-  rows: Node[];
-  /** how many apps it lists open */
-  count: number;
-}
 /** The group the Apps part's rows are listed under (their data-group). */
 export const APPS_GROUP = "Apps";
 
 export interface ListModel {
+  tasks: TaskRow[];
   home: string;
   merged: boolean;
   /** what the list says with nothing to list */
@@ -269,7 +219,6 @@ export interface ListModel {
    * the start's minute, why it can't be yet, where the log says so, and that moving and filing wait meanwhile */
   wait: string | null;
   /** Its Apps part, over the agents. */
-  apps: AppsPart;
   agentsFolded: boolean;
   /** the list's top: its folders, its rows, its folds -- every group's (step 35) -- agents only (44.8) */
   top: Node[];

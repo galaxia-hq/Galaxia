@@ -76,7 +76,7 @@ describe("the rail", () => {
   };
 
   it("draws a folder's name over its tiles, the same tiles and corners from one draw to the next", () => {
-    const host = hostOf<RailHost>({ ctx: ctxOf(home) });
+    const host = hostOf<RailHost>({ ctx: ctxOf(home), dockApps: () => [] });
     drawRail(boxOf(), buildRail(ctxOf(home), viewOf(), rv), host);
     expect(box.querySelector(".r-fhead .nm")?.textContent).toBe("F"); // (busy: open)
     const tiles = [...box.querySelectorAll(".r-actor")];
@@ -104,7 +104,7 @@ describe("the rail", () => {
       actor("g", "asking", { status: "asking" }),
     ];
     const ctx = ctxOf({ gatherers: [gatherer("g", agents)], tree: { folders: [], filed: {} } });
-    drawRail(boxOf(), buildRail(ctx, viewOf(), rv), hostOf<RailHost>({ ctx }));
+    drawRail(boxOf(), buildRail(ctx, viewOf(), rv), hostOf<RailHost>({ ctx, dockApps: () => [] }));
 
     const dotFor = (label: string) => box.querySelector('.r-main[aria-label$="' + label + '"] .rd');
     expect(box.querySelector('.r-main[aria-label$=": Building"]')).not.toBeNull();

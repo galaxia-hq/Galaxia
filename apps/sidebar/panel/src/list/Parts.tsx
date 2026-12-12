@@ -91,7 +91,11 @@ function TypedBox({
   );
 }
 /** An actor's, a task's, an app's or a gatherer's name, typed in its row. */
-export function NameBox({ host }: { host: ListHost }) {
+export function NameBox({
+  host,
+}: {
+  host: Pick<ListHost, "renaming" | "nameRef" | "nameTyped" | "endRename" | "nameBlur">;
+}) {
   const r = host.renaming();
   if (!r) return null;
   return (

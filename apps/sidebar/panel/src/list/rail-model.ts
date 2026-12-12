@@ -12,19 +12,9 @@ import type { TreeFolder } from "@galaxia/ui/home/list";
 import { startsIn } from "./folder-groups";
 import { crewAt } from "./groups";
 import { boxKey, closedListed, folderKey, type ListView } from "./rows";
-import { appStatusOf, closeHow, crewShut, groupOf, isCoordinator, savedAs, statusOf } from "./status";
-import { appEntries, byApp, ordered, pressing, type AppEntry } from "./apps-part";
-import {
-  appShown,
-  taskActors,
-  taskApps,
-  taskById,
-  taskItems,
-  taskLead,
-  taskMembers,
-  taskName,
-  taskStatus,
-} from "./tasks";
+import { closeHow, crewShut, groupOf, isCoordinator, savedAs, statusOf } from "./status";
+import { appTaskEntries } from "./apps-part";
+import { taskActors, taskApps, taskById, taskItems, taskLead, taskMembers, taskName, taskStatus } from "./tasks";
 import {
   actorsWithin,
   boxGroups,
@@ -42,19 +32,7 @@ import {
   type Tally,
 } from "./tree";
 import type { Actor, AppItem, Gatherer, ListCtx, Task } from "./types";
-import type {
-  BoxView,
-  RActor,
-  RApp,
-  RAppKind,
-  RailModel,
-  RailView,
-  RFolder,
-  RHere,
-  RNode,
-  RTask,
-  RTile,
-} from "./rail-rows";
+import type { BoxView, RActor, RailModel, RailView, RFolder, RHere, RNode, RTask, RTile } from "./rail-rows";
 
 export * from "./rail-rows";
 
@@ -83,10 +61,13 @@ class RailBuilder {
     const nodes: RNode[] = [];
     if (here && here.hidden !== "hidden") nodes.push(this.here(here));
     else nodes.push(...this.box(null, this.viewOf()));
-    const apps = here && here.hidden !== "hidden" ? [] : this.appTiles(); // (drilled in: that folder's agents alone)
+    const tasks =
+      here && here.hidden !== "hidden"
+        ? []
+        : appTaskEntries(ctx).map(({ g, o, task }) => this.task(g, taskById(ctx, task)!, o));
     const any = ctx.home.gatherers.some((g) => g.agents.length) || nodes.length > 0;
     if (!nodes.length) nodes.push({ kind: "none", key: "none", text: any ? "Nothing open here" : "No actors yet" });
-    return { apps, nodes, foot: any || apps.length > 0, forget, show: rv.show };
+    return { tasks, nodes, foot: any || tasks.length > 0, forget, show: rv.show };
   }
 
   // -- what is busy: an actor not closed, saved or not
@@ -279,36 +260,6 @@ class RailBuilder {
   private rowsOf(g: Gatherer, a: Actor): RTile[] {
     return [this.actor(g, a)];
   }
-  /** (DESIGN.md 44.8) The rail's apps, over its agents: the Apps part's open (apps-part.ts) -- an app with its own agents
-   * its task's tile, drawn as its app -- not those whose agents are all closed; in the list's order, an app's several
-   * windows under one tile (its windows' tiles after it while open: the list's own `appKindsOpen`). */
-  private appTiles(): (RTile | RAppKind)[] {
-    const { ctx, view } = this;
-    const tileOf = (e: AppEntry): RTile =>
-      e.task === null ? this.app(e.g, e.o!) : this.task(e.g, taskById(ctx, e.task)!, e.o);
-    const said = (t: RTile): string => (t.kind === "task" ? t.name : t.kind === "app" ? appShown(t.o) : "");
-    const first = (ps: [AppEntry, RTile][]) => ps[0][0].o!; // (several: of an app with a panel, byApp)
-    const shown = (t: RTile): boolean =>
-      t.kind === "app" ? t.chosen || t.shown : t.kind === "task" ? t.current || t.open : false;
-    const pairs = ordered(appEntries(ctx), tileOf, said, (t) => t.key);
-    return byApp(pairs).map((ps): RTile | RAppKind => {
-      if (ps.length === 1) return ps[0][1];
-      const tiles = ps.map(([, t]) => t),
-        openKey = first(ps).app.name,
-        open = view.appKindsOpen.has(openKey);
-      return {
-        kind: "app-kind",
-        key: `k:${openKey}`,
-        openKey,
-        label: first(ps).app.label,
-        face: first(ps),
-        n: tiles.length,
-        open,
-        status: pressing(tiles.map((t) => (t.kind === "task" ? t.status : t.kind === "app" ? t.told : null))),
-        kids: open ? tiles : tiles.filter(shown),
-      };
-    });
-  }
   actor(g: Gatherer, a: Actor): RActor {
     const { ctx, view } = this;
     const current = !view.appSelected && isAt(view.focused, g.name, a.channel); // an app selected: it is, not the actor
@@ -363,21 +314,6 @@ class RailBuilder {
       members: all.length,
       saved: all.length > 0 && all.every((a) => !!savedAs(ctx, g.name, a)),
       closable: all.some((a) => closeHow(ctx, a) === "close"),
-    };
-  }
-  private app(g: Gatherer, o: AppItem): RApp {
-    const { ctx, view } = this;
-    const chosen = view.appSelected === o.id;
-    return {
-      kind: "app",
-      key: `o:${g.name}/${o.id}`,
-      card: key(g.name, appItem(o.id)),
-      g,
-      o,
-      item: appItem(o.id),
-      chosen,
-      shown: !chosen && view.appPanels.has(o.id),
-      told: appStatusOf(ctx, g.name, o.id),
     };
   }
 }

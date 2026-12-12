@@ -8,11 +8,10 @@ import type { MouseEvent } from "react";
 import { Html } from "../page/PageNode";
 import { titleOf } from "./groups";
 import { Face } from "./Parts";
-import type { RActor, RApp, RTask } from "./rail-model";
+import type { RActor, RTask } from "./rail-model";
 import type { RailHost } from "./Rail";
 import { actorSave, closeButton, drags, minimizeButton, PickCheck, saveButton } from "./RowViews";
 import { appItem } from "@galaxia/ui/home/keys";
-import { appTitle } from "./tasks";
 
 export function ActorTile({ n, host }: { n: RActor; host: RailHost }) {
   const { g, a, name: nm } = n,
@@ -135,47 +134,6 @@ export function TaskTile({ n, host }: { n: RTask; host: RailHost }) {
                 host.closeTask(g.name, t.id),
               )
             : null}
-    </div>
-  );
-}
-
-export function AppTile({ n, host }: { n: RApp; host: RailHost }) {
-  const { g, o, told } = n;
-  const gt = titleOf(g);
-  return (
-    <div
-      className="r-actor r-app"
-      data-key={`${g.name}/${n.item}`}
-      data-open={n.shown ? "true" : undefined}
-      data-current={n.chosen ? "true" : undefined}
-      data-card={n.card}
-      {...drags(host, (ev) => host.dragItems(ev, g, [n.item]))}
-    >
-      <button
-        className="r-main"
-        type="button"
-        aria-current={n.chosen ? "true" : "false"}
-        aria-label={`${appTitle(o)}, an app, in ${gt}${told ? `: ${told[1]}` : ""}`}
-        title={host.hovers() ? undefined : `${appTitle(o)} · ${gt}`}
-        onClick={(ev) => {
-          host.cardHide(ev);
-          host.selectApp(g.name, o, ev);
-        }}
-      >
-        <span className="r-pic">
-          <Html node={host.appFace(o)} />
-          {told ? <i className={`rd ${told[0]}`} aria-hidden="true" /> : null}
-        </span>
-        <span className="r-name" aria-hidden="true">
-          {o.title || o.app.label}
-        </span>
-      </button>
-      {!host.snapshot && (n.shown || n.chosen)
-        ? minimizeButton(host, `Minimize ${o.app.label}`, () => host.minimize(g.name, n.item))
-        : null}
-      {host.snapshot
-        ? null
-        : closeButton(host, `Close ${o.app.label}`, `Close ${o.app.label}`, () => host.closeApp(g.name, o))}
     </div>
   );
 }

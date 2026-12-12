@@ -1,7 +1,7 @@
 // The list of actors as a test reaches it: the Sidebar's (apps/sidebar, Galaxia's own app in the screen's side slot) --
 // its frame in the list's column, its rows inside it; its popups -- the hover card, a menu, a start box -- each its own
 // page in a frame the page places beside the column.
-import { expect, type Locator, type Page } from "./pw";
+import type { Page } from "./pw";
 
 /** The Sidebar's frame, in the list's column. */
 export const SIDEBAR = "#slot-side > .app-pane[data-app=sidebar] > iframe";
@@ -10,24 +10,6 @@ export const sidebar = (page: Page) => page.frameLocator(SIDEBAR);
 /** Its rows: an actor's, a task's, an app's. */
 export const sidebarRows = (page: Page) =>
   sidebar(page).locator("#agents .agent");
-/** (DESIGN.md 44.8) Each app's line in the list's Apps part with its windows folded under it -- several windows of an
- * app, as the Dock has them -- opened: every app's row then in the list. `until`: a row the test needs, opened again
- * till it shows (the apps reach the list after its actors: a line can come after a first look). */
-export async function openAppLines(page: Page, until?: Locator): Promise<void> {
-  const folded = sidebar(page).locator(
-    '#apps-part .app-kind > button.a-main[aria-expanded="false"]',
-  );
-  const open = async () => {
-    for (let n = 0; n < 50 && (await folded.count()); n++)
-      await folded.first().click();
-  };
-  if (until)
-    await expect(async () => {
-      await open();
-      await expect(until.first()).toBeVisible({ timeout: 500 });
-    }).toPass({ timeout: 15_000 });
-  await open(); // (and once more: a line come with it -- the row looked for shown under it, open, while it is folded)
-}
 /** A folder's line in the list, by its name (whole): its "+" (`button.new-actor`, `button.new-more`) and "⋯" over its
  * counts while hovered. A test home's group (galaxia/testing/home.py's) is a folder of its name, holding its actors --
  * step 35: what its group's box became -- so `folderLine(page, GATHERER)` is where its "+" starts things in it. */

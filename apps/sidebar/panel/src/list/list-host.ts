@@ -37,7 +37,7 @@ import {
 import { aloneMenu, aloneOpening } from "./group-moves";
 import type { ListHost } from "./host";
 import { appMarkImg } from "../frame/apps";
-import { pinMenu, pinnedApps, openPinnedApp } from "./app-pins";
+import { pinMenu, dockApps, dockMenu, openDockApp } from "./app-pins";
 import { L, S, snap } from "./link";
 import {
   agentsFolded,
@@ -47,8 +47,6 @@ import {
   setHidden,
   setSaved,
   toggleAgents,
-  toggleAppKind,
-  toggleApps,
   toggleFold,
   togglePick,
 } from "./list";
@@ -161,14 +159,13 @@ export const LIST_HOST: ListHost = {
   contributionIcon: (name, size) => contributions.icon(name, size),
   toggleFolder,
   toggleFold,
-  toggleApps,
   toggleAgents,
-  toggleAppKind,
   pinMenu,
-  pinnedApps,
-  openPinnedApp: (app, ev) => {
+  dockApps,
+  dockMenu,
+  openDockApp: (app, ev) => {
     cardHide();
-    void openPinnedApp(app, ev);
+    void openDockApp(app, ev);
   },
   launcherMark: (app) => (app.mark ? appMarkImg(app) : H().strokeIcon(H().ICONS.app, 16)),
   foldMore,

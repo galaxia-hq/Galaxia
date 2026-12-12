@@ -339,23 +339,25 @@ button.list-part:focus-visible { outline: 2px solid var(--axis); outline-offset:
 .aside-head h2.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .aside-head > h2.vh + * { margin-left: auto; }
 .apps-part { padding-bottom: 2px; }
-.pinned-apps { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 8px 5px; }
-.pinned-app { position: relative; display: grid; place-items: center; width: 30px; height: 30px; padding: 0;
+.app-dock { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 8px 5px; }
+.dock-heading { padding-inline: 6px; }
+.dock-entry { position: relative; }
+.dock-app { position: relative; display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
   border: 0; border-radius: 7px; background: transparent; color: var(--ink); cursor: pointer; }
-.pinned-app:is(:hover, :focus-visible) { background: var(--wash); }
-.pinned-app img { display: block; width: 18px; height: 18px; object-fit: contain; }
-.pinned-app[data-open]::after { content: ""; position: absolute; bottom: 2px; width: 3px; height: 3px;
+.dock-app:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--wash); }
+.dock-app[aria-current="true"] { background: var(--wash); box-shadow: inset 0 0 0 1px var(--grid); }
+.dock-app img { display: block; width: 19px; height: 19px; object-fit: contain; }
+.dock-app[data-open]::after { content: ""; position: absolute; bottom: 2px; width: 4px; height: 4px;
   border-radius: 50%; background: var(--muted); }
-.rail .pinned-apps { justify-content: center; padding-inline: 0; }
-/* an app with several windows: one line as the Dock has it -- its name, how many (a quiet pill), a caret turned down
-   while its windows are listed under it, set in */
-.app-kind .name { display: flex; align-items: center; gap: 7px; }
-.app-kind .kind-n { font-size: var(--fs-label); font-weight: 500; color: var(--ink-2); background: var(--wash); border-radius: 8px;
-  padding: 0 6px; line-height: 16px; }
-.app-kind .kind-caret { font-size: 8px; color: var(--muted); transition: transform .15s; }
-.app-kind .a-main[aria-expanded="true"] .kind-caret { transform: rotate(90deg); }
-.f-kids.kind-kids { margin-left: 22px; }
-/* the folded rail's apps, over its agents, a rule under them; an app's several windows' tiles after its tile, set in */
-.rail .r-apps { padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--grid); }
-.rail .r-kind-kids { margin-left: 6px; padding-left: 4px; border-left: 1px solid var(--grid); }
-.rail .r-kind-kids.peek { border-left-style: dashed; }
+.dock-status { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%;
+  border: 1px solid var(--surface); background: var(--muted); }
+.dock-status.notified { background: var(--notice); }
+.dock-status.dock-unread { left: 2px; right: auto; }
+.dock-status.running { background: var(--good); }
+.dock-status.background { background: var(--good); }
+.dock-status.asking { background: var(--warning); }
+.dock-status.error { background: var(--critical); }
+.dock-rename { position: absolute; left: 0; top: 100%; z-index: 2; width: 145px; }
+.dock-rename input { width: 100%; }
+.rail .app-dock { justify-content: center; padding-inline: 0; border-bottom: 1px solid var(--grid); }
+.rail .dock-rename { position: static; width: 100%; }

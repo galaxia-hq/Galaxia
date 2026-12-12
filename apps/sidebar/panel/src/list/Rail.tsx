@@ -11,9 +11,9 @@ import { Html } from "../page/PageNode";
 import { drops } from "./Boxes";
 import type { ListHost, PageParts } from "./host";
 import { FoldMark, StateChips } from "./Parts";
-import type { RailAt, RailModel, RAppKind, RFold, RFolder, RHere, RNode } from "./rail-model";
-import { ActorTile, AppTile, TaskTile } from "./RailTiles";
-import { PinnedApps } from "./PinnedApps";
+import type { RailAt, RailModel, RFold, RFolder, RHere, RNode } from "./rail-model";
+import { ActorTile, TaskTile } from "./RailTiles";
+import { AppDock, type DockHost } from "./PinnedApps";
 import type { Tally } from "./tree";
 import type { ListCtx } from "./types";
 
@@ -21,6 +21,7 @@ import type { ListCtx } from "./types";
  * and the rail's -- drilled in or out, a busy folder folded, what its foot shows. */
 export interface RailHost
   extends
+    DockHost,
     PageParts,
     Pick<
       ListHost,
@@ -30,9 +31,6 @@ export interface RailHost
       | "cardHide"
       | "openTask"
       | "selectApp"
-      | "pinnedApps"
-      | "openPinnedApp"
-      | "launcherMark"
       | "setSaved"
       | "closeActor"
       | "saveTask"
@@ -41,7 +39,6 @@ export interface RailHost
       | "minimize"
       | "toggleFolder"
       | "toggleFold"
-      | "toggleAppKind"
       | "foldMore"
       | "dragActor"
       | "dragItems"
@@ -67,18 +64,13 @@ export function Rail({ m, host }: { m: RailModel; host: RailHost }) {
   return (
     <>
       <div className="r-actors">
-        <PinnedApps host={host} />
-        {m.apps.length ? (
-          // (DESIGN.md 44.8) the apps open, over the agents
-          <section className="r-apps" aria-label="Apps">
-            <Nodes nodes={m.apps} host={host} />
-          </section>
-        ) : null}
+        <AppDock host={host} rail />
         {drilled ? (
           <Nodes nodes={m.nodes} host={host} />
         ) : (
           // the list's top: one box, its tree set in the rail's gutter as a drilled-in folder's is
           <section className="r-gatherer open r-top" aria-label="Agents">
+            <Nodes nodes={m.tasks} host={host} />
             <Nodes nodes={m.nodes} host={host} />
           </section>
         )}
@@ -97,8 +89,6 @@ function NodeView({ n, host }: { n: RNode; host: RailHost }) {
       return <ActorTile n={n} host={host} />;
     case "task":
       return <TaskTile n={n} host={host} />;
-    case "app":
-      return <AppTile n={n} host={host} />;
     case "folder":
       return <FolderView n={n} host={host} />;
     case "fold":
@@ -118,53 +108,9 @@ function NodeView({ n, host }: { n: RNode; host: RailHost }) {
       return <div className="r-none">{n.text}</div>;
     case "here":
       return <HereView n={n} host={host} />;
-    case "app-kind":
-      return <AppKindTile n={n} host={host} />;
   }
 }
 
-/** (DESIGN.md 44.8) An app with several windows: one tile -- its icon, how many, the most pressing of their states at its
- * corner -- a button listing its windows' tiles after it, or folding them (folded: those shown). */
-function AppKindTile({ n, host }: { n: RAppKind; host: RailHost }) {
-  return (
-    <>
-      <div className="r-actor r-app r-kind" data-key={n.key}>
-        <button
-          className="r-main"
-          type="button"
-          aria-expanded={n.open ? "true" : "false"}
-          aria-label={`${n.label}: ${n.n} windows${n.status ? `, ${n.status[1]}` : ""}`}
-          title={
-            host.hovers() ? undefined : `${n.label}: ${n.n} windows · click to ${n.open ? "fold them" : "list them"}`
-          }
-          onClick={(ev) => {
-            host.cardHide(ev);
-            host.toggleAppKind(n.openKey);
-          }}
-        >
-          <span className="r-pic">
-            <Html node={host.appFace(n.face)} />
-            <span className="r-many" aria-hidden="true">
-              {String(n.n)}
-            </span>
-            {n.status ? <i className={`rd ${n.status[0]}`} aria-hidden="true" /> : null}
-          </span>
-          <span className="r-name" aria-hidden="true">
-            {n.label}
-          </span>
-        </button>
-      </div>
-      {n.kids.length ? (
-        <div className={"r-kind-kids" + (n.open ? "" : " peek")}>
-          <Nodes nodes={n.kids} host={host} />
-        </div>
-      ) : null}
-    </>
-  );
-}
-
-/** A name's click folds or opens what it names; the second of a double-click folds it back as it was, and the rail
- * shows only it. */
 const nameClick = (host: RailHost, fold: () => void, at: RailAt) => (ev: MouseEvent) => {
   host.cardHide();
   fold();

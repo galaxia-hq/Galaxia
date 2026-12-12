@@ -8,7 +8,7 @@ import type { Page } from "@playwright/test";
 import { expect, galaxiaHeld, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { panelRouted } from "./panel-as";
-import { side } from "./sidebar";
+import { popupPage, side } from "./sidebar";
 
 type Args = Record<string, unknown>;
 /** Every read of a group's apps from now on: the Sidebar's (its own connection) and the page's (its own, and its panes'). */
@@ -44,14 +44,21 @@ test("an app opened, renamed, given an agent and closed elsewhere is in the list
   });
   expect(r.ok()).toBe(true);
   const id = ((await r.json()) as { id: string }).id;
-  const own = side(page).locator("#agents .agent.app-row", { hasText: "elsewhere" });
+  const own = side(page).getByRole("button", { name: "Open Scribe", exact: true });
   await expect(own).toHaveCount(1); // opened: its row
   await request.post("/api/apps/rename", { data: { gatherer: GATHERER, instance: id, name: "Named elsewhere" } });
-  await expect(side(page).locator("#agents .agent.app-row", { hasText: "Named elsewhere" })).toHaveCount(1); // renamed
+  await expect(async () => {
+    await own.click({ button: "right" });
+    const menu = popupPage(page).getByRole("menu");
+    try {
+      await expect(menu.getByRole("menuitem", { name: /^Named elsewhere/ })).toBeVisible({ timeout: 500 });
+    } finally {
+      await menu.getByRole("menuitem").first().press("Escape");
+    }
+  }).toPass();
   await request.post("/_test/attach", { data: { gatherer: GATHERER, instance: id, channel: claude } }); // (as an app puts its own)
   const task = side(page).locator("#agents .agent.task", { hasText: CLAUDE });
   await expect(task.locator(".a-face > .app-face")).toHaveCount(1); // attached: in Claude's task, its face the task's
-  await expect(side(page).locator("#agents .agent.app-row")).toHaveCount(0); // not a row of its own
   await request.post("/api/apps/close", { data: { gatherer: GATHERER, instance: id } });
   await expect(side(page).locator("#agents .agent.task .app-face")).toHaveCount(0); // closed: gone
   await expect(side(page).locator("#agents .agent:not([data-of-app])", { hasText: "Named elsewhere" })).toHaveCount(0);

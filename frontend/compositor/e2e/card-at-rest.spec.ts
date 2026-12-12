@@ -25,14 +25,14 @@ test("an app joining the task of the actor under a resting pointer brings up no 
     data: { app: "notepad", gatherer: GATHERER, folder: "/w/at-rest", channel: CLAUDE_CHANNEL },
   });
   expect(r.ok()).toBe(true);
-  const task = side(page).locator("#apps-part .agent.task", { hasText: CLAUDE });
+  const task = side(page).getByRole("button", { name: "Open Notepad", exact: true });
   await expect(task).toHaveCount(1);
   await page.waitForTimeout(1500); // (a card would be up by now: HOVER_WAIT, and the home's follow)
   // none: not the actor's, whose row moved away, nor one of what is under the pointer now, the pointer still
   await expect(popupPage(page).locator("#actor-card")).toHaveCount(0);
   // the pointer moved onto the task's row: its card, the task's
   const at = (await task.boundingBox())!;
-  await page.mouse.move(at.x + at.width / 2 - 20, at.y + at.height / 2);
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
   await expect(card).toBeVisible();
   await expect(card).toContainText("Notepad");
 });

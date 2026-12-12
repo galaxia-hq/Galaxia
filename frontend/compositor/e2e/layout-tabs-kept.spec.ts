@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { addNotepad } from "./task-home";
-import { openAppLines, side } from "./sidebar";
+import { popupPage, side } from "./sidebar";
 
 const row = (page: Page, text: string) => side(page).locator("#agents .agent:not([data-of-app])", { hasText: text });
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
@@ -69,10 +69,14 @@ test("the panels of the three tabs left latest are kept; those of a tab left bef
     expect(r.ok()).toBe(true);
   }
   await open(page);
-  await openAppLines(page, side(page).locator("#agents .agent.app-row", { hasText: folders[0] })); // (DESIGN.md 44.8: several Notepads under one line)
-  const lone = (folder: string) => side(page).locator("#agents .agent.app-row", { hasText: folder });
+  const lone = async (folder: string) => {
+    await side(page).getByRole("button", { name: "Open Notepad", exact: true }).click({ button: "right" });
+    return popupPage(page)
+      .getByRole("menuitem")
+      .filter({ hasText: new RegExp("^" + folder + "(?:$|\\s|/)") });
+  };
   for (const folder of folders) {
-    await lone(folder).click(); // each a tab of its own
+    await (await lone(folder)).click(); // each a tab of its own
     await expect(notepadAt(page, folder)).toBeVisible();
   }
   await expect(tabs(page)).toHaveCount(folders.length);

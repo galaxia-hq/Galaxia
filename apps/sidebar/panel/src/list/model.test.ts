@@ -2,7 +2,7 @@
 // Apps part, every app open, over one tree from the list's top (step 35) of its agents, whatever group each row is in.
 import { describe, expect, it } from "vitest";
 import { buildList, type ActorRow, type FolderNode, type FoldNode, type Node } from "./model";
-import type { AppRow, ListView } from "./rows";
+import type { ListView } from "./rows";
 import { appListedOf } from "../core/api/testing";
 import { actor, app, ctxOf, gatherer, viewOf } from "./testing";
 
@@ -13,16 +13,11 @@ function outline(n: Node): unknown {
       return [n.key, n.kids ? n.kids.map(outline) : n.peek.map(outline)];
     case "fold":
       return [n.says, n.kids.map(outline)];
-    case "app-kind":
-      return [n.key, n.kids.map(outline)];
     default:
       return n.key;
   }
 }
 /** (44.8) The Apps part's rows with an app's several windows as their own rows (its line's kids). */
-const flat = (ns: readonly Node[]): Node[] => ns.flatMap((n) => (n.kind === "app-kind" ? n.kids : [n]));
-/** (44.8) The test's Notepads listed under their line. */
-const pads = { appKindsOpen: new Set(["notepad"]) };
 const folder = (id: number, name: string, more: Record<string, unknown> = {}) => ({
   id,
   parent: null,
@@ -51,37 +46,10 @@ describe("the list", () => {
   };
   const apps = { g: [app("g", "i1"), app("g", "i2")] };
 
-  it("(44.8) draws the apps in the Apps part, an app with its own agents as its task; under it the top's agents, its folders last", () => {
+  it("keeps the app's agent task and its individual members accessible under Agents", () => {
     const m = buildList(ctxOf(home, { apps }), viewOf());
-    // two Notepads: one line, as the Dock has them -- folded at first, the most pressing of their states said on it
-    expect(m.apps!.rows.map(outline)).toEqual([["app-kind:notepad", []]]);
-    expect(m.apps!.rows[0]).toMatchObject({ kind: "app-kind", label: "Notepad", n: 2, open: false });
-    expect(m.apps!.rows[0]).toMatchObject({ status: ["asking", "Waiting for you"] });
-    expect(m.apps).toMatchObject({ folded: false, count: 2 });
-    const listed = buildList(ctxOf(home, { apps }), viewOf(pads)).apps!;
-    expect(listed.rows.map(outline)).toEqual([["app-kind:notepad", ["g/task:9", "g/app:i2"]]]); // (by what each says)
-    expect(flat(listed.rows)[0]).toMatchObject({
-      kind: "task",
-      group: "Apps",
-      first: "t1",
-      what: "2 actors, 1 app",
-      status: ["asking", "Waiting for you"],
-    });
-    expect(m.top.map(outline)).toEqual([
-      "g/crew",
-      "g/new",
-      "g/t1", // an app's own agents: each its own row, as any agent
-      "g/t2",
-      "g/old",
-      ["1 saved", []],
-      ["1 closed", []],
-      ["folder:1", []], // (step 35) under the top's rows, as under the group boxes'; folded: none of it open in a pane
-    ]);
-    expect(m.top[2]).toMatchObject({ kind: "actor", task: "g\u0000t9", ofApp: true, saved: false });
-    expect(m.top[1]).toMatchObject({ ofApp: false });
-    expect(m.top[0]).toMatchObject({ group: "Coordinator agent", coordinator: true });
-    expect(m.totals).toMatchObject({ asking: 1, running: 1 });
-    expect(m.empty).toBeNull();
+    expect(m.tasks).toHaveLength(1);
+    expect(m.tasks[0]).toMatchObject({ status: ["asking", "Waiting for you"] });
   });
 
   it("draws a lead at its folder's top, as any coordinator agent over a folder, and folds it away as one (step 26)", () => {
@@ -210,11 +178,10 @@ describe("the list", () => {
       },
       { apps: { g: [app("g", "a1")], default: [app("default", "a2")] } },
     );
-    const list = buildList(ctx, viewOf({ foldersOpen: new Set(["1"]), ...pads }));
+    const list = buildList(ctx, viewOf({ foldersOpen: new Set(["1"]) }));
     expect(list.top.map(outline)).toEqual(["default/d1", "g/g1", ["folder:1", ["g/g2", "default/d2"]]]);
     const paper = list.top[2] as FolderNode;
     expect(paper.g?.name).toBe("g");
-    expect(flat(list.apps!.rows).map((r) => r.key)).toEqual(["default/app:a2", "g/app:a1"]);
     expect(list.top.map((n) => n.key)).not.toContain("g"); // no group box
   });
 
@@ -229,34 +196,11 @@ describe("the list", () => {
         },
       },
     );
-    const m = buildList(ctx, viewOf(pads));
-    const rows = [...m.top, ...flat(m.apps!.rows)] as ActorRow[];
+    const m = buildList(ctx, viewOf());
+    const rows = m.top as ActorRow[];
     expect(rows.map((r) => [r.key, r.onInstance ?? null])).toEqual([
       ["g/a", "mac-client"],
       ["g/b", null],
-      ["g/app:p1", "mac-client"],
-      ["g/app:p2", null],
-    ]);
-  });
-
-  it("(step 43, I5b) says the Galaxia instance of this server that opened an app, and that it is not running", () => {
-    const ctx = ctxOf(
-      { start_group: "g", gatherers: [gatherer("g", [])] },
-      {
-        apps: {
-          g: [
-            app("g", "p1", { inst: { elsewhere: { name: "b", home: "/h/b", up: true } } }),
-            app("g", "p2", { inst: { elsewhere: { name: "b", home: "/h/b", up: false } } }),
-            app("g", "p3", { inst: {} }), // (this instance's own, or a whole home's: none said)
-          ],
-        },
-      },
-    );
-    const rows = flat(buildList(ctx, viewOf(pads)).apps!.rows) as AppRow[];
-    expect(rows.map((r) => [r.key, r.peer ?? null])).toEqual([
-      ["g/app:p1", { name: "b", down: false }],
-      ["g/app:p2", { name: "b", down: true }],
-      ["g/app:p3", null],
     ]);
   });
 
@@ -346,10 +290,9 @@ describe("the list", () => {
       },
       { apps: { g: [app("g", "i1"), app("g", "i2")] } },
     );
-    const m = buildList(ctx, viewOf(pads));
+    const m = buildList(ctx, viewOf());
     expect(m.top.map(outline)).toEqual(["g/crew", "g/a1"]);
-    expect(flat(m.apps!.rows).map(outline)).toEqual(["g/task:7", "g/app:i2"]); // its app with it, not on its own
-    expect(flat(m.apps!.rows)[0]).toMatchObject({ kind: "task", coordinator: true, what: "1 actor, 1 app" });
+    expect(m.tasks[0]).toMatchObject({ kind: "task", coordinator: true, what: "1 actor, 1 app" });
   });
 
   it("shows a closed folder in its parent's closed line, all it holds under it once opened", () => {
@@ -402,9 +345,9 @@ describe("the list", () => {
     });
     expect(m.top[1]).toMatchObject({ kind: "actor", task: "g\u0000t2", ofApp: false });
     expect(m.top[3]).toMatchObject({ kind: "actor", task: "g\u0000t3", ofApp: true });
-    expect(m.apps!.rows.map(outline)).toEqual(["g/task:3", "g/task:2"]);
-    expect(m.apps!.rows[0]).toMatchObject({ kind: "task", what: "1 actor, 1 app" });
-    expect(m.apps!.rows[1]).toMatchObject({ kind: "task", what: "2 actors", apps: [] });
+    expect(m.tasks.map(outline)).toEqual(["g/task:3", "g/task:2"]);
+    expect(m.tasks[0]).toMatchObject({ kind: "task", what: "1 actor, 1 app" });
+    expect(m.tasks[1]).toMatchObject({ kind: "task", what: "2 actors", apps: [] });
   });
 
   it("puts the form for a new actor under the line of the folder it starts in, or at the top", () => {

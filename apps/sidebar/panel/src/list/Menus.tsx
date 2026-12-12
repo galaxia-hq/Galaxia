@@ -25,6 +25,11 @@ interface MenuProps {
   menu: () => MenuInfo | null;
   opening?: () => void;
   closed?: () => void;
+  activate?: (ev: React.MouseEvent<HTMLButtonElement>) => void;
+  buttonProps?: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+    "data-open"?: boolean;
+    "data-status"?: string;
+  };
 }
 
 /** A button with a menu of the page's (`menu`, made as it opens): the page's own drop-down look (.br-menu.row-menu, its
@@ -36,7 +41,7 @@ export function PageMenu(p: MenuProps) {
 
 /** The menu a popup of the Sidebar's, below its button: a press on the button again shuts it; the list scrolled under
  * it, or the window resized, too (it no longer hangs where it should). */
-function MenuPopup({ host, trigger, children, menu, opening, closed }: MenuProps) {
+function MenuPopup({ host, trigger, children, menu, opening, closed, activate, buttonProps }: MenuProps) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const shut = useRef<(() => void) | null>(null);
@@ -88,16 +93,30 @@ function MenuPopup({ host, trigger, children, menu, opening, closed }: MenuProps
       ref={button}
       type="button"
       {...trigger}
+      {...buttonProps}
       disabled={trigger.disabled || undefined}
       aria-haspopup="menu"
       aria-expanded={open || boxed ? "true" : "false"}
       onClick={(ev) => {
         stop(ev);
         if (shut.current) shut.current();
+        else if (activate) activate(ev);
         else show();
       }}
+      onContextMenu={
+        activate
+          ? (ev) => {
+              ev.preventDefault();
+              stop(ev);
+              if (!shut.current) show();
+            }
+          : undefined
+      }
       onKeyDown={(ev) => {
-        if (ev.key !== "ArrowDown" || shut.current) return;
+        buttonProps?.onKeyDown?.(ev);
+        const menuKey =
+          ev.key === "ArrowDown" || (activate && (ev.key === "ContextMenu" || (ev.shiftKey && ev.key === "F10")));
+        if (ev.defaultPrevented || !menuKey || shut.current) return;
         ev.preventDefault();
         show();
       }}

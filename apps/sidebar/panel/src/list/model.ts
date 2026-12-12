@@ -11,14 +11,12 @@ import type { TreeFolder } from "@galaxia/ui/home/list";
 import { LOCAL } from "@galaxia/ui/home/executors";
 import { instanceName } from "@galaxia/ui/home/instances";
 import { startsIn } from "./folder-groups";
-import { appPeerOf, peerOf } from "./peer";
+import { peerOf } from "./peer";
 import { crewAt, crewNode, crewPlace, totals } from "./groups";
-import { appNotices, appStatusOf, closeHow, crewShut, groupOf, isCoordinator, savedAs, statusOf } from "./status";
-import { appEntries, byApp, ordered, pressing, type AppEntry } from "./apps-part";
+import { closeHow, crewShut, groupOf, isCoordinator, savedAs, statusOf } from "./status";
+import { appTaskEntries } from "./apps-part";
 import {
   actorTitle,
-  appShown,
-  appTaskOf,
   taskItems,
   taskActors,
   taskApps,
@@ -53,9 +51,6 @@ import {
   CREW_GROUP,
   folderKey,
   type ActorRow,
-  type AppRow,
-  type AppKindNode,
-  type AppsPart,
   type FoldNode,
   type FolderNode,
   type ListModel,
@@ -92,9 +87,9 @@ export function waitSays(w: { state: string; why?: string; log?: string } | null
 }
 
 /** Keep the agents with visible panes reachable while their section is folded. */
-function shownAgents(nodes: Node[]): ActorRow[] {
+function shownAgents(nodes: Node[]): (ActorRow | TaskRow)[] {
   return nodes.flatMap((node) => {
-    if (node.kind === "actor") return node.current || node.open ? [node] : [];
+    if (node.kind === "actor" || node.kind === "task") return node.current || node.open ? [node] : [];
     return "kids" in node && node.kids ? shownAgents(node.kids) : [];
   });
 }
@@ -108,20 +103,20 @@ class Builder {
   list(): ListModel {
     const { ctx, view } = this;
     const all = ctx.home.gatherers;
+    const tasks = appTaskEntries(ctx).map(({ g, o, task }) => this.taskRow(g, taskById(ctx, task)!, APPS_GROUP, o));
     const top = this.boxRows(null);
-    const apps = this.appsPart();
     const hidden = hiddenFolders(ctx).map((f) => ({ f, title: f.name }));
     return {
       home: ctx.home.home,
       merged: !!ctx.home.merged,
       empty:
-        top.length || apps.count || view.folderEdit || hidden.length
+        top.length || tasks.length || view.folderEdit || hidden.length
           ? null
           : !all.length
             ? "No agents yet."
             : "Nothing here yet.",
       wait: waitSays(ctx.home.list_update),
-      apps,
+      tasks: view.agentsFolded ? tasks.filter((task) => task.current || task.open) : tasks,
       top: view.agentsFolded ? shownAgents(top) : top,
       agentsFolded: view.agentsFolded,
       adding: !!view.adding && view.adding.folder === null,
@@ -143,42 +138,6 @@ class Builder {
   private editingNew(parent: number | null): boolean {
     const e = this.view.folderEdit;
     return !!e && e.id === null && e.parent === parent;
-  }
-
-  /** Open apps, grouped by app kind. A folded section keeps the rows currently shown in the work area. */
-  private appsPart(): AppsPart {
-    const { ctx, view } = this;
-    const all = appEntries(ctx);
-    const rowOf = (e: AppEntry): Row =>
-      e.task === null ? this.appRow(e.g, e.o!) : this.taskRow(e.g, taskById(ctx, e.task)!, APPS_GROUP, e.o);
-    // the same app's together, each by what its row says (a task's its name), then by its key
-    const said = (r: Row): string => (r.kind === "task" ? r.name : r.kind === "app" ? r.shownAs : "");
-    const pairs = ordered(all, rowOf, said, (r) => r.key);
-    const isShown = (r: Row): boolean =>
-      r.kind === "app" ? r.chosen || r.shown : r.kind === "task" ? r.current || r.open : false;
-    const folded = view.appsFolded;
-    const rows = folded
-      ? pairs.map(([, r]) => r).filter(isShown)
-      : byApp(pairs).map((ps): Node => {
-          if (ps.length === 1) return ps[0][1];
-          const rows = ps.map(([, r]) => r),
-            o = ps[0][0].o!, // (several: of an app with a panel -- one with none is alone, byApp)
-            openKey = o.app.name,
-            isOpen = view.appKindsOpen.has(openKey);
-          const node: AppKindNode = {
-            kind: "app-kind",
-            key: `app-kind:${openKey}`,
-            openKey,
-            label: o.app.label,
-            face: o,
-            n: rows.length,
-            open: isOpen,
-            status: pressing(rows.map((r) => (r.kind === "task" ? r.status : r.kind === "app" ? r.told : null))),
-            kids: isOpen ? rows : rows.filter(isShown),
-          };
-          return node;
-        });
-    return { folded, rows, count: all.length };
   }
 
   /** A box's rows: a new folder's name typed, an open coordinator agent over a group or everything filed there (at the
@@ -386,31 +345,6 @@ class Builder {
       coordinator: all.some(isCoordinator),
       task,
       tab: view.tab(task),
-    };
-  }
-  appRow(g: Gatherer, o: AppItem): AppRow {
-    const { ctx, view } = this;
-    const item = appItem(o.id),
-      chosen = view.appSelected === o.id;
-    const told = appStatusOf(ctx, g.name, o.id),
-      t = appTaskOf(ctx, o.id),
-      task = key(g.name, t === null ? item : taskId(t));
-    return {
-      kind: "app",
-      key: `${g.name}/${item}`,
-      g,
-      o,
-      item,
-      shownAs: appShown(o),
-      chosen,
-      shown: !chosen && view.appPanels.has(o.id),
-      told,
-      last: told ? appNotices(ctx, g.name, o.id)[0] || null : null,
-      naming: this.naming(g.name, item),
-      task,
-      tab: view.tab(task),
-      ...onInstanceOf((o.inst as { machine?: string } | null | undefined)?.machine),
-      ...appPeerOf(o.inst), // (step 43, I5b: another Galaxia instance of this server runs it)
     };
   }
 }

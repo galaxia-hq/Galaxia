@@ -200,23 +200,24 @@ test("an app's panel can be minimized and reopened or closed for good", async ({
     )
     .toBe("72px");
   await expect(panel.locator("body[data-ready='1']")).toHaveCount(1);
-  const row = side(page).locator(`#agents .app-row[data-instance="${instance}"]`);
+  const row = side(page).locator(`#agents .dock-entry[data-instance="${instance}"]`);
   await pane.getByRole("button", { name: "Minimize Notepad", exact: true }).click();
   await expect(page.locator("#top-row > .app-pane:not([hidden])")).toHaveCount(0);
   await expect(row).toHaveCount(1);
-  await row.locator(".a-main").click();
+  await row.locator(".dock-app").click();
   await expect(x).toBeVisible();
   await x.click();
   await expect(page.locator("#top-row > .app-pane[data-app=notepad]")).toHaveCount(0);
   await expect(row).toHaveCount(0);
+  await expect(side(page).getByRole("button", { name: "Open Notepad", exact: true })).toBeVisible();
 });
 
-test("an app that ends its instance itself: its panel and its row gone at once, as the user's × closes them", async ({
+test("an app that ends its instance itself: its panel goes away and its dock icon stays, as the user's × closes them", async ({
   page,
 }) => {
   await openActor(page, CLAUDE);
   const { instance } = await openNotepad(page);
-  const row = side(page).locator(`#agents .app-row[data-instance="${instance}"]`);
+  const row = side(page).locator(`#agents .dock-entry[data-instance="${instance}"]`);
   await expect(row).toHaveCount(1);
   // the app's own call (galaxia's instances.close: a Terminal's shell that exited), from its panel -- not waited for
   // there, its frame gone with it
@@ -225,6 +226,7 @@ test("an app that ends its instance itself: its panel and its row gone at once, 
   });
   await expect(page.locator("#top-row > .app-pane[data-app=notepad]")).toHaveCount(0, { timeout: 4000 });
   await expect(row).toHaveCount(0, { timeout: 4000 });
+  await expect(side(page).getByRole("button", { name: "Open Notepad", exact: true })).toBeVisible();
 });
 test("an app's panel is kept in this browser", async ({ page }) => {
   await openActor(page, CLAUDE);
@@ -271,7 +273,7 @@ test("an app opened shows the actor it is attached to below it", async ({ page }
   await expect(there.frameLocator("iframe").locator("#agents")).toHaveText(CODEX_CHANNEL);
   // in Codex's task now, as the list has it too -- its home comes after the panel is told, and till then the app is still
   // listed open on its own: its row there, pressed for the panel's menu, goes from under the press
-  await expect(side(page).locator(`#agents .app-row[data-instance="${theirs}"]`)).toHaveCount(0);
+  await expect(side(page).locator(`#agents .dock-entry[data-instance="${theirs}"]`)).toHaveCount(0);
   await closePanel(page, there);
   // opened again: its agent shown below, in the pane in focus -- another task than Claude's, so Claude's Notes, whose
   // panel asked, goes out of sight with that task (kept for its tab: features/layout/panes.js's keepForTab)

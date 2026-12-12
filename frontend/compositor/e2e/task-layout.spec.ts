@@ -59,7 +59,7 @@ test("a task opened again shows each of its actors in the view it showed, as wid
   const width = async (n: number) => Math.round((await panes.nth(n).boundingBox())!.width);
   const was = [await width(0), await width(1)];
   expect(was[1] - was[0]).toBeGreaterThan(150);
-  await side(page).locator("#agents .agent.app-row").click(); // the lone app's task: the actors' panes closed
+  await side(page).getByRole("button", { name: "Open Notepad", exact: true }).click(); // the lone app's task: the actors' panes closed
   await expect(page.locator(".work.apps-only")).toHaveCount(1);
   await row.click(); // back: as it was left
   await expect(panes).toHaveCount(2);

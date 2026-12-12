@@ -7,7 +7,7 @@ import { withMark } from "@galaxia/ui/home/list";
 import { contributions } from "../frame/features";
 import * as prefs from "../page/prefs";
 import { readApps, gathererApps } from "./apps";
-import { followAppPins } from "./app-pins";
+import { followAppPins, rememberOpenApps } from "./app-pins";
 import { as, sys } from "./calls";
 import { cardDraw, cardsDrawn, hover } from "./hover-card";
 import { markDragged } from "./drag";
@@ -66,29 +66,11 @@ export function toggleFold(group: string, name: string): void {
   prefs.keep(FOLD_KEYS[group as Fold], [...open]);
   renderAgents();
 }
-// (DESIGN.md 44.8) The Apps part folded to its line, or open (at first), kept in this browser.
-const APPS_FOLDED_KEY = "ag-platform-apps-folded";
-export let appsFolded = prefs.json(APPS_FOLDED_KEY) === true;
-export function toggleApps(): void {
-  appsFolded = !appsFolded;
-  prefs.keep(APPS_FOLDED_KEY, appsFolded);
-  renderAgents();
-}
 const AGENTS_FOLDED_KEY = "ag-platform-agents-folded";
 export let agentsFolded = prefs.json(AGENTS_FOLDED_KEY) === true;
 export function toggleAgents(): void {
   agentsFolded = !agentsFolded;
   prefs.keep(AGENTS_FOLDED_KEY, agentsFolded);
-  renderAgents();
-}
-// (44.8) The apps whose several windows are listed under their line (rows.ts's AppKindNode's openKey): folded at first,
-// kept in this browser.
-const APP_KINDS_KEY = "ag-platform-app-kinds-open";
-export const appKindsOpen = setOf<string>(APP_KINDS_KEY);
-export function toggleAppKind(k: string): void {
-  if (appKindsOpen.has(k)) appKindsOpen.delete(k);
-  else appKindsOpen.add(k);
-  prefs.keep(APP_KINDS_KEY, [...appKindsOpen]);
   renderAgents();
 }
 // Each closed line's Show more pressed, so many times since it was opened (rows.ts's closedListed), by its box's key: in
@@ -209,9 +191,7 @@ export function listView(): ListView {
     selectedTask: L.panes.selectedTask(),
     appPanels: appPanels(),
     tab: tabAt,
-    appsFolded,
     agentsFolded,
-    appKindsOpen,
   };
 }
 // Where a row's task is OPEN (features/layout/show.ts's screen tabs): its tab's number, for a screen reader only
@@ -229,6 +209,7 @@ export function renderAgents(): void {
   if (inPane()) return; // a frame has no list: the page around it has
   carryOver(S().home!); // (step 35: what this browser kept by group, once)
   L.data.drawn.agents = L.data.listSignature(); // what render() compares a home's with
+  if (!snap()) rememberOpenApps();
   const model = buildList(CTX, listView());
   // the apps its actors are attached to: the home's (seen.ts's takeHome) -- of a home without them, read as it is drawn
   if (!S().home!.instances) for (const g of model.visible) void readApps(g.name);

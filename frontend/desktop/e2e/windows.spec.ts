@@ -25,7 +25,6 @@ import { appWindow, chat, headFree, ONE_PROCESS, platformShown, sidebar, sidebar
 import { configureHome } from "./home.ts";
 import { portsOf } from "./ports.ts";
 import { systemCall } from "./system.ts";
-import { openAppLines } from "../../../galaxia/testing/e2e/sidebar.ts";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(DESKTOP, "..", ".."); // the repository: this folder is its frontend/desktop/
@@ -110,7 +109,7 @@ async function alone(page: Page, c: string): Promise<void> {
   const row = sidebar(page).locator(
     t === undefined ? `#agents .agent[data-key$="${c}"]` : `#agents .agent.task[data-key$="/task:${t}"]`,
   );
-  if (t !== undefined) await openAppLines(page, row); // (DESIGN.md 44.8: its task's row in the Apps part, under its app's line)
+  if (t !== undefined) await expect(row.first()).toBeVisible();
   await row.click({ modifiers: ["Alt"] });
 }
 

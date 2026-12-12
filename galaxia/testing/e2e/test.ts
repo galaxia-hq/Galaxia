@@ -7,7 +7,7 @@
 // helper of the test's asked to have undone (`atEnd`). All of it whether the test passed or not: one that failed half
 // way must not leave the home changed under the tests after it.
 import { isPageOwn, pageRouted } from "./connection";
-import { openAppLines, sidebar, sidebarPopupPage } from "./sidebar";
+import { sidebar, sidebarPopupPage } from "./sidebar";
 import { treeCall, type Tree } from "./tree";
 import {
   expect,
@@ -271,8 +271,19 @@ export async function panelMenu(page: Page, pane: Locator): Promise<Locator> {
   const id = new URL(src).searchParams.get("instance") || "";
   const menu = page.locator(".row-menu[role=menu]");
   await expect(async () => {
-    const row = await appRow(page, id);
-    await row.click({ button: "right", timeout: 2000 });
+    const dock = sidebar(page).locator(
+      `#agents .dock-entry[data-instance="${id}"] .dock-app`,
+    );
+    if (await dock.count()) {
+      await dock.click({ button: "right", timeout: 2000 });
+      const options = sidebarPopupPage(page)
+        .getByRole("menuitem", { name: /^Panel options for / })
+        .first();
+      await options.click({ timeout: 2000 });
+    } else {
+      const row = await appRow(page, id);
+      await row.click({ button: "right", timeout: 2000 });
+    }
     await expect(menu).toHaveCount(1, { timeout: 2000 });
   }).toPass({ timeout: 15_000 });
   return menu;
@@ -282,9 +293,6 @@ export async function panelMenu(page: Page, pane: Locator): Promise<Locator> {
  * task's row hovered in turn, the pointer coming from off the list, till the card that has it). Throws where neither
  * is (yet): panelMenu looks again. */
 async function appRow(page: Page, id: string): Promise<Locator> {
-  await openAppLines(page); // (DESIGN.md 44.8: an app's several windows folded under its line)
-  const own = sidebar(page).locator(`#agents .app-row[data-instance="${id}"]`);
-  if (await own.count()) return own;
   const tasks = sidebar(page).locator("#agents .agent.task");
   for (let i = 0; i < (await tasks.count()); i++) {
     await page.mouse.move(0, 0); // the pointer come from off the list: the card shown afresh

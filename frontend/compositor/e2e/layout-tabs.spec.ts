@@ -12,7 +12,7 @@ import { CLAUDE, CODEX, GATHERER, open, settledBox } from "./home";
 import { launcher } from "./launcher";
 import { appsSlow } from "./list-calls";
 import { addNotepad } from "./task-home";
-import { openAppLines, side } from "./sidebar";
+import { side } from "./sidebar";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 // an actor's latest activity after any the server has kept as looked at (by an earlier test, or try, of this run)
@@ -23,7 +23,7 @@ const mark = (page: Page, text: string) => row(page, text).locator(".tab-no");
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 const notes = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])"); // in sight (one kept for another tab: hidden)
 const frame = (page: Page) => page.locator("#panes > .pane").nth(1);
-const lone = (page: Page) => side(page).locator("#agents .agent.app-row");
+const lone = (page: Page) => side(page).getByRole("button", { name: "Open Notepad", exact: true });
 const box = async (l: Locator) => (await l.boundingBox())!;
 
 // Claude (the page's first click: in place of the actor it opened on) with a Notepad, one task, in tab 1; Codex, open
@@ -112,14 +112,14 @@ test("an actor stays in its tab though an app beside it was selected as the tab 
   await row(page, CLAUDE).click();
   await lone(page).click({ modifiers: [beside] }); // the lone Notepad beside Claude, selected
   await expect(notes(page)).toHaveCount(1);
-  await expect(lone(page).locator(".a-main")).toHaveAttribute("aria-current", "true");
+  await expect(lone(page)).toHaveAttribute("aria-current", "true");
   await row(page, CODEX).click(); // tab 2
   await expect(tabs(page)).toHaveCount(2);
   for (let i = 0; i < 2; i++) {
     await tabs(page).nth(0).click(); // back: Claude and the Notepad, both, the Notepad selected
     await expect(notes(page)).toHaveCount(1);
     await expect(page.locator("#pane-here")).toBeVisible();
-    await expect(lone(page).locator(".a-main")).toHaveAttribute("aria-current", "true");
+    await expect(lone(page)).toHaveAttribute("aria-current", "true");
     await expect(mark(page, CLAUDE)).toHaveClass(/here/);
     await tabs(page).nth(1).click();
     await expect(row(page, CODEX).locator(".a-main")).toHaveAttribute("aria-current", "true");
@@ -188,9 +188,9 @@ test("an app selected while the actor shown just before still loads its Chat sta
   await row(page, CLAUDE).click(); // its Chat loading...
   await lone(page).click({ modifiers: [beside] }); // ...as the lone Notepad is opened beside it, selected
   await expect(notes(page)).toHaveCount(1);
-  await expect(lone(page).locator(".a-main")).toHaveAttribute("aria-current", "true");
+  await expect(lone(page)).toHaveAttribute("aria-current", "true");
   await page.waitForTimeout(5500); // Claude's Chat loaded meanwhile: the Notepad still the one selected
-  await expect(lone(page).locator(".a-main")).toHaveAttribute("aria-current", "true");
+  await expect(lone(page)).toHaveAttribute("aria-current", "true");
 });
 
 test('"+" opens a new tab, its page shown, the next task clicked shown in it; left empty, it goes', async ({
@@ -296,7 +296,6 @@ async function twoTasks(page: Page) {
   await row(page, CLAUDE).click();
   await addNotepad(page, row(page, CLAUDE));
   await expect(notes(page)).toHaveCount(1);
-  await openAppLines(page); // (DESIGN.md 44.8: with another Notepad, the two folded under their app's line)
   await row(page, CODEX).click({ modifiers: [beside] });
   await expect(frame(page)).toHaveCount(1);
   await expect(tabs(page)).toHaveCount(1);
@@ -353,7 +352,7 @@ test("a task moved from its card head's menu: to a new tab; or, its only panel's
   await expect(mark(page, CODEX)).toHaveText("2");
   await expect(tabs(page)).toHaveCount(2);
   await expect(tabs(page).nth(0)).toHaveAttribute("aria-selected", "true"); // the lone Notepad's, still shown
-  await expect(lone(page).locator(".a-main")).toHaveAttribute("aria-current", "true");
+  await expect(lone(page)).toHaveAttribute("aria-current", "true");
   await tabs(page).nth(1).click(); // Claude's task and Codex, side by side
   await expect(notes(page)).toHaveCount(1);
   await expect(frame(page)).toHaveCount(1);
@@ -456,7 +455,6 @@ async function twoAppTabs(page: Page, claude = ["a"]): Promise<Record<string, st
   }
   await galaxiaRouted(page); // (the page's own connection routed from its start: the list's reads changed later)
   await open(page);
-  await openAppLines(page, row(page, CLAUDE)); // (DESIGN.md 44.8: their Notepads folded under their app's line)
   await row(page, CLAUDE).click();
   await expect(notes(page)).toHaveCount(claude.length);
   await row(page, CODEX).click();

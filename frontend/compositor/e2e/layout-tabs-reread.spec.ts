@@ -111,7 +111,7 @@ test("a tab of an app has its mark after a reload, its group's apps not read yet
   const r = await request.post("/api/apps/open", { data: { app: "scribe", gatherer: GATHERER, folder: "/w/marked" } });
   expect(r.ok()).toBe(true);
   await open(page);
-  await side(page).locator("#agents .agent.app-row", { hasText: "marked" }).click(); // a tab of the app alone
+  await side(page).getByRole("button", { name: "Open Scribe", exact: true }).click(); // a tab of the app alone
   await expect(page.locator("#top-row > .app-pane[data-app=scribe]")).toBeVisible();
   const mark = tabs(page).nth(0).locator(".lay-mcell.app img");
   await expect(mark).toHaveAttribute("src", "/apps/mark/scribe.svg");

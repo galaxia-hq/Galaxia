@@ -1,81 +1,215 @@
-// Sidebar shortcuts are kept by app name, so closing an instance leaves its pin in place.
+// The dock keeps apps by name, while its status and instance actions come from the current home.
 import type { MouseEvent } from "react";
+import { appItem, key } from "@galaxia/ui/home/keys";
 import { appMarkImg } from "../frame/apps";
 import { appPanels, appSelected } from "../frame/shown";
 import { launchPinnedApp, openableApps } from "../frame/starts";
 import * as prefs from "../page/prefs";
-import type { MenuInfo } from "./host";
+import { pressing } from "./apps-part";
+import type { MenuInfo, MenuItem } from "./host";
 import { L, S } from "./link";
 import { CTX, renderAgents } from "./list";
-import { selectApp } from "./task-acts";
-import { hasPanel } from "./tasks";
-import type { AppManifest } from "./types";
+import { appStatusOf } from "./status";
+import { closeApp, selectApp } from "./task-acts";
+import { appShown, appTaskOf, hasPanel, taskStatus } from "./tasks";
+import { startItemRename } from "./naming";
+import { appPeerOf, peerSaid } from "./peer";
+import type { AppItem, AppManifest, Gatherer, Status } from "./types";
 
-const PINS_KEY = "ag-platform-app-pins";
-const readPins = () => new Set((prefs.list(PINS_KEY) ?? []).filter((name): name is string => typeof name === "string"));
-let pins = readPins();
+const DOCK_KEY = "ag-platform-app-dock";
+interface Retained {
+  names: string[];
+  removed: Record<string, string[]>;
+}
+const savedDock = () => prefs.json(DOCK_KEY) as Retained | null;
+let retained: Retained = savedDock() ?? {
+  names: (prefs.list("ag-platform-app-pins") ?? []).filter((name): name is string => typeof name === "string"),
+  removed: {},
+};
 const opening = new Set<string>();
-const pinChoices = () => openableApps().filter(hasPanel);
-const instances = () => CTX.home.gatherers.flatMap((g) => CTX.apps(g.name));
+const choices = () => openableApps().filter(hasPanel);
+
+export interface DockApp {
+  app: AppManifest;
+  instances: { g: Gatherer; item: AppItem; status: Status | null; notified: boolean }[];
+  primary?: AppItem;
+  status: Status | null;
+  notified: boolean;
+  focused: boolean;
+}
 
 export function followAppPins(): void {
   window.addEventListener("storage", (ev) => {
-    if (ev.key !== PINS_KEY && ev.key !== null) return;
-    pins = readPins();
+    if (ev.key !== DOCK_KEY && ev.key !== null) return;
+    retained = savedDock() ?? { names: [], removed: {} };
     if (S().home) renderAgents();
   });
 }
 
+function editDock(change: (next: Retained) => void): void {
+  retained = savedDock() ?? retained;
+  const before = JSON.stringify(retained);
+  const next = { names: [...retained.names], removed: { ...retained.removed } };
+  change(next);
+  retained = next;
+  if (JSON.stringify(next) !== before) prefs.keep(DOCK_KEY, next);
+}
+
+function openInstances(): Map<string, DockApp["instances"]> {
+  const by = new Map<string, DockApp["instances"]>();
+  for (const g of CTX.home.gatherers) {
+    for (const item of CTX.apps(g.name)) {
+      if (item.app.first_party || !hasPanel(item.app)) continue;
+      const task = appTaskOf(CTX, item.id);
+      const notice = appStatusOf(CTX, g.name, item.id);
+      const status = pressing([notice, task === null ? null : taskStatus(CTX, g, task)]);
+      const notified = !!notice;
+      const list = by.get(item.app.name) ?? [];
+      list.push({ g, item, status, notified });
+      by.set(item.app.name, list);
+    }
+  }
+  return by;
+}
+
+/** Observe opens once per draw, outside React. Removed apps stay while open and can be retained again on a later launch. */
+export function rememberOpenApps(): void {
+  const open = openInstances();
+  editDock((next) => {
+    for (const [name, items] of open) {
+      if (
+        next.names.includes(name) ||
+        (Object.hasOwn(next.removed, name) && items.every(({ item }) => next.removed[name].includes(item.id)))
+      )
+        continue;
+      next.names.push(name);
+      delete next.removed[name];
+    }
+  });
+}
+
+function keepApp(name: string, keep: boolean): void {
+  editDock((next) => {
+    if (keep) {
+      if (!next.names.includes(name)) next.names.push(name);
+      delete next.removed[name];
+    } else {
+      next.names = next.names.filter((saved) => saved !== name);
+      const open = openInstances().get(name);
+      if (open?.length) next.removed[name] = open.map(({ item }) => item.id);
+      else delete next.removed[name];
+    }
+  });
+  renderAgents();
+}
+
 export function pinMenu(): MenuInfo | null {
-  const choices = pinChoices();
-  if (!choices.length) return null;
+  const apps = choices();
+  if (!apps.length) return null;
   return {
     head: "Pin apps",
-    items: choices.map((app) => {
-      const pinned = pins.has(app.name);
+    items: apps.map((app) => {
+      const keep = !retained.names.includes(app.name);
       return {
-        text: `${pinned ? "Unpin" : "Pin"} ${app.label}`,
+        text: `${keep ? "Pin" : "Unpin"} ${app.label}`,
         mark: app.mark ? appMarkImg(app) : null,
         icon: "app",
-        run: () => {
-          if (pinned) pins.delete(app.name);
-          else pins.add(app.name);
-          prefs.keep(PINS_KEY, [...pins]);
-          renderAgents();
-        },
+        run: () => keepApp(app.name, keep),
       };
     }),
   };
 }
 
-export function pinnedApps(): { app: AppManifest; open: boolean }[] {
-  if (!pins.size) return [];
-  const choices = new Map(pinChoices().map((app) => [app.name, app]));
-  const open = new Set(instances().map((i) => i.app.name));
-  return [...pins].flatMap((name) => {
-    const app = choices.get(name);
-    return app ? [{ app, open: open.has(name) }] : [];
+export function dockApps(): (DockApp & { card?: string; editing: boolean })[] {
+  const open = openInstances();
+  const available = new Map(choices().map((app) => [app.name, app]));
+  const focused = appSelected(),
+    visible = appPanels();
+  return [...new Set([...retained.names, ...open.keys()])].flatMap((name) => {
+    const instances = open.get(name) ?? [];
+    const app = instances[0]?.item.app ?? available.get(name);
+    if (!app) return [];
+    const primary =
+      instances.find(({ item }) => item.id === focused) ??
+      instances.find(({ item }) => visible.has(item.id)) ??
+      instances[0];
+    const renaming = S().renaming;
+    return [
+      {
+        app,
+        card: primary ? key(primary.g.name, appItem(primary.item.id)) : undefined,
+        editing:
+          !!renaming && instances.some(({ g, item }) => renaming.g === g.name && renaming.c === appItem(item.id)),
+        instances,
+        primary: primary?.item,
+        status: pressing(instances.map(({ status }) => status)),
+        notified: instances.some(({ notified }) => notified),
+        focused: !!primary && primary.item.id === focused,
+      },
+    ];
   });
 }
 
-export async function openPinnedApp(app: AppManifest, ev: MouseEvent<HTMLButtonElement>): Promise<void> {
-  const name = app.name;
-  if (opening.has(name)) return;
-  opening.add(name);
-  try {
-    const candidates = instances().filter((o) => o.app.name === name);
-    const focused = appSelected();
-    const visible = appPanels();
-    const existing =
-      candidates.find((o) => o.id === focused) ?? candidates.find((o) => visible.has(o.id)) ?? candidates[0];
-    if (existing) {
-      await selectApp(existing.group, existing, ev);
-    } else {
-      await launchPinnedApp(app, ev.currentTarget);
+export function dockMenu(entry: DockApp): MenuInfo {
+  const { app, instances } = entry;
+  const items: MenuItem[] = [];
+  const visible = appPanels();
+  const labels = instances.map(({ item }) => appShown(item));
+  const names = labels.map((label, i) =>
+    labels.filter((other) => other === label).length > 1 ? `${label} (${i + 1})` : label,
+  );
+  for (const [i, { g, item, status, notified }] of instances.entries()) {
+    const folder =
+      item.folder && !item.folder.endsWith("/" + labels[i]) && item.folder !== labels[i] ? item.folder : null;
+    const { peer } = appPeerOf(item.inst);
+    const note = [
+      peer ? peerSaid(peer).text : null,
+      folder,
+      status?.[1],
+      notified && status?.[0] !== "notified" ? "Unread notification" : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    items.push({ text: names[i], note, icon: "app", run: () => void selectApp(g.name, item) });
+  }
+  if (instances.length) {
+    items.push({ sep: true, text: "", run: () => {} });
+    for (const [i, { g, item }] of instances.entries()) {
+      if (visible.has(item.id))
+        items.push({
+          text: "Panel options for " + names[i],
+          icon: "app",
+          run: (button) => {
+            const rect = button.getBoundingClientRect();
+            L.panes.appPanelMenu(
+              g.name,
+              item,
+              new MouseEvent("contextmenu", {
+                clientX: rect.left + rect.width / 2,
+                clientY: rect.bottom,
+              }),
+            );
+          },
+        });
+      items.push({ text: `Rename ${names[i]}`, icon: "pencil", run: () => startItemRename(g, appItem(item.id)) });
+      items.push({ text: `Close ${names[i]}`, icon: "x", run: () => void closeApp(g.name, item) });
     }
+  }
+  const kept = retained.names.includes(app.name);
+  items.push({ text: kept ? "Remove from Dock" : "Keep in Dock", icon: "pin", run: () => keepApp(app.name, !kept) });
+  return { head: app.label, items };
+}
+
+export async function openDockApp(entry: DockApp, ev: MouseEvent<HTMLButtonElement>): Promise<void> {
+  const { app } = entry;
+  if (opening.has(app.name)) return;
+  opening.add(app.name);
+  try {
+    if (entry.primary) await selectApp(entry.primary.group, entry.primary, ev);
+    else await launchPinnedApp(app, ev.currentTarget);
   } catch (err) {
     L.panes.paneNote(`${app.label}: ${(err as Error).message}`);
   } finally {
-    opening.delete(name);
+    opening.delete(app.name);
   }
 }

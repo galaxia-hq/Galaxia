@@ -24,7 +24,7 @@ test("a task is one row, its actors' faces at its right; opened, its actors side
   await expect(row.locator(".name")).toHaveText("Parser work");
   await expect(row.locator(".t-face")).toHaveCount(2);
   // (DESIGN.md 44.8) its row in the Apps part; its actors each their own row too, under Agents
-  await expect(row.locator("xpath=ancestor::*[@id='apps-part']")).toHaveCount(1);
+  await expect(row.locator("xpath=ancestor::*[@id='apps-part']")).toHaveCount(0);
   await expect(side(page).locator("#agents .agent:not(.task)", { hasText: CLAUDE })).toHaveCount(1);
 
   await row.click(); // opened: both, side by side, the task the one shown
@@ -118,7 +118,7 @@ test("in the folded rail, a task is one tile: its lead's face, and how many it h
   await expect(tile).toHaveCount(1);
   await expect(tile.locator(".r-group > .logo")).toHaveCount(1); // one face: its lead's
   await expect(tile.locator(".r-many")).toHaveText("2"); // and how many it holds
-  await expect(rail.locator(".r-apps .r-task")).toHaveCount(1); // (DESIGN.md 44.8) over the agents' tiles
+  await expect(rail.locator(".r-top .r-task")).toHaveCount(1); // (DESIGN.md 44.8) over the agents' tiles
   await expect(rail.locator(".r-actor:not(.r-task)")).toHaveCount(2); // its actors, each a tile of its own too
   const [group, face, count] = [
     await tile.locator(".r-group").boundingBox(),
@@ -255,26 +255,12 @@ test("a task with several apps shows one icon, its first app's face", async ({ p
   await expect((await cardOf(page, row)).locator(".c-app-row")).toHaveCount(2); // both, in its card
 });
 
-test("an app in no task is a row of its own, its face lined up with the actors'; dropped on an actor, nothing", async ({
-  page,
-}) => {
+test("an app on the dock dropped on an actor does not create a task", async ({ page }) => {
   await taskHome(page, false);
   await fakeApps(page, [{ id: "n1", title: "Shopping list" }]);
   await open(page);
-  const app = side(page).locator("#agents .agent.app-row");
-  await expect(app).toHaveCount(1);
-  await expect(app.locator(".name")).toHaveText("Shopping list");
-  await expect(app.locator(".app-face")).toHaveAttribute("title", "Notepad · Shopping list"); // its kind: on its face
-  const faces = side(page).locator("#agents .agent .a-face > .logo");
-  await expect(faces).toHaveCount(3);
-  const xs = await Promise.all([0, 1, 2].map(async (n) => Math.round((await faces.nth(n).boundingBox())!.x)));
-  expect(new Set(xs).size).toBe(1);
-  // as large as an actor's avatar, and where it is drawn (its picture 28px over its 24px slot)
-  const avatar = (await side(page).locator("#agents .agent:not(.app-row) .a-face .avatar img").first().boundingBox())!;
-  const drawn = (await app.locator(".app-face").boundingBox())!;
-  expect([drawn.x, drawn.width, drawn.height].map(Math.round)).toEqual(
-    [avatar.x, avatar.width, avatar.height].map(Math.round),
-  );
+  const app = side(page).locator('#agents .dock-entry[data-instance="n1"]');
+  await expect(app.getByRole("button", { name: "Open Notepad" })).toBeVisible();
   const asked = await listCalls(page, () => PASS, /^tree\./);
   await drag(page, app, side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX })); // dropped on an actor: nothing asked
   await page.waitForTimeout(500);
@@ -305,7 +291,7 @@ test("a task dragged onto a folder goes in it whole: every actor in it filed the
     });
     await expect(claude).toHaveCount(1);
     await expect(claude).toHaveAttribute("data-key", `${GATHERER}/${claudeCh}`);
-    await expect(side(page).locator("#apps-part .agent.task", { hasText: "Parser work" })).toHaveCount(1);
+    await expect(side(page).locator("#agents .agent.task", { hasText: "Parser work" })).toHaveCount(1);
   } finally {
     await noFolders(page);
   }

@@ -11,6 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { groupFolder, newFolder, noFolders, treeOf } from "./folder-tree";
 import { CLAUDE, GATHERER } from "./home";
+import { popupPage } from "./sidebar";
 import { launcher, launcherAs } from "./launcher";
 import {
   openAppsMenu,
@@ -382,7 +383,7 @@ test("an app's row right-clicked in the Sidebar: the page's menu of its panel th
   const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
   await expect(pane).toHaveCount(1);
   const src = new URL((await pane.locator("iframe").getAttribute("src")) || "");
-  const row = side(page).locator(`#agents .app-row[data-instance="${src.searchParams.get("instance")}"]`);
+  const row = side(page).locator(`#agents .dock-entry[data-instance="${src.searchParams.get("instance")}"]`);
   await expect(row).toHaveCount(1);
   const menu = await panelMenu(page, pane);
   // hung where the row was pressed, over the Sidebar's column
@@ -392,9 +393,10 @@ test("an app's row right-clicked in the Sidebar: the page's menu of its panel th
   await menu.getByRole("menuitem", { name: /Close panel/ }).click();
   await expect(page.locator("#top-row > .app-pane")).toHaveCount(0);
   await expect(row).toHaveCount(1); // the app open still
-  // its panel not in sight: the browser's own menu, not the page's
-  await row.click({ button: "right" });
-  await expect(page.locator(".row-menu[role=menu]")).toHaveCount(0);
+  await row.locator(".dock-app").click({ button: "right" });
+  await expect(popupPage(page).getByRole("menuitem", { name: /^Panel options for / })).toHaveCount(0);
+  await expect(menuItem(page, "Remove from Dock")).toBeVisible();
+  await menuItem(page, "Remove from Dock").press("Escape");
 
   const closed = await request.post("/api/apps/close", {
     data: { gatherer: src.searchParams.get("gatherer"), instance: src.searchParams.get("instance") },

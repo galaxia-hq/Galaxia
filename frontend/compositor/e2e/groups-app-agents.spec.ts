@@ -85,7 +85,7 @@ test("an app's own agent and its window, one task, its group's only one of the a
   await open(page);
   // (DESIGN.md 44.8) the app with its agent: its row in the Apps part, its face the app's; the agent's own row in demo's
   // folder, where the two are filed
-  const task = side(page).locator(`#apps-part .agent.task[data-key="${GATHERER}/task:1"]`);
+  const task = side(page).locator(`#agents .agent.task[data-key="${GATHERER}/task:1"]`);
   const agent = side(page).locator(`#agents .agent[data-key="${GATHERER}/${state.claude}"]`);
   await expect(task).toContainText(CLAUDE);
   await expect(task.locator(".app-face")).toHaveCount(1); // its window in it: its face the task's

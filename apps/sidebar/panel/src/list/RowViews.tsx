@@ -13,7 +13,7 @@ import { Badges, offeredButton, taskOfferedButton } from "./Offered";
 import { bgLines } from "./bg";
 import { peerSaid, type Peer } from "./peer";
 import { Face, NameBox, RowButton, TabMark } from "./Parts";
-import type { ActorRow, AppRow, TaskRow } from "./rows";
+import type { ActorRow, TaskRow } from "./rows";
 import { appItem } from "@galaxia/ui/home/keys";
 import type { Actor, Gatherer } from "./types";
 
@@ -380,90 +380,6 @@ export function TaskRowView({ host, r }: { host: ListHost; r: TaskRow }) {
   );
 }
 
-/** An app in no task, a task of its own: its row, as an actor's -- what it shows, its "+" and its ×, its face at its
- * right. Pressed: selected; right-clicked, its panel's menu; dragged onto another item's row, put in its task. */
-export function AppRowView({ host, r }: { host: ListHost; r: AppRow }) {
-  const { g, o, item: k, told, last, naming } = r,
-    snap = host.snapshot;
-  const kids = (
-    <>
-      {told ? (
-        <span className={`dot ${told[0]}`} aria-label={told[1]} />
-      ) : (
-        <span className="dot-none" aria-hidden="true" />
-      )}
-      <div>
-        {naming ? (
-          <NameBox host={host} />
-        ) : (
-          <div className="name" {...namedOnDouble(host, g, k)}>
-            {r.shownAs}
-          </div>
-        )}
-        {r.onInstance || r.peer ? <RowSub on={r.onInstance} peer={r.peer} /> : null}
-      </div>
-      <span className="a-face">
-        <TabMark at={r.tab} />
-        <Html node={host.appFace(o)} />
-      </span>
-    </>
-  );
-  const box = {
-    "data-key": r.key,
-    "data-instance": o.id,
-    "data-group": "Open",
-    "data-open": r.shown ? "true" : undefined,
-    "data-current": r.chosen ? "true" : undefined,
-  } as const;
-  const current = r.chosen ? "true" : "false";
-  const title = host.hovers()
-    ? undefined
-    : `${o.name ? `${o.name} · ` : ""}${o.title ? `${o.app.label} · ${o.title}` : o.app.label}${last ? `\n${last.title}` : ""}${o.folder ? `\n${o.folder}` : ""}${snap ? "" : `\n${host.besideKey}+click to open side by side\nRight-click to move or close the panel\nDouble-click the name (or F2) to ${o.name ? "rename" : "name"} it`}`;
-  if (naming)
-    return (
-      <div className="agent app-row renaming" {...box}>
-        <div className="a-main" aria-current={current} title={title}>
-          {kids}
-        </div>
-      </div>
-    );
-  return (
-    <div
-      className="agent app-row"
-      {...box}
-      data-card={`${g.name}\u0000${k}`}
-      {...drags(host, (ev) => host.dragItems(ev, g, [k]))}
-    >
-      <button
-        className="a-main"
-        type="button"
-        aria-current={current}
-        title={title}
-        onClick={(ev) => {
-          host.cardHide(ev);
-          host.selectApp(g.name, o, ev);
-        }}
-        onKeyDown={(ev) => {
-          if (ev.key === "F2" && !snap) {
-            ev.preventDefault();
-            host.startItemRename(g, k);
-          }
-        }}
-        onContextMenu={(ev) => host.appPanelMenu(g.name, o, ev)}
-      >
-        {kids}
-      </button>
-      {acts(
-        !snap && (r.shown || r.chosen || r.tab)
-          ? minimizeButton(host, `Minimize ${o.app.label}`, () => host.minimize(g.name, k))
-          : null,
-        snap ? null : closeButton(host, `Close ${o.app.label}`, `Close ${o.app.label}`, () => host.closeApp(g.name, o)),
-      )}
-    </div>
-  );
-}
-
-/** The Galaxia instances associated with a row. */
 function RowSub({ on, peer }: { on?: string; peer?: Peer }) {
   const said = peer ? peerSaid(peer) : null;
   return (

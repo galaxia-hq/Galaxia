@@ -88,7 +88,7 @@ test("in a task's card each actor has its own close, no bookmark, and nothing to
   expect(channel).toBeTruthy();
 });
 
-test("the folded rail's Close ends the app shown on its tile", async ({ page }) => {
+test("the folded rail task's Close ends its app", async ({ page }) => {
   await taskHome(page, true, true);
   const asked = await closings(page);
   await open(page);
@@ -130,7 +130,7 @@ test("in a task's card an app has its own close: the app closed for good, gone f
   await expect(row.locator(".app-face")).toHaveCount(0); // (no app shown: its actors' faces)
 });
 
-test("an app on its own is closed from its card's × or its tile's × in the folded rail", async ({ page }) => {
+test("an app on its own is closed from its card or the dock menu in the folded rail", async ({ page }) => {
   await taskHome(page, false);
   await open(page);
   const notepadAlone = async () => {
@@ -139,23 +139,22 @@ test("an app on its own is closed from its card's × or its tile's × in the fol
     await expect(notepad(page)).toHaveCount(1);
   };
   await notepadAlone();
-  const row = side(page).locator("#agents .agent.app-row");
+  const row = side(page).getByRole("button", { name: "Open Notepad", exact: true });
   await expect(row).toHaveCount(1);
   await (await cardOf(page, row)).locator(".c-acts .act.close").click();
-  await expect(row).toHaveCount(0);
+  await expect(row).not.toHaveAttribute("data-open", "true");
   await expect(notepad(page)).toHaveCount(0);
   await expect.poll(() => instances(page)).toBe(0);
 
   await notepadAlone();
   await page.mouse.move(0, 0);
   await side(page).locator("#agents .lb-fold").click();
-  const tile = side(page).locator("#rail .r-app");
-  await expect(tile).toHaveCount(1);
-  await tile.hover();
-  const close = tile.locator(".close-btn");
-  await expect(close).toHaveCSS("opacity", "1");
-  await close.click();
-  await expect(tile).toHaveCount(0);
+  await expect(row).toHaveAttribute("data-open", "true");
+  await row.click({ button: "right" });
+  await popupPage(page)
+    .getByRole("menuitem", { name: /^Close / })
+    .click();
+  await expect(row).not.toHaveAttribute("data-open", "true");
   await expect(notepad(page)).toHaveCount(0);
   await expect.poll(() => instances(page)).toBe(0);
 });

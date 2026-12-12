@@ -360,7 +360,7 @@ for (const mode of ["many", "one"])
     const work = folderLine(page, "Work");
     await work.locator(".fbtn").click(); // opened: what is in it shown
     // (DESIGN.md 44.8) the app in the list's Apps part, in no folder, no group said there; its actor in Work
-    const shopping = side(page).locator("#apps-part .agent.app-row", { hasText: "Shopping list" });
+    const shopping = side(page).locator('#agents .dock-entry[data-instance="n1"] .dock-app');
     await shopping.click(); // its pane open
     const frame = page.locator("#top-row .app-frame"); // (its pane's, above the actors': not an agent pane's, Chat's)
     await expect(frame).toHaveAttribute("src", new RegExp(`gatherer=${GATHERER}&instance=n1`));
@@ -368,7 +368,7 @@ for (const mode of ["many", "one"])
     await expect.poll(() => asked).toEqual([{ call: "tree.move", to: `folder:${READING}`, nodes: [`folder:${WORK}`] }]);
     await expect(question(page)).toHaveCount(0);
     await expect(kidsOf(folderLine(page, "Reading")).locator(".folder-line", { hasText: "Work" })).toBeVisible();
-    await expect(shopping).toHaveAttribute("data-key", `${GATHERER}/app:n1`); // demo's still
+    await expect(shopping).toBeVisible();
     await expect(kidsOf(work).locator(".agent", { hasText: CLAUDE })).toHaveAttribute(
       "data-key",
       `${GATHERER}/${state.claude}`,

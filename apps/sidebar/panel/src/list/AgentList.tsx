@@ -1,12 +1,10 @@
-// THE LIST OF ACTORS (aside#agents), in React: its head, then (DESIGN.md 44.8) its Apps part -- every app open, its line
-// folding it -- and under "Agents" one tree from the list's top (step 35) -- its folders, its actors, its folds -- and
-// its hidden folders, as its view-model has them (model.ts); each drawn where the model puts it, by its key.
+// The expanded Sidebar shows the app dock above the agent tasks and folder tree.
 import { StrokeIcon } from "@galaxia/ui/Icon";
 import { useList } from "./store";
 import { drops, Kids, NewForm } from "./Boxes";
-import type { ListHost, StartSection } from "./host";
+import type { ListHost } from "./host";
 import { PlusMenu } from "./Menus";
-import { PinAppsButton, PinnedApps } from "./PinnedApps";
+import { AppDock, PinAppsButton } from "./PinnedApps";
 import { HeadParts } from "./Head";
 import type { HiddenRow } from "./rows";
 
@@ -23,13 +21,19 @@ export function AgentList() {
         </div>
       ) : null}
       <div className="apps-part" id="apps-part" role="group" aria-label="Apps">
-        <SectionHead host={host} section="Apps" folded={model.apps.folded} count={model.apps.count} />
-        <PinnedApps host={host} />
-        <Kids host={host} kids={model.apps.rows} />
+        <div className="list-section-head">
+          <div className="part-heading part-name dock-heading" role="heading" aria-level={3}>
+            Apps
+          </div>
+          <PinAppsButton host={host} />
+          <PlusMenu host={host} menu={() => host.aloneMenu("Apps")} opening={host.aloneOpening} cls="section-add" />
+        </div>
+        <AppDock host={host} />
       </div>
-      <SectionHead host={host} section="Agents" folded={model.agentsFolded} />
+      <SectionHead host={host} folded={model.agentsFolded} />
       {model.adding ? <NewForm host={host} at={host.formAt()} /> : null}
       {model.empty && !model.agentsFolded ? <div className="servers">{model.empty}</div> : null}
+      <Kids host={host} kids={model.tasks} />
       <Kids host={host} kids={model.top} />
       {!model.agentsFolded && model.hidden.length ? <Hidden host={host} hidden={model.hidden} /> : null}
     </>
@@ -45,35 +49,24 @@ function Head({ host }: { host: ListHost }) {
   );
 }
 
-function SectionHead({
-  host,
-  section,
-  folded,
-  count,
-}: {
-  host: ListHost;
-  section: StartSection;
-  folded: boolean;
-  count?: number;
-}) {
+function SectionHead({ host, folded }: { host: ListHost; folded: boolean }) {
   return (
-    <div className="list-section-head" id={section === "Agents" ? "agents-part" : undefined}>
+    <div className="list-section-head" id="agents-part">
       <div className="part-heading" role="heading" aria-level={3}>
         <button
           className="list-part"
           type="button"
           aria-expanded={!folded}
-          title={`${folded ? "Show" : "Fold"} the ${section.toLowerCase()}`}
-          onClick={section === "Apps" ? host.toggleApps : host.toggleAgents}
+          title={folded ? "Show the agents" : "Fold the agents"}
+          onClick={host.toggleAgents}
         >
           <span className="caret" aria-hidden="true">
             ▶
           </span>
-          <span className="part-name">{section}</span>
-          {count === undefined ? null : <span className="part-n">{count}</span>}
+          <span className="part-name">Agents</span>
         </button>
       </div>
-      {section === "Agents" && !host.snapshot ? (
+      {!host.snapshot ? (
         <button
           className="section-add"
           type="button"
@@ -84,8 +77,7 @@ function SectionHead({
           <StrokeIcon d={host.iconPath("folderNew")} size={15} />
         </button>
       ) : null}
-      {section === "Apps" ? <PinAppsButton host={host} /> : null}
-      <PlusMenu host={host} menu={() => host.aloneMenu(section)} opening={host.aloneOpening} cls="section-add" />
+      <PlusMenu host={host} menu={() => host.aloneMenu("Agents")} opening={host.aloneOpening} cls="section-add" />
     </div>
   );
 }

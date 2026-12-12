@@ -13,8 +13,6 @@ function outline(n: RNode): unknown {
       return [n.key, n.kids.map(outline)];
     case "fold":
       return `[${n.says}]`;
-    case "app-kind":
-      return [n.key, n.kids.map(outline)];
     case "none":
       return `(${n.text})`;
     default:
@@ -55,7 +53,7 @@ describe("the rail", () => {
 
   it("(44.8) draws the apps over the agents; the top: its busy folders open, its tiles -- its coordinator agent first", () => {
     const m = buildRail(ctxOf(home, { apps }), viewOf(), railOf());
-    expect(m.apps.map(outline)).toEqual(["t:g/9"]); // i1 and its own agents: its task's tile, drawn as its app
+    expect(m.tasks.map(outline)).toEqual(["t:g/9"]); // i1 and its own agents: its task's tile, drawn as its app
     expect(m.nodes.map(outline)).toEqual([
       "a:g/crew", // its group's coordinator agent, at the top's top
       "a:g/idle",
@@ -66,7 +64,7 @@ describe("the rail", () => {
       ["f:1", [["f:3", ["a:g/busy"]]]],
     ]);
     expect(m.foot).toBe(true);
-    expect(m.apps[0]).toMatchObject({
+    expect(m.tasks[0]).toMatchObject({
       n: 3,
       dot: true,
       what: "2 actors, 1 app",
@@ -96,8 +94,8 @@ describe("the rail", () => {
     const m = buildRail(ctx, viewOf(), railOf());
     expect(m.nodes.map(outline)).toEqual(["a:g/solo", "a:g/t1", "a:g/t2"]);
     // (an executor: no panel, no tile; t1 and t2's task, of an app with none, its tile over the agents, their faces)
-    expect(m.apps.map(outline)).toEqual(["t:g/9"]);
-    expect(m.apps[0]).toMatchObject({ faceApp: null, face: t1, n: 2 });
+    expect(m.tasks.map(outline)).toEqual(["t:g/9"]);
+    expect(m.tasks[0]).toMatchObject({ faceApp: null, face: t1, n: 2 });
   });
 
   it("draws an app with its own agents as its app's face alone: no agent's face, no count of what it holds", () => {
@@ -109,7 +107,7 @@ describe("the rail", () => {
       },
       { apps: { g: [mail] } },
     );
-    const tile = buildRail(ctx, viewOf(), railOf()).apps.find((n) => n.kind === "task");
+    const tile = buildRail(ctx, viewOf(), railOf()).tasks[0];
     expect(tile).toMatchObject({ face: null, faceApp: { id: "m1" }, n: 3, dot: true });
   });
 
@@ -141,29 +139,6 @@ describe("the rail", () => {
     );
     // (shut is in its folder; t1 and t2 gone, i1 an app of its own again)
     expect(m.nodes.map(outline)).toEqual(["[1 closed]", "a:g/crew", "a:g/idle"]);
-    expect(m.apps.map(outline)).toEqual(["o:g/i1"]);
-  });
-
-  it("(44.8) draws an app's several windows as one tile, how many on it, their tiles after it while open", () => {
-    const two = { g: [app("g", "i1"), app("g", "i2", { title: "Docs" })] };
-    const folded = buildRail(ctxOf(home, { apps: two }), viewOf(), railOf());
-    expect(folded.apps.map(outline)).toEqual([["k:notepad", []]]);
-    expect(folded.apps[0]).toMatchObject({
-      kind: "app-kind",
-      n: 2,
-      label: "Notepad",
-      status: ["asking", "Waiting for you"],
-    });
-    const open = buildRail(ctxOf(home, { apps: two }), viewOf({ appKindsOpen: new Set(["notepad"]) }), railOf());
-    expect(open.apps.map(outline)).toEqual([["k:notepad", ["o:g/i2", "t:g/9"]]]); // (Docs, then the task's name)
-  });
-
-  it("(44.8) keeps an open app after all its agents close", () => {
-    const done = {
-      ...home,
-      gatherers: [gatherer("g", [crew, { ...t1, status: "closed" }, { ...t2, status: "closed" }])],
-    };
-    expect(buildRail(ctxOf(done, { apps }), viewOf(), railOf()).apps.map(outline)).toEqual(["t:g/9"]);
   });
 
   it("lists a closed line's newest 20 open, its Show more under them", () => {
@@ -184,7 +159,6 @@ describe("the rail", () => {
   it("drilled into a folder: the path over it, Up to the folder it is in, then what is in it", () => {
     const m = buildRail(ctxOf(home, { apps }), viewOf(), railOf({ at: { f: 3 } }));
     expect(m.nodes.map(outline)).toEqual([["here:3", ["a:g/busy"]]]);
-    expect(m.apps).toEqual([]); // (44.8: drilled in, that folder's agents alone)
     expect(m.nodes[0]).toMatchObject({
       name: "Inner",
       up: "Up: Busy",
