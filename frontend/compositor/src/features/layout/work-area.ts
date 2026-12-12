@@ -283,7 +283,7 @@ function blockAbout(k: string): string {
     .join(" · ");
 }
 /** A TASK'S STATES, for its face in its screen tab (tabs.ts marks the most pressing): each of its actors' (statusOf), its
- * lead's first, and its apps' notifications not seen -- each as a mark (tabs.ts's MARKS: a turn, a build, a start all
+ * lead's first, and its apps' notifications not seen -- each as a mark (a turn and a session starting are both
  * "working"; idle, closed none) and its word as the list says it. */
 const TAB_MARK: Readonly<Record<string, string>> = {
   asking: "asking",

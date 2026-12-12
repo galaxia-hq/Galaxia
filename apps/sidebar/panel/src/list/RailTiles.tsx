@@ -52,7 +52,7 @@ export function ActorTile({ n, host }: { n: RActor; host: RailHost }) {
       >
         <span className="r-pic">
           <Face host={host} a={a} />
-          {label !== "Building" ? <i className={`rd ${cls}`} aria-hidden="true" /> : null}
+          <i className={`rd ${cls}`} aria-hidden="true" />
         </span>
         <span className={"r-name" + (nm.cls === "none" ? " none" : "")} aria-hidden="true">
           {nm.text}
@@ -100,7 +100,7 @@ export function TaskTile({ n, host }: { n: RTask; host: RailHost }) {
               {String(n.n)}
             </span>
           ) : null}
-          {n.dot && label !== "Building" ? <i className={`rd ${cls}`} aria-hidden="true" /> : null}
+          {n.dot ? <i className={`rd ${cls}`} aria-hidden="true" /> : null}
         </span>
         <span className="r-name" aria-hidden="true">
           {n.name}

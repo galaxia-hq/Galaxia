@@ -97,7 +97,7 @@ describe("the rail", () => {
     expect(calls(host).setRailShow).toHaveBeenCalledWith("closed", true);
   });
 
-  it("hides the context-build dot and keeps startup and approval dots", () => {
+  it("keeps the idle status during a context build and shows startup and approval dots", () => {
     const agents = [
       actor("g", "building", { building: true }),
       actor("g", "starting", { session: sessionOf({ status: "starting" }) }),
@@ -107,8 +107,8 @@ describe("the rail", () => {
     drawRail(boxOf(), buildRail(ctx, viewOf(), rv), hostOf<RailHost>({ ctx, dockApps: () => [] }));
 
     const dotFor = (label: string) => box.querySelector('.r-main[aria-label$="' + label + '"] .rd');
-    expect(box.querySelector('.r-main[aria-label$=": Building"]')).not.toBeNull();
-    expect(dotFor(": Building")).toBeNull();
+    expect(box.querySelector('.r-main[aria-label$=": Building"]')).toBeNull();
+    expect(dotFor(": Idle")?.classList.contains("idle")).toBe(true);
     expect(dotFor(": Starting")?.classList.contains("building")).toBe(true);
     expect(dotFor(": Waiting for you")?.classList.contains("asking")).toBe(true);
   });
@@ -158,6 +158,15 @@ describe("the hover card", () => {
     expect(box.querySelector(".c-nm")?.textContent).toBe("Parser");
     expect(box.querySelector(".c-sub")?.textContent).toBe("g · Harness");
     expect(box.querySelector(".c-asked")?.textContent).toBe("Askedfix the CSV");
+  });
+
+  it("keeps the hover card idle through a context build", () => {
+    const host = hostOf<CardHost>({ ctx: ctxOf(home), ...parts });
+    const target = boxOf();
+    for (const building of [false, true, false]) {
+      drawCard(target, { what: { kind: "actor", g, a: { ...a1, building }, shown: false }, edit: null }, host);
+      expect(box.querySelector(".c-st .status.idle")?.textContent).toBe("Idle");
+    }
   });
 
   it("an agent's: its Chat and its executor, each a button -- the executor's instance, folder and trouble (25.3, 34c)", () => {

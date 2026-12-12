@@ -29,9 +29,8 @@ export function unseen(ctx: Ctx, a: Actor, gname?: string): boolean {
 }
 
 /** What the platform started says first (starting, a message waiting, failed); then a turn a pane saw its harness
- * open before ag stored it; then what data.py decided: waiting for the reader, an error, a build, running, something
- * in the background, finished (not yet seen), closed, idle. `gname`: its group's name, for an actor its home gave no
- * key. */
+ * open before ag stored it; then the recorded agent state. A context build can run in any state.
+ * `gname`: its group's name, for an actor its home gave no key. */
 export const statusOf = (ctx: Ctx, a: Actor, gname?: string): Status =>
   sessionStatus(a.session) ||
   (ctx.opened?.(a)
@@ -40,17 +39,15 @@ export const statusOf = (ctx: Ctx, a: Actor, gname?: string): Status =>
       ? ["asking", "Waiting for you"]
       : a.status === "error"
         ? ["error", "Error"]
-        : a.building
-          ? ["building", "Building"]
-          : (a.status ? a.status === "running" : a.running)
-            ? ["running", "Running"]
-            : a.status === "background"
-              ? ["background", "Background"]
-              : unseen(ctx, a, gname)
-                ? ["finished", "Finished"]
-                : a.status === "closed"
-                  ? ["closed", "Closed"]
-                  : ["idle", "Idle"]);
+        : (a.status ? a.status === "running" : a.running)
+          ? ["running", "Running"]
+          : a.status === "background"
+            ? ["background", "Background"]
+            : unseen(ctx, a, gname)
+              ? ["finished", "Finished"]
+              : a.status === "closed"
+                ? ["closed", "Closed"]
+                : ["idle", "Idle"]);
 
 /** A session made here that never started -- no process of it now, none starting, nothing of it in its group (no
  * events, no calls): its × discards it (sessions.py's `discard`). */
@@ -107,7 +104,6 @@ const BY_STATUS: Record<string, RowGroup> = {
   "Waiting for you": "Waiting for you",
   Error: "Error",
   Failed: "Error",
-  Building: "Running",
   Running: "Running",
   Starting: "Running",
   Background: "Background",

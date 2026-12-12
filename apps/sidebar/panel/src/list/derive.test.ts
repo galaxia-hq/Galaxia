@@ -48,12 +48,28 @@ describe("an actor's status and group", () => {
     expect(statusOf(ctx, actor("g", "c2", { status: "idle" }))).toEqual(["running", "Running"]);
     expect(statusOf(ctx, actor("g", "c1", { status: "asking" }))).toEqual(["asking", "Waiting for you"]);
     expect(statusOf(ctx, actor("g", "c1", { status: "error" }))).toEqual(["error", "Error"]);
-    expect(statusOf(ctx, actor("g", "c1", { building: true }))).toEqual(["building", "Building"]);
     expect(statusOf(ctx, actor("g", "c1", { status: "running" }))).toEqual(["running", "Running"]);
     expect(statusOf(ctx, actor("g", "c1", { status: undefined, running: true }))).toEqual(["running", "Running"]);
     expect(statusOf(ctx, actor("g", "c1", { status: "background" }))).toEqual(["background", "Background"]);
     expect(statusOf(ctx, actor("g", "c1", { status: "closed" }))).toEqual(["closed", "Closed"]);
     expect(statusOf(ctx, actor("g", "c1"))).toEqual(["idle", "Idle"]);
+  });
+  it("keeps the same status and group while context is building", () => {
+    const ctx = ctxOf({ gatherers: [g] }, { seenAt: { "g\u0000c1": 100 } });
+    for (const a of [
+      actor("g", "c1"),
+      actor("g", "c1", { status: "running" }),
+      actor("g", "c1", { status: "background" }),
+      actor("g", "c1", { status: "asking" }),
+      actor("g", "c1", { status: "error" }),
+      actor("g", "c1", { last: 300 }),
+      actor("g", "c1", { status: "closed" }),
+      actor("g", "c1", { session: sessionOf({ status: "starting" }) }),
+    ]) {
+      const building = { ...a, building: true };
+      expect(statusOf(ctx, building)).toEqual(statusOf(ctx, a));
+      expect(groupOf(ctx, g, building)).toBe(groupOf(ctx, g, a));
+    }
   });
   it("is finished when it did something since the reader last looked", () => {
     const a = actor("g", "c1", { last: 300, status: "closed" });

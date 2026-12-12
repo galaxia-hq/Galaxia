@@ -3,7 +3,6 @@
 import { apps } from "../frame/features";
 import { shown } from "../frame/shown";
 import { appItem, key } from "@galaxia/ui/home/keys";
-import { sessionStatus } from "@galaxia/ui/home/session";
 import * as prefs from "../page/prefs";
 import { appsFollowHome, appsFromHome, appsGone } from "./apps";
 import { sys } from "./calls";
@@ -11,24 +10,13 @@ import { L, S, inPane, snap, type PageHome } from "./link";
 import { CTX, renderAgents } from "./list";
 import { everySeen } from "./seen-model";
 import * as LS from "./status";
-import type { Actor, Status } from "./types";
+import type { Actor } from "./types";
 
 // A session made here that never started -- no process of it now, none starting, nothing of it in its gatherer (no
 // events, no calls): its × discards it (sessions.py's `discard`), so it is listed nowhere and nothing of it is kept.
 // The panes showing it close (shownGone) -- this page's own out of sight already (its tab closed with it:
 // task-acts.ts's closeActor), left so, no other actor brought into the tab in its place.
-// An actor's status (status.ts's statusOf): what the page started says first, then a turn its harness opened before ag
-// stored it (chat's `opened`), then what data.py decided -- finished, done since the reader last looked.
 export const discardable = (a: Actor): boolean => LS.discardable(CTX, a);
-export const statusOf = (a: Actor): Status => LS.statusOf(CTX, a);
-// Its status as its conversation shows it: statusOf's, but a build of its context that runs once its turn is over -- a
-// check that found a new task, its message then taken back (Esc) -- is ag's work, not its turn's: the status under it.
-export const turnStatus = (a: Actor): Status => {
-  const st = statusOf(a);
-  return st[0] === "building" && a.building && a.status !== "running" && !sessionStatus(a.session)
-    ? statusOf({ ...a, building: false })
-    : st;
-};
 // ------------------------------------------------------------------ finished, not yet looked at
 // When the reader last looked at each actor: its `last` (data.py: its latest activity, in the server's
 // clock) at that moment. An actor that has stopped with activity after that is FINISHED: done, and not yet
