@@ -487,15 +487,15 @@ export function ProgramStep({
       ? ["run", "Running:"]
       : ["ok", "Ran:"];
   const whole = head && !head.have ? head.program : undefined;
+  const [expanded, setExpanded] = useState(false);
+  const whichKey = which ? filesKey(which).join("\u0000") : "";
+  useEffect(() => {
+    if (expanded && !whole && which) void wantWhole(which, first);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expanded, whole, whichKey, first]);
   return (
     <div className="fl-prog" id={`fl-prog-${n}-${first}`}>
-      <details
-        className="fl-reply call fl-step fl-prog-row"
-        onToggle={(ev) => {
-          // opened with its first command's line alone: that command whole -- the program's code and printout
-          if (ev.currentTarget.open && (!head || head.have) && which) void wantWhole(which, first);
-        }}
-      >
+      <details className="fl-reply call fl-step fl-prog-row" onToggle={(ev) => setExpanded(ev.currentTarget.open)}>
         <summary title="Show or fold the program's code and what it printed">
           <span className={"dot " + cls}>●</span>
           <span className={"lbl " + cls}>{word}</span>

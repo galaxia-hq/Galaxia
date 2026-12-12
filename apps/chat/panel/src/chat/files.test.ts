@@ -290,6 +290,66 @@ describe("a turn's commands, as Chat draws them", () => {
     expect(keptFiles(f)!.commands.map((c) => c.have ?? "whole")).toEqual(["line", "line", "kind", "whole", "whole"]);
   });
 
+  it("updates a program's status and call count even when it has cached child details", async () => {
+    const f = latest();
+    const program = { id: "run-1", n: 0, text: "Check the terminal", error: false };
+    let progress: { running?: boolean; of: number } = { running: true, of: 1 };
+    let stamp = 1;
+    answerFiles((a: Record<string, unknown>) => {
+      const first = { ...line(0), program: { ...program, ...progress } };
+      if (a.part === "lines") return { turn: 0, first: 0, commands: [first] };
+      return {
+        ...files([turn(0, { program_at: stamp })]),
+        commands: [
+          ...Array.from({ length: progress.of }, (_, n) => ({ ...kind(n), program: { ...first.program, n } })),
+          line(progress.of),
+          line(progress.of + 1),
+        ],
+      };
+    });
+
+    await loadFiles(f);
+    wantLine(f, 0);
+    await answer();
+    expect(keptFiles(f)!.commands[0]).toMatchObject({ text: "c0", running: false, program: { running: true, of: 1 } });
+
+    progress = { of: 3 };
+    stamp++;
+    const updated = await loadFiles(f, { stamp: stampOf([turn(0, { program_at: stamp })]) });
+    expect(updated.commands[0]).toMatchObject({ text: "c0", running: false, program: { of: 3 } });
+    expect(updated.commands[0].program?.running).toBeUndefined();
+  });
+
+  it("keeps a late whole response from restoring a finished program's running status", async () => {
+    const f = latest();
+    const program = { id: "run-1", n: 0, of: 1, text: "Check the terminal", error: false };
+    let running = true;
+    let wholeRequests = 0;
+    answerFiles(async (a: Record<string, unknown>) => {
+      const state = running ? { ...program, running: true } : program;
+      if (a.part === "one") {
+        const command = { ...whole(0), program: { ...state, output: running ? null : "Finished" } };
+        if (++wholeRequests === 1) await new Promise<void>((done) => hold.push(done));
+        return { turn: 0, index: 0, command };
+      }
+      return { ...files(served), commands: [{ ...line(0), program: state }] };
+    });
+
+    await loadFiles(f);
+    const older = wantWhole(f, 0);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(wholeRequests).toBe(1);
+
+    running = false;
+    await loadFiles(f, { fresh: true });
+    await answer();
+    await older;
+
+    expect(wholeRequests).toBe(2);
+    expect(keptFiles(f)!.commands[0].program).toMatchObject({ output: "Finished" });
+    expect(keptFiles(f)!.commands[0].program?.running).toBeUndefined();
+  });
+
   it("fetches a command whole as it is opened, once at a time", async () => {
     const f = latest();
     await loadFiles(f);

@@ -71,12 +71,27 @@ function command(c: Record<string, unknown>): Command {
   return out;
 }
 
-/** The commands fetched now, with what was fetched before of the same turn's kept where it holds more -- a row or a
- * command opened, unless it was still running then. */
+function sameProgramCommand(a: Command, b: Command): boolean {
+  return a.program?.id === b.program?.id && a.program?.n === b.program?.n;
+}
+
+/** Keep the child command's details while taking the program's status and count from the latest head. */
+function withProgramState(details: Command, head: Command): Command {
+  const program = head.program;
+  if (!program || !details.program) return details;
+  const { of, text, error, running } = program;
+  return { ...details, program: { ...details.program, of, text, error, running } };
+}
+
+/** Keep more detailed rows for completed commands. A live program can change after one of its children finishes. */
 function kept(before: readonly Command[] | null, now: Command[]): Command[] {
   return now.map((c, i) => {
-    const o = before ? before[i] : undefined;
-    return o && rank(o) > rank(c) && !o.running ? o : c;
+    const o = before?.[i];
+    if (!o || rank(o) <= rank(c) || o.running || !sameProgramCommand(o, c)) return c;
+    // The first child's whole record contains the program's output, which is only final once the program ends.
+    if (!o.have && o.program?.n === 0 && o.program.running && !c.program?.running)
+      return withProgramState({ ...o, have: "line" }, c);
+    return withProgramState(o, c);
   });
 }
 
@@ -139,7 +154,9 @@ export function wantLine(f: FilesOf, i: number) {
           putCommands(f, got.turn, (cmds) =>
             cmds.map((c, k) => {
               const n = got.commands[k - got.first];
-              return n && rank(c) < RANK.line ? command(n) : c;
+              if (!n || rank(c) >= RANK.line) return c;
+              const detail = command(n);
+              return sameProgramCommand(detail, c) ? withProgramState(detail, c) : c;
             }),
           );
         })
@@ -156,13 +173,28 @@ export function wantWhole(f: FilesOf, i: number): Promise<void> {
   const one = `${idOf(f)}\u0000${i}`;
   let got = wholeAsked.get(one);
   if (!got) {
-    got = filesPart<{ command: Record<string, unknown> | null; index: number; turn: number | null }>(f, "one", {
-      index: i,
-    })
-      .then((r) => {
-        if (r && r.command)
-          putCommands(f, r.turn, (cmds) => cmds.map((c, k) => (k === r.index ? command(r.command!) : c)));
-      })
+    const read = async (retry: boolean): Promise<void> => {
+      const r = await filesPart<{ command: Record<string, unknown> | null; index: number; turn: number | null }>(
+        f,
+        "one",
+        { index: i },
+      );
+      if (!r?.command) return;
+      const detail = command(r.command);
+      let endedMeanwhile = false;
+      putCommands(f, r.turn, (cmds) =>
+        cmds.map((c, k) => {
+          if (k !== r.index || !sameProgramCommand(detail, c)) return c;
+          if (detail.program?.running && !c.program?.running) {
+            endedMeanwhile = true;
+            return c;
+          }
+          return withProgramState(detail, c);
+        }),
+      );
+      if (endedMeanwhile && retry) await read(false);
+    };
+    got = read(true)
       .catch(() => undefined) // (its line kept: asked for again as it is opened again)
       .finally(() => wholeAsked.delete(one));
     wholeAsked.set(one, got);
