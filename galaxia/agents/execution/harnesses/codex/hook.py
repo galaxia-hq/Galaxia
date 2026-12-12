@@ -274,6 +274,10 @@ class CodexHook(ProxyHook):
         self.runs = {}                    # (label, run) -> (group, thread): the thread whose own turn it sent last
         self.latest = {}                  # (group, thread) -> the read its newest call's context came from
 
+    async def recorded(self, group: str, channel: str, events: list) -> Optional[dict]:
+        """Keep call and reply records ordered together, beside context requests that may wait for a build."""
+        return await self.outbox.record(group, channel, events, beside=True)
+
     async def __call__(self, request) -> Optional[dict]:
         body, since = request.body, time.time()
         call = self.harness.call(request.method, request.path, request.headers, body)

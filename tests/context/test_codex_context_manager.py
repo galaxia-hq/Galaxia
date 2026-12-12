@@ -305,6 +305,50 @@ class SideCallTest(HookTest):
         kept = {e["properties"]["answer_id"] for e in hook.context.client("t1").records if e["type"] == "reply_part"}
         self.assertEqual(kept, {"resp_2"})
 
+    def test_a_reply_is_recorded_while_its_session_is_compacting(self):
+        import asyncio
+
+        async def run():
+            hook = self.hook()
+            client = hook.context.client("t1")
+            compaction_started = asyncio.Event()
+            release_compaction = asyncio.Event()
+            inserts = []
+            request = client.request
+
+            async def with_compaction(op, body=None):
+                if op == "compaction":
+                    compaction_started.set()
+                    await release_compaction.wait()
+                if op == "insert":
+                    if compaction_started.is_set() and body.get("lane") != "records":
+                        await release_compaction.wait()
+                    inserts.extend((e["type"], body.get("lane")) for e in body["events"])
+                return await request(op, body)
+
+            client.request = with_compaction
+            turn = self.request({"input": [DEV, user("q", 1)]})
+            turn.state = {}
+            await hook(turn)
+            compact = self.request({"input": [DEV, user("q", 1), agent("done", 1), TRIGGER]})
+            compaction = asyncio.create_task(hook(compact))
+            try:
+                await asyncio.wait_for(compaction_started.wait(), 2)
+                reply = {"output_items": [agent("done", 1)], "response_id": "resp_1", "status": "completed"}
+                await asyncio.wait_for(hook.answered(turn, 200, reply), 2)
+                self.assertFalse(compaction.done())
+                call = next(e for e in client.records if e["type"] == "model_call" and e["payload"]["kind"] == "turn")
+                end = next(e for e in client.records if e["type"] == "reply_end")
+                self.assertEqual(end["payload"]["call"], call["payload"]["call"])
+                self.assertEqual([item for item in inserts if item[0] in ("model_call", "reply_part", "reply_end")],
+                                 [(kind, "records") for kind in ("model_call", "model_call", "reply_part", "reply_end")])
+            finally:
+                release_compaction.set()
+                await asyncio.wait_for(compaction, 2)
+                await hook.close()
+
+        asyncio.run(run())
+
     def test_a_turn_s_run_is_sent_with_it(self):
         hook = self.hook()
         for run in ("4242", None):
