@@ -407,9 +407,10 @@ describe("what else Chat reaches the server by", () => {
   it("keeps a pasted file for the agent by agents.upload, its bytes as they are", async () => {
     fake.answers["agents.upload"] = { path: "/home/u/.galaxia/uploads/x.png" };
     const f = new File([new Uint8Array([137, 80, 78, 71])], "shot.png", { type: "image/png" });
-    expect(await upload(f)).toBe("/home/u/.galaxia/uploads/x.png");
+    expect(await upload(f, "g\0actor")).toBe("/home/u/.galaxia/uploads/x.png");
     const [made] = fake.made("agents.upload");
-    expect([made.type, made.name, [...(made.data as Uint8Array)]]).toEqual([
+    expect([made.channel, made.type, made.name, [...(made.data as Uint8Array)]]).toEqual([
+      "actor",
       "image/png",
       "shot.png",
       [137, 80, 78, 71],

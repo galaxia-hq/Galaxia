@@ -150,11 +150,18 @@ class SystemAgents(parts.Part):
         type: Optional[str] = None,
         name: Optional[str] = None,
         draft: Optional[str] = None,
+        channel: Optional[str] = None,
     ) -> Dict[str, Any]:
         """a file pasted into a message (an image), kept in the home for its agent to read -> {path}, which the
         message names ([Image: <path>], as Chat writes it); its media type `type`, else guessed from `name`
-        (Launcher uploads are scoped by `draft`) (capability `chat`)"""
-        return self._call("agents.upload", {"data": data, "type": type, "name": name, "draft": draft})
+        (Launcher uploads are scoped by `draft`; Chat uploads by `channel`) (capability `chat`)"""
+        return self._call("agents.upload", {
+            "data": data,
+            "type": type,
+            "name": name,
+            "draft": draft,
+            "channel": channel,
+        })
 
     def stage_images(
         self,

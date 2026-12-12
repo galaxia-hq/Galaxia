@@ -67,6 +67,18 @@ describe("a send", () => {
     expect(chatOf(A).sends).toEqual([]);
   });
 
+  it("restores a draft when an attachment from another Chat is refused", async () => {
+    const text = "Look [Image: /uploads/chat-other-picture.png]";
+    keepDraft(A, text);
+    answer = () => {
+      throw failure("invalid", "This image belongs to another Chat.");
+    };
+    expect(await send(A, text, from())).toBe(false);
+    expect(drafts()[A]).toBe(text);
+    expect(chatOf(A).sends).toEqual([]);
+    expect(chatOf(A).failed?.text).toBe("This image belongs to another Chat.");
+  });
+
   it("starts an actor with no session by its gatherer and channel", async () => {
     await send(A, "hi", from({}, actorOf("c")));
     expect(posted()[0]).toMatchObject({ group: "g", channel: "c", text: "hi" });

@@ -1171,6 +1171,14 @@ page (`/api/stream?chat=0`; the route keeps it by default): with the Details vie
 (Chat's `viewCame`), or LOAD_WAIT_MS on. The reader's own chat views
 are still read with the page's routes, through the host (`ownViews`, `loadOwnView`), for Chat's backend to serve in 4c.
 
+Chat stores an upload under the receiving session's ID. Before sending a follow-up across machines, the platform copies
+that session's managed images to its active executor and rewrites the references. A managed source reference from another
+Chat is refused before copying or sending. Unscoped uploads from older drafts remain ordinary file references. Remote
+batches are limited to 40 MB. A transfer failure leaves the message in the draft. The platform tries to remove that
+attempt's remote files after a definitive rejection. It keeps the files for accepted, queued, and uncertain sends.
+Executor copies remain in its temporary directory until the executor or operating system clears it. A peer hosting an
+agent without an executor window keeps each attempt in its own directory under uploads, with no automatic expiry.
+
 **What Chat asks of the page** is one interface, `ChatHost` (features/chat/link.ts; filled by app/links/chat.ts), each
 member saying what it becomes when Chat is a frame -- three parts:
 

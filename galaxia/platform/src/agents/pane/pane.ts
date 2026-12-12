@@ -53,7 +53,8 @@ import type { AgentsParts } from "../../interfaces/agents.ts";
 import { printedBy, terminalOutput } from "./details.ts";
 import { agentError, notFound, refusals } from "../errors.ts";
 import { guessType, saveUpload } from "../uploads.ts";
-import { draftUploadPrefix, stageDraftImages } from "../draft_images.ts";
+import { chatUploadPrefix, draftUploadPrefix, stageDraftImages } from "../draft_images.ts";
+import { stageChatImages } from "../chat_images.ts";
 import { Views } from "./views.ts";
 import {
   bytesOf,
@@ -149,9 +150,14 @@ export class Pane {
    * it (busy: try again). */
   async send(c: CallContext, a: Row): Promise<Row> {
     const channel = channelOf(a);
-    const text = asText(a.text);
     const own = saidOf(c, a); // (the calling app's own message: from it, as the platform says, never as its args do)
-    const group = (await this.session(channel)) !== null ? null : await this.groupOf(c, a);
+    const session = await this.session(channel);
+    const group = session !== null ? null : await this.groupOf(c, a);
+    const given = asText(a.text);
+    const staged = !own.sender
+      ? await stageChatImages(this.parts, session ?? { session_id: channel, gatherer: group }, channel, given)
+      : { text: given };
+    const text = staged.text;
     let sent: Row;
     try {
       sent = (await this.agents.call("send", {
@@ -166,6 +172,8 @@ export class Pane {
       })) as Row;
     } catch (err) {
       const e = agentError(err);
+      if (e && ("box" in e.details || e.kind === "invalid" || e.kind === "not_found" || e.kind === "gone"))
+        await staged.discard?.();
       if (e && "box" in e.details) throw new AppError(e.message, 409, "busy"); // its message box can't take it now
       throw err;
     }
@@ -183,12 +191,17 @@ export class Pane {
     );
   }
 
-  /** Keep a pasted image in this home, optionally scoped to a Launcher draft. */
-  upload(_c: CallContext, a: Row): Row {
+  /** Keep a pasted image in this home, scoped to its Chat session or Launcher draft when named. */
+  async upload(_c: CallContext, a: Row): Promise<Row> {
     const kind = (truthy(a.type) ? asText(a.type) : "") || guessType(truthy(a.name) ? asText(a.name) : "") || "";
     const data = bytesOf(a.data);
     try {
-      const prefix = typeof a.draft === "string" ? draftUploadPrefix(a.draft) : "";
+      if (a.draft !== undefined && a.channel !== undefined)
+        throw new AppError("Choose either a Launcher draft or an agent for the attachment.", 400);
+      const channel = asText(a.channel ?? "").trim();
+      const session = channel ? await this.session(channel) : null;
+      const scope = asText(session?.session_id ?? channel);
+      const prefix = scope ? chatUploadPrefix(scope) : typeof a.draft === "string" ? draftUploadPrefix(a.draft) : "";
       return saveUpload(this.parts.uploads, kind, data, prefix);
     } catch (err) {
       if ((err as Error).name === "ValueError") throw new AppError((err as Error).message, 400);

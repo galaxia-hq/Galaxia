@@ -38,7 +38,7 @@ export function Composer({ actor, held, send, fit, say }: ComposerProps) {
     if (!images.length) return;
     ev.preventDefault();
     for (const f of images)
-      upload(f).then(
+      upload(f, actor).then(
         (path) => {
           const now = useDrafts.getState().all[actor] ?? "",
             at = box.current?.selectionStart ?? now.length,

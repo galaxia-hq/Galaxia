@@ -331,8 +331,11 @@ export interface SystemAgents {
   liveReply(channel: string, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
   /** what ag recorded of the agent: its calls and reads, what is pending, its tasks and builds (the Details view's) (capability `chat`) */
   detail(channel: string, options?: { group?: string }): Promise<JSONObject>;
-  /** a file pasted into a message (an image), kept in the home for its agent to read -> {path}, which the message names ([Image: <path>], as Chat writes it); its media type `type`, else guessed from `name` (Launcher uploads are scoped by `draft`) (capability `chat`) */
-  upload(data: Uint8Array, options?: { type?: string; name?: string; draft?: string }): Promise<JSONObject>;
+  /** a file pasted into a message (an image), kept in the home for its agent to read -> {path}, which the message names ([Image: <path>], as Chat writes it); its media type `type`, else guessed from `name` (Launcher uploads are scoped by `draft`; Chat uploads by `channel`) (capability `chat`) */
+  upload(
+    data: Uint8Array,
+    options?: { type?: string; name?: string; draft?: string; channel?: string },
+  ): Promise<JSONObject>;
   /** store the managed images from this Launcher draft on its selected Galaxia before starting the agent, then return {text} with the destination image references (capability `chat`) */
   stageImages(
     draft: string,

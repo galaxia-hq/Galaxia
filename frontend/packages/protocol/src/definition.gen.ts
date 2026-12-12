@@ -166,7 +166,12 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   },
   "agents.live_reply": { where: "both", params: ["channel", "group?"], capability: "chat", stream: true },
   "agents.detail": { where: "both", params: ["channel", "group?"], capability: "chat", stream: false },
-  "agents.upload": { where: "both", params: ["data", "type?", "name?", "draft?"], capability: "chat", stream: false },
+  "agents.upload": {
+    where: "both",
+    params: ["data", "type?", "name?", "draft?", "channel?"],
+    capability: "chat",
+    stream: false,
+  },
   "agents.stage_images": {
     where: "both",
     params: ["draft", "text", "group", "machine", "alone?"],
@@ -985,7 +990,7 @@ export const TYPED: Readonly<{
     },
     "agents.upload": {
       where: "both",
-      params: { data: "bytes", "type?": "string", "name?": "string", "draft?": "string" },
+      params: { data: "bytes", "type?": "string", "name?": "string", "draft?": "string", "channel?": "string" },
       returns: "object",
       capability: "chat",
       stream: false,

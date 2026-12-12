@@ -60,7 +60,11 @@ export class PeerLaunch {
     return result as Row;
   }
 
-  serve(operation: Operation, start: (input: Row) => Promise<unknown>, flush?: () => Promise<void>): void {
+  serve(
+    operation: Operation,
+    start: (input: Row, from: string) => Promise<unknown>,
+    flush?: () => Promise<void>,
+  ): void {
     this.router.serve(operation, async (from, input) => {
       // The data server verifies both peers and their group before routing a launch.
       if (!from) throw new AppError("The launch did not come from another Galaxia client.", 403);
@@ -68,7 +72,7 @@ export class PeerLaunch {
       const key = operation === "apps.start" ? "group" : "gatherer";
       const group = String(input[key] ?? "").trim();
       await this.waitForGroup(group);
-      const result = await start({ ...input, [key]: group });
+      const result = await start({ ...input, [key]: group }, from);
       await flush?.();
       return result;
     });

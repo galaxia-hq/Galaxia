@@ -75,12 +75,16 @@ export interface AgentsParts {
   isClient?(name: string): boolean;
   launchAgentThere?(body: Row): Promise<Row | null>;
   stageImagesThere?(body: Row): Promise<Row | null>;
+  /** The selected executor is hosted on another machine or by another Galaxia instance. */
+  executorElsewhere?(id: string): boolean;
+  /** The Galaxia instance running an agent with no executor window. */
+  agentPeer?(session: Row): Promise<string | null>;
   /** relationships/: the window that runs the machine tools of the agent of `session` now, by the executor rule
    * (serving.ts's heldExecutor: its own, else its task's, else its Local one open at its folder); null: none open --
    * agent_files.ts reads the agent's files there */
   executorFor?(session: Row): Promise<Instance | null>;
   /** apps/: tool `tool` of `instance` called by the platform itself, for no agent -- no access asked, nothing recorded
-   * (agent_files.ts's executor `stat` and `read`) */
+   * (file previews and attachments) */
   callTool?(instance: Instance, tool: string, args: Row): Promise<ToolResult>;
   /** (step 26) the reader touched the agent `channel` (of `group`, where known): messaged it from Chat, answered it,
    * renamed it (relationships/' marks/touched.ts) */

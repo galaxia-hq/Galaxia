@@ -67,7 +67,7 @@ export function pageBox(
     if (!images.length) return;
     ev.preventDefault();
     for (const f of images)
-      upload(f).then(
+      upload(f, actor).then(
         (path) => {
           const at = box.selectionStart ?? box.value.length,
             tag = imageTag(path);
