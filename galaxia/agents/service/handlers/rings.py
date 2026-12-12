@@ -75,6 +75,7 @@ class RingsHub(feed.Hub):
 
     def close(self) -> None:
         """Every feed of it ended."""
+        self.live_replies.close()
         with self._more:
             self.closed = True
             self._more.notify_all()

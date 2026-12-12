@@ -1,4 +1,4 @@
-"""agent_api 11.6's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 11.7's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "11.6"
+VERSION = "11.7"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -2520,6 +2520,11 @@ class Handlers(Protocol):
         """How the home's changes are known, as the platform says when it starts"""
         ...
 
+    def live_replies(self, agent: str, group: str) -> Iterator[Dict[str, Any]]:
+        """The latest transient reply text for this agent, at once and as it changes: {live_reply}, null when there is
+        none."""
+        ...
+
     def rings(self, since: Optional[Version] = None) -> Iterator[Ring]:
         """The agent layer's hub's changes after version `since` (None: from now on), each as it comes, until it shuts
         down (rings.py's `RingsHub.rings`). Over parts with no hub of rings -- the log's calls alone -- none ever."""
@@ -3343,6 +3348,12 @@ class Client:
     def listening(self, *, timeout: Optional[float] = None) -> str:
         """How the home's changes are known, as the platform says when it starts"""
         return typed(str, self.rpc.call("listening", {}, timeout=timeout))
+
+    def live_replies(self, agent: str, group: str, *, timeout: Optional[float] = None) -> Iterator[Dict[str, Any]]:
+        """The latest transient reply text for this agent, at once and as it changes: {live_reply}, null when there is
+        none."""
+        return _typed_items(Dict[str, Any], self.rpc.feed("live_replies", plain({"agent": agent, "group": group}),
+                                                                          timeout=timeout))
 
     def rings(self, since: Optional[Version] = None, *, timeout: Optional[float] = None) -> Iterator[Ring]:
         """The agent layer's hub's changes after version `since` (None: from now on), each as it comes, until it shuts

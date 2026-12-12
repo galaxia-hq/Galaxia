@@ -168,9 +168,9 @@
    actor's message its writer's (Bubble.tsx's FaceDot), the line's size; a thought, a command, a notice its own mark,
    centred in the same column */
 .files { --mark: 16px; --mark-in: calc(var(--mark) + 6px); }
-.files .fl-reply > summary .dot { flex: none; width: var(--mark); text-align: center; color: var(--muted); font-size: 9px; line-height: var(--lh); }
-.files .fl-reply > summary .dot.face { display: inline-flex; align-items: center; justify-content: center; height: var(--lh); }
-.files .fl-reply > summary .dot.face img { width: var(--mark); height: var(--mark); display: block;
+.files .fl-reply > :is(summary, .fl-live-face) .dot { flex: none; width: var(--mark); text-align: center; color: var(--muted); font-size: 9px; line-height: var(--lh); }
+.files .fl-reply > :is(summary, .fl-live-face) .dot.face { display: inline-flex; align-items: center; justify-content: center; height: var(--lh); }
+.files .fl-reply > :is(summary, .fl-live-face) .dot.face img { width: var(--mark); height: var(--mark); display: block;
   filter: drop-shadow(0 0 .6px var(--buddy-edge, rgba(0, 0, 0, .45))); }
 .files .fl-reply > summary .first { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .files .fl-reply > summary:hover .first { color: var(--ink); }
@@ -187,6 +187,7 @@
 /* a turn's last message, whole, in the page's ink; the ones before it smaller and quieter, each folded to a line,
    the latest few shown and the earlier behind "+ N other messages" (folded again by its "−") */
 .files .fl-reply.main { margin-top: 6px; color: var(--ink); }
+.files .fl-live-face { display: flex; height: var(--lh); }
 
 .files .fl-minor { font-size: var(--fs-ui); --lh: 18px; color: var(--muted); }
 .files .fl-minor .fl-reply { color: var(--ink-2); }

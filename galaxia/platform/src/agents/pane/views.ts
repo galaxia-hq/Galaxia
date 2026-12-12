@@ -59,6 +59,14 @@ export class Views {
     return new Streamed(run(), wake);
   }
 
+  /** Retain a separate stream so text chunks never trigger home or history reads. */
+  async liveReply(c: CallContext, a: Row): Promise<Streamed> {
+    const group = await this.pane.groupOf(c, a);
+    const feed = await this.parts.agents.feed("live_replies", { agent: asText(a.channel), group });
+    if (c.signal.aborted) feed.cancel();
+    return new Streamed(feed, () => feed.cancel());
+  }
+
   /** The agent as it changes (module doc): `detail`, {detail} at once and each time the agent changes; and, `actor`,
    * {actor} (the agent as the home lists it: `listed`) and {harnesses} at once and each time the home does, or time
    * alone changes it (Running, Idle), looked at every KEEPALIVE. Refused asking neither. */

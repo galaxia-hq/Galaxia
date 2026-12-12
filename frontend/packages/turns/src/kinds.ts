@@ -41,6 +41,7 @@ export interface Reply {
   answer: unknown;
   parts?: Part[];
   piece?: string;
+  preview?: string;
   stop?: unknown;
   turn?: boolean;
 }

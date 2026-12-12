@@ -98,6 +98,7 @@ describe("Chat's own streams", () => {
     expect(fake.streams("agents.view")).toHaveLength(1);
     expect(fake.stream("agents.view").args).toEqual({ channel: "a", group: "g", actor: true }); // (its detail not wanted)
     expect(fake.stream("stream").args).toEqual({ path: "chat/a/watch", query: { group: "g" } });
+    expect(fake.stream("agents.live_reply").args).toEqual({ channel: "a", group: "g" });
     const record = actorOf("a", { status: "running", session: sessionOf({ session_id: "a", terminal: true }) });
     pushView(fake, view(1));
     fake.push("agents.view", { actor: record });

@@ -41,6 +41,7 @@ export class Ending {
   }
   /** The reply `said` made of part `p` of an event of type `type`, kept to mark where it may end its answer. */
   said(type: string, p: Part, said: Obj): Obj {
+    if (p.preview) said.preview = p.preview;
     if (endsAnswer(type, p)) this.#said = said;
     return said;
   }

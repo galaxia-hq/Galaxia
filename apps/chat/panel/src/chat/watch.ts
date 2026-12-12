@@ -19,6 +19,7 @@ import { parse } from "../core/model/keys";
 import { useChatData } from "./data";
 import { takeChatView } from "./files-view";
 import { P } from "./link";
+import { takeLiveReply } from "./LiveReply";
 import type { Actor, Harnesses } from "./types";
 
 /** How long after its stream goes an actor shown is followed again. */
@@ -63,6 +64,7 @@ interface Followed {
   chat: GalaxiaStream<GalaxiaFrame>;
   /** agents.view, its `detail` alone: open while the frame wants it (`detailWhen`), else null */
   detail: GalaxiaStream<ViewItem> | null;
+  reply: GalaxiaStream<{ live_reply?: unknown }> | null;
   /** an item of any of them come: kept and drawn, if the actor is still shown */
   take: (item: ViewItem) => void;
   /** one of them ended: all let go of, followed again a second later if the platform ended it */
@@ -185,6 +187,7 @@ function open(actor: string): void {
     actor: galaxia.system.agents.view(id, { group, actor: true }) as GalaxiaStream<ViewItem>,
     chat: null as unknown as GalaxiaStream<GalaxiaFrame>, // (chatOf's, below)
     detail: null,
+    reply: null,
     take: (item) => {
       if (followed.get(actor) !== f) return;
       // the page paused since, or no pane shows the actor now (its panes closed, no draw since): let go of, not drawn
@@ -194,7 +197,7 @@ function open(actor: string): void {
     ended: (error) => {
       if (followed.get(actor) !== f) return; // let go of here
       followed.delete(actor);
-      closeAll(f); // (its detail kept as it came till it comes again: drawn as it was meanwhile)
+      closeAll(actor, f); // (its detail kept as it came till it comes again: drawn as it was meanwhile)
       // ended by the platform (gone: restarting), not refused: followed again, if it is still shown
       if (!error || (error as { kind?: string }).kind === "gone")
         setTimeout(() => {
@@ -210,6 +213,24 @@ function open(actor: string): void {
   f.chat = chatOf(actor, f, chatStream(group, id));
   void f.actor.done.then(f.ended);
   detailFollowed(actor, f);
+  if (galaxia.has("agents.live_reply")) followReplies(actor, f);
+}
+
+function followReplies(actor: string, f: Followed): void {
+  const { group, id } = parse(actor);
+  const stream = (f.reply = galaxia.system.agents.liveReply(id, { group }) as GalaxiaStream<{ live_reply?: unknown }>);
+  stream.on((item) => {
+    if (f.reply === stream && P().live()) takeLiveReply(actor, item.live_reply);
+  });
+  void stream.done.then((error) => {
+    if (f.reply !== stream) return;
+    f.reply = null;
+    takeLiveReply(actor, null);
+    if (!error || (error as { kind?: string }).kind === "gone")
+      setTimeout(() => {
+        if (followed.get(actor) === f && P().live()) followReplies(actor, f);
+      }, AGAIN_MS);
+  });
 }
 
 /** The actor's detail followed if the frame wants it now, and let go of -- what came of it with it -- if it does not. */
@@ -234,8 +255,12 @@ function detailFollowed(actor: string, f: Followed): void {
 }
 
 /** Each of the actor's streams closed (its view's last frame forgotten: a stream opened again starts whole). */
-function closeAll(f: Followed): void {
-  for (const [actor, g] of followed) if (g === f) lastView.delete(actor);
+function closeAll(actor: string, f: Followed): void {
+  lastView.delete(actor);
+  const reply = f.reply;
+  f.reply = null;
+  reply?.close();
+  takeLiveReply(actor, null);
   const d = f.detail;
   f.detail = null;
   f.actor.close();
@@ -261,7 +286,7 @@ export function settle(): void {
   for (const [actor, f] of followed)
     if (!shown.has(actor)) {
       followed.delete(actor);
-      closeAll(f);
+      closeAll(actor, f);
       detailTo(actor, null);
     } else detailFollowed(actor, f);
 }

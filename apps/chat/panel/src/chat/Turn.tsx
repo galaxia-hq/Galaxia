@@ -22,6 +22,7 @@ import { LATEST_SHOWN, laid } from "./laid";
 import { isBare, readTurn } from "./earlier";
 import { keepTurn } from "./pull";
 import { drawn, fromOther, LastCall, Reply, useLastCall } from "./Reply";
+import { LiveReply } from "./LiveReply";
 import { cmdKind, msgKind, senderShown, useShown } from "./shown";
 import { foldsOf } from "./store";
 import {
@@ -313,6 +314,7 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
               <LastCall t={t} c={lastCall} live={live} />
             </div>
           ) : null}
+          {live ? <LiveReply turn={t} /> : null}
           {live ? (
             <Working
               last={place.failing ? place.failing.at : Math.max(info.last || 0, from || 0) || null}

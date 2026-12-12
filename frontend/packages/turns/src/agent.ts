@@ -211,6 +211,7 @@ export class AgentView {
       await doings(e, e.parts, source);
       r.parts = e.parts;
       r.piece = typeof p.type === "string" ? p.type : "?";
+      if (typeof p.preview === "string") r.preview = p.preview;
     } else if (e.type === "reply_end") r.stop = p.stop ?? null;
     else r.turn = p.kind === "turn";
     this.replies.push(r);

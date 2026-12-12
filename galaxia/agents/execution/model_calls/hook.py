@@ -40,6 +40,7 @@ import uuid
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from galaxia.agents.execution.harnesses import Call, Fact, Facts, Harness, Part
+from galaxia.agents.model.event_types import AGENT_MESSAGE
 from galaxia.agents.execution.harnesses.base import HOOK_PATH
 
 from galaxia.agents.execution.harnesses.records import Outbox, call_failed, derived, model_call, recap, reply_end, reply_parts, name
@@ -273,6 +274,24 @@ class ProxyHook(Turns):
         session's own."""
         return False
 
+    def preview(self, request):
+        """Publish transient text only for an actor's own Claude Code or Codex turn."""
+        state = request.state
+        kept, call = state.get(self.ANSWERED), state.get(self.CALL)
+        if kept is None or not call or self.harness.name not in ("claude", "codex"):
+            return None
+        group, channel, _cwd = kept
+        began = time.time()
+
+        async def publish(preview):
+            if preview is not None and "saved" not in preview and self.overtaken(request, group, channel):
+                return
+            await self.context.changed(what="live_reply", group=group, properties={
+                "channel": channel, "call": call, "began": began, "preview": preview,
+            })
+
+        return publish
+
     async def reply(self, request, answer: dict, ended: bool) -> Optional[str]:
         """The answer's parts recorded, and -- once it `ended` -- its end, why it stopped: a note, None when there is
         nothing."""
@@ -288,11 +307,18 @@ class ProxyHook(Turns):
             return f"could not make events: {exc!r}; nothing kept"
         answer_id = answer.get("response_id") or f"read{read_of(request)}"
         out = reply_parts(answer_id, events)
+        live = getattr(request, "live_text", None)
+        if live is not None and live.answer == answer_id:
+            for i, (event, part) in enumerate(zip(events, out)):
+                if event["type"] == AGENT_MESSAGE:
+                    part["payload"]["preview"] = f"{answer_id}:{i}"
         if ended:
             out.append(reply_end(answer_id, answer.get("status"), read_of(request),
                                  getattr(request, "answer_started", None),
                                  (getattr(request, "state", None) or {}).get(self.CALL)))
-        await self.recorded(group, channel, out)
+        recorded = await self.recorded(group, channel, out)
+        if ended and live is not None and recorded:
+            request.live_saved = recorded.get("last")
         if ended:                                         # what it asks the user, once the answer is whole
             body = getattr(request, "body", None)
             history = body.get("messages") or body.get("input") or body.get("contents") if isinstance(body, dict) else None

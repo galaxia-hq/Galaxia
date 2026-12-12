@@ -98,6 +98,7 @@ from aiohttp.abc import AbstractAccessLogger
 from galaxia.utils import imports, run_token
 from galaxia.utils.logstamp import stamped
 from galaxia.utils.processes import peer, recorded
+from .live_text import LiveText
 from .message_markers import Markers, Stripper
 from .trace import ModelTrace, response_of, streamed_of
 
@@ -156,6 +157,8 @@ class Request:
                                                 # macOS, not this machine)
     answer_started: Optional[float] = None      # when the answer's first bytes came back (time.time()):
                                                 # nothing it asks for can have run before
+    live_text: Optional[LiveText] = None         # the visible text as it arrives, if the hook requested it
+    live_saved: Optional[int] = None            # the saved reply's last row, if any
     answer_reached: str = "nothing"             # what of the answer had been relayed to the harness, in words
                                                 # (REACHED): "text", a "tool" call (no text), or "nothing" -- nothing
                                                 # at all, or only thinking. A harness hung up on knows as much
@@ -187,13 +190,17 @@ async def watched(awaitable, request):
     """What `awaitable` (upstream's) gives -- the harness looked at meanwhile: one that hung up raises
     ConnectionResetError then, `awaitable` cancelled, not when upstream answers, which can be seconds on."""
     got = asyncio.ensure_future(awaitable)
-    while True:
-        done, _ = await asyncio.wait({got}, timeout=WATCH_SECONDS)
-        if done:
-            return got.result()
-        if hung_up(request):
+    try:
+        while True:
+            done, _ = await asyncio.wait({got}, timeout=WATCH_SECONDS)
+            if done:
+                return got.result()
+            if hung_up(request):
+                raise ConnectionResetError("the harness hung up")
+    finally:
+        if not got.done():
             got.cancel()
-            raise ConnectionResetError("the harness hung up")
+            await asyncio.gather(got, return_exceptions=True)
 
 
 async def next_bytes(up, request) -> bytes:
@@ -432,6 +439,10 @@ def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
         failed = getattr(hook, "failed", None) if request.method == "POST" and given.state else None
         streamed = getattr(hook, "streamed", None) if request.method == "POST" and given.state else None
         parts = Parts(n, streamed, given) if streamed else None
+        preview = getattr(hook, "preview", None) if request.method == "POST" and given.state else None
+        publish = preview(given) if preview is not None else None
+        if publish is not None:
+            given.live_text = LiveText(publish)
         answer = [] if call or measured or answered or before_end or failed or streamed else None
         if hung_up(request):                              # stopped while the hook ran (Esc, as ag read): no model call
             print(f"#{n:04d} the harness hung up before the call went on: not sent", flush=True)
@@ -467,6 +478,9 @@ def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
                         out = strip.feed(chunk) if strip is not None else chunk
                         if out:
                             await resp.write(out)
+                        # Codex's ChatGPT endpoint sends SSE without a Content-Type header.
+                        if given.live_text is not None and status == 200:
+                            given.live_text.feed(chunk)
                         if given.answer_reached != "text":    # what of it the harness has, in words
                             seen = tail + chunk
                             given.answer_reached = next((what for words, what in REACHED if words.search(seen)
@@ -525,6 +539,8 @@ def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
                 raise
             why = str(exc) or type(exc).__name__
         finally:
+            if given.live_text is not None:
+                await _report(n, "preview", given.live_text.close, given.live_saved)
             if call:                                          # the call broke off: what came back
                 trace.completed(call[0], call[1], status, b"".join(answer or []), time.time() - record["t_start"],
                                 error)

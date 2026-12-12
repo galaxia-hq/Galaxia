@@ -56,7 +56,7 @@ export function pendingOf(replies: Reply[]): Ev[] {
       sourceRow: r.row,
       type: r.piece || "?",
       at: r.at,
-      parts: (r.parts || []).map((p) => ({ ...p })),
+      parts: (r.parts || []).map((p) => (r.preview && p.kind === "text" ? { ...p, preview: r.preview } : { ...p })),
       stored: null,
     });
   }

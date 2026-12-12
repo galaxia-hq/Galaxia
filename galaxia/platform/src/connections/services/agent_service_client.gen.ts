@@ -1,11 +1,11 @@
-// agent_api 11.6's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 11.7's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "11.6";
+export const VERSION = "11.7";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -2606,6 +2606,12 @@ export interface HomeAgentsArgs {
 export interface ListeningArgs {
 }
 
+/** live_replies's arguments. */
+export interface LiveRepliesArgs {
+	agent: string;
+	group: string;
+}
+
 /** rings's arguments. */
 export interface RingsArgs {
 	since?: Version | null;
@@ -3358,6 +3364,12 @@ export class AgentApiClient {
 	/** How the home's changes are known, as the platform says when it starts */
 	listening(args: ListeningArgs = {}, options: CallOptions = {}): Promise<string> {
 		return this.rpc.call("listening", args, options) as Promise<string>;
+	}
+
+	/** The latest transient reply text for this agent, at once and as it changes: {live_reply}, null when there is none.
+	 */
+	live_replies(args: LiveRepliesArgs, options: CallOptions = {}): Promise<RpcFeed<Record<string, unknown>>> {
+		return this.rpc.feed("live_replies", args, options) as Promise<RpcFeed<Record<string, unknown>>>;
 	}
 
 	/** The agent layer's hub's changes after version `since` (None: from now on), each as it comes, until it shuts down

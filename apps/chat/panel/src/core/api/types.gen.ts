@@ -2186,6 +2186,8 @@ export interface components {
     Reply: {
       kind: string;
       text?: string;
+      /** @description the live preview this saved reply replaces */
+      preview?: string;
       /** @description thinking's runs; none readable when encrypted */
       texts?: string[];
       /** @description a report's task, or the session a message came from; a subagent's name as it was started */

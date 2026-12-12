@@ -199,3 +199,33 @@ describe("agents.watch_events, woken by the hub", () => {
     f.stop();
   });
 });
+
+describe("agents.live_reply", () => {
+  it("forwards the scoped preview feed and cancels it without reading history", async () => {
+    const hub = new Hub();
+    const serviceFixture = service();
+    const parts = partsOf(hub, serviceFixture);
+    const preview = { live_reply: { part: "answer:0", text: "In progress" } };
+    let cancelled = false;
+    parts.agents.feed = async (op, args) => {
+      assert.equal(op, "live_replies");
+      assert.deepEqual(args, { agent: "a", group: "g" });
+      return {
+        async *[Symbol.asyncIterator]() {
+          yield preview;
+        },
+        cancel: () => (cancelled = true),
+      };
+    };
+    const s = (await new Pane(parts).answers()["agents.live_reply"](ctx(new AbortController().signal), {
+      channel: "a",
+    })) as Streamed;
+    try {
+      assert.deepEqual(await s.items[Symbol.asyncIterator]().next(), { done: false, value: preview });
+      assert.equal(serviceFixture.asked.size, 0);
+    } finally {
+      s.cancel?.();
+    }
+    assert.equal(cancelled, true);
+  });
+});

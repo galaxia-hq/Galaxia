@@ -134,6 +134,11 @@ class SystemAgents(parts.Part):
         of its conversation is Chat's backend's, of agents.events and agents.now (capability `chat`)"""
         return self._call("agents.view", {"channel": channel, "group": group, "detail": detail, "actor": actor})
 
+    def live_reply(self, channel: str, group: Optional[str] = None) -> Stream:
+        """the latest visible text of an agent's streaming reply, at once and as it changes: {live_reply}, null when
+        there is none (capability `chat`)"""
+        return self._call("agents.live_reply", {"channel": channel, "group": group})
+
     def detail(self, channel: str, group: Optional[str] = None) -> Dict[str, Any]:
         """what ag recorded of the agent: its calls and reads, what is pending, its tasks and builds (the Details
         view's) (capability `chat`)"""
@@ -570,7 +575,8 @@ class SystemApps(parts.Part):
         return self._call("apps.list", {"group": group})
 
     def open_as(self, call: str, app: str) -> Dict[str, Any]:
-        """Open an app instance in the calling agent's group and folder (capability `coordinate`)."""
+        """open an app panel for the agent whose tool call is being answered, in its group and folder under the app's
+        instance policy -> {id, app, folder, link} (capability `coordinate`)"""
         return self._call("apps.open_as", {"call": call, "app": app})
 
     def open(

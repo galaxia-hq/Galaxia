@@ -27,6 +27,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 from galaxia.agents.model.plain import is_object
+from galaxia.agents.knowledge.live_replies import LiveReplies
 from galaxia.agents.model.agent import GroupId
 
 from galaxia.core import home
@@ -51,6 +52,7 @@ class Hub:
         self.lock = threading.Lock()
         self.on_llm: Optional[Callable[[], None]] = None     # the call log changed (the server's cache)
         self.on_change: Optional[Callable[..., None]] = None   # an actor's data: (group, channel, what, row)
+        self.live_replies = LiveReplies()
         self.version = 0                                     # the home's changes rung: one more each
         self.heard: Dict[str, float] = {}                    # group -> when ag last told of a change of it
         self.listeners: List[Any] = []                            # each told the group of every change (`listen`)
@@ -179,6 +181,11 @@ class ContextFollower:
                 if not is_object(said):
                     continue
                 props = _obj(said.get("properties"))
+                if said.get("what") == "live_reply":
+                    group, channel = said.get("group"), props.get("channel")
+                    if isinstance(group, str) and isinstance(channel, str):
+                        self.hub.live_replies.update(group_key(group), channel, props)
+                    continue
                 self.changes += 1
                 self.hub.ring(said.get("group") if isinstance(said.get("group"), str) else None,
                               props.get("channel") if isinstance(props.get("channel"), str) else None,
@@ -186,6 +193,7 @@ class ContextFollower:
         finally:
             self.client = None
             self.breaks += 1
+            self.hub.live_replies.reset()
             client.rpc.close()
 
     def close(self) -> None:

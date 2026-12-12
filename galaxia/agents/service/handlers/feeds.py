@@ -8,10 +8,11 @@ the log up to now at each call (no snapshot kept: what runs with no platform, it
 and `output` are still to come.
 """
 
-from typing import List, Optional
+from typing import Any, Dict, Iterator, List, Optional
 
 from galaxia.agents.execution.harnesses import registry
 from galaxia.agents.protocols.agent_api import AgentNow, Change
+from galaxia.agents.knowledge.feed import group_key
 from galaxia.agents.knowledge.state.follow import Follower
 
 from galaxia.agents.service.handlers.parts import AgentParts
@@ -25,6 +26,11 @@ class FeedsCalls:
 
     def changes(self, since: Optional[int] = None) -> List[Change]:
         return self.parts.knowledge.changes(self._follower(), since)
+
+    def live_replies(self, agent: str, group: str) -> Iterator[Dict[str, Any]]:
+        """Follow an agent's transient reply text."""
+        hub = self.parts.hub
+        return hub.live_replies.follow(group_key(group), agent) if hub is not None else iter(())
 
     def _follower(self) -> Follower:
         """The follower: the platform's, else this API's own (the view catches it up)."""

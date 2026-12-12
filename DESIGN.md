@@ -215,7 +215,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 | History | `events`, `event_body`, `event`, `transcript`, `read`, `group_events`, `tasks`, `find`, `picked_events`, `turn_files`, `turn_file`, `turn_counts`, `image`, `build`, `complete`, `save_for_harness` |
 | Apps' events | `app_events` |
 | Settings, identity | `config`, `set_model`, `set_defaults`, `save_config`, `whoami`, `contribute`; `galaxia_instances`, `route` (step 43 I5b: the server's Galaxia instances, and what one's platform asks of another's, through the router) |
-| Feeds | `changes(since)`, `new_events(after)`, `output(terminal)` |
+| Feeds | `changes(since)`, `new_events(after)`, `output(terminal)`, `live_replies` (the latest transient reply text of an agent as it grows) |
 
 - Every command answers `v`, the version at which its effect appears in `changes`. The application layer passes it on
   to the browser, which shows the change at once and confirms it when that version's patch arrives.

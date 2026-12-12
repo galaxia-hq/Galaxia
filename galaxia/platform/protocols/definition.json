@@ -1032,6 +1032,14 @@
       "stream": true,
       "doc": "the agent as it changes: `detail`, {detail} (agents.detail's) at once and as the agent changes; and, `actor`, {actor} -- the agent as the home lists it (its session, its state, what it asks, what Esc took back; null: none) -- and {harnesses} ({info, default, terminals}: the harnesses' facts, as the home has them, and whether the platform runs agents' terminals) at once and as the home changes -- what Chat shows of its conversation is Chat's backend's, of agents.events and agents.now"
     },
+    "agents.live_reply": {
+      "where": "both",
+      "params": {"channel": "string", "group?": "string"},
+      "returns": "object",
+      "capability": "chat",
+      "stream": true,
+      "doc": "the latest visible text of an agent's streaming reply, at once and as it changes: {live_reply}, null when there is none"
+    },
     "agents.detail": {
       "where": "both",
       "params": {"channel": "string", "group?": "string"},

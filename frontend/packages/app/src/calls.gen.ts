@@ -9,8 +9,8 @@ import type { GalaxiaStream } from "@galaxia/protocol";
 
 export type JSONObject = Record<string, unknown>;
 
-/** Protocol 1.19: within a major version only additions. */
-export const PROTOCOL = "1.19";
+/** Protocol 1.20: within a major version only additions. */
+export const PROTOCOL = "1.20";
 /** The media type of a stream of frames (a request answered with Response.stream). */
 export const FRAMES = "application/vnd.galaxia.frames";
 /** The calls of the unbound object: the app's own, not one instance's. */
@@ -322,6 +322,13 @@ export interface SystemAgents {
     each?: (item: JSONObject) => void,
   ): GalaxiaStream<JSONObject>;
   view(channel: string, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
+  /** the latest visible text of an agent's streaming reply, at once and as it changes: {live_reply}, null when there is none (capability `chat`) */
+  liveReply(
+    channel: string,
+    options?: { group?: string },
+    each?: (item: JSONObject) => void,
+  ): GalaxiaStream<JSONObject>;
+  liveReply(channel: string, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
   /** what ag recorded of the agent: its calls and reads, what is pending, its tasks and builds (the Details view's) (capability `chat`) */
   detail(channel: string, options?: { group?: string }): Promise<JSONObject>;
   /** a file pasted into a message (an image), kept in the home for its agent to read -> {path}, which the message names ([Image: <path>], as Chat writes it); its media type `type`, else guessed from `name` (capability `chat`) */
@@ -483,6 +490,8 @@ export interface SystemAgents {
 export interface SystemApps {
   /** the apps found -- each its manifest as listed, its panel's origin, its on_task as the user chose it, where a link to something in it opens (`links_open`, step 29.4) -- and those whose manifest can't be read (`broken`); `group` named, its open instances, the agents attached to each and its tasks, with when they were read (`now`): {apps, broken, instances, attached, tasks?, now?} (as /api/apps) (capability `home`) */
   list(options?: { group?: string }): Promise<JSONObject>;
+  /** open an app panel for the agent whose tool call is being answered, in its group and folder under the app's instance policy -> {id, app, folder, link} (capability `coordinate`) */
+  openAs(call: string, app: string): Promise<JSONObject>;
   /** app `app`'s instance in `group` (at `folder`, for an app with one per folder or checkout): the open one, or a new one -- `reuse`, of an app with any number, one open at `folder` in no task; `channel`, that agent attached to it as they come to be in one task (unless adding the app to an actor doesn't put it in a task) -> the instance {id, app, gatherer, folder, title, data, name}; `group` "", the home's own -- no group's, kept as a group's are, no agent attached: an app that comes with Galaxia alone (Settings, a slot's app), which a home with no group has too; `machine` (step 23), the machine it runs on -- its backend there, the app placed there (apps.place) -- none: the home's; `alone` (step 31, provisional): a new one on its own, in a group of one of its own (`self:app:<its id>`), `group` unread (capability `organize`) */
   open(
     app: string,

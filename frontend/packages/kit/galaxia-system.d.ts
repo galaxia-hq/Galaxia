@@ -53,6 +53,13 @@ export interface GalaxiaSystem {
       each?: (item: JSONObject) => void,
     ): GalaxiaStream<JSONObject>;
     view(channel: string, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
+    /** the latest visible text of an agent's streaming reply, at once and as it changes: {live_reply}, null when there is none (capability `chat`) */
+    liveReply(
+      channel: string,
+      options?: { group?: string },
+      each?: (item: JSONObject) => void,
+    ): GalaxiaStream<JSONObject>;
+    liveReply(channel: string, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     /** what ag recorded of the agent: its calls and reads, what is pending, its tasks and builds (the Details view's) (capability `chat`) */
     detail(channel: string, options?: { group?: string }): Promise<JSONObject>;
     /** a file pasted into a message (an image), kept in the home for its agent to read -> {path}, which the message names ([Image: <path>], as Chat writes it); its media type `type`, else guessed from `name` (capability `chat`) */
