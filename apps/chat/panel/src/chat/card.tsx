@@ -9,7 +9,7 @@
 // of its own, React's too, kept per actor -- mount.tsx, core/ui/frame.tsx) and what a view of the reader's own makes
 // (its message box, its footer, a minimized pane's lines and avatar) are nodes made outside it, put in their places
 // among them after each draw: the frame first, a view's own message box before the line under it, the footer last.
-import { terminalFont } from "@galaxia/tokens";
+import { terminalFont, terminalFontSize } from "@galaxia/tokens";
 import { useLayoutEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import { mountIn, type Mount } from "../core/ui/mounts";
@@ -152,6 +152,8 @@ export function drawCard(p: Pane, parts: CardParts): HTMLElement {
   for (const key of Array.from(node.style)) if (key.startsWith("--chat-")) node.style.removeProperty(key);
   if (style?.layout === "transcript" || style?.font === "mono")
     node.style.setProperty("--chat-terminal-font", terminalFont);
+  if (style?.layout === "transcript" && style?.font === "mono")
+    node.style.setProperty("--chat-terminal-font-size", `${terminalFontSize}px`);
   if (node.dataset.chatPrompt) node.style.setProperty("--chat-prompt-mark", JSON.stringify(node.dataset.chatPrompt));
   for (const key of new Set([...Object.keys(light), ...Object.keys(dark)])) {
     const color = key as keyof typeof light;

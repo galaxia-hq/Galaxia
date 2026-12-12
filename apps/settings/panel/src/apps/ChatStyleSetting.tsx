@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { terminalFont } from "@galaxia/tokens";
+import { terminalFont, terminalFontSize } from "@galaxia/tokens";
 import {
   chatStyle,
   chatStylePreset,
@@ -166,6 +166,7 @@ function StyleSample({ style }: { style: ChatStyle }) {
       className="ap-style-preview"
       style={{
         fontFamily: style.font === "mono" ? terminalFont : undefined,
+        fontSize: style.layout === "transcript" && style.font === "mono" ? terminalFontSize : undefined,
         background: `light-dark(${style.light?.surface ?? "var(--term-bg)"}, ${style.dark?.surface ?? "var(--term-bg)"})`,
         color: `light-dark(${style.light?.text ?? "var(--term-ink)"}, ${style.dark?.text ?? "var(--term-ink)"})`,
       }}

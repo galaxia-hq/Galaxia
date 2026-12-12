@@ -34,6 +34,8 @@ test("applies a terminal preset and an imported style to an open Chat", async ({
   await settingsPane(page).locator(".app-x").click();
   await expect(card).toHaveAttribute("data-chat-layout", "transcript");
   await expect(card).toHaveAttribute("data-chat-prompt", "›");
+  await expect(card.locator(".fl-talk")).toHaveCSS("font-size", "13px");
+  await expect(card.locator(".fl-talk")).toHaveCSS("line-height", "normal");
   await expect(card.locator(".chat-style-footer")).toBeVisible();
   await expect(card).toHaveCSS("--chat-dark-surface", "#000000");
   await expect(card).toHaveCSS("--chat-dark-text", "#ffffff");

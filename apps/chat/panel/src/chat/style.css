@@ -1,3 +1,10 @@
+/* Resolve the terminal font's normal line height on the transcript, then inherit it as a length for row alignment. */
+@property --chat-terminal-row-height {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 15px;
+}
+
 .chat[data-chat-custom] {
   --chat-bg: light-dark(var(--chat-light-surface, var(--term-bg)), var(--chat-dark-surface, var(--term-bg)));
   --chat-ink: light-dark(var(--chat-light-text, var(--term-ink)), var(--chat-dark-text, var(--term-ink)));
@@ -26,7 +33,19 @@
 }
 .chat[data-chat-font="mono"][data-chat-transcript] .files .fl-talk,
 .chat[data-chat-font="mono"][data-chat-transcript] .composer textarea {
-  font-size: 13px;
+  font-size: var(--chat-terminal-font-size);
+  line-height: normal;
+}
+.chat[data-chat-font="mono"][data-chat-transcript] .files .fl-talk {
+  --chat-terminal-row-height: 1lh;
+  --lh: var(--chat-terminal-row-height);
+}
+.chat[data-chat-font="mono"][data-chat-transcript] .files .fl-minor {
+  --lh: var(--chat-terminal-row-height);
+}
+.chat[data-chat-font="mono"][data-chat-transcript] .files :is(.fl-minor, .fl-user .tx.bang, .fl-bash-out, .md code, .md kbd) {
+  font-size: inherit;
+  line-height: inherit;
 }
 .chat[data-chat-font="system"] .fl-talk, .chat[data-chat-font="system"] .composer textarea { font-family: system-ui, sans-serif; }
 .chat[data-chat-density="compact"] .files .fl-turn { padding-block: 3px 6px; }
