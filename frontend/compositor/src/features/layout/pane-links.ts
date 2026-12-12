@@ -36,6 +36,7 @@ import { SETTINGS, showSettings } from "./settings-page";
 import { canOpenWindows, hasHere, openAppInWindow, viaWindows } from "./windows";
 import type { Hand } from "../../core/model/layout-window";
 import { openOverlayAt } from "./slots";
+import { openAgentDraft } from "./new-tab";
 import { foldersToOpen } from "./shown";
 import type { Actor, AppManifest, AppPanel, Gatherer, Instance, Pane } from "./types";
 import * as H from "./home";
@@ -175,17 +176,15 @@ export function openLinkHere(href: string): void {
 // A LINK TO SOMETHING IN AN APP (`ag://<app>/<path>[?instance=<id>][#<part>]`, galaxia_interface's links.py) -- clicked
 // in an actor's pane (`c`, the actor whose message it is in), or opened by a panel (its galaxia.ui.link; `from`: its
 // instance's folder and item) -- opened in the app: its panel shown, selected, and handed the link (its `link` handler:
-// its galaxia.links.onOpen), which takes it there. Only a path of a form the app's manifest lists ([[links]]) -- or
-// none, with an instance named (`ag://<app>?instance=<id>`: Chat's Details' apps, step 25.4): that instance's panel
-// shown, nothing handed it.
+// its galaxia.links.onOpen), which takes it there. An empty path shows the app's panel. `new=1` asks to open an
+// instance under the app's own instance policy. An optional `url` uses its open-url intent, instead of a link path.
 // THE INSTANCE, the first of:
 //   1. the one the link names, if it is still open in the gatherer;
 //   2. for an actor's link, one of its task's (one attached to it: the one whose panel shows, of several);
 //   3. one whose panel is shown;
 //   4. one open in the gatherer -- one that opens here (in no task, or in this one) before one of another task, and of
 //      those one on the actor's folder (the panel's) first;
-//   5. the gatherer's for that folder, from the server: one that opens a new one only where the gatherer has none of the
-//      app (or none for the folder, of an app with one per folder) -- put in no task.
+//   5. open for the gatherer and folder, under the app's instance policy. `new=1` goes straight to this step.
 // WHERE: its panel shown, it is selected there; else, an instance of another task, that task shown as a click on the
 // app's row shows it (the list's selectApp) -- as a notification of the app's is opened; else its panel opened above what
 // is shown. A click calls no tool and attaches no agent: the user only looks. What can't be opened: an error saying why.
@@ -203,24 +202,34 @@ export async function openAppLink(
 ): Promise<void> {
   const h = appLinks.parseHref(href);
   if (!h) throw new Error(`Not a link to anything in an app: ${href}`);
-  if (h.app === ACTORS) return openActorLink(href);
+  const query = new URL(h.href).searchParams;
+  if (h.app === ACTORS) {
+    if (h.path === "new" && !h.instance && !h.part) return openAgentDraft(query.get("prompt") ?? "");
+    return openActorLink(href);
+  }
   if (h.app === PLATFORM) return openFolderLink(gname, href);
   const app = appHost.named(h.app);
   if (!app || app.failed) throw new Error(`No app called ${h.app} here, to open ${href}`);
-  // (an instance named with no path -- `ag://<app>?instance=<id>`, Chat's Details' apps (step 25.4) -- is that
-  // instance shown, as it is: no place in it asked of it)
-  const whole = !h.path && !!h.instance;
+  const make = query.get("new") === "1";
+  if (make && h.instance) throw new Error(`${app.label}: choose a new instance or name an existing one`);
   const m = appLinks.matchPath(app.links, h.path);
-  if (!m && !whole) throw new Error(`${app.label}: no such place to open (${h.path || "nothing"})`);
-  if (app.name === SETTINGS) return showSettings(href); // (the home's own, in its tab: settings-page.ts)
+  if (h.path && !m) throw new Error(`${app.label}: no such place to open (${h.path})`);
+  const target = h.path ? null : query.get("url");
+  const url = target === null ? null : webLink(target, location.href);
+  if (target !== null && (!url || googleConsent(url) || !app.handles.some((h) => h.intent === LINK_INTENT)))
+    throw new Error(`${app.label}: cannot open that web address`);
+  if (app.slot && app.slot !== "panel" && (make || url))
+    throw new Error(`${app.label}: its panel is managed by Galaxia`);
+  if (app.name === SETTINGS) return showSettings(href);
   const linked = m ? { href: h.href, path: h.path, part: h.part, values: m.values, form: m.form } : null;
-  if ((app as AppManifest & { slot?: string }).slot === "overlay") {
-    if (!linked) throw new Error(`${app.label}: no such place to open (nothing)`);
+  if (app.slot === "overlay") {
     if (!(await openOverlayAt(app.name, linked))) throw new Error(`${app.label} isn't here yet: it has not started`);
     return;
   }
-  const g = gathererNamed(gname);
+  if ((app.slot && app.slot !== "panel") || !app.panel) throw new Error(`${app.label}: no app panel to open`);
+  const g = gname ? gathererNamed(gname) : state.home?.gatherers[0];
   if (!g || snap()) return;
+  gname = g.name;
   const a = c ? H.actorOf(g, c) : null;
   const here = a ? taskKey(gname, a.channel) : from.item ? taskKey(gname, from.item) : selectedTask();
   const shown = (id: string) => frames.apps.find((q) => !q.held && q.instance.id === id);
@@ -234,17 +243,17 @@ export async function openAppLink(
     inst = await appHost.instanceOf(app.name, gname, h.instance);
     if (!inst) throw new Error(`${app.label}: that one (${h.instance}) is closed`);
   }
-  if (!inst && a) {
+  if (!inst && !make && a) {
     const had = (await appHost.attachedTo(gname, a.channel)).filter((i) => i.app === app.name && onMachine(i));
     inst = had.find((i) => shown(i.id)) || had[0] || null;
   }
-  if (!inst) {
+  if (!inst && !make) {
     const p = frames.apps.find(
       (q) => !q.held && q.app.name === app.name && q.instance.gatherer === gname && onMachine(q.instance),
     );
     if (p) inst = p.instance;
   }
-  if (!inst) {
+  if (!inst && !make) {
     await H.readApps(gname);
     const open = H.gathererApps(gname).filter((o) => o.app.name === app.name && onMachine(o.inst));
     const onFolder = (list: typeof open) => (folder && list.find((o) => o.folder === folder)) || list[0];
@@ -256,7 +265,7 @@ export async function openAppLink(
     inst = await appHost.open(app.name, gname, folder, null, false, machine);
     fresh = true;
   }
-  const hand = linked ? { intent: "link", data: linked } : null;
+  const hand = url ? { intent: LINK_INTENT, data: { url } } : linked ? { intent: "link", data: linked } : null;
   await shownHanded(gname, app, inst, fresh, how ?? linksOpen(app), hand, elsewhere(inst.id));
 }
 /** Instance `inst` of `app` (of group `gname`; `fresh`, just opened) shown where `where` -- the reader's choice for the

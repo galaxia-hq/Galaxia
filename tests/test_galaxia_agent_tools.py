@@ -49,8 +49,8 @@ class Ask:
                     return me.answer(f"{self.part}.{call}", *args)
                 return made
 
-        self.agents, self.access, self.tools, self.tree, self.actors = (
-            Part("agents"), Part("access"), Part("tools"), Part("tree"), Part("actors"))
+        self.agents, self.access, self.apps, self.tools, self.tree, self.actors = (
+            Part("agents"), Part("access"), Part("apps"), Part("tools"), Part("tree"), Part("actors"))
         self.coordinator = coordinator
         self.instances = instances if instances is not None else [
             {"id": "b1", "app": "book", "name": "Trip", "folder": "/w", "shown": "Book (id b1)",
@@ -62,6 +62,8 @@ class Ask:
         if call == "access.usable":
             return {"coordinator": self.coordinator, "group_apps": ["Notes"],
                     "instances": [] if self.coordinator else self.instances}
+        if call == "apps.open_as":
+            return {"id": "b4", "app": args[1], "folder": "/w", "link": f"ag://{args[1]}?instance=b4"}
         if call == "tools.call_as":
             return {"content": [{"type": "text", "text": f"{args[1]} as c1"}], "isError": False}
         if call == "tree.ls":
@@ -110,6 +112,12 @@ class WordsTest(unittest.TestCase):
                          "opened for you on first use.\n- Book (id b1) in /w: your task (task:1)\n"
                          "- Notes 'To do' (id n1): your group -- link: ag://notes?instance=n1\n"
                          "To point the user to one, link it in your reply: [its name](its link) -- a click shows it.")
+
+    def test_apps_open_returns_an_instance_link_for_the_calling_agent(self):
+        ask = Ask()
+        got = json.loads(tools.apps_open(ask, {"app": " browser "}, CALLER))
+        self.assertEqual(ask.asked, [("apps.open_as", "call-1", "browser")])
+        self.assertEqual(got, {"id": "b4", "app": "browser", "folder": "/w", "link": "ag://browser?instance=b4"})
 
     def test_apps_call_calls_the_tool_as_the_agents_own_by_its_name_as_agents_see_it(self):
         ask = Ask()

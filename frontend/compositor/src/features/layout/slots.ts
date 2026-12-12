@@ -435,10 +435,10 @@ export function openOverlay(name?: string): boolean {
 }
 /** Overlay app `name` shown over the screen (openOverlay), its panel handed `link` (a link to a place in it, as
  * openAppLink hands one: held by its host until its panel has connected) -> whether it is one of the overlay's. */
-export async function openOverlayAt(name: string, link: Record<string, unknown>): Promise<boolean> {
+export async function openOverlayAt(name: string, link: Record<string, unknown> | null): Promise<boolean> {
   if (waitingOverlay(name)) await placeWaiting(name);
   if (!openOverlay(name)) return false;
-  placed.get(name)?.pane.intent("link", link);
+  if (link) placed.get(name)?.pane.intent("link", link);
   return true;
 }
 /** Overlay app `name` kept laid out while out of sight (`on`: slots.css's data-warm -- invisible, let through, inert),

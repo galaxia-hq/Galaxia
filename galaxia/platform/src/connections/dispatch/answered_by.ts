@@ -26,6 +26,7 @@ const CALLS: Readonly<Record<string, string>> = {
   // (1.14, step 37.2: the system capability `coordinate`, for the agent whose call the app answers: agents/for_apps.ts)
   "agents.told": "for_apps",
   "access.usable": "for_apps",
+  "apps.open_as": "for_apps",
   "tools.call_as": "for_apps",
   "tree.ls": "for_apps",
   "actors.list_op": "for_apps",

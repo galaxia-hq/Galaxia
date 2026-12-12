@@ -29,7 +29,7 @@ interface Token {
 }
 /** What a tokenizer of marked's is called on: its lexer. */
 interface Tokenizing {
-  lexer: { inlineTokens(src: string): unknown[] };
+  lexer: { inlineTokens(src: string): unknown[]; state: { inLink: boolean } };
 }
 interface Marked {
   use(options: {
@@ -40,7 +40,7 @@ interface Marked {
       code: (token: { text: string; lang?: string; raw?: string }) => string;
     };
     tokenizer: { del: (this: Tokenizing, src: string) => Token | undefined };
-    extensions: typeof texExtensions;
+    extensions: [...typeof texExtensions, typeof bareAppLink];
   }): void;
   parse(text: string, options?: { breaks: boolean }): string;
 }
@@ -136,6 +136,24 @@ function del(this: Tokenizing, src: string): Token | undefined {
   return m ? { type: "del", raw: m[0], text: m[1], tokens: this.lexer.inlineTokens(m[1]) } : undefined;
 }
 
+const bareAppLink = {
+  name: "bareAppLink",
+  level: "inline" as const,
+  start(src: string): number | undefined {
+    const i = src.search(/(?<![\w/])ag:\/\/[a-z]/);
+    return i < 0 ? undefined : i;
+  },
+  tokenizer(this: Tokenizing, src: string): { type: string; raw: string } | undefined {
+    if (this.lexer.state.inLink) return;
+    const raw = /^ag:\/\/[^\s<>"'`[\]()]+/.exec(src)?.[0].replace(/[.,;:!?]+$/, "");
+    if (raw && APP_LINK.test(raw)) return { type: "bareAppLink", raw };
+  },
+  renderer({ raw }: { raw: string }): string {
+    const escaped = escapeHtml(raw);
+    return `<a href="${escaped}">${escaped}</a>`;
+  },
+};
+
 let ready: boolean | undefined;
 /** Where the apps' marks are served: the platform's origin -- "" on its page; a panel of Galaxia's own, on its app's
  * origin, names the platform's (setMarkOrigin). */
@@ -165,7 +183,7 @@ function setUp(): boolean {
                   : codeFence(text, lang),
         },
         tokenizer: { del },
-        extensions: texExtensions,
+        extensions: [...texExtensions, bareAppLink],
       });
       DOMPurify.addHook("afterSanitizeAttributes", (n) => {
         if (n.tagName === "IMG") {

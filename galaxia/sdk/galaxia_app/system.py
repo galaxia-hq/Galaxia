@@ -569,6 +569,10 @@ class SystemApps(parts.Part):
         were read (`now`): {apps, broken, instances, attached, tasks?, now?} (as /api/apps) (capability `home`)"""
         return self._call("apps.list", {"group": group})
 
+    def open_as(self, call: str, app: str) -> Dict[str, Any]:
+        """Open an app instance in the calling agent's group and folder (capability `coordinate`)."""
+        return self._call("apps.open_as", {"call": call, "app": app})
+
     def open(
         self,
         app: str,

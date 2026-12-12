@@ -5,8 +5,8 @@
 // stale. Not edited by hand.
 import type { CallDef, HandlerDef, TypedCall } from "./definition.ts";
 
-/** Protocol 1.19: within a major version only additions. */
-export const PROTOCOL = "1.19";
+/** Protocol 1.20: within a major version only additions. */
+export const PROTOCOL = "1.20";
 /** Each call a panel makes. */
 export const CALLS: Readonly<Record<string, CallDef>> = {
   "agents.attached": { where: "both", params: [], capability: null, stream: false },
@@ -1326,6 +1326,13 @@ export const TYPED: Readonly<{
     "access.usable": {
       where: "backend",
       params: { call: "string" },
+      returns: "object",
+      capability: "coordinate",
+      stream: false,
+    },
+    "apps.open_as": {
+      where: "backend",
+      params: { call: "string", app: "string" },
       returns: "object",
       capability: "coordinate",
       stream: false,

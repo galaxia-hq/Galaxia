@@ -13,6 +13,7 @@ import { CLAUDE, CODEX, GATHERER, openActor } from "./home";
 import { appPane, appPanel, project } from "./app-home";
 import { pointerOffList, side } from "./sidebar";
 import { groupFolder, newFolder } from "./folder-tree";
+import { launcher } from "./launcher";
 import { treeCall } from "../../../galaxia/testing/e2e/tree";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
@@ -133,6 +134,48 @@ async function instances(page: Page, app: string): Promise<string[]> {
     .filter((i) => i.app === app)
     .map((i) => i.id);
 }
+
+test("bare app links reuse an instance and a fresh link hands its web address to a different instance", async ({
+  page,
+}) => {
+  await openActor(page, CLAUDE);
+  const link = await says(page, "bare-app", "Open ag://scribe.");
+  await expect(link).toHaveAttribute("href", "ag://scribe");
+  await link.click();
+  await expect(appPane(page, "scribe")).toHaveCount(1);
+  const [original] = await instances(page, "scribe");
+  expect(original).toBeTruthy();
+  await closePanel(page, appPane(page, "scribe"));
+  await link.click();
+  await expect(appPane(page, "scribe")).toHaveCount(1);
+  expect(await instances(page, "scribe")).toEqual([original]);
+  await closePanel(page, appPane(page, "scribe"));
+
+  const url = "https://example.org/docs?a=one&b=two#section";
+  const start = await says(page, "fresh-app", `[Open a new Scribe](ag://scribe?new=1&url=${encodeURIComponent(url)})`);
+  await start.click();
+  await expect(appPanel(page, "scribe").locator("#opened")).toHaveText(`open-url ${url}`);
+  const opened = await instances(page, "scribe");
+  expect(opened).toHaveLength(2);
+  const fresh = opened.find((id) => id !== original);
+  await expect(appPane(page, "scribe").locator("iframe")).toHaveAttribute("src", new RegExp(`instance=${fresh}`));
+  await closePanel(page, appPane(page, "scribe"));
+
+  const exact = await says(page, "exact-app", `[Original Scribe](ag://scribe?instance=${original})`);
+  await exact.click();
+  await expect(appPane(page, "scribe").locator("iframe")).toHaveAttribute("src", new RegExp(`instance=${original}`));
+  await expect(appPanel(page, "scribe").locator("#opened")).toHaveText("");
+  for (const id of opened) await page.request.post("/api/apps/close", { data: { gatherer: GATHERER, instance: id } });
+});
+
+test("an agent launch link opens the Launcher with its prompt still a draft", async ({ page }) => {
+  await openActor(page, CLAUDE);
+  const prompt = "Compare A & B.\nInclude the tradeoffs.";
+  const link = await says(page, "draft-agent", `[New agent](ag://actors/new?prompt=${encodeURIComponent(prompt)})`);
+  await link.click();
+  await expect(launcher(page).getByRole("textbox", { name: "Message a new actor" })).toHaveValue(prompt);
+  await expect(page.locator(".lay-tabs .lay-tab")).toHaveCount(2);
+});
 
 test("a file's path an agent writes opens in the app open in the group that takes paths, at its line", async ({
   page,

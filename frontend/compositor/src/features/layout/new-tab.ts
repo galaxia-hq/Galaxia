@@ -220,6 +220,12 @@ export function placeNewTab(keys = true): void {
 /** The Launcher told the new tab again, if it changed (the list drawn again: the actor selected). */
 export const refreshNewTab = (): void => tell();
 
+/** A launch link opens the normal Launcher with a draft the reader can review and send. */
+export async function openAgentDraft(prompt: string): Promise<void> {
+  if (snap() || !workPlacer) return;
+  await workPlacer.tabs.blank(prompt);
+}
+
 /** The keys: the page's, or the ag app's menu's. */
 function tabKey(what: string): void {
   if (!workPlacer || snap()) return;

@@ -14055,6 +14055,12 @@ of the forms an app's `[[links]]` lists, told to agents with its instructions an
 draws one with the app's mark; a click opens the app's panel there -- the instance the link names, else the writing
 agent's task's, else one shown, else one of the group's -- and hands it the link; a file's path is a link to the app
 whose form says `paths = true` (Files). A click is only the user looking: no tool called, no event.
+**Opening an app or drafting an agent from a link.** A bare `ag://<app>` shows the usual instance or opens one under
+the app's instance policy. Adding `?new=1` skips the existing-instance selection. A destination can be an app link
+path or, for an app that declares `open-url`, a percent-encoded `url` query value. An agent can call `apps_open`
+to open an instance in its group and receive a pinned link and instance ID for the app's own tools.
+`ag://actors/new?prompt=<encoded text>` opens the Launcher with a draft. The reader sends it using the Launcher.
+
 **A link to an actor**, `ag://actors/<id>` (`actors` is the platform's own, as `apps` and `platform` are: no app may
 take the name), names it by its id or its first characters (8 at least); Chat draws it with the actor's avatar, its
 name, id, group and status on hover, and makes an actor's id a message names bare (outside code blocks and links) such

@@ -114,6 +114,21 @@ describe("a link in a message", () => {
     expect(a?.hasAttribute("target")).toBe(false);
   });
 
+  it("renders bare Galaxia URLs as links outside code and existing links", () => {
+    const box = markdown(
+      "Open ag://browser, or (ag://actors/new?prompt=Hello%20there). " +
+        "[ag://notes](https://example.org) and `ag://files`.",
+    );
+    expect([...box.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([
+      "ag://browser",
+      "ag://actors/new?prompt=Hello%20there",
+      "https://example.org",
+    ]);
+    expect(box.querySelector("p")?.textContent).toContain(
+      "Open ag://browser, or (ag://actors/new?prompt=Hello%20there).",
+    );
+  });
+
   it("to an app's pane, an instance named and no path, is marked with its app's mark too", () => {
     const a = link("Sign in [in this Browser](ag://browser?instance=0f7374441a717701).");
     expect(a?.getAttribute("href")).toBe("ag://browser?instance=0f7374441a717701");

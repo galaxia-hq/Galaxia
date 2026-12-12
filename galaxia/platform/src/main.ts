@@ -351,7 +351,7 @@ export async function build(o: {
   });
   const grants = new Grants(store, undefined, (channel) => theHome.hub.ring(null, channel, "notifications"));
   const touched = (channel: string) => places.marks.touchedMarks.items().has(channel);
-  gate.answer(FOR_APPS, forApps(agentTools, places.actors, grants, touched)); // (1.14, 37.2; 37.3a: coordination's)
+  gate.answer(FOR_APPS, forApps(agentTools, places.actors, grants, touched, places.instances));
   const mcp = new AgentRoutes({
     tools: agentTools,
     sessions: sessionRows,

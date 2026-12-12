@@ -13,7 +13,7 @@ name = "galaxia"
 label = "Galaxia"
 version = "1"
 description = "Galaxia's own tools: the apps you may use, the list of folders, apps and actors, filing and saving actors"
-galaxia = "1.15"
+galaxia = "1.20"
 access = "all"
 exact_tool_names = true
 instructions = """actors_folders, actors_save, actors_unsave, actors_move, actors_folder and actors_alone arrange the list as
@@ -81,6 +81,18 @@ description = "The app instances you may use now: each one's app, id, name and f
 
 [tools.input_schema]
 type = "object"
+
+[[tools]]
+name = "apps_open"
+description = "Open an installed app in your group and return JSON with its instance id and link. Apps such as Browser that allow many instances open a fresh one. Use the returned instance id in the app's tools to open your destination there (for Browser, use browser_navigate with the instance and its usual checks). Link the returned pane or the app's destination in your reply."
+
+[tools.input_schema]
+type = "object"
+required = ["app"]
+
+[tools.input_schema.properties.app]
+type = "string"
+description = "The app's name, as apps_list gives it."
 
 [[tools]]
 name = "apps_call"

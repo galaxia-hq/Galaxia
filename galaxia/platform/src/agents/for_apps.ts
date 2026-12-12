@@ -12,12 +12,14 @@
 //     tree.ls          one place of the list as it sees it (relationships/commands/ls.ts: platform_ls, `galaxia ls`)
 //     actors.list_op   one of `galaxia actors`' list operations as it asks it (commands/actors.ts's `answer`)
 //     (37.3a) actors.call_as, grants.*, watches.*, subagents.*   coordination's: coordinate.ts
+import { paneHref } from "@galaxia/protocol";
 import type { AgentTools } from "./tools.ts";
 import { Coordinate } from "./coordinate.ts";
 import type { Grants } from "./grants.ts";
 import { AG_TOOL_NAMES } from "./told.ts";
 import { actorOf, type Row } from "../interfaces/agents.ts";
 import { AppError, type Answer, type CallContext } from "../interfaces/dispatch.ts";
+import type { AppInstances, Instance } from "../interfaces/apps.ts";
 import { textOf } from "../shared/text.ts";
 
 /** The part that answers the `coordinate` calls (connections/dispatch/answered_by.ts). */
@@ -35,6 +37,7 @@ export const LIST_OPS = ["folders", "folder", "move", "save", "unsave", "alone"]
 /** What the coordinate calls ask of the rest of the platform. */
 export interface ForAppsParts {
   tools: AgentTools;
+  openApp(app: string, group: string, folder: string | null, by: string): Promise<Instance>;
   /** one place of the list, as the actor sees it (platform_ls) */
   treeText(actor: string, at: string): Promise<string>;
   /** one of `galaxia actors`' list operations, as the actor asks it */
@@ -67,9 +70,11 @@ export function forApps(
   },
   grants: Grants,
   touched: (channel: string) => boolean,
+  instances: Pick<AppInstances, "open">,
 ): Record<string, Answer> {
   return new ForApps({
     tools,
+    openApp: (app, group, folder, by) => instances.open(app, group, folder, {}, by),
     treeText: (actor, at) => actors.treeText(actor, at),
     listOp: (actor, op, body) => actors.answer(actor, op, body),
     grants,
@@ -87,6 +92,16 @@ export class ForApps {
   /** The agent whose call `args.call` names, of the calling app's own tools, being answered now. */
   private row(c: CallContext, args: Record<string, unknown>): Row {
     return this.p.tools.forCall(textOf(args.call), c.who.name);
+  }
+
+  private async openApp(row: Row, name: string): Promise<Row> {
+    const app = this.p.tools.on().find((m) => m.name === name);
+    if (!app || !app.panel || app.slot !== "panel")
+      throw new AppError(`${name || "(none)"}: no app panel to open`, 404);
+    const group = textOf(row.gatherer);
+    if (!group) throw new AppError("No group to open this app in");
+    const instance = await this.p.openApp(name, group, textOf(row.cwd) || null, textOf(row.session_id));
+    return { id: instance.id, app: name, folder: instance.folder, link: paneHref(name, instance.id) };
   }
 
   answers(): Record<string, Answer> {
@@ -107,6 +122,10 @@ export class ForApps {
       ),
       "agents.told": (c, a) => this.p.tools.told(this.row(c, a)),
       "access.usable": (c, a) => this.p.tools.usableOf(this.row(c, a)),
+      "apps.open_as": (c, a) => {
+        const row = this.row(c, a);
+        return said(() => this.openApp(row, textOf(a.app).trim()));
+      },
       "tools.call_as": (c, a) => {
         const row = this.row(c, a);
         const given = isDict(a.args) ? a.args : {};

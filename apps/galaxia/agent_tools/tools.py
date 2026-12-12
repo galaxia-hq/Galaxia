@@ -81,6 +81,14 @@ def apps_mine(ask, args: dict, caller) -> str:
         "\nTo point the user to one, link it in your reply: [its name](its link) -- a click shows it." if linked else "")
 
 
+def apps_open(ask, args: dict, caller) -> str:
+    """Open an app instance in the agent's group and return its id and pane link."""
+    app = str(args.get("app") or "").strip()
+    if not app:
+        raise Invalid("apps_open: `app` (apps_list gives the names)")
+    return json.dumps(ask.apps.open_as(_call(caller), app), separators=(",", ":"), ensure_ascii=False)
+
+
 def apps_call(ask, args: dict, caller) -> ToolResult:
     """A tool of an app called as the agent's own: `app`, `tool` (its name as apps_help lists it, or its own short
     name), `arguments`, and `instance` where it may use more than one."""
@@ -116,5 +124,5 @@ def _list_op(op: str) -> Callable:
 
 
 HANDLERS: Dict[str, Callable] = {"apps_list": apps_list, "apps_help": apps_help, "apps_mine": apps_mine,
-                                 "apps_call": apps_call, "platform_ls": platform_ls,
+                                 "apps_open": apps_open, "apps_call": apps_call, "platform_ls": platform_ls,
                                  **{f"actors_{op}": _list_op(op) for op in LIST_OPS}}

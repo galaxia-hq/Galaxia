@@ -202,6 +202,29 @@ def scenario_the_tools_for_the_apps_themselves(s):
     s.saw("platform_ls none such", _call(s, c1, "platform_ls", {"path": "nope/deeper"}))
 
 
+def scenario_an_agent_opens_an_app_instance(s):
+    """An agent opens a fresh instance of an app that supports many, uses it by ID, and gets its pane link."""
+    actor = _actor(s)
+    before = {i.id for i in s.d.instances("g", "scribe")}
+    first = json.loads(_call(s, actor, "apps_open", {"app": "scribe"}))
+    second = json.loads(_call(s, actor, "apps_open", {"app": "scribe"}))
+    assert first["id"] != second["id"]
+    assert {i.id for i in s.d.instances("g", "scribe")} - before == {first["id"], second["id"]}
+    assert second["link"] == f"ag://scribe?instance={second['id']}"
+    said = _call(s, actor, "scribe_write", {"instance": second["id"], "text": "the second instance"})
+    assert not said.startswith("(an error)"), said
+    for instance in (first["id"], second["id"]):
+        s.d.post("/api/apps/close", {"gatherer": "g", "instance": instance})
+
+    before = {i.id for i in s.d.instances("g", "notepad")}
+    first = json.loads(_call(s, actor, "apps_open", {"app": "notepad"}))
+    second = json.loads(_call(s, actor, "apps_open", {"app": "notepad"}))
+    assert first == second
+    if first["id"] not in before:
+        s.d.post("/api/apps/close", {"gatherer": "g", "instance": first["id"]})
+    assert _call(s, actor, "apps_open", {"app": "settings"}).startswith("(an error)")
+
+
 def scenario_galaxia_apps_for_an_agent(s):
     """/api/apps/agent (`galaxia apps` of an actor), /api/apps/agent/call (a tool), their refusals;
     /api/apps/requests."""

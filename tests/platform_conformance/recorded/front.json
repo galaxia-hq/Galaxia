@@ -246,6 +246,7 @@
         "galaxia_apps_list",
         "galaxia_apps_help",
         "galaxia_apps_mine",
+        "galaxia_apps_open",
         "galaxia_apps_call",
         "galaxia_platform_ls",
         "galaxia_actors_folders",
@@ -640,6 +641,7 @@
         "galaxia_apps_list",
         "galaxia_apps_help",
         "galaxia_apps_mine",
+        "galaxia_apps_open",
         "galaxia_apps_call",
         "galaxia_platform_ls",
         "galaxia_actors_folders",
@@ -2174,6 +2176,25 @@
          "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your app, your group), its other agents, and its link (ag://<app>?instance=<id>), to point the user to it.",
          "input_schema": {
           "type": "object"
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
+         "name": "apps_open",
+         "description": "Open an installed app in your group and return JSON with its instance id and link. Apps such as Browser that allow many instances open a fresh one. Use the returned instance id in the app's tools to open your destination there (for Browser, use browser_navigate with the instance and its usual checks). Link the returned pane or the app's destination in your reply.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "app"
+          ],
+          "properties": {
+           "app": {
+            "type": "string",
+            "description": "The app's name, as apps_list gives it."
+           }
+          }
          },
          "handled_by": "backend",
          "respond": true,
@@ -4706,6 +4727,25 @@
          "reply": "Done."
         },
         {
+         "name": "apps_open",
+         "description": "Open an installed app in your group and return JSON with its instance id and link. Apps such as Browser that allow many instances open a fresh one. Use the returned instance id in the app's tools to open your destination there (for Browser, use browser_navigate with the instance and its usual checks). Link the returned pane or the app's destination in your reply.",
+         "input_schema": {
+          "type": "object",
+          "required": [
+           "app"
+          ],
+          "properties": {
+           "app": {
+            "type": "string",
+            "description": "The app's name, as apps_list gives it."
+           }
+          }
+         },
+         "handled_by": "backend",
+         "respond": true,
+         "reply": "Done."
+        },
+        {
          "name": "apps_call",
          "description": "Call a tool of an app you were not given by name: one opened after you started. The same check as any app tool's: you must be able to use the instance.",
          "input_schema": {
@@ -6126,7 +6166,7 @@
   [
    "the page's hello",
    {
-    "protocol": "1.19",
+    "protocol": "1.20",
     "calls": [
      "access.usable",
      "actors.call_as",
@@ -6181,6 +6221,7 @@
      "apps.install",
      "apps.list",
      "apps.open",
+     "apps.open_as",
      "apps.place",
      "apps.rename",
      "apps.retry",

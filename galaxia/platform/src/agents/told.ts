@@ -35,6 +35,7 @@ export const ABOUT =
   "instance if an app made you, else to the one open in your group; give `instance` when several are open, and " +
   "one is opened for you where none is. For the apps themselves: apps_list (every app installed, and who may use " +
   "it), apps_help (an app's instructions and tools), apps_mine (the instances you may use now, and why), " +
+  "apps_open (open a separate app instance when its instance policy allows it), " +
   "apps_call (a tool of an app you were not given by name: one opened after you started) " +
   "and platform_ls (the platform's folders, actors and apps, walked like a directory). Your harness " +
   "may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list). To point the user " +

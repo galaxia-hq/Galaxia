@@ -354,18 +354,18 @@ export class Tabs {
 
   /** A new tab, shown, for what is shown next (a task open nowhere, clicked), the tab shown kept as it is. Its panels are
    * still there till what is shown next replaces them (blank: closed at once). */
-  fresh(id = newId()): void {
+  fresh(id = newId(), draft = ""): void {
     this.leave();
-    store.update(M.fresh, id);
+    store.update(M.fresh, id, draft);
     this.hooks.setScreen(null);
     this.save();
     this.hooks.changed();
   }
 
   /** "+": a new tab, shown empty -- the tab left kept as it is, its panels closed. */
-  async blank(): Promise<void> {
+  async blank(draft = ""): Promise<void> {
     if (this.switching) await this.settling;
-    this.fresh();
+    this.fresh(newId(), draft);
     await this.switch(() => this.hooks.clear?.() ?? Promise.resolve());
   }
 

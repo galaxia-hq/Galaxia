@@ -1,6 +1,6 @@
 {
   "$schema": "./definition.schema.json",
-  "protocol": "1.19",
+  "protocol": "1.20",
   "added": {
     "1.1": "ui.request_focus; a request's answer may be a file the platform serves (`file`: Response.file_at)",
     "1.2": "ui.native_stills, ui.native_drawn: a native page's still picture, drawn by its panel while it is covered; agents.harnesses; agents.list's agents with their hue, said, last and harness; ui.actors; agents.send to \"gatherer\": the group's coordinator agent, started if it has none; events.subscribe's channel; data.home; settings.get and the settings_changed handler (the app's own [[settings]]); the panel_opened and panel_closed handlers, and the panel a request (`panel`) or a tool call (its caller's `panel`) came from; the error kind \"busy\" (a refusal that may pass later: an agent's terminal busy); a request answered with frames (Response.stream: each {head, data}); the capability `context`, which events.insert of a context type (context_stream, environment_update) needs",
@@ -20,7 +20,8 @@
     "1.16": "what an app's own messages are to its agents' contexts: a [[messages]] entry's `shared` -- \"line\", a request the user made in the app, which the group's other agents are shown as its line -- with the words the user typed, its `words` field, whole -- never the data it carries; \"none\", the app's own work (sorting, picking, a daily brief), which they are never shown -- and `kept` -- \"line\", once the turn it started is over its agent's own history keeps its line (the user's own `words` whole) and its answer, not the rest of its words and the work done on them; each stamped, with its line filled from its fields, onto the record of the message's delivery (the Sender's `shared`, `kept`, `line`), whichever way it reaches the agent; and agents.start's `kind` and `fields`, so a new agent's first message is kept as the app's too, as agents.send's are. A message carrying the user's own words (`by_user`) takes neither, its manifest refused otherwise; neither given, as before",
     "1.17": "apps' own agents (DESIGN.md, step 44: no tasks, its 44.2): the manifest's [[agents]] -- the agents an app has, one made for each as an instance of it opens, named as it says ({app}, {folder}), the instance's own, started once something messages it -- and an instance closed closes its own agents",
     "1.18": "an app told which agents are its own (DESIGN.md, step 44, its 44.6): agents.list's `own` -- true for an agent the app made for the instance (one of its [[agents]], or one agents.start started attached), false for any other it lists -- so an app finds its own agents by `own`, not by their names",
-    "1.19": "an app's own agents closed by the app (DESIGN.md, step 44, its 44.7): agents.close -- one of the instance's own agents (agents.list's `own`) closed as the list's × closes one, its process ended and its conversation kept; any other agent refused -- so an app can run a job on an agent of its own, start it, wait for its turn to end and close it (the Python library's here.agents.job, @galaxia/app's agents.job)"
+    "1.19": "an app's own agents closed by the app (DESIGN.md, step 44, its 44.7): agents.close -- one of the instance's own agents (agents.list's `own`) closed as the list's × closes one, its process ended and its conversation kept; any other agent refused -- so an app can run a job on an agent of its own, start it, wait for its turn to end and close it (the Python library's here.agents.job, @galaxia/app's agents.job)",
+    "1.20": "apps.open_as lets the platform's agent tools open an app instance in the calling agent's group and folder"
   },
   "frames": "application/vnd.galaxia.frames",
   "system_capabilities": ["chat", "home", "organize", "regroup", "layout", "config", "manage_apps", "notifications", "coordinate", "contributions"],
@@ -1434,6 +1435,14 @@
       "capability": "coordinate",
       "stream": false,
       "doc": "(1.14) the app instances the agent of `call` may use now, each with why (its task, its group, it coordinates the group) and who else is in that task; the apps every agent of its group may use -> {coordinator, group_apps, instances: [{id, app, name, folder, shown, why, others}]}"
+    },
+    "apps.open_as": {
+      "where": "backend",
+      "params": {"call": "string", "app": "string"},
+      "returns": "object",
+      "capability": "coordinate",
+      "stream": false,
+      "doc": "open an app panel for the agent whose tool call is being answered, in its group and folder under the app's instance policy -> {id, app, folder, link}"
     },
     "tools.call_as": {
       "where": "backend",

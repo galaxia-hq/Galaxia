@@ -167,11 +167,11 @@ const dropping = (l: Layout, left: string): Layout => ({
 });
 
 /** A new tab after the tab shown, shown; the one left dropped if it holds nothing. */
-export function fresh(was: Layout, id = newTabId()): Layout {
+export function fresh(was: Layout, id = newTabId(), draft = ""): Layout {
   const l = leaving(was);
   const at = l.tabs.findIndex((t) => t.id === l.current);
   const tabs = [...l.tabs];
-  tabs.splice(at + 1, 0, { id, name: "", tasks: [], screen: null, focus: null });
+  tabs.splice(at + 1, 0, { id, name: "", tasks: [], screen: null, focus: null, ...(draft ? { draft } : {}) });
   return dropping({ ...l, tabs, current: id }, l.current);
 }
 

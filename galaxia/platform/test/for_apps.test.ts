@@ -60,6 +60,11 @@ describe("the galaxia app's tools, and what the platform does for it (1.14)", ()
         got.usable = await fa["access.usable"](ctx("galaxia"), { call: held });
         got.ls = await fa["tree.ls"](ctx("galaxia"), { call: held, path: "" });
         got.op = await fa["actors.list_op"](ctx("galaxia"), { call: held, op: "save", args: { ref: "c2" } });
+        got.open = await fa["apps.open_as"](ctx("galaxia"), { call: held, app: "notes", group: "other" });
+        await assert.rejects(
+          async () => fa["apps.open_as"](ctx("galaxia"), { call: held, app: "book" }),
+          /no app panel to open/,
+        );
         got.as = await fa["tools.call_as"](ctx("galaxia"), { call: held, tool: "book_add", args: { text: "a" } });
         await tryIt("another app", () => fa["agents.told"](ctx("book"), { call: held }));
         await tryIt("no id", () => fa["agents.told"](ctx("galaxia"), {}));
@@ -72,6 +77,10 @@ describe("the galaxia app's tools, and what the platform does for it (1.14)", ()
     const g = new AgentTools(p);
     box.fa = new ForApps({
       tools: g,
+      openApp: async (name, group, folder, by) => {
+        assert.deepEqual([name, group, folder, by], ["notes", "g", "/w", "c1"]);
+        return inst("new-notes", name, { folder });
+      },
       treeText: (actor, at) => p.treeText(actor, at),
       listOp: async (actor, op, body) => ({ actor, op, body }),
       grants: new Grants(new Store(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "fa-")), "galaxia.db"), open)),
@@ -113,6 +122,12 @@ describe("the galaxia app's tools, and what the platform does for it (1.14)", ()
           link: "ag://notes?instance=n1", // (its pane, for the agent to point the user to)
         },
       ],
+    });
+    assert.deepEqual(got.open, {
+      id: "new-notes",
+      app: "notes",
+      folder: "/w",
+      link: "ag://notes?instance=new-notes",
     });
     assert.equal(got.ls, "c1 at here");
     assert.deepEqual(got.op, { actor: "c1", op: "save", body: { ref: "c2" } });
