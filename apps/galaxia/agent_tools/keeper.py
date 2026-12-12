@@ -45,7 +45,15 @@ class Keeper:
         watches, subagents = self.store.load()
         with self.lock:
             for w in watches:
-                self.watches[int(w["id"])] = w
+                outcome = w.get("outcome") or ""
+                # Older platforms reported a database outage while checking a grant as a refusal.
+                # Resume these watches so their grants can be checked and resolved normally.
+                if w.get("done") and outcome.startswith(("grant refused: the database service at ",
+                                                        "grant refused: the database service does not answer at ")):
+                    w = {**w, "done": False, "outcome": None}
+                    self._put_watch(w)
+                else:
+                    self.watches[int(w["id"])] = w
                 self.next = max(self.next, int(w["id"]) + 1)
             for sub in subagents:
                 self.subagents[str(sub["id"])] = sub
@@ -146,7 +154,7 @@ class Keeper:
     def _tell(self, w: Dict[str, Any]) -> None:
         try:
             told = self.ask.watches.tell(w)
-        except Exception as exc:  # noqa: BLE001 - its grant refused (revoked meanwhile): ended, said why
+        except Exception as exc:  # noqa: BLE001 - delivery may have happened before the acknowledgement was lost
             self.end_watch(w, f"not told: {exc}"[:300])
             return
         look = told.get("look") or {}

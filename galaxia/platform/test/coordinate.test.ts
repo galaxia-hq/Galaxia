@@ -10,6 +10,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { CALL_AS, Coordinate } from "../src/agents/coordinate.ts";
 import { CLOSE_ANSWERED, Grants, TELL_END } from "../src/agents/grants.ts";
+import { DbDownError } from "../src/connections/services/db_client.ts";
 import type { ToolResult } from "../src/interfaces/apps.ts";
 import { AppError, type CallContext } from "../src/interfaces/dispatch.ts";
 import { Store } from "../src/shared/store.ts";
@@ -163,6 +164,23 @@ describe("coordinate.ts: the galaxia app's coordination, its grants checked here
     assert.equal(grants.find(tell)?.claimed_at, null); // (a refusal claims nothing)
   });
 
+  it("retries a watch when its grant cannot be checked or acknowledged during a database outage", async (t) => {
+    const look = { id: 3, group: "g", seen_running: true };
+    const { call, grants } = setUp(() => ({ looked: [look] }));
+    const grant = grants.mint("galaxia", TELL_END, "c1", "t1");
+    const w = { ...look, watcher: "c1", target: "t1", grant };
+    for (const method of ["check", "sawWatch"] as const) {
+      const outage = t.mock.method(grants, method, () => {
+        throw new DbDownError("the database service has not answered");
+      });
+      await assert.rejects(call("watches.look", { watches: [w] }), DbDownError);
+      outage.mock.restore();
+      assert.equal(grants.find(grant)?.used_at, null);
+    }
+    assert.deepEqual(await call("watches.look", { watches: [w] }), { looked: [look], refused: [] });
+    assert.equal(grants.find(grant)?.acked, true);
+  });
+
   it("tells a watch only when the agent layer's look finds it due; used once told, given back when its box is busy", async () => {
     let due = false;
     let busy = true;
@@ -181,6 +199,16 @@ describe("coordinate.ts: the galaxia app's coordination, its grants checked here
     busy = false;
     assert.equal((await call("watches.tell", { watch: w })).told, true);
     await assert.rejects(call("watches.tell", { watch: w }), refused(/already used/));
+    const revoked = grants.mint("galaxia", TELL_END, "c1", "t1");
+    grants.revoke("galaxia", revoked, "withdrawn");
+    const settled = await call("watches.look", { watches: [w, { ...w, id: 4, grant: revoked }] });
+    assert.deepEqual(settled, {
+      looked: [],
+      refused: [
+        { id: 3, why: "grant refused: already used" },
+        { id: 4, why: "grant refused: revoked (withdrawn)" },
+      ],
+    });
     const told = asked.filter(([op]) => op === "watch_tell").map(([, a]) => a);
     assert.equal(told.length, 2);
     assert.equal((told[0].watch as Dict).grant, undefined); // (the token never reaches the agent layer)

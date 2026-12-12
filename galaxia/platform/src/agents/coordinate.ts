@@ -205,13 +205,16 @@ export class Coordinate {
     const valid: Dict[] = [];
     const refused: Dict[] = [];
     for (const w of watches) {
+      let grant: Grant;
       try {
-        const grant = this.watchGrant(c.who.name, w, false);
-        if (grant.source === "call") this.p.grants.sawWatch(grant);
-        valid.push(bare(w));
+        grant = this.watchGrant(c.who.name, w, false);
       } catch (err) {
-        refused.push({ id: w.id, why: (err as Error).message });
+        if (!(err instanceof AppError && err.kind === "refused")) throw err;
+        refused.push({ id: w.id, why: err.message });
+        continue;
       }
+      if (grant.source === "call") this.p.grants.sawWatch(grant);
+      valid.push(bare(w));
     }
     const looked = valid.length
       ? ((await this.p.askService("watch_look", { watches: valid })) as { looked: Dict[] }).looked

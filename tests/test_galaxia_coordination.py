@@ -217,6 +217,46 @@ class LookTest(unittest.TestCase):
         self.assertEqual(len(p.told()), 1)
         self.assertEqual(again.next, 2)                                     # (its numbers go on)
 
+    def test_restart_recovers_only_watches_falsely_refused_during_a_database_outage(self):
+        p = Platform()
+        k, store = keeper(p)
+        outcomes = ("grant refused: the database service at /test/db.sock has not answered for 2 s",
+                    "grant refused: the database service does not answer at /test/db.sock",
+                    "grant refused: revoked (discarded)",
+                    "not told: the database service does not answer at /test/db.sock")
+        for n, outcome in enumerate(outcomes, start=1):
+            self.watched(p, k)
+            k.end_watch(k.watches[n], outcome)
+            p.due[n] = {"tell": "idle"}
+        again, _ = keeper(p, store)
+        again.read()
+        again.look()
+        again.look()
+        self.assertEqual([a[1]["id"] for a in p.told()], [1, 2])
+        self.assertEqual([w["outcome"] for w in store.load()[0]], ["told", "told", *outcomes[2:]])
+
+    def test_recovered_watches_with_used_or_revoked_grants_settle_without_delivery(self):
+        p = Platform()
+        k, store = keeper(p)
+        for n in (1, 2):
+            self.watched(p, k)
+            k.end_watch(k.watches[n], "grant refused: the database service does not answer at /test/db.sock")
+        answer = p.answer
+
+        def with_refusals(call, *args):
+            if call == "watches.look":
+                return {"refused": [{"id": 1, "why": "already used"}, {"id": 2, "why": "revoked (discarded)"}]}
+            return answer(call, *args)
+
+        p.answer = with_refusals
+        again, _ = keeper(p, store)
+        again.read()
+        again.look()
+        again.look()
+        self.assertEqual(p.told(), [])
+        self.assertEqual([w["outcome"] for w in store.load()[0]],
+                         ["grant refused: already used", "grant refused: revoked (discarded)"])
+
     def test_the_handover_is_taken_once_and_numbers_go_on_after_the_highest(self):
         p = Platform()
         w = {"id": 7, "group": "g", "watcher": "c1", "target": "t1", "note": "word for word", "created": 1.0,
