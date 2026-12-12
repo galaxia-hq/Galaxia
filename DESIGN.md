@@ -16459,8 +16459,9 @@ and instance actions. The icon shows an open dot and a separate badge for the mo
 Remove an app from the dock to have its icon disappear when its last instance closes. The dock holds the app
 shortcuts, instance menus, and notification badges. Tasks with agents are under Agents, each in the folder its agents
 are filed in -- an app's own in the App agents folder (44.8) unless the reader moved them -- its row (a tile in the
-rail) beside its agents' rows; only a task filed at the list's top is drawn over the tree. Their rows and rail tiles
-show agent faces and agent status.
+rail) beside its agents’ rows. When an app task uses its lead agent’s name, that row represents the lead too. Its
+card opens the app or any of its agents. Only a task filed at the list’s top is drawn over the tree. Their rows and
+rail tiles show agent faces and agent status.
 
 ##### As built (44.8): the list split into Apps and Agents, and the App agents folder
 

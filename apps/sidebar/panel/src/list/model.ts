@@ -14,7 +14,7 @@ import { startsIn } from "./folder-groups";
 import { peerOf } from "./peer";
 import { crewAt, crewNode, crewPlace, totals } from "./groups";
 import { closeHow, crewShut, groupOf, isCoordinator, savedAs, statusOf } from "./status";
-import { agentTasksByFolder } from "./apps-part";
+import { agentTasksByFolder, appTaskLeads, standaloneGroups } from "./apps-part";
 import {
   actorTitle,
   taskItems,
@@ -28,7 +28,6 @@ import {
 } from "./tasks";
 import {
   actorsWithin,
-  boxGroups,
   closedKids,
   closedSays,
   crewFolder,
@@ -96,11 +95,13 @@ function shownAgents(nodes: Node[]): (ActorRow | TaskRow)[] {
 class Builder {
   /** The agent tasks by the folder each is in: drawn there (apps-part.ts) */
   private tasksAt: Map<number | null, { g: Gatherer; task: number }[]>;
+  private appLeads: ReadonlySet<Actor>;
   constructor(
     private ctx: ListCtx,
     private view: ListView,
   ) {
     this.tasksAt = agentTasksByFolder(ctx);
+    this.appLeads = appTaskLeads(ctx, this.tasksAt);
   }
   /** The rows of the agent tasks in folder `id` (null: the list's top). */
   private tasksIn(id: number | null): TaskRow[] {
@@ -167,7 +168,7 @@ class Builder {
       : [];
     if (id !== null) out.push(...naming);
     else folders.push(...naming);
-    const groups = boxGroups(ctx, id);
+    const groups = standaloneGroups(ctx, id, this.appLeads);
     const open = groups.find(([name]) => name === OPEN)?.[1] ?? [];
     for (const { g, a } of open) if (isCoordinator(a)) out.push(...this.rowsOf(g, a, CREW_GROUP));
     for (const f of kidFolders(ctx, id))
@@ -245,7 +246,9 @@ class Builder {
       node.peek = [
         ...(crew && crew.kind === "actor" && this.inPane(crew.g, crew.a.channel) ? [crew] : []),
         ...this.tasksShownWithin(f.id),
-        ...this.openIn(f.id).map(({ g, a }) => this.actorRow(g, a, groupOf(ctx, g, a))),
+        ...this.openIn(f.id)
+          .filter(({ a }) => !this.appLeads.has(a))
+          .map(({ g, a }) => this.actorRow(g, a, groupOf(ctx, g, a))),
       ];
     return [node];
   }
@@ -351,7 +354,11 @@ class Builder {
       members: all,
       apps,
       items,
-      faces: open.slice(0, 3).map((a) => ({ a, status: statusOf(ctx, a), said: actorTitle(a) })),
+      faces: (open.length || !lead || !this.appLeads.has(lead) ? open.slice(0, 3) : [lead]).map((a) => ({
+        a,
+        status: statusOf(ctx, a),
+        said: actorTitle(a),
+      })),
       more: Math.max(0, open.length - 3),
       saved: all.length > 0 && all.every((a) => !!savedAs(ctx, g.name, a)),
       closable: all.some((a) => closeHow(ctx, a) === "close"),

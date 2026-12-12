@@ -1,8 +1,19 @@
 // Agent tasks remain reachable together in the sidebar, including tasks whose app has no panel -- each where its agents
 // are filed (an app's own: the App agents folder, DESIGN.md 44.8), not above the tree.
-import { appTaskOf, hasPanel, taskActors, taskApps, taskMembers, tasksOf } from "./tasks";
-import { folderById } from "./tree";
-import type { Gatherer, ListCtx, Status } from "./types";
+import {
+  actorTitle,
+  appTaskOf,
+  hasPanel,
+  taskActors,
+  taskApps,
+  taskById,
+  taskLead,
+  taskMembers,
+  tasksOf,
+} from "./tasks";
+import { roleOf } from "@galaxia/ui/asked";
+import { boxGroups, closedKids, folderById } from "./tree";
+import type { Actor, Gatherer, ListCtx, Status } from "./types";
 
 /** Tasks with agents that need a group row in the Agents list. */
 export function agentTaskEntries(ctx: ListCtx): { g: Gatherer; task: number }[] {
@@ -46,6 +57,34 @@ export function agentTasksByFolder(ctx: ListCtx): Map<number | null, { g: Gather
     by.get(at)!.push(e);
   }
   return by;
+}
+
+/** An app task with the lead's title already represents that agent. The task card can open its chat directly. */
+export function appTaskLeads(ctx: ListCtx, tasksAt: ReturnType<typeof agentTasksByFolder>): Set<Actor> {
+  const leads = new Set<Actor>();
+  for (const entries of tasksAt.values()) {
+    for (const { g, task } of entries) {
+      const lead = taskLead(ctx, g, task);
+      const role = roleOf(lead?.role ?? lead?.session?.role);
+      const name = taskById(ctx, task)?.name;
+      if (
+        lead &&
+        role &&
+        (!name || name === actorTitle(lead)) &&
+        taskApps(ctx, g, task).some((o) => o.id === role.key && o.app.name === role.app)
+      )
+        leads.add(lead);
+    }
+  }
+  return leads;
+}
+
+/** The list and rail share the same standalone rows and saved and closed counts. */
+export function standaloneGroups(ctx: ListCtx, id: number | null, leads: ReadonlySet<Actor>) {
+  return boxGroups(ctx, id).flatMap(([name, members]) => {
+    const standalone = members.filter(({ a }) => !leads.has(a));
+    return standalone.length || (name === "Closed" && closedKids(ctx, id).length) ? [[name, standalone] as const] : [];
+  });
 }
 
 /** The most pressing of an app's windows' states, said on its line: one waiting on the reader, stopped on an error, with

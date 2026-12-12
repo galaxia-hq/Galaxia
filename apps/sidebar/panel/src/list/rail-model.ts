@@ -13,11 +13,10 @@ import { startsIn } from "./folder-groups";
 import { crewAt } from "./groups";
 import { boxKey, closedListed, folderKey, type ListView } from "./rows";
 import { closeHow, crewShut, groupOf, isCoordinator, savedAs, statusOf } from "./status";
-import { agentTasksByFolder } from "./apps-part";
+import { agentTasksByFolder, appTaskLeads, standaloneGroups } from "./apps-part";
 import { taskApps, taskById, taskItems, taskLead, taskMembers, taskName } from "./tasks";
 import {
   actorsWithin,
-  boxGroups,
   closedKids,
   closedSays,
   crewFolder,
@@ -49,12 +48,14 @@ class RailBuilder {
   private busy = { busy: new Set<number>(), kept: new Set<number>() };
   /** The agent tasks by the folder each is in: their tiles there, as the list has them (apps-part.ts) */
   private tasksAt: Map<number | null, { g: Gatherer; task: number }[]>;
+  private appLeads: ReadonlySet<Actor>;
   constructor(
     private ctx: ListCtx,
     private view: ListView,
     private rv: RailView,
   ) {
     this.tasksAt = agentTasksByFolder(ctx);
+    this.appLeads = appTaskLeads(ctx, this.tasksAt);
   }
   private tasksIn(id: number | null): RTask[] {
     return (this.tasksAt.get(id) ?? []).map(({ g, task }) => this.task(g, taskById(this.ctx, task)!));
@@ -143,10 +144,10 @@ class RailBuilder {
       folders.push(this.folder(f, isOpen, v.busy.has(f.id), false, isOpen ? this.folderBox(f, v) : []));
       if (!isOpen) {
         folders.push(...this.tasksShownWithin(f.id)); // folded: the tasks open or shown, the actors in a pane
-        for (const { g, a } of this.openIn(f.id)) folders.push(this.actor(g, a));
+        for (const { g, a } of this.openIn(f.id)) if (!this.appLeads.has(a)) folders.push(this.actor(g, a));
       }
     }
-    for (const [name, items] of boxGroups(ctx, id)) {
+    for (const [name, items] of standaloneGroups(ctx, id, this.appLeads)) {
       if (name === "Saved" || name === "Closed") {
         const k = boxKey(id),
           unfolded = view.foldOpen[name].has(k),
@@ -254,7 +255,12 @@ class RailBuilder {
     } else {
       const t = folderTally(ctx, f.id);
       counts = countsAny(t) ? t : null;
-      kids.push(...this.tasksShownWithin(f.id), ...this.openIn(f.id).map(({ g, a }) => this.actor(g, a)));
+      kids.push(
+        ...this.tasksShownWithin(f.id),
+        ...this.openIn(f.id)
+          .filter(({ a }) => !this.appLeads.has(a))
+          .map(({ g, a }) => this.actor(g, a)),
+      );
     }
     return {
       kind: "here",
