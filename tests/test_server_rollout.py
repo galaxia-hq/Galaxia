@@ -1,19 +1,21 @@
 """Moved data server updates over a local stand-in for its command transport."""
 
 from contextlib import closing
+import io
 import json
 import os
 from pathlib import Path
 import shlex
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import unittest
 from unittest.mock import Mock, patch
 
 import _suite_home  # noqa: F401
-from galaxia.cli import server, server_rollout, update
+from galaxia.cli import server, server_rollout, server_rollout_worker, update
 from galaxia.core.clients import supervisor
 
 
@@ -81,6 +83,61 @@ class ServerRolloutTest(unittest.TestCase):
         with patch.object(server_rollout, "_destination", return_value=self.destination):
             plan, _ = server_rollout.plan("test", str(self.repo), self.sha, None)
         self.assertEqual(plan["state"], "current")
+
+    def test_update_installs_without_tarfile_filters(self):
+        archive = self.data / "legacy.tar.gz"
+        with tarfile.open(archive, "w:gz") as source:
+            executable = tarfile.TarInfo("bin/command")
+            executable.mode = 0o755
+            executable.size = 3
+            source.addfile(executable, io.BytesIO(b"run"))
+        archive.with_suffix(".json").write_text("[]")
+        with patch.dict(vars(tarfile)):
+            vars(tarfile).pop("data_filter", None)
+            server_rollout_worker.install(self.code, self.sha, archive)
+        deployed = self.code / "bin/command"
+        self.assertEqual(deployed.read_bytes(), b"run")
+        self.assertEqual(deployed.stat().st_mode & 0o777, 0o755)
+        self.assertEqual((self.code / ".galaxia-commit").read_text().strip(), self.sha)
+
+    def test_rejects_archive_before_modifying_the_checkout(self):
+        original = self.code / "version"
+        original.write_text("existing")
+        (self.code / "redirect").symlink_to(self.data, target_is_directory=True)
+        bad_entries = [tarfile.TarInfo(name) for name in ("../outside", "/outside", "redirect/outside")]
+        hardlink = tarfile.TarInfo("hardlink")
+        hardlink.type = tarfile.LNKTYPE
+        hardlink.linkname = "version"
+        fifo = tarfile.TarInfo("fifo")
+        fifo.type = tarfile.FIFOTYPE
+        for entry in [*bad_entries, hardlink, fifo]:
+            with self.subTest(name=entry.name):
+                archive = self.data / "invalid.tar.gz"
+                with tarfile.open(archive, "w:gz") as source:
+                    source.addfile(tarfile.TarInfo("version"))
+                    source.addfile(entry)
+                archive.with_suffix(".json").write_text("[]")
+                with self.assertRaises(ValueError):
+                    server_rollout_worker.install(self.code, self.sha, archive)
+                self.assertEqual(original.read_text(), "existing")
+                self.assertFalse((self.data / "outside").exists())
+
+    def test_rejects_an_archive_link_outside_the_checkout_and_restores_files(self):
+        original = self.code / "version"
+        original.write_text("existing")
+        archive = self.data / "linked.tar.gz"
+        with tarfile.open(archive, "w:gz") as source:
+            source.addfile(tarfile.TarInfo("version"))
+            link = tarfile.TarInfo("redirect")
+            link.type = tarfile.SYMTYPE
+            link.linkname = "../data"
+            source.addfile(link)
+        archive.with_suffix(".json").write_text("[]")
+        with self.assertRaisesRegex(ValueError, "leaves the checkout"):
+            server_rollout_worker.install(self.code, self.sha, archive)
+        self.assertEqual(original.read_text(), "existing")
+        self.assertFalse((self.code / "redirect").is_symlink())
+        self.assertFalse(self.calls.exists())
 
     def test_server_install_failure_does_not_report_ready(self):
         (self.code / "version").write_text("previous payload")

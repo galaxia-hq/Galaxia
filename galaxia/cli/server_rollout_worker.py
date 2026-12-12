@@ -80,37 +80,86 @@ def status(folder, code, epoch):
 
 def install(code, target, archive):
     installer = [str(code / ".venv/bin/python"), "-m", "pip", "install", "--disable-pip-version-check", "-e", "."]
-    if not hasattr(tarfile, "data_filter"):
-        raise ValueError("the server's Python needs tarfile extraction filters to install an update")
     deleted = read(archive.with_suffix(".json"))
     with tarfile.open(archive, "r:gz") as source:
         _install(code, target, source, deleted, installer)
 
 
+def checkout_path(code, name):
+    path = Path(name)
+    if not path.parts or path.is_absolute() or ".." in path.parts:
+        raise ValueError(f"invalid update path {name!r}")
+    dest = code / path
+    if dest.parent.resolve() != dest.parent:
+        raise ValueError(f"the update path has a linked parent: {name!r}")
+    return dest
+
+
+def archive_members(source, code):
+    # Git archives contain directories, regular files, and symbolic links.
+    # Validate the whole archive before changing the checkout.
+    members = {}
+    for member in source.getmembers():
+        dest = checkout_path(code, member.name)
+        if dest in members or not (member.isdir() or member.isreg() or member.issym()):
+            raise ValueError(f"unsupported update archive entry {member.name!r}")
+        if member.isdir() and (dest.is_symlink() or dest.exists() and not dest.is_dir()):
+            raise ValueError(f"cannot create an update directory at {dest}")
+        members[dest] = member
+    for dest in members:
+        for parent in dest.parents:
+            if parent == code:
+                break
+            if parent in members and not members[parent].isdir():
+                raise ValueError(f"the update path has a non-directory parent: {dest}")
+    return members
+
+
+def extract(source, dest, member):
+    if member.isdir():
+        dest.mkdir(parents=True, exist_ok=True)
+        return
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.unlink(missing_ok=True)
+    if member.issym():
+        dest.symlink_to(member.linkname)
+    else:
+        with source.extractfile(member) as content, dest.open("xb") as output:
+            shutil.copyfileobj(content, output)
+        dest.chmod(member.mode & 0o777)
+
+
 def _install(code, target, source, deleted, installer):
+    members = archive_members(source, code)
+    removed = {checkout_path(code, name) for name in deleted}
+    changed = removed | {dest for dest, member in members.items() if not member.isdir()} | {code / COMMIT}
     with tempfile.TemporaryFile() as backup:
-        changed = set(deleted) | {member.name for member in source.getmembers() if not member.isdir()} | {COMMIT}
         with tarfile.open(fileobj=backup, mode="w") as saved:
-            for name in sorted(changed):
-                path = code / name
-                if not path.parent.resolve().is_relative_to(code) or path.is_dir() and not path.is_symlink():
-                    raise ValueError(f"cannot replace the existing path {path}")
-                if os.path.lexists(path):
-                    saved.add(path, arcname=name, recursive=False)
+            for dest in sorted(changed):
+                if dest.is_symlink() or dest.is_file():
+                    saved.add(dest, arcname=str(dest.relative_to(code)), recursive=False)
+                elif dest.exists():
+                    raise ValueError(f"cannot replace the existing path {dest}")
         try:
-            for name in changed:
-                path = code / name
-                if path.is_symlink() or name in deleted:
-                    path.unlink(missing_ok=True)
-            source.extractall(code, filter="data")
+            for dest in removed:
+                dest.unlink(missing_ok=True)
+            for dest, member in members.items():
+                extract(source, dest, member)
+            for dest, member in members.items():
+                if member.issym() and (Path(member.linkname).is_absolute()
+                                       or not dest.resolve().is_relative_to(code)):
+                    raise ValueError(f"the update link leaves the checkout: {member.name!r}")
             subprocess.run(installer, cwd=code, check=True, timeout=1800)
-            (code / COMMIT).write_text(target + "\n", encoding="utf-8")
-        except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError):
-            for name in changed:
-                (code / name).unlink(missing_ok=True)
+            marker = code / COMMIT
+            marker.unlink(missing_ok=True)
+            marker.write_text(target + "\n", encoding="utf-8")
+        except (OSError, RuntimeError, ValueError, tarfile.TarError, subprocess.SubprocessError):
+            for dest in changed:
+                dest.unlink(missing_ok=True)
             backup.seek(0)
             with tarfile.open(fileobj=backup) as saved:
-                saved.extractall(code, filter="data")
+                for member in saved:
+                    extract(saved, checkout_path(code, member.name), member)
             raise
 
 
@@ -137,7 +186,7 @@ def run_update(folder, code, epoch, target, names, full, archive, log):
         invoke([*command, "server", "start", "--folder", str(folder)], 300)
         save(run / APPLIED, {"epoch": epoch, "commit": target})
         save(run / JOB, dict(job, state="done", detail="the data server is ready"))
-    except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as exc:
+    except (OSError, RuntimeError, ValueError, tarfile.TarError, subprocess.SubprocessError) as exc:
         print(exc, file=sys.stderr, flush=True)
         save(run / JOB, dict(job, state="failed", detail=f"{exc}. Server log: {log}"))
     finally:
