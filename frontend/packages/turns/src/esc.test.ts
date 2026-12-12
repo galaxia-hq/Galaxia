@@ -5,7 +5,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { took } from "./chat.ts";
 import { stopOn } from "./esc.ts";
-import type { AgentNow } from "./types.ts";
+import { pass, type Ev } from "./heads.ts";
+import { contextOf } from "./pass-input.ts";
+import { Store } from "./store.ts";
+import { Kind, type AgentNow, type Obj, type Part } from "./types.ts";
 
 /** A hang-up (Esc) at 10.0 on the call of row 5, "Hello", stored at 9.0. */
 const SHOWN: [number | null, string, number | null][] = [[5, "Hello", 9.0]];
@@ -80,5 +83,70 @@ describe("a turn opening stopped before its harness had it", () => {
   it("is not stopped by the box once its harness has it", () => {
     const seen = { ...opening, seen: true };
     assert.deepEqual(stopOn(seen, now(100.4, "empty")), [seen, null]);
+  });
+});
+
+describe("an interruption the relay recorded after text, with no native stop", () => {
+  const failed = (row: number, at: number, read: number | null) => ({
+    row,
+    at,
+    type: "call_failed",
+    read,
+    payload: { status: 499, reached: "text", withdrawn: false },
+  });
+  const user = (row: number, at: number, words: string) => ({ row, at, said: [words], kind: Kind.USER, words });
+  const evs = (rows: [number, number, string][]): Ev[] =>
+    rows.map(([row, at, text]) => ({
+      row,
+      at,
+      type: "user_message",
+      parts: [{ kind: "text", role: "user", text } as Part],
+      stored: null,
+    }));
+  const stoppedTurns = (store: Store, rows: [number, number, string][]) =>
+    pass({ ...contextOf(store), sent: [] }, evs(rows), null, true).turns.map(
+      (t) => (t.stopped as Obj | null)?.kind ?? null,
+    );
+
+  it("shows it once a fresh prompt follows, and not over a native stop", () => {
+    const store = new Store();
+    store.addUser(user(5, 9, "Hello"));
+    store.addReads([{ id: 1, at: 9.1, row: 5 }]);
+    store.addFact(failed(8, 10, 1));
+    assert.deepEqual(contextOf(store).stops, []);
+    store.addUser(user(9, 11, "Try again"));
+    assert.deepEqual(contextOf(store).stops, [{ kind: "interrupted", at: 10, text: null, status: null, reason: null }]);
+    store.addFact({ row: 10, at: 12, type: "turn_stopped", read: null, payload: { how: "over", at: 10.5 } });
+    assert.deepEqual(contextOf(store).stops, []);
+  });
+
+  it("puts it on the interrupted turn when it was stored after the next prompt", () => {
+    const store = new Store();
+    store.addUser(user(5, 9, "Hello"));
+    store.addUser(user(9, 11, "Try again"));
+    store.addReads([
+      { id: 1, at: 9.1, row: 5 },
+      { id: 2, at: 11.1, row: 9 },
+    ]);
+    store.addFact(failed(12, 13, 1)); // after "Try again", for the call that answered "Hello"
+    const [stop] = contextOf(store).stops;
+    assert.equal(stop.kind, "interrupted");
+    assert.ok(stop.at >= 9 && stop.at < 11, String(stop.at));
+    const rows: [number, number, string][] = [
+      [5, 9, "Hello"],
+      [9, 11, "Try again"],
+    ];
+    assert.deepEqual(stoppedTurns(store, rows), ["interrupted", null]);
+    store.addUser(user(14, 15, "And again")); // a later prompt never moves it onto "Try again"
+    assert.deepEqual(stoppedTurns(store, [...rows, [14, 15, "And again"]]), ["interrupted", null, null]);
+  });
+
+  it("is not inferred for a failure whose read is unknown", () => {
+    const store = new Store();
+    store.addUser(user(5, 9, "Hello"));
+    store.addFact(failed(8, 10, null));
+    store.addFact(failed(9, 10.2, 7)); // a read the store does not have
+    store.addUser(user(10, 11, "Try again"));
+    assert.deepEqual(contextOf(store).stops, []);
   });
 });

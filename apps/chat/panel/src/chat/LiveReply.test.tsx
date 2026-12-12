@@ -1,14 +1,36 @@
 import { act } from "@testing-library/react";
 import { loadVendored } from "@galaxia/ui/testing";
 import { beforeAll, describe, expect, it } from "vitest";
-import { replyOf } from "../core/api/testing";
+import { openingOf, replyOf } from "../core/api/testing";
 import { takeLiveReply } from "./LiveReply";
 import { setChatStyle } from "./style";
-import { chatView, now, showEveryKind, testPage, turn } from "./testing";
+import { AT, chatView, now, showEveryKind, testPage, turn } from "./testing";
 
 beforeAll(() => loadVendored());
 
 describe("live replies", () => {
+  it("shows growing text under an acknowledged opening before the reply is saved", () => {
+    showEveryKind();
+    const opening = openingOf("Tell me a story", { began: AT, seen: true });
+    const { page } = testPage([], { running: true, view: chatView([], { opening }) });
+    const node = page.draw();
+    const part = "answer:0";
+    try {
+      act(() => takeLiveReply(page.feed.key, { part, text: "Once" }));
+      expect(node.querySelector(".fl-turn.opened .fl-live-reply")?.textContent).toContain("Once");
+
+      act(() => takeLiveReply(page.feed.key, { part, text: "Once upon a time" }));
+      expect(node.querySelector(".fl-turn.opened .fl-live-reply")?.textContent).toContain("Once upon a time");
+
+      const saved = [turn(0, { replies: [{ ...replyOf({ kind: "text", text: "Once upon a time" }), preview: part }] })];
+      page.draw({ view: chatView(saved, { current: now(saved, "working") }) });
+      expect(node.querySelector(".fl-live-reply")).toBeNull();
+      expect(node.querySelector(".fl-reply .md")?.textContent).toContain("Once upon a time");
+    } finally {
+      act(() => takeLiveReply(page.feed.key, null));
+    }
+  });
+
   it("grows across a theme switch, then displays only the saved copy", () => {
     showEveryKind();
     const turns = [turn(0, { end: null, replies: [] })];

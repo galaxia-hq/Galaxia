@@ -6,6 +6,7 @@ import { useChat } from "./context";
 import { Bubble } from "./Bubble";
 import { currentOf, waitsOf } from "./view";
 import { activitySince, StoppedLine, Working } from "./Working";
+import { LiveReply } from "./LiveReply";
 import type { ChatFeed, Opening, Sender } from "./types";
 
 export interface Waiting {
@@ -95,7 +96,10 @@ export function OpenedTurn({ o, n, interrupting }: { o: Opening; n: number; inte
           </span>
         </div>
       ) : (
-        <Working last={o.seen ? activitySince(feed.info.last, o.began) : null} at={o.began} now={now} />
+        <>
+          {o.seen ? <LiveReply /> : null}
+          <Working last={o.seen ? activitySince(feed.info.last, o.began) : null} at={o.began} now={now} />
+        </>
       )}
       {w ? <Pending w={w} /> : null}
       <Unsent />

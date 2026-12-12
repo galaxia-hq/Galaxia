@@ -303,7 +303,10 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
       ))}
       {!whole ? null : held ? (
         // held by its message alone (step 36: a first read's earlier turns): read once opened, how far said meanwhile
-        <div className="fl-minor fl-loading fl-reading">{readingWords(feed.view?.reading, t.n)}</div>
+        <>
+          <div className="fl-minor fl-loading fl-reading">{readingWords(feed.view?.reading, t.n)}</div>
+          {live ? <LiveReply turn={t} /> : null}
+        </>
       ) : (
         <>
           {holdSteps ? (

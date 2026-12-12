@@ -302,7 +302,7 @@ export function pass(
   };
   for (let i = 0; i < evs.length; i++) {
     const e = evs[i];
-    if (typeof e.row === "number") sentUpTo(e.row);
+    sentUpTo(e.row ?? e.sourceRow ?? -Infinity);
     const start = begins.get(i);
     if (start) {
       cur = start;

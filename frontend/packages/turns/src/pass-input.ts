@@ -1,22 +1,48 @@
 // What the turns' pass (heads.ts's `pass`) is given of an agent's kept events, besides the events themselves: what the
 // store says of them (stops, messages held, reports, rows left out), which events are the conversation's, the messages
 // the agent sent, and the answers no call carried back yet. Apart from agent.ts, which keeps an agent's events and view.
-import { leftOutRows, recordOf, stops as stopsOf, AGENTS_OWN } from "./esc.ts";
+import { leftOutRows, recordOf, stops as stopsOf, AGENTS_OWN, HUNG_UP, STOPS_READ } from "./esc.ts";
 import { meanwhile } from "./chat.ts";
 import { HELD_SECONDS, type Carry, type Ev, type Held } from "./heads.ts";
 import { strip } from "./text.ts";
+import { Kind } from "./types.ts";
 import type { Reply } from "./kinds.ts";
 import type { Store } from "./store.ts";
 import type { Obj } from "./types.ts";
 
+/** Seconds before the next prompt at which an interruption stored after it is placed. */
+const STOP_BEFORE_NEXT = 0.001;
+
 /** What the store says the pass reads by: its stops, the messages the harness held, the reports, the rows left out. */
 export function contextOf(store: Store) {
   const stops = stopsOf(store);
+  const leftOut = leftOutRows(store, stops);
+  // A harness can cancel a call with visible text and start the next prompt without writing a native stop.
+  // Only use that failure for display. Native stop records still govern what Esc took back.
+  // The relay often stores the failure after that next prompt, so place it by the call's read: the newest row it
+  // carried belongs to the interrupted turn.
+  const native = store.newest(["turn_stopped"], STOPS_READ);
+  for (const { at, read, payload } of store.of("call_failed")) {
+    if (at === null || read === null || payload.status !== HUNG_UP || payload.reached !== "text") continue;
+    if (payload.withdrawn !== false) continue;
+    const k = store.readIndex(read);
+    const carried = k >= 0 ? store.readRows[k] : null;
+    if (carried == null) continue;
+    const prior = store.users.findLast((u) => u.row <= carried && u.at !== null && u.kind === Kind.USER);
+    const next = store.users.find((u) => u.row > carried && u.at !== null && u.kind === Kind.USER);
+    if (prior?.at == null || next?.at == null || leftOut.has(prior.row) || leftOut.has(next.row)) continue;
+    const start = prior.at,
+      end = next.at;
+    if (native.some((f) => typeof f.payload.at === "number" && f.payload.at >= start && f.payload.at < end)) continue;
+    // inside the interrupted turn: when the failure was stored, or just before the next prompt if it came after
+    const inTurn = Math.max(start, Math.min(at, end - STOP_BEFORE_NEXT));
+    stops.push({ kind: "interrupted", at: inTurn, text: null, status: null, reason: null });
+  }
   return {
     stops,
     held: meanwhile(store),
     reports: recordOf(store).reports(),
-    leftOut: leftOutRows(store, stops),
+    leftOut,
   };
 }
 

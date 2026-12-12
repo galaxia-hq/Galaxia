@@ -13,6 +13,21 @@ const ran = (id: string, command: string): Part =>
 const message = (text: string) => ({ kind: "send", to: "c-1", to_name: "making_ag coordinator", text, at: 0 });
 
 describe("a message the agent sent another actor", () => {
+  it("uses the pending reply's source row to place a sent message before the reply", () => {
+    const evs = [
+      ev(1, "user_message", [asked("build it")]),
+      ev(2, "agent_message", [said("Reading.")]),
+      { ...ev(5, "agent_message", [said("Built.")]), row: null, sourceRow: 5 },
+    ];
+    const sent: [number, Record<string, unknown>][] = [[4, message("the file list")]];
+    const { turns } = pass({ stops: [], held: [], reports: {}, sent }, evs, null, true);
+    const replies = turns[0].replies as { kind: string; text?: string; sent?: { text: string } }[];
+    assert.deepEqual(
+      replies.map((r) => r.sent?.text ?? r.text),
+      ["Reading.", "the file list", "Built."],
+    );
+  });
+
   it("is a row of the turn it was sent in, after the calls before it; one before the pass's first turn, none", () => {
     const evs = [
       ev(1, "user_message", [asked("build it")]),

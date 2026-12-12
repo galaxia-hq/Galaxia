@@ -29,13 +29,13 @@ export function takeLiveReply(actor: string, preview: unknown): void {
   useLiveReplies.setState(next, true);
 }
 
-export function LiveReply({ turn }: { turn: Turn }) {
+export function LiveReply({ turn }: { turn?: Turn }) {
   const { feed } = useChat();
   const current = useLiveReplies((replies) => replies.get(feed.key));
   const messages = useShown((s) => s.on.messages);
   const hidden = useShown((s) => s.hiddenMsgs);
   if (!messages || !current?.text.trim() || hidden.has(msgKind(current))) return null;
-  if (turn.replies?.some((r) => r.preview === current.part)) return null;
+  if (turn?.replies?.some((r) => r.preview === current.part)) return null;
   if (current.saved && Number(feed.view?.version?.[0]) >= current.saved) return null;
   return (
     <div className="fl-reply main fl-live-reply">
