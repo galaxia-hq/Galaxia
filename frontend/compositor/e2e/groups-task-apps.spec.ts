@@ -105,7 +105,7 @@ test("in the home's one database, a task moved with its app to another group is 
   });
   await open(page);
   const task = (g: string) => side(page).locator(`#agents .agent.task[data-key="${g}/task:1"]`);
-  await expect(task(GATHERER).locator(".app-face")).toHaveCount(1); // the Notepad in it: its face the task's
+  await expect(task(GATHERER).locator(".t-face")).toHaveCount(1);
   const rows = side(page).locator("#agents .agent:not([data-of-app])", { hasText: new RegExp(`${CLAUDE}|${APP}`) });
   await expect(rows).toHaveCount(1);
 
@@ -122,12 +122,12 @@ test("in the home's one database, a task moved with its app to another group is 
     { call: "tree.set_group", node: `folder:${own}`, group: LAB, move: true, plan: true },
     { call: "tree.set_group", node: `folder:${own}`, group: LAB, move: true },
   ]);
-  await expect(task(LAB).locator(".app-face")).toHaveCount(1); // its app with it
+  await expect(task(LAB).locator(".t-face")).toHaveCount(1); // its app with it
   await page.waitForTimeout(200);
   expect(await rows.count()).toBe(1); // not its task in lab and its app alone in demo
 
   release(); // demo's apps read again, as the server has them: n1 lab's
-  await expect(task(LAB).locator(".app-face")).toHaveCount(1);
+  await expect(task(LAB).locator(".t-face")).toHaveCount(1);
   await expect(side(page).locator(`#agents .agent[data-key^="${GATHERER}/"]`)).toHaveCount(0);
   expect(await rows.count()).toBe(1);
 });

@@ -280,7 +280,7 @@ describe("the list", () => {
     expect(buildList(back, viewOf()).top.map(outline)).toEqual(["g/crew", ["1 closed", []]]);
   });
 
-  it("(44.8) draws a coordinator agent sharing a task with apps as its own row, first; the task, marked, in the Apps part", () => {
+  it("(44.8) draws a coordinator agent sharing a task with apps as its own row, first; with the task marked under Agents", () => {
     const crew = actor("g", "crew", { role: "coordinator" });
     const ctx = ctxOf(
       {
@@ -292,7 +292,7 @@ describe("the list", () => {
     );
     const m = buildList(ctx, viewOf());
     expect(m.top.map(outline)).toEqual(["g/crew", "g/a1"]);
-    expect(m.tasks[0]).toMatchObject({ kind: "task", coordinator: true, what: "1 actor, 1 app" });
+    expect(m.tasks[0]).toMatchObject({ kind: "task", coordinator: true, what: "1 actor" });
   });
 
   it("shows a closed folder in its parent's closed line, all it holds under it once opened", () => {
@@ -334,8 +334,7 @@ describe("the list", () => {
       { apps: { g: [executor("x1"), executor("x2"), executor("x3"), pad] } },
     );
     const m = buildList(ctx, viewOf());
-    // (44.8) every agent its own row, its task's key still its task's; an agent with its executor alone, nothing in the
-    // Apps part; two agents with an app with no panel, their task there after the apps with one, its faces (no app shown)
+    // Each agent keeps its own row. Both shared tasks display agent counts, regardless of their apps.
     expect(m.top.map(outline)).toEqual(["g/solo", "g/d1", "g/d2", "g/pd"]);
     expect(m.top[0]).toMatchObject({
       kind: "actor",
@@ -346,7 +345,7 @@ describe("the list", () => {
     expect(m.top[1]).toMatchObject({ kind: "actor", task: "g\u0000t2", ofApp: false });
     expect(m.top[3]).toMatchObject({ kind: "actor", task: "g\u0000t3", ofApp: true });
     expect(m.tasks.map(outline)).toEqual(["g/task:3", "g/task:2"]);
-    expect(m.tasks[0]).toMatchObject({ kind: "task", what: "1 actor, 1 app" });
+    expect(m.tasks[0]).toMatchObject({ kind: "task", what: "1 actor" });
     expect(m.tasks[1]).toMatchObject({ kind: "task", what: "2 actors", apps: [] });
   });
 

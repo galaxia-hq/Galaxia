@@ -88,7 +88,8 @@ test("an app's own agent and its window, one task, its group's only one of the a
   const task = side(page).locator(`#agents .agent.task[data-key="${GATHERER}/task:1"]`);
   const agent = side(page).locator(`#agents .agent[data-key="${GATHERER}/${state.claude}"]`);
   await expect(task).toContainText(CLAUDE);
-  await expect(task.locator(".app-face")).toHaveCount(1); // its window in it: its face the task's
+  await expect(task.locator(".app-face")).toHaveCount(0);
+  await expect(task.locator(".t-face")).toHaveCount(1);
   await expect(side(page).locator("#agents .agent.app-row")).toHaveCount(0); // not a row of its own
   await expect(kidsOf(folderLine(page, GATHERER)).locator(".agent", { hasText: CLAUDE })).toHaveCount(1);
   await expect(agent).toHaveAttribute("data-of-app", "true");
@@ -105,6 +106,6 @@ test("an app's own agent and its window, one task, its group's only one of the a
   await expect(kidsOf(folderLine(page, GATHERER)).locator(".agent", { hasText: CLAUDE })).toHaveCount(0); // out of it
   const top = side(page).locator(`#agents > .agent[data-key="${GATHERER}/${state.claude}"]`); // at the list's top: demo's
   await expect(top).toBeVisible();
-  await expect(task.locator(".app-face")).toHaveCount(1); // its app's row as it was, in the Apps part
+  await expect(task.locator(".t-face")).toHaveCount(1);
   await expect(side(page).locator("#agents .agent.app-row")).toHaveCount(0);
 });

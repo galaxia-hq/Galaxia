@@ -88,7 +88,7 @@ test("in a task's card each actor has its own close, no bookmark, and nothing to
   expect(channel).toBeTruthy();
 });
 
-test("the folded rail task's Close ends its app", async ({ page }) => {
+test("the folded dock can close an app linked to a task", async ({ page }) => {
   await taskHome(page, true, true);
   const asked = await closings(page);
   await open(page);
@@ -97,14 +97,11 @@ test("the folded rail task's Close ends its app", async ({ page }) => {
   await side(page).locator("#agents .lb-fold").click();
   const tile = side(page).locator("#rail .r-task");
   await expect(tile).toHaveCount(1);
-  await page.mouse.move(0, 0);
-  await tile.hover();
-  const close = tile.getByRole("button", { name: "Close Notepad", exact: true });
-  await expect(close).toHaveCSS("opacity", "1");
-  await expect(tile.locator(".save-btn")).toHaveCount(0);
-  const [face, button] = [await tile.locator(".r-pic > .app-face").boundingBox(), await close.boundingBox()];
-  expect(button!.x + button!.width).toBeLessThanOrEqual(face!.x);
-  await close.click();
+  await expect(tile.locator(".app-face")).toHaveCount(0);
+  await side(page).locator('#rail [data-dock-app="notepad"] .dock-app').click({ button: "right" });
+  await popupPage(page)
+    .getByRole("menuitem", { name: /^Close / })
+    .click();
   await expect(notepad(page)).toHaveCount(0);
   await expect.poll(() => instances(page)).toBe(1); // the Pair app stays open
   expect(asked).toEqual([]);

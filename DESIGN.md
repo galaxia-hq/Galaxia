@@ -16448,7 +16448,8 @@ instance closes and browser reloads. The icon opens a focused or visible instanc
 instance or the usual app launcher. A right-click lists the instances with their names and activity, along with panel
 and instance actions. The icon shows an open dot and a separate badge for the most pressing notification or task status.
 Remove an app from the dock to have its icon disappear when its last instance closes. Tasks with agents are available
-under Agents, alongside the agent tree.
+under Agents, alongside the agent tree. Their rows and rail tiles show agent faces and agent status. The dock holds the
+app shortcuts, instance menus, and notification badges.
 
 ##### As built (44.8): the list split into Apps and Agents, and the App agents folder
 

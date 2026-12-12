@@ -1,18 +1,10 @@
 // Agent tasks remain reachable together in the sidebar, including tasks whose app has no panel.
 import { appTaskOf, hasPanel, taskActors, taskApps, taskMembers, tasksOf } from "./tasks";
-import type { AppItem, Gatherer, ListCtx, Status } from "./types";
+import type { Gatherer, ListCtx, Status } from "./types";
 
-/** An app of the Apps part: its group, the app (null: one with no panel, its task alone shown), its task (its own
- * agents'). */
-export interface AppEntry {
-  g: Gatherer;
-  o: AppItem | null;
-  task: number;
-}
-
-/** The Apps part's apps. */
-export function appTaskEntries(ctx: ListCtx): AppEntry[] {
-  const out: AppEntry[] = [],
+/** Tasks with agents that need a group row in the Agents list. */
+export function agentTaskEntries(ctx: ListCtx): { g: Gatherer; task: number }[] {
+  const out: { g: Gatherer; task: number }[] = [],
     tasks = new Set<string>();
   for (const g of ctx.home.gatherers)
     for (const o of ctx.apps(g.name)) {
@@ -22,7 +14,7 @@ export function appTaskEntries(ctx: ListCtx): AppEntry[] {
         const k = `${g.name}\u0000${t}`;
         if (tasks.has(k)) continue; // Older tasks can have several apps, listed together in the task card.
         tasks.add(k);
-        out.push({ g, o, task: t });
+        out.push({ g, task: t });
       }
     }
   for (const g of ctx.home.gatherers)
@@ -30,7 +22,7 @@ export function appTaskEntries(ctx: ListCtx): AppEntry[] {
       const k = `${g.name}\u0000${t.id}`;
       if (tasks.has(k) || taskApps(ctx, g, t.id).length || taskMembers(ctx, g, t.id).length < 2) continue;
       tasks.add(k);
-      if (taskActors(ctx, g, t.id).length) out.push({ g, o: null, task: t.id });
+      if (taskActors(ctx, g, t.id).length) out.push({ g, task: t.id });
     }
   return out;
 }

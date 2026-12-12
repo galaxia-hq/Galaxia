@@ -4,8 +4,8 @@
 // in it; an app's own agents filed as any, in the App agents folder as the app makes them): its folders, its actors as rows,
 // each row's status and words, its folds
 // (closed, saved), the hidden folders. The view draws it as it is, in its order; nothing here touches the page.
-import { firstLine } from "@galaxia/ui/format";
-import { appItem, key, taskId } from "@galaxia/ui/home/keys";
+import { firstLine, plural } from "@galaxia/ui/format";
+import { key, taskId } from "@galaxia/ui/home/keys";
 import { askedOf } from "@galaxia/ui/envelope";
 import type { TreeFolder } from "@galaxia/ui/home/list";
 import { LOCAL } from "@galaxia/ui/home/executors";
@@ -14,7 +14,7 @@ import { startsIn } from "./folder-groups";
 import { peerOf } from "./peer";
 import { crewAt, crewNode, crewPlace, totals } from "./groups";
 import { closeHow, crewShut, groupOf, isCoordinator, savedAs, statusOf } from "./status";
-import { appTaskEntries } from "./apps-part";
+import { agentTaskEntries } from "./apps-part";
 import {
   actorTitle,
   taskItems,
@@ -25,8 +25,6 @@ import {
   taskMembers,
   taskName,
   taskOf,
-  taskStatus,
-  taskWhat,
 } from "./tasks";
 import {
   actorsWithin,
@@ -43,9 +41,9 @@ import {
   shownClosed,
   type Member,
 } from "./tree";
-import type { Actor, AppItem, Gatherer, ListCtx, Task } from "./types";
+import type { Actor, Gatherer, ListCtx, Task } from "./types";
 import {
-  APPS_GROUP,
+  TASKS_GROUP,
   boxKey,
   closedListed,
   CREW_GROUP,
@@ -103,7 +101,7 @@ class Builder {
   list(): ListModel {
     const { ctx, view } = this;
     const all = ctx.home.gatherers;
-    const tasks = appTaskEntries(ctx).map(({ g, o, task }) => this.taskRow(g, taskById(ctx, task)!, APPS_GROUP, o));
+    const tasks = agentTaskEntries(ctx).map(({ g, task }) => this.taskRow(g, taskById(ctx, task)!, TASKS_GROUP));
     const top = this.boxRows(null);
     const hidden = hiddenFolders(ctx).map((f) => ({ f, title: f.name }));
     return {
@@ -311,7 +309,7 @@ class Builder {
       ...peerOf(a),
     };
   }
-  taskRow(g: Gatherer, t: Task, group: string, app: AppItem | null): TaskRow {
+  taskRow(g: Gatherer, t: Task, group: string): TaskRow {
     const { ctx, view } = this;
     const all = taskMembers(ctx, g, t.id),
       apps = taskApps(ctx, g, t.id),
@@ -326,12 +324,12 @@ class Builder {
       g,
       t,
       group,
-      status: taskStatus(ctx, g, t.id),
+      status: lead ? statusOf(ctx, lead) : ["closed", "Closed"],
       name: taskName(ctx, g, t),
       current,
       open: !current && (all.some((a) => this.inPane(g, a.channel)) || apps.some((o) => view.appPanels.has(o.id))),
-      what: taskWhat(ctx, g, t.id),
-      first: lead ? lead.channel : apps.length ? appItem(apps[0].id) : null,
+      what: plural(all.length, "actor"),
+      first: lead?.channel ?? null,
       naming: this.naming(g.name, `task:${t.id}`),
       members: all,
       apps,
@@ -340,8 +338,6 @@ class Builder {
       more: Math.max(0, open.length - 3),
       saved: all.length > 0 && all.every((a) => !!savedAs(ctx, g.name, a)),
       closable: all.some((a) => closeHow(ctx, a) === "close"),
-      app,
-      appShown: !!app && (view.appPanels.has(app.id) || view.appSelected === app.id),
       coordinator: all.some(isCoordinator),
       task,
       tab: view.tab(task),

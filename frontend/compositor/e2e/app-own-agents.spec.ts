@@ -26,9 +26,10 @@ test("an app with agents of its own: made with it, one row, opened together, gon
   const id = String((await opened.json()).id);
 
   const row = side(page).locator("#agents .agent.task", { hasText: "Duo" });
-  await expect(row).toHaveCount(1); // the app and its two agents: one row, the app's face its one icon
-  await expect(row.locator(".a-face > .app-face")).toHaveCount(1);
-  await expect(row.locator(".t-face, .t-app")).toHaveCount(0);
+  await expect(row).toHaveCount(1);
+  await expect(row.locator(".app-face")).toHaveCount(0);
+  await expect(row.locator(".t-face")).toHaveCount(2);
+  await expect(side(page).locator('#apps-part [data-dock-app="duo"]')).toBeVisible();
   await expect(row.locator(".save-btn")).toHaveCount(0); // its agents go with it: nothing to save
   await expect(row.locator(".task-add")).toHaveCount(0); // nothing to add to it
 

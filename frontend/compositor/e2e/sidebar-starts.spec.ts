@@ -351,7 +351,8 @@ test("an app with an agent of its own started from Apps: its box in the menu's p
   await expect(sidePopup(page)).toHaveCount(0); // started: closed
   // its actor below: the new one, shown, in a task with its app
   const task = side(page).locator("#agents .agent.task:has(> .a-main[aria-current=true])");
-  await expect(task.locator(".a-face > .app-face")).toHaveCount(1); // the app's face: its one icon
+  await expect(task.locator(".t-face")).toHaveCount(1);
+  await expect(side(page).locator('#apps-part [data-dock-app="scribe"]')).toBeVisible();
   await expect(page.locator("#panes > .pane")).toHaveCount(1);
   const below = (await page.locator("#panes > .pane").boundingBox())!,
     above = (await panel.boundingBox())!;

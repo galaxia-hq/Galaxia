@@ -62,8 +62,8 @@ test("a task's card lists its actors and its app; the app closed from there, its
   const row = taskRow(page);
   await addNotepad(page, row);
   await expect(page.locator("#top-row > .app-pane[data-app=notepad]")).toHaveCount(1);
-  await expect(row.locator(".a-face > .app-face")).toHaveCount(1); // the app's face: one icon, its actors' not drawn
-  await expect(row.locator(".t-face")).toHaveCount(0);
+  await expect(row.locator(".app-face")).toHaveCount(0);
+  await expect(row.locator(".t-face")).toHaveCount(2);
   await expect(row.locator(".t-caret")).toHaveCount(0); // a group, not a folder: nothing opened in the list
   const card = await cardOf(page, row);
   await expect(card.locator(".c-task-row:not(.c-app-row)")).toHaveCount(2); // its actors
@@ -91,22 +91,22 @@ test("a minimized app in a task stays hidden when the task is opened again and c
   await claude.click(); // back: as it was left, Notepad with it
   await expect(notes).toHaveCount(1);
   const appAgent = side(page).locator("#agents .agent[data-of-app]", { hasText: CLAUDE });
-  const row = taskRow(page);
-  await row.hover();
-  await row.getByRole("button", { name: "Minimize Notepad" }).click();
+  const dock = side(page).getByRole("button", { name: "Open Notepad", exact: true });
+  await closePanel(page, notes);
   await expect(notes).toHaveCount(0);
-  await expect(row.locator(".app-face")).toHaveCount(1);
+  await expect(dock).toBeVisible();
   await side(page).locator("#agents .agent:not([data-of-app])", { hasText: CODEX }).click();
   await appAgent.click(); // back to the agent, with Notepad still minimized
   await expect(appAgent.locator("> .a-main")).toHaveAttribute("aria-current", "true");
   await page.waitForTimeout(1500); // what the task opens comes after a read of its apps: none came
   await expect(notes).toHaveCount(0);
-  await row.locator(".a-main").click();
+  await dock.click();
   await expect(notes).toHaveCount(1);
-  await row.hover();
-  await row.getByRole("button", { name: "Close Notepad" }).click();
+  await dock.click({ button: "right" });
+  await popupPage(page)
+    .getByRole("menuitem", { name: /^Close / })
+    .click();
   await expect(notes).toHaveCount(0);
-  await expect(row.locator(".app-face")).toHaveCount(0);
 });
 
 test("in the folded rail, a task is one tile: its lead's face, and how many it holds on a badge", async ({ page }) => {
@@ -133,9 +133,7 @@ test("in the folded rail, a task is one tile: its lead's face, and how many it h
   await expect(page.locator("#panes > .pane")).toHaveCount(2);
 });
 
-test("an actor with an app of its own is one task: its card lists both, its row and rail tile the app's face alone", async ({
-  page,
-}) => {
+test("an app-linked task uses agent faces in both sidebar layouts", async ({ page }) => {
   await taskHome(page, false);
   await open(page);
   const claude = side(page).locator("#agents .agent:not(.task)", { hasText: CLAUDE });
@@ -146,11 +144,9 @@ test("an actor with an app of its own is one task: its card lists both, its row 
   const row = taskRow(page);
   await expect(row).toHaveCount(1);
   await expect(row.locator(".name")).toHaveText(CLAUDE); // named by its actor
-  await expect(row.locator(".a-face > .app-face")).toHaveCount(1); // one icon, the app's: no avatar
-  await expect(row.locator(".t-face")).toHaveCount(0);
-  const [face, name] = [await row.locator(".app-face").boundingBox(), await row.locator(".name").boundingBox()];
-  expect(Math.round(face!.width)).toBe(28); // an actor's avatar's size as drawn (28px over its 24px slot), as an app's own row has it
-  expect(face!.x).toBeGreaterThan(name!.x); // at its right
+  await expect(row.locator(".app-face")).toHaveCount(0);
+  await expect(row.locator(".t-face")).toHaveCount(1);
+  await expect(side(page).locator('#apps-part [data-dock-app="notepad"]')).toBeVisible();
   const card = await cardOf(page, row); // its card: Claude, and Notepad -- headed by the app's face
   await expect(card.locator(".c-task-row:not(.c-app-row)", { hasText: CLAUDE })).toHaveCount(1);
   await expect(card.locator(".c-app-row", { hasText: "Notepad" })).toHaveCount(1);
@@ -159,17 +155,16 @@ test("an actor with an app of its own is one task: its card lists both, its row 
   await page.mouse.move(0, 0);
   await closePanel(page, notes); // its panel closed: the app still in it
   await expect(notes).toHaveCount(0);
-  await expect(row.locator(".a-face > .app-face")).toHaveCount(1);
+  await expect(row.locator(".t-face")).toHaveCount(1);
   await (await cardOf(page, row)).locator(".c-app-row .c-row").click(); // selected from its card: its panel back
   await expect(notes).toHaveCount(1);
   await expect(notes).toHaveClass(/focused/);
 
-  await side(page).locator("#agents .lb-fold").click(); // in the rail: one tile, the app's face alone, as an app's tile
+  await side(page).locator("#agents .lb-fold").click();
   const tile = side(page).locator("#rail .r-task");
-  await expect(tile).toHaveCount(1);
-  await expect(tile.locator(".r-pic > .app-face")).toHaveCount(1);
-  await expect(tile.locator(".r-group, .r-many, .t-app")).toHaveCount(0); // no avatar, no count, no small mark
-  expect(Math.round((await tile.locator(".r-pic > .app-face").boundingBox())!.width)).toBe(30); // an avatar's room
+  await expect(tile.locator(".r-group > .logo")).toHaveCount(1);
+  await expect(tile.locator(".app-face, .r-many")).toHaveCount(0);
+  await expect(side(page).locator('#rail [data-dock-app="notepad"]')).toBeVisible();
 });
 
 test("an app picked in a task's card is shown, however late the card's word reaches the list: the card put away after", async ({
@@ -240,7 +235,7 @@ async function fakeApps(page: Page, instances: { id: string; title: string }[]) 
   }));
 }
 
-test("a task with several apps shows one icon, its first app's face", async ({ page }) => {
+test("a task with several apps still shows its agent in the Agents list", async ({ page }) => {
   await taskHome(page, false);
   const home = await (await page.request.get("/api/home")).json();
   const claude = home.gatherers[0].agents.find((a: { harness?: string }) => a.harness === "claude").channel;
@@ -250,8 +245,9 @@ test("a task with several apps shows one icon, its first app's face", async ({ p
   }
   await open(page);
   const row = taskRow(page);
-  await expect(row.locator(".a-face > .app-face")).toHaveCount(1);
-  await expect(row.locator(".t-face, .t-app")).toHaveCount(0);
+  await expect(row.locator(".app-face")).toHaveCount(0);
+  await expect(row.locator(".t-face")).toHaveCount(1);
+  await expect(side(page).locator('#apps-part [data-dock-app="notepad"]')).toHaveCount(1);
   await expect((await cardOf(page, row)).locator(".c-app-row")).toHaveCount(2); // both, in its card
 });
 

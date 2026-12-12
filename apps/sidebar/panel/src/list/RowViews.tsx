@@ -14,7 +14,6 @@ import { bgLines } from "./bg";
 import { peerSaid, type Peer } from "./peer";
 import { Face, NameBox, RowButton, TabMark } from "./Parts";
 import type { ActorRow, TaskRow } from "./rows";
-import { appItem } from "@galaxia/ui/home/keys";
 import type { Actor, Gatherer } from "./types";
 
 /** What a row's own buttons and drags call of the page: the list's, or the rail's. */
@@ -277,10 +276,7 @@ function TaskFaces({ host, r }: { host: ListHost; r: TaskRow }) {
   );
 }
 
-/** A task's row -- an app with its own agents (DESIGN.md step 44) -- as an app's: its lead's state at its left, its
- * name, its app's face at its right (one icon, its agents' faces not drawn); a task with no app shown (its app has no
- * panel), its actors' faces. No bookmark: its agents go with its app -- one saved before, its filled bookmark, to unsave
- * it. Pressed: opened. Dragged: all in it. */
+/** A task's row shows its lead's state, task name, and actors' faces. */
 export function TaskRowView({ host, r }: { host: ListHost; r: TaskRow }) {
   const { g, t, name, first, naming } = r,
     [cls, label] = r.status;
@@ -291,21 +287,13 @@ export function TaskRowView({ host, r }: { host: ListHost; r: TaskRow }) {
     saveButton(host, true, ["", "Save the task for later"], ["Unsave the task", "Save the task for later"], () =>
       host.saveTask(g.name, t.id, false),
     );
-  const app = r.app;
-  const close = snap
-    ? null
-    : app
-      ? closeButton(host, `Close ${app.app.label}`, `Close ${app.app.label}`, () => host.closeApp(g.name, app))
-      : r.closable
-        ? closeButton(host, "Close the task · it reopens as it was", "Close the task", () =>
-            host.closeTask(g.name, t.id),
-          )
-        : null;
+  const close =
+    !snap && r.closable
+      ? closeButton(host, "Close the task · it reopens as it was", "Close the task", () => host.closeTask(g.name, t.id))
+      : null;
   const minimize =
-    !snap && (app ? r.appShown || (r.tab && !r.tab.here) : r.current || r.open || r.tab)
-      ? minimizeButton(host, app ? `Minimize ${app.app.label}` : "Minimize task", () =>
-          host.minimize(g.name, app ? appItem(app.id) : `t${t.id}`),
-        )
+    !snap && (r.current || r.open || r.tab)
+      ? minimizeButton(host, "Minimize task", () => host.minimize(g.name, `t${t.id}`))
       : null;
   const kids = (
     <>
@@ -319,14 +307,7 @@ export function TaskRowView({ host, r }: { host: ListHost; r: TaskRow }) {
           </div>
         )}
       </div>
-      {app ? (
-        <span className="a-face">
-          <TabMark at={r.tab} />
-          <Html node={host.appFace(app)} />
-        </span>
-      ) : (
-        <TaskFaces host={host} r={r} />
-      )}
+      <TaskFaces host={host} r={r} />
     </>
   );
   const box = {
@@ -363,8 +344,7 @@ export function TaskRowView({ host, r }: { host: ListHost; r: TaskRow }) {
         // pressed, its card put away: a live card stays while the pointer is on the row, over the panels the task opens
         onClick={(ev) => {
           host.cardHide(ev);
-          if (app && !r.appShown && !ev.metaKey && !ev.ctrlKey) host.selectApp(g.name, app, ev);
-          else host.openTask(g.name, t.id, ev);
+          host.openTask(g.name, t.id, ev);
         }}
         onKeyDown={(ev) => {
           if (ev.key === "F2" && !snap) {

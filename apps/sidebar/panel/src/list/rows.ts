@@ -124,9 +124,9 @@ export interface TaskRow {
   name: string;
   current: boolean;
   open: boolean;
-  /** what it holds, in words ("2 actors, 1 app") */
+  /** How many actors it holds, in words. */
   what: string;
-  /** its first item -- its lead, else its first app -- what "+" adds to and what is dropped on; none: nothing in it */
+  /** Its lead, where a drag can start. */
   first: string | null;
   naming: boolean;
   members: Actor[];
@@ -140,9 +140,6 @@ export interface TaskRow {
   saved: boolean;
   /** one of its actors can be closed */
   closable: boolean;
-  /** The app this row represents, if it has a panel. */
-  app: AppItem | null;
-  appShown: boolean;
   /** a coordinator agent's task (it shares one with apps alone): its mark, and never dragged */
   coordinator: boolean;
   /** its key, as the page keys a task */
@@ -207,7 +204,7 @@ export interface HiddenRow {
   title: string;
 }
 /** The group the Apps part's rows are listed under (their data-group). */
-export const APPS_GROUP = "Apps";
+export const TASKS_GROUP = "Tasks";
 
 export interface ListModel {
   tasks: TaskRow[];

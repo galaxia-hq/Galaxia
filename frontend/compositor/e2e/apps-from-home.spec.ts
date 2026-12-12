@@ -58,7 +58,8 @@ test("an app opened, renamed, given an agent and closed elsewhere is in the list
   }).toPass();
   await request.post("/_test/attach", { data: { gatherer: GATHERER, instance: id, channel: claude } }); // (as an app puts its own)
   const task = side(page).locator("#agents .agent.task", { hasText: CLAUDE });
-  await expect(task.locator(".a-face > .app-face")).toHaveCount(1); // attached: in Claude's task, its face the task's
+  await expect(task.locator(".t-face")).toHaveCount(1);
+  await expect(task.locator(".app-face")).toHaveCount(0);
   await request.post("/api/apps/close", { data: { gatherer: GATHERER, instance: id } });
   await expect(side(page).locator("#agents .agent.task .app-face")).toHaveCount(0); // closed: gone
   await expect(side(page).locator("#agents .agent:not([data-of-app])", { hasText: "Named elsewhere" })).toHaveCount(0);

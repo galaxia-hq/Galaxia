@@ -3,7 +3,7 @@
 // list's top, as the list's (step 35) -- and what it is built from besides the list's view (RailView).
 import type { TreeFolder } from "@galaxia/ui/home/list";
 import type { Tally } from "./tree";
-import type { Actor, AppItem, Gatherer, Status, Task } from "./types";
+import type { Actor, Gatherer, Status, Task } from "./types";
 
 /** Where the rail is drilled in: a folder. */
 export interface RailAt {
@@ -57,13 +57,11 @@ export interface RTask {
   t: Task;
   name: string;
   status: Status;
-  /** its first app's face, the one icon of an app with its own agents; no app shown (its app has no panel), its lead's */
+  /** its lead's face */
   face: Actor | null;
-  faceApp: AppItem | null;
-  appShown: boolean;
-  /** how many actors and apps it holds */
+  /** how many actors it holds */
   n: number;
-  /** its state's dot shown: it has a lead, or an app notified */
+  /** its state's dot shown: it has a lead */
   dot: boolean;
   current: boolean;
   open: boolean;

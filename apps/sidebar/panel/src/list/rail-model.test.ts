@@ -51,9 +51,9 @@ describe("the rail", () => {
   };
   const apps = { g: [app("g", "i1")] };
 
-  it("(44.8) draws the apps over the agents; the top: its busy folders open, its tiles -- its coordinator agent first", () => {
+  it("draws agent tasks over the tree, with its coordinator agent first", () => {
     const m = buildRail(ctxOf(home, { apps }), viewOf(), railOf());
-    expect(m.tasks.map(outline)).toEqual(["t:g/9"]); // i1 and its own agents: its task's tile, drawn as its app
+    expect(m.tasks.map(outline)).toEqual(["t:g/9"]);
     expect(m.nodes.map(outline)).toEqual([
       "a:g/crew", // its group's coordinator agent, at the top's top
       "a:g/idle",
@@ -65,12 +65,11 @@ describe("the rail", () => {
     ]);
     expect(m.foot).toBe(true);
     expect(m.tasks[0]).toMatchObject({
-      n: 3,
+      n: 2,
       dot: true,
-      what: "2 actors, 1 app",
+      what: "2 actors",
       first: "t1",
-      face: null,
-      faceApp: { id: "i1" },
+      face: t1,
     });
     expect(m.nodes[4]).toMatchObject({ card: "\u0000folder:1", g: { name: "g" } });
   });
@@ -95,10 +94,10 @@ describe("the rail", () => {
     expect(m.nodes.map(outline)).toEqual(["a:g/solo", "a:g/t1", "a:g/t2"]);
     // (an executor: no panel, no tile; t1 and t2's task, of an app with none, its tile over the agents, their faces)
     expect(m.tasks.map(outline)).toEqual(["t:g/9"]);
-    expect(m.tasks[0]).toMatchObject({ faceApp: null, face: t1, n: 2 });
+    expect(m.tasks[0]).toMatchObject({ face: t1, n: 2 });
   });
 
-  it("draws an app with its own agents as its app's face alone: no agent's face, no count of what it holds", () => {
+  it("uses the lead agent and counts only agents for an app-linked task", () => {
     const mail = app("g", "m1", { title: "Inbox" });
     const ctx = ctxOf(
       {
@@ -108,7 +107,7 @@ describe("the rail", () => {
       { apps: { g: [mail] } },
     );
     const tile = buildRail(ctx, viewOf(), railOf()).tasks[0];
-    expect(tile).toMatchObject({ face: null, faceApp: { id: "m1" }, n: 3, dot: true });
+    expect(tile).toMatchObject({ face: t1, n: 2, dot: true });
   });
 
   it("shows every folder, and its saved and closed lines, as its foot says; a busy folder folded by the reader", () => {

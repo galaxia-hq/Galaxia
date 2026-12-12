@@ -227,11 +227,12 @@ describe("the list in React", () => {
     expect(calls(host).closeActor).toBeUndefined();
     expect(calls(host).closeApp).toBeUndefined();
   });
-  it("draws an app with its own agents as its app's face alone, no bookmark -- a saved one's, filled, to unsave it", () => {
+  it("shows agent faces and task actions on an app-linked task", () => {
     const tasked = { ...home, tasks: { tasks: [{ id: 3, name: "Mail" }], tasked: { a1: 3, a2: 3, "app:i1": 3 } } };
     const row = draw(tasked, hostOf()).querySelector('[data-key="g/task:3"]')!;
-    expect(row.querySelectorAll(".a-face > .app-face")).toHaveLength(1); // one icon: its app's
-    expect(row.querySelectorAll(".t-face, .t-faces, .t-app")).toHaveLength(0); // no agent's face, no small mark
+    expect(row.querySelector(".app-face")).toBeNull();
+    expect(row.querySelectorAll(".t-faces .t-face")).toHaveLength(2);
+    expect(row.querySelector('[aria-label="Close Mail"]')).toBeNull();
     expect(row.querySelector(".save-btn")).toBeNull();
     const host = hostOf();
     const saved = draw({ ...tasked, saved: { g: { a1: "2026-01-01", a2: "2026-01-01" } } }, host);

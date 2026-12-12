@@ -272,7 +272,7 @@ test("dismissed from its card, cleared by its app, its key's newer one in its pl
   await expect(card.locator(".c-st")).toHaveText("No notifications");
 });
 
-test("a task shows its app's notification as its state, where it ranks first", async ({ page }) => {
+test("an app-linked task leaves its app notification badge to the dock", async ({ page }) => {
   await openActor(page, CLAUDE);
   const { instance } = await openNotepad(page);
   await attachTo(page, GATHERER, instance, CLAUDE_CHANNEL); // the actor attached: the two one task
@@ -282,10 +282,9 @@ test("a task shows its app's notification as its state, where it ranks first", a
   await expect(page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])")).toHaveCount(0); // (kept for its tab, out of sight)
   await expect(task.locator(":scope > .a-main > .dot.notified")).toHaveCount(0);
   await notify(page, instance, { title: "Your turn" });
-  await expect(task.locator(":scope > .a-main > .dot.notified")).toHaveCount(1);
+  await expect(side(page).locator('#apps-part [data-dock-app="notepad"] .dock-status.notified')).toHaveCount(1);
+  await expect(task.locator(":scope > .a-main > .dot.notified")).toHaveCount(0);
   await expect(pops(page, ".notified")).toContainText("Your turn");
-  await task.hover(); // its card: its app's notifications
-  await expect(popupPage(page).locator("#actor-card .c-notice")).toContainText("Your turn");
 });
 
 test("the dock tracks work and unread notifications for an app's attached agent", async ({ page }) => {

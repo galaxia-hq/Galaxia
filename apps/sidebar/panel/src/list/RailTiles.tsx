@@ -1,17 +1,14 @@
 // THE RAIL'S TILES (rail-model.ts's RTile): an actor's -- its avatar, its status's dot at its corner, its name in small
-// under it, its bookmark and × over its corners while hovered -- a task's (an app with its own agents: its app's face,
-// as an app's tile; no app shown, its lead's face and how many it holds) and an app's in no task. Pressed: shown (Shift+click selects an actor with others); dragged: put in a folder, or
+// under it, its bookmark and × over its corners while hovered -- a task's, with its lead's face and actor count. Pressed: shown (Shift+click selects an actor with others); dragged: put in a folder, or
 // (a task's, an app's) another item dropped on it put in its task. A tile is a box (`.r-actor`, what is dragged and
 // dropped on) holding its main button (`.r-main`: its picture and name) and, beside it, its own buttons -- bookmark, ×,
 // a selected actor's check -- as a list's row does: no button inside another.
 import type { MouseEvent } from "react";
-import { Html } from "../page/PageNode";
 import { titleOf } from "./groups";
 import { Face } from "./Parts";
 import type { RActor, RTask } from "./rail-model";
 import type { RailHost } from "./Rail";
 import { actorSave, closeButton, drags, minimizeButton, PickCheck, saveButton } from "./RowViews";
-import { appItem } from "@galaxia/ui/home/keys";
 
 export function ActorTile({ n, host }: { n: RActor; host: RailHost }) {
   const { g, a, name: nm } = n,
@@ -73,7 +70,7 @@ export function ActorTile({ n, host }: { n: RActor; host: RailHost }) {
 }
 
 export function TaskTile({ n, host }: { n: RTask; host: RailHost }) {
-  const { g, t, faceApp: app } = n,
+  const { g, t } = n,
     [cls, label] = n.status;
   const gt = titleOf(g);
   const drag = n.first && !n.coordinator ? drags(host, (ev) => host.dragItems(ev, g, n.items)) : {};
@@ -93,17 +90,12 @@ export function TaskTile({ n, host }: { n: RTask; host: RailHost }) {
         title={host.hovers() ? undefined : `${n.name}\n${n.what} · ${label} · ${gt}`}
         onClick={(ev) => {
           host.cardHide(ev);
-          if (app && !n.appShown && !ev.metaKey && !ev.ctrlKey) host.selectApp(g.name, app, ev);
-          else host.openTask(g.name, t.id, ev);
+          host.openTask(g.name, t.id, ev);
         }}
       >
         <span className="r-pic">
-          {n.faceApp ? (
-            <Html node={host.appFace(n.faceApp)} />
-          ) : (
-            <span className="logo r-group">{n.face ? <Face host={host} a={n.face} /> : null}</span>
-          )}
-          {n.n > 1 && !n.faceApp ? (
+          <span className="logo r-group">{n.face ? <Face host={host} a={n.face} /> : null}</span>
+          {n.n > 1 ? (
             <span className="r-many" aria-hidden="true">
               {String(n.n)}
             </span>
@@ -120,20 +112,14 @@ export function TaskTile({ n, host }: { n: RTask; host: RailHost }) {
             host.saveTask(g.name, t.id, false),
           )
         : null}
-      {!host.snapshot && (app ? n.appShown : n.current || n.open)
-        ? minimizeButton(host, app ? `Minimize ${app.app.label}` : "Minimize task", () =>
-            host.minimize(g.name, app ? appItem(app.id) : `t${t.id}`),
+      {!host.snapshot && (n.current || n.open)
+        ? minimizeButton(host, "Minimize task", () => host.minimize(g.name, `t${t.id}`))
+        : null}
+      {!host.snapshot && n.closable
+        ? closeButton(host, "Close the task · it reopens as it was", "Close the task", () =>
+            host.closeTask(g.name, t.id),
           )
         : null}
-      {host.snapshot
-        ? null
-        : app
-          ? closeButton(host, `Close ${app.app.label}`, `Close ${app.app.label}`, () => host.closeApp(g.name, app))
-          : n.closable
-            ? closeButton(host, "Close the task · it reopens as it was", "Close the task", () =>
-                host.closeTask(g.name, t.id),
-              )
-            : null}
     </div>
   );
 }

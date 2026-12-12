@@ -6,15 +6,15 @@
 // (a busy folder open unless the reader folded it there), and no saved or closed lines. Drilled into a folder (RailView's
 // `at`): only the tree from there. The view draws it as it is (Rail.tsx); nothing here touches the page.
 import { firstLine, plural } from "@galaxia/ui/format";
-import { appItem, key } from "@galaxia/ui/home/keys";
+import { key } from "@galaxia/ui/home/keys";
 import { askedOf } from "@galaxia/ui/envelope";
 import type { TreeFolder } from "@galaxia/ui/home/list";
 import { startsIn } from "./folder-groups";
 import { crewAt } from "./groups";
 import { boxKey, closedListed, folderKey, type ListView } from "./rows";
 import { closeHow, crewShut, groupOf, isCoordinator, savedAs, statusOf } from "./status";
-import { appTaskEntries } from "./apps-part";
-import { taskActors, taskApps, taskById, taskItems, taskLead, taskMembers, taskName, taskStatus } from "./tasks";
+import { agentTaskEntries } from "./apps-part";
+import { taskApps, taskById, taskItems, taskLead, taskMembers, taskName } from "./tasks";
 import {
   actorsWithin,
   boxGroups,
@@ -31,7 +31,7 @@ import {
   type Member,
   type Tally,
 } from "./tree";
-import type { Actor, AppItem, Gatherer, ListCtx, Task } from "./types";
+import type { Actor, Gatherer, ListCtx, Task } from "./types";
 import type { BoxView, RActor, RailModel, RailView, RFolder, RHere, RNode, RTask, RTile } from "./rail-rows";
 
 export * from "./rail-rows";
@@ -64,7 +64,7 @@ class RailBuilder {
     const tasks =
       here && here.hidden !== "hidden"
         ? []
-        : appTaskEntries(ctx).map(({ g, o, task }) => this.task(g, taskById(ctx, task)!, o));
+        : agentTaskEntries(ctx).map(({ g, task }) => this.task(g, taskById(ctx, task)!));
     const any = ctx.home.gatherers.some((g) => g.agents.length) || nodes.length > 0;
     if (!nodes.length) nodes.push({ kind: "none", key: "none", text: any ? "Nothing open here" : "No actors yet" });
     return { tasks, nodes, foot: any || tasks.length > 0, forget, show: rv.show };
@@ -281,14 +281,12 @@ class RailBuilder {
       coordinator: isCoordinator(a),
     };
   }
-  private task(g: Gatherer, t: Task, app: AppItem | null): RTask {
+  private task(g: Gatherer, t: Task): RTask {
     const { ctx, view } = this;
     const all = taskMembers(ctx, g, t.id),
       apps = taskApps(ctx, g, t.id),
-      lead = taskLead(ctx, g, t.id),
-      open = taskActors(ctx, g, t.id);
-    const who = lead || open[0] || all[0] || null;
-    const status = taskStatus(ctx, g, t.id),
+      lead = taskLead(ctx, g, t.id);
+    const status: RTask["status"] = lead ? statusOf(ctx, lead) : ["closed", "Closed"],
       current = view.selectedTask === `${g.name}\u0000t${t.id}`;
     return {
       kind: "task",
@@ -299,17 +297,13 @@ class RailBuilder {
       t,
       name: taskName(ctx, g, t),
       status,
-      face: apps.length ? null : who,
-      faceApp: app,
-      appShown: !!app && (view.appPanels.has(app.id) || view.appSelected === app.id),
-      n: all.length + apps.length,
-      dot: !!lead || status[0] === "notified",
+      face: lead,
+      n: all.length,
+      dot: !!lead,
       current,
       open: !current && (all.some((a) => this.inPane(g, a)) || apps.some((o) => view.appPanels.has(o.id))),
-      what: [all.length ? plural(all.length, "actor") : null, apps.length ? plural(apps.length, "app") : null]
-        .filter(Boolean)
-        .join(", "),
-      first: lead ? lead.channel : apps.length ? appItem(apps[0].id) : null,
+      what: plural(all.length, "actor"),
+      first: lead?.channel ?? null,
       items: taskItems(ctx, g, t.id),
       members: all.length,
       saved: all.length > 0 && all.every((a) => !!savedAs(ctx, g.name, a)),

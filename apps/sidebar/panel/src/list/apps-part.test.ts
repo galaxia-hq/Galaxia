@@ -4,7 +4,7 @@ import { appNoticesOf, noticeOf } from "../core/api/testing";
 import { actor, app, ctxOf, gatherer, viewOf } from "./testing";
 
 describe("app tasks in Agents", () => {
-  it("shows a filed app's notification in Apps while its agent and folder show agent status", () => {
+  it("keeps an app notification off its agent task, agent, and folder", () => {
     const agent = actor("g", "own", { status: "idle" });
     const group = gatherer("g", [agent], {
       apps: { i1: appNoticesOf({ last: 50, notices: [noticeOf({ title: "New message" })] }) },
@@ -21,7 +21,7 @@ describe("app tasks in Agents", () => {
       viewOf({ foldersOpen: new Set(["1"]) }),
     );
 
-    expect(model.tasks[0]).toMatchObject({ kind: "task", status: ["notified", "Notification"] });
+    expect(model.tasks[0]).toMatchObject({ kind: "task", status: ["idle", "Idle"], what: "1 actor" });
     expect(model.top[0]).toMatchObject({
       kind: "folder",
       tally: { notified: 0, idle: 1 },
