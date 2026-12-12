@@ -23,6 +23,7 @@ from galaxia.core.log import store as log_store
 from galaxia.core.log.store import Spec
 
 from . import clock, log_writes
+from .owner import Connection as OwnerConnection
 from .properties import columns_sql, has_type, matching_sql, property_values, same_sql, spec, unset_is_empty
 from .schema import identifying_names, property_names
 
@@ -211,7 +212,7 @@ def insert_events(conn: sqlite3.Connection, evs: List[Event], tokenizer: Tokeniz
             row_values = row_of(event, values, tokenizer)
             try:
                 with conn:   # committed on return
-                    rows.append(log_store.insert_row(conn, sp.names, row_values))
+                    rows.append(_insert_local(conn, sp, event, row_values))
             except sqlite3.IntegrityError as exc:
                 raise unknown_type(conn, exc, event) from exc
         return rows, kept
@@ -229,6 +230,17 @@ def insert_events(conn: sqlite3.Connection, evs: List[Event], tokenizer: Tokeniz
         return [], []
     got = log_writes.call("insert", db=log_writes.file_of(conn), events=items, tag=tag or {})
     return got["rows"], got["kept"]
+
+
+def _insert_local(conn, sp, event, values):
+    if not isinstance(conn, OwnerConnection):
+        return log_store.insert_row(conn, sp.names, values)
+    row = conn.insert_event(sp.names, values)
+    if row is not None:
+        conn.enqueue_event(row, {"type": sp.types[event.type_id][0], "id": values[1], "at": values[0],
+                                 "payload": event.payload, "tokens": values[4], "text": values[5],
+                                 "properties": dict(event.properties or {})})
+    return row
 
 
 def insert_many(conn: sqlite3.Connection, evs, tokenizer: Tokenizer, times: Optional[List[Optional[str]]] = None,
@@ -252,12 +264,11 @@ def insert_many(conn: sqlite3.Connection, evs, tokenizer: Tokenizer, times: Opti
         if items:
             log_writes.call("insert", db=log_writes.file_of(conn), events=items, bulk=True, tag=tag or {})
         return
-    sql = insert_sql(sp.names)
     event = None
     try:
         with conn:
             for event, row in rows:
-                conn.execute(sql, row)
+                _insert_local(conn, sp, event, row)
     except sqlite3.IntegrityError as exc:
         raise unknown_type(conn, exc, event) from exc
 

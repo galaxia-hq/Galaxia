@@ -7,8 +7,8 @@ log's schema, its tables made where absent (schema.py's `create`) -- and this th
     left_open()          this thread's connections still in a transaction
     release()            this thread's connections closed: what a thread that ends does
 
-Since step 38.4 the file is never opened here: `connect` is a session of the home's database service (client.py),
-read and written as the sqlite3 connection it was, the log attached by the service as `connect` attached it.
+On a copy, context uses its own writable snapshot of the local replica and uploads in the background.
+On the server, `connect` opens a session of the home's database service with the log attached.
 
 `group` names the database the context side opens for a group: one file for every group since step 21 (paths.py's
 `db_path`), so every group's connection is one connection.
@@ -52,7 +52,18 @@ def connect(group: str) -> sqlite3.Connection:
     where the log service writes it (no lock of it taken by this connection's transactions), else read and written
     here -- creating the files, their folders and their schema if absent. Where the log service writes the log, it
     makes the log's file first. A session of the home's database service (step 38.4)."""
+    from galaxia.core import home as homes
     from galaxia.core.db import client
+    from . import owner, owner_updates, paths
+    if homes.copied(paths.home()):
+        conn = owner.connect(paths.home())
+        try:
+            schema.create(conn)
+            owner_updates.track(conn)
+        except BaseException:
+            conn.close()
+            raise
+        return conn
     path = db_path(group)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     served = log_writes.service() is not None
@@ -95,6 +106,15 @@ def connection(group: str) -> sqlite3.Connection:
     conn = connections.get(path)
     if conn is None:
         conn = connections[path] = connect(group)
+    else:
+        from galaxia.core import home as homes
+        from . import owner, owner_scope, paths
+        copied = homes.copied(paths.home())
+        if copied != isinstance(conn, owner.Connection) or (copied and conn.owner_root != owner.folder(paths.home())):
+            conn.close()
+            conn = connections[path] = connect(group)
+        elif copied:
+            owner_scope.check(paths.home())
     return conn
 
 

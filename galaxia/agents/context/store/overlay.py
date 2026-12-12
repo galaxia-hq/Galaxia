@@ -29,6 +29,11 @@ from typing import Any, Optional, cast
 class Overlay:
     def __init__(self, path: str, log: Optional[str] = None, timeout: float = 8.0):
         from galaxia.core.db import client
+        from galaxia.core import home as homes
+        from . import owner, paths
+        if homes.copied(paths.home()) and path == paths.context_db():
+            self.conn = cast(sqlite3.Connection, owner.ReadOverlay(owner.seed(paths.home())))
+            return
         attach = [{"db": log, "as": "log"}] if log is not None else []
         self.conn = cast(sqlite3.Connection, client.connect(path, read_only=True, timeout=timeout, attach=attach,
                                                             overlay=True, name="context overlay"))

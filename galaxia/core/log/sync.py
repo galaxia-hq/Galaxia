@@ -44,12 +44,16 @@ def check_instance(instance: str) -> None:
 
 
 class Outbox:
-    def __init__(self, conn: sqlite3.Connection, instance: str):
+    def __init__(self, conn: sqlite3.Connection, instance: str, *, schema: str = "main"):
         check_instance(instance)
+        if schema not in ("main", "log"):
+            raise ValueError("expected the main or attached log database")
+        self.table = schema + "._event_outbox"
+        self.owner = schema + "._event_outbox_owner"
         self.conn, self.instance = conn, instance
-        conn.execute("CREATE TABLE IF NOT EXISTS _event_outbox (sequence INTEGER PRIMARY KEY AUTOINCREMENT, "
+        conn.execute(f"CREATE TABLE IF NOT EXISTS {self.table} (sequence INTEGER PRIMARY KEY AUTOINCREMENT, "
                      "event TEXT NOT NULL)")
-        conn.execute("CREATE TABLE IF NOT EXISTS _event_outbox_owner (singleton INTEGER PRIMARY KEY CHECK(singleton=1), "
+        conn.execute(f"CREATE TABLE IF NOT EXISTS {self.owner} (singleton INTEGER PRIMARY KEY CHECK(singleton=1), "
                      "instance TEXT NOT NULL)")
 
     def enqueue(self, event: Dict[str, Any]) -> int:
@@ -59,15 +63,15 @@ class Outbox:
         event = dict(event)
         event.setdefault("at", store.now())
         serialized(event)
-        self.conn.execute("INSERT OR IGNORE INTO _event_outbox_owner VALUES (1, ?)", (self.instance,))
+        self.conn.execute(f"INSERT OR IGNORE INTO {self.owner} VALUES (1, ?)", (self.instance,))
         self._check_owner()
-        cur = self.conn.execute("INSERT INTO _event_outbox(event) VALUES (?)",
+        cur = self.conn.execute(f"INSERT INTO {self.table}(event) VALUES (?)",
                                 (json.dumps(event, ensure_ascii=False, allow_nan=False),))
         assert cur.lastrowid is not None
         return cur.lastrowid
 
     def _check_owner(self) -> None:
-        row = self.conn.execute("SELECT instance FROM _event_outbox_owner WHERE singleton=1").fetchone()
+        row = self.conn.execute(f"SELECT instance FROM {self.owner} WHERE singleton=1").fetchone()
         if row is not None and row[0] != self.instance:
             raise ValueError("outbox belongs to another instance")
 
@@ -75,7 +79,7 @@ class Outbox:
         """Send the oldest committed batch. After an uncertain result, retry from the same outbox."""
         if self.conn.in_transaction:
             raise ValueError("send_batch needs a connection outside a transaction")
-        batch = self.conn.execute("SELECT sequence, event FROM _event_outbox ORDER BY sequence LIMIT ?",
+        batch = self.conn.execute(f"SELECT sequence, event FROM {self.table} ORDER BY sequence LIMIT ?",
                                   (BATCH,)).fetchall()
         if not batch:
             return 0
@@ -88,7 +92,7 @@ class Outbox:
         if type(result["through"]) is not int or result["through"] != last:
             raise ValueError("server acknowledged a different sequence")
         with self.conn:
-            self.conn.execute("DELETE FROM _event_outbox WHERE sequence BETWEEN ? AND ?", (first, last))
+            self.conn.execute(f"DELETE FROM {self.table} WHERE sequence BETWEEN ? AND ?", (first, last))
         return len(batch)
 
 

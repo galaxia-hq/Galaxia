@@ -474,6 +474,17 @@ class Home:
         import sqlite3
         from galaxia.core.db import client as db_client
         from .store import connection, reads
+        from galaxia.core import home as homes
+        from .store import owner
+        from contextlib import closing
+        if homes.copied(paths.home()):
+            with closing(owner.readonly(owner.seed(paths.home()) / "context.db")) as local:
+                try:
+                    return reads.group_policy(local, group)
+                except sqlite3.OperationalError as exc:
+                    if "no such table" not in str(exc):
+                        raise
+                    return None
         db = paths.db_path(group)
         if not os.path.exists(db):
             return None

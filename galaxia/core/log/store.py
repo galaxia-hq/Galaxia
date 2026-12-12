@@ -223,10 +223,11 @@ def revive(conn: sqlite3.Connection, sp: Spec, vals: tuple, event_id: str) -> Li
     return back
 
 
-def insert_sql(names: List[str]) -> str:
+def insert_sql(names: List[str], *, explicit_id: bool = False) -> str:
     cols = "".join(f", {schema.column(n)}" for n in names)
-    return (f"INSERT INTO events (inserted_at, event_id, event_type_id, payload_json, tokens, text{cols}) "
-            f"VALUES (?, ?, ?, ?, ?, ?{', ?' * len(names)}) ON CONFLICT DO NOTHING RETURNING row_id")
+    key, value = ("row_id, ", "?, ") if explicit_id else ("", "")
+    return (f"INSERT INTO events ({key}inserted_at, event_id, event_type_id, payload_json, tokens, text{cols}) "
+            f"VALUES ({value}?, ?, ?, ?, ?, ?{', ?' * len(names)}) ON CONFLICT DO NOTHING RETURNING row_id")
 
 
 def has_type(conn: sqlite3.Connection, type_id: int) -> bool:

@@ -1,0 +1,397 @@
+"""The writable history of a context worker on a copy. Its files live outside
+the replica, which the copy service can replace while this worker is offline.
+"""
+import fcntl
+import hashlib
+import json
+import os
+import sqlite3
+import tempfile
+import threading
+import uuid
+from contextlib import closing
+from pathlib import Path
+from typing import Callable
+
+from galaxia.core import home as homes
+from galaxia.core.db import changes
+from galaxia.core.db.overlay import Writes
+from galaxia.core.log import schema as log_schema
+from galaxia.core.log import store as log_store
+from galaxia.core.log.sync import Outbox
+
+
+def folder(home: str) -> Path:
+    from galaxia.core.db.copy import role
+    data = os.path.realpath(homes.data(home))
+    identity = (role(data) or {}).get("copy")
+    if not identity:
+        raise sqlite3.OperationalError("context owner has no assigned copy identity")
+    key = hashlib.sha256(json.dumps([data, identity]).encode()).hexdigest()
+    return Path(home, "agents", "context-owner", key)
+
+
+def active_log(home: str) -> bool:
+    return homes.copied(home) and (folder(home) / "current").is_dir()
+
+
+def readonly(path: Path | str) -> sqlite3.Connection:
+    return sqlite3.connect(Path(path).absolute().as_uri() + "?mode=ro", uri=True, timeout=8)
+
+
+def seed(home: str, *, check: bool = True) -> Path:
+    """Publish both local snapshots together. A crash cannot publish half an initialization."""
+    from . import owner_scope
+    root = folder(home)
+    path = root / "current"
+    if path.is_dir():
+        if check:
+            owner_scope.check(home)
+        return path
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with open(root / "initialize.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not path.is_dir():
+            _seed_pair(home, root, path)
+    if check:
+        owner_scope.check(home)
+    return path
+
+
+def _seed_pair(home: str, root: Path, path: Path) -> None:
+    with tempfile.TemporaryDirectory(dir=root) as temp:
+        pair = Path(temp, "pair")
+        pair.mkdir()
+        referenced = 0
+        for name, source in (("context.db", homes.context_db(home)), ("log.db", homes.log_db(home))):
+            with closing(readonly(source)) as replica, closing(sqlite3.connect(pair / name)) as dest:
+                replica.execute("BEGIN")
+                replica.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
+                replica.backup(dest)
+                pos = changes.held(dest)
+                if not pos:
+                    raise sqlite3.OperationalError(f"{name} has no local replica yet")
+                if name == "log.db":
+                    log_schema.create(dest)
+                    high = dest.execute("SELECT coalesce(max(row_id),0) FROM events").fetchone()[0]
+                    dest.execute("CREATE TABLE _owner_position (seed INTEGER, through INTEGER, instance TEXT)")
+                    dest.execute("INSERT INTO _owner_position VALUES (?,?,?)", (max(high, referenced), high, uuid.uuid4().hex))
+                    dest.execute("CREATE TABLE _owner_metadata (seq INTEGER, inode TEXT,wait_for INTEGER)")
+                    from .owner_scope import identity
+                    dest.execute("INSERT INTO _owner_metadata VALUES (?,?,0)", (pos["seq"], str(identity(source))))
+                    dest.execute("CREATE TABLE _owner_events (local INTEGER PRIMARY KEY, seq INTEGER UNIQUE, server INTEGER UNIQUE)")
+                    Outbox(dest, dest.execute("SELECT instance FROM _owner_position").fetchone()[0])
+                    dest.commit()
+                else:
+                    for table, column in (("_reads","row_id"), ("_stays","row_id"), ("_boundaries","row_id"),
+                                          ("cleaned_messages","row_id"), ("tasks","last_row"), ("_builds","through_row")):
+                        if column in {r[1] for r in dest.execute(f"PRAGMA table_info({table})")}:
+                            referenced = max(referenced, dest.execute(f"SELECT coalesce(max({column}),0) FROM {table}").fetchone()[0])
+                    dest.execute("CREATE TABLE _owner_channels (channel TEXT PRIMARY KEY)")
+                    dest.execute("CREATE TABLE _owner_foreign_builds (server INTEGER PRIMARY KEY, local INTEGER UNIQUE)")
+                    dest.execute("CREATE TABLE _owner_policy_cursor (at TEXT)")
+                    dest.execute("CREATE TABLE _owner_seed (kind TEXT PRIMARY KEY, high INTEGER)")
+                    for kind, table, key in (("read", "_reads", "read_id"), ("build", "_builds", "build_id")):
+                        exists = dest.execute("SELECT 1 FROM sqlite_master WHERE name=?", (table,)).fetchone()
+                        high = dest.execute(f"SELECT coalesce(max({key}),0) FROM {table}").fetchone()[0] if exists else 0
+                        dest.execute("INSERT INTO _owner_seed VALUES (?,?)", (kind, high))
+                    dest.commit()
+                    dest.execute("CREATE TABLE _owner_reads (local INTEGER PRIMARY KEY, grp TEXT, packet TEXT, server INTEGER)")
+                dest.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        os.rename(pair, path)
+
+
+class Connection(sqlite3.Connection):
+    """A local policy connection. Events and their upload sequence commit to the same log file."""
+    def insert_event(self, names, row, fixed_id=None):
+        # Keep local ids stable across scope pruning. The mapping outlives a removed payload.
+        from galaxia.core.log.store import insert_sql
+        if not self.in_transaction:
+            self.execute("BEGIN IMMEDIATE")
+        if fixed_id is None:
+            fixed_id = self.execute("SELECT max(seed,coalesce((SELECT max(local) FROM log._owner_events),0)) + 1 "
+                                    "FROM log._owner_position").fetchone()[0]
+        sql = insert_sql(names, explicit_id=True)
+        got = self.execute(sql, (fixed_id, *row)).fetchone()
+        return got[0] if got else None
+
+    def next_read(self):
+        # Local read handles use the upper half of JavaScript's exact positive integer range.
+        # The server assigns its own compact id. Receipts bind the two namespaces.
+        return self.execute("SELECT max(4503599627370496,high,coalesce((SELECT max(local) FROM _owner_reads),0))+1 "
+                            "FROM _owner_seed WHERE kind='read'").fetchone()[0]
+
+    def enqueue_event(self, row, event):
+        seq = self.outbox.enqueue(event)
+        self.execute("INSERT INTO log._owner_events(local,seq) VALUES (?,?)", (row, seq))
+
+
+def connect(home: str, *, check: bool = True) -> Connection:
+    path = seed(home, check=check)
+    conn = sqlite3.connect(path / "context.db", factory=Connection, timeout=8)
+    try:
+        conn.owner_root = path.parent
+        conn.execute("ATTACH DATABASE ? AS log", (str(path / "log.db"),))
+        conn.execute("PRAGMA foreign_keys=ON")
+        # The outbox tables must be in the log, beside the event they describe.
+        instance = conn.execute("SELECT instance FROM log._owner_position").fetchone()[0]
+        conn.outbox = Outbox(conn, instance, schema="log")
+        return conn
+    except BaseException:
+        conn.close()
+        raise
+
+
+def owns_read(home: str, read_id: int) -> bool:
+    if not homes.copied(home):
+        return False
+    path = folder(home) / "current" / "context.db"
+    if not path.exists():
+        return False
+    with closing(readonly(path)) as conn:
+        return bool(conn.execute("SELECT 1 FROM _owner_reads WHERE local=?", (read_id,)).fetchone())
+
+
+def declarations(conn):
+    from .properties import _type, event_types
+    return [_type(t) for t in event_types(conn)]
+
+
+def receive_events(home, local):
+    """Bring new rows of the scoped replica into local insertion order. Link our
+    own uploads by receipt, including events without an application id."""
+    with closing(readonly(homes.log_db(home))) as replica:
+        replica.execute("BEGIN")
+        seed_row, through, instance = local.execute("SELECT * FROM log._owner_position").fetchone()
+        columns = log_schema.property_names(replica)
+        fields = "".join(',e."' + log_schema.column(n) + '"' for n in columns)
+        entries = replica.execute(
+            "SELECT e.row_id,t.name,e.inserted_at,e.event_id,e.payload_json,e.tokens,e.text,e.counted" + fields +
+            " FROM events e JOIN event_types t USING(event_type_id) WHERE e.row_id>? ORDER BY e.row_id LIMIT 256",
+            (through,)).fetchall()
+        if not entries:
+            return 0
+        if any(entry[3] is None for entry in entries) and local.execute(
+                "SELECT 1 FROM log._owner_events WHERE seq IS NOT NULL AND server IS NULL LIMIT 1").fetchone():
+            return 0
+        receipts = {}
+        if replica.execute("SELECT 1 FROM sqlite_master WHERE name='_event_sync'").fetchone():
+            receipts = dict(replica.execute("SELECT event_row,sequence FROM _event_sync WHERE instance=? "
+                                            "AND event_row>? AND event_row<=?", (instance, through, entries[-1][0])))
+        from .schema import CONTEXT_PROPERTY_TABLES
+        with local:
+            local.execute("BEGIN IMMEDIATE")
+            if local.execute("SELECT through FROM log._owner_position").fetchone()[0] != through:
+                return 0
+            log_store.declare(local, declarations(replica), CONTEXT_PROPERTY_TABLES)
+            spec = log_store.spec(local)
+            for server_id, name, at, eid, raw, tokens, text, counted, *values in entries:
+                known = local.execute("SELECT local FROM log._owner_events WHERE server=? OR seq=?",
+                                      (server_id, receipts.get(server_id))).fetchone()
+                if server_id <= seed_row and local.execute("SELECT 1 FROM events WHERE row_id=?", (server_id,)).fetchone():
+                    continue
+                if known and local.execute("SELECT 1 FROM events WHERE row_id=?", (known[0],)).fetchone():
+                    local_id = known[0]
+                else:
+                    props = dict(zip(columns, values))
+                    vals = tuple(props.get(n) for n in spec.names)
+                    fixed = server_id if server_id <= seed_row else known[0] if known else None
+                    local_id = local.insert_event(spec.names, (at, eid, spec.by_name[name], raw, tokens, text, *vals), fixed)
+                    if local_id is None:
+                        keys = log_store.unset_is_empty([props.get(n) for n in spec.identifying])
+                        local_id = local.execute(f"SELECT row_id FROM events WHERE {log_store.same(spec.identifying)}event_id=?",
+                                                 (*keys, eid)).fetchone()[0]
+                local.execute("INSERT INTO log._owner_events(local,server) VALUES (?,?) "
+                              "ON CONFLICT(local) DO UPDATE SET server=excluded.server", (local_id, server_id))
+                if counted:
+                    local.execute("UPDATE events SET tokens=?, counted=1 WHERE row_id=?", (tokens, local_id))
+                withdrawn = replica.execute("SELECT withdrawn_at FROM _withdrawn WHERE row_id=?", (server_id,)).fetchone()
+                if withdrawn:
+                    local.execute("INSERT OR IGNORE INTO _withdrawn(row_id,withdrawn_at) VALUES (?,?)",
+                                  (local_id, withdrawn[0]))
+            local.execute("UPDATE log._owner_position SET through=?", (entries[-1][0],))
+        return len(entries)
+
+
+def _row(conn, table, key, value):
+    cur = conn.execute(f"SELECT * FROM {table} WHERE {key}=?", (value,))
+    return dict(zip((c[0] for c in cur.description), cur.fetchone()))
+
+
+def _insert(conn, table, fields):
+    columns = ", ".join('"' + c.replace('"', '""') + '"' for c in fields)
+    marks = ", ".join("?" for _ in fields)
+    return conn.execute(f"INSERT INTO {table} ({columns}) VALUES ({marks})", tuple(fields.values())).lastrowid
+
+
+def read_packet(conn, read_id):
+    from . import reads
+    record = _row(conn, "_reads", "read_id", read_id)
+    refs = reads.read_items(conn, read_id)
+    parts = [_row(conn, "_preambles", "preamble_id", i) for i in set(json.loads(record["preamble_json"] or "[]"))]
+    made = [_row(conn, "_made_items", "made_id", i) for i in {m for _, m in refs if m is not None}]
+    return record, refs, parts, made
+
+
+def upload_read(local, server, instance, seed_row, queued):
+    """Project the exact ordered items the owner sent. The receipt commits in the
+    same transaction as the read, so losing the answer cannot duplicate it."""
+    from . import reads, owner_updates
+    read_id, group = queued
+    local.execute("BEGIN")
+    try:
+        frozen = local.execute("SELECT packet FROM _owner_reads WHERE local=?", (read_id,)).fetchone()[0]
+        record, refs, parts, made = json.loads(frozen) if frozen is not None else read_packet(local, read_id)
+    finally:
+        local.rollback()
+    event_ids = {i for i, _ in refs if i is not None}
+    if record["row_id"] is not None:
+        event_ids.add(record["row_id"])
+    with server:
+        server.execute("BEGIN IMMEDIATE")
+        prior = server.execute("SELECT read_id FROM _context_owner_receipts WHERE instance=? AND local=?",
+                               (instance, read_id)).fetchone()
+        if prior:
+            target = prior[0]
+            server.execute("UPDATE _reads SET real_tokens=?,sent_tokens=? WHERE read_id=?",
+                           (record["real_tokens"], record["sent_tokens"], target))
+        else:
+            events = owner_updates.event_ids(local, server, event_ids, seed_row, instance)
+            def shared(table, key, row):
+                row = dict(row)
+                row.pop(key)
+                prior = server.execute(f"SELECT {key} FROM {table} WHERE sha=?", (row["sha"],)).fetchone()
+                return prior[0] if prior else _insert(server, table, row)
+            mids = {row["made_id"]: shared("_made_items", "made_id", row) for row in made}
+            pids = {row["preamble_id"]: shared("_preambles", "preamble_id", row) for row in parts}
+            if record["manager"] == "proactive_context_manager" and str(record.get("basis") or "").isdigit():
+                from . import owner_policy
+                mapped = owner_policy.build_id(local, server, instance, int(record["basis"]))
+                if mapped is None:
+                    raise sqlite3.OperationalError("read is waiting for its policy build")
+                record["basis"] = str(mapped)
+            record.pop("read_id")
+            record.pop("context_id")
+            record["row_id"] = events.get(record["row_id"])
+            if record["preamble_json"]:
+                record["preamble_json"] = json.dumps([pids[i] for i in json.loads(record["preamble_json"])])
+            target = _insert(server, "_reads", record)
+            ctx = server.execute("SELECT context_id FROM _reads WHERE read_id=?", (target,)).fetchone()[0]
+            if record["manager"] != reads.GAP:
+                reads.log_items(server, ctx, target, [(events.get(i), mids.get(m)) for i, m in refs])
+                if group is not None:
+                    server.execute("INSERT OR IGNORE INTO _group_policies VALUES (?,?,?)", (group, record["manager"], target))
+            server.execute("INSERT INTO _context_owner_receipts VALUES (?,?,?)", (instance, read_id, target))
+    with local:
+        local.execute("UPDATE _owner_reads SET server=?,packet=NULL WHERE local=?", (target, read_id))
+
+
+def synchronize(home: str) -> int:
+    root = folder(home)
+    if not (root / "current").is_dir():
+        return 0
+    with open(root / "send.lock", "a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 0
+        return _synchronize(home)
+
+
+def _synchronize(home):
+    from galaxia.core.db import client as db
+    from galaxia.core.log import log_client
+    from . import owner_incoming, owner_policy, owner_scope, owner_updates, schema
+    valid = owner_scope.check(home, draining=True, refresh=True)
+    with closing(connect(home, check=False)) as local:
+        received = receive_events(home, local) if valid else 0
+        seed_row, _, instance = local.execute("SELECT * FROM log._owner_position").fetchone()
+        queued = local.execute("SELECT local,grp FROM _owner_reads WHERE server IS NULL ORDER BY local LIMIT 16").fetchall()
+        pending = local.execute("SELECT 1 FROM log._event_outbox LIMIT 1").fetchone()
+        if not local.execute("SELECT 1 FROM sqlite_master WHERE name='_owner_updates_main'").fetchone():
+            return received
+        if valid:
+            owner_incoming.metadata(home, local, seed_row)
+            owner_incoming.policy(home, local, seed_row)
+        updates = owner_updates.pending(local)
+        unmapped = [r[0] for r in local.execute("SELECT seq FROM log._owner_events WHERE seq IS NOT NULL AND server IS NULL "
+                                               "ORDER BY seq LIMIT 256")]
+        if not queued and not pending and not updates and not unmapped:
+            return received
+        log_path = homes.log_db(home)
+        client = log_client.connect(homes.log_socket(home), lazy=True)
+        try:
+            client.declare(db=log_path, types=declarations(local))
+            declared = [u[1] for u in updates if u[2] == "types"]
+            with local:
+                local.executemany("DELETE FROM log._owner_updates_log WHERE seq=?", [(seq,) for seq in declared])
+            updates = [u for u in updates if u[2] != "types"]
+            sent = local.outbox.send_batch(client, log_path) if pending else 0
+        finally:
+            client.rpc.close()
+        if (queued or updates or unmapped) and not local.execute("SELECT 1 FROM log._event_outbox LIMIT 1").fetchone():
+            with closing(db.connect(homes.context_db(home), socket=homes.db_socket(home),
+                                    attach=[{"db": log_path, "as": "log", "write": True}], name="owner read upload")) as server:
+                if unmapped:
+                    got = server.execute("SELECT sequence,event_row FROM log._event_sync WHERE instance=? AND "
+                                         "sequence IN (SELECT value FROM json_each(?))", (instance, json.dumps(unmapped))).fetchall()
+                    with local:
+                        local.executemany("UPDATE log._owner_events SET server=? WHERE seq=?", [(r, seq) for seq, r in got])
+                schema.create(server)
+                server.execute("CREATE TABLE IF NOT EXISTS _context_owner_receipts "
+                               "(instance TEXT, local INTEGER, read_id INTEGER, PRIMARY KEY(instance,local))")
+                policies = [u for u in updates if u[2] in owner_policy.KEYS]
+                if policies:
+                    from ..policies.proactive_context_manager import tables
+                    tables.create(server)
+                    server.execute("CREATE TABLE IF NOT EXISTS _context_owner_builds "
+                                   "(instance TEXT, local INTEGER, remote INTEGER, PRIMARY KEY(instance,local))")
+                    for entry in sorted(policies, key=lambda u: u[2] != "_builds"):
+                        owner_policy.upload(local, server, instance, seed_row, entry)
+                for entry in queued:
+                    upload_read(local, server, instance, seed_row, entry)
+                owner_updates.upload(local, server, [u for u in updates if u[2] not in owner_policy.KEYS], seed_row, instance)
+        return sent + len(queued) + len(updates) + received
+
+
+def run(home: str, stopping: threading.Event, warn: Callable[[str], None]) -> None:
+    previous = ""
+    while not stopping.is_set():
+        try:
+            if homes.copied(home):
+                seed(home, check=False)
+                if synchronize(home):
+                    continue
+            previous = ""
+        except Exception as exc:  # keep durable work queued and retry independently of the request lane
+            if str(exc) != previous:
+                warn(f"context sync pending: {exc}")
+                previous = str(exc)
+        stopping.wait(1)
+
+
+class ReadOverlay:
+    def __init__(self, path):
+        self.conn = readonly(path / "context.db")
+        try:
+            self.conn.execute("ATTACH DATABASE ? AS log", ((path / "log.db").as_uri() + "?mode=ro",))
+            self.writes = Writes(self.conn)
+        except BaseException:
+            self.conn.close()
+            raise
+
+    def execute(self, sql, parameters=()):
+        return self.writes.again(self.conn.execute, sql, parameters)
+
+    def executemany(self, sql, parameters):
+        return self.writes.again(self.conn.executemany, sql, list(parameters))
+
+    def __getattr__(self, name):
+        return getattr(self.conn, name)
+
+    def __enter__(self):
+        self.conn.__enter__()
+        return self
+
+    def __exit__(self, *exc):
+        return self.conn.__exit__(*exc)

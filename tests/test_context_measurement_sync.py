@@ -11,7 +11,7 @@ from context_lines import Service
 from galaxia.agents.context import service
 from galaxia.agents.protocols import context_client
 from galaxia.utils import rpc
-from galaxia.agents.context.store import paths, reads, schema
+from galaxia.agents.context.store import owner, paths, reads, schema
 from galaxia.agents.context.store.measurements import Measurements
 from galaxia.agents.context.store.policy_store import Store
 from galaxia.core import home as homes
@@ -67,6 +67,8 @@ class ProviderMeasurements(CopyBed):
         self.assertTrue(_wait(drained))
         with paths.at(self.home):
             self.assertEqual(store.last_read()["real_tokens"], 234)
+        with closing(owner.connect(self.home)) as local:
+            self.assertEqual(reads.last_read(local)["real_tokens"], 234)
 
     def test_correction_during_upload_survives_its_ack_and_reused_id_is_guarded(self):
         box = Measurements(self.home)

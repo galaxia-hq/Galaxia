@@ -39,11 +39,29 @@ _USAGE: Dict[Tuple[Any, ...], Tuple[Any, Dict[str, Any]]] = {}   # (database, ch
 #                                                                   reads only add up
 
 
-def connect() -> Optional[sqlite3.Connection]:
+def connect(*, channel: Optional[str] = None, read_id: Optional[int] = None) -> Optional[sqlite3.Connection]:
     """The log, read only, the context side's database attached (core's query library's `connect`); None while there
     is none."""
     from galaxia.core import home
     from galaxia.core.log import query
+    from .store import owner, paths
+    if home.copied(paths.home()):
+        pair = owner.seed(paths.home())
+        if channel is not None or read_id is not None:
+            from contextlib import closing
+            with closing(owner.readonly(pair / "context.db")) as state:
+                mine = (state.execute("SELECT 1 FROM _owner_channels WHERE channel=?", (channel,)).fetchone()
+                        if channel is not None else state.execute("SELECT 1 FROM _owner_reads WHERE local=?", (read_id,)).fetchone())
+            if not mine:
+                return query.connect(home.log_db(paths.home()), TIMEOUT)
+        conn = owner.readonly(pair / "log.db")
+        try:
+            conn.execute("ATTACH DATABASE ? AS context", ((pair / "context.db").as_uri() + "?mode=ro",))
+            conn.row_factory = sqlite3.Row
+            return conn
+        except BaseException:
+            conn.close()
+            raise
     path = home.home_db()
     if not os.path.exists(path):
         return None
@@ -277,7 +295,7 @@ def reads_of(conn: sqlite3.Connection, channel: str) -> Dict[str, Any]:
 
 def reads(group: str, channel: str) -> Dict[str, Any]:
     """{reads, tasks, builds, checks, usage} (module doc); an error for a home with nothing stored."""
-    conn = connect()
+    conn = connect(channel=channel)
     if conn is None:
         return {"error": f"no database for gatherer {group!r}", "reads": [], "tasks": [], "builds": [], "checks": [],
                 "usage": {}}
@@ -340,7 +358,7 @@ def preamble_of(conn: sqlite3.Connection, meta: Any) -> List[Dict[str, Any]]:
 
 def read_items(group: str, read_id: int) -> Dict[str, Any]:
     """What read `read_id` put in the context (module doc); its whole text."""
-    conn = connect()
+    conn = connect(read_id=read_id)
     if conn is None:
         return {"error": f"no database for gatherer {group!r}", "read_id": read_id, "found": False, "cut": None,
                 "at": None, "basis": None, "real_tokens": None, "items": [], "preamble": []}

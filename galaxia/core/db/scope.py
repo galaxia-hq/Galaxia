@@ -87,6 +87,7 @@ RULES: Dict[str, Dict[str, Optional[str]]] = {
                   + _IN_C + ")",                       # ({{: a brace, once the rule is formatted)
         "_group_policies": f"group_name {_IN_G}",
         "_open": None, "_migrated": None, "_made_folded": None,
+        "_context_owner_receipts": NOTHING, "_context_owner_builds": NOTHING,
     },
 }
 # An upload receipt is visible wherever the event it names is visible.

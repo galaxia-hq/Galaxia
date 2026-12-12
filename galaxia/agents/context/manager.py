@@ -84,6 +84,9 @@ class Manager(ContextManager):
         group it runs -- and with them a column for every property they
         declare, so whatever the policy's events may carry has its place."""
         self.policy.init(Store(conn, group))
+        if hasattr(conn, "outbox") and self.policy.name == "proactive_context_manager":
+            from .store import owner_policy
+            owner_policy.track(conn)
         types_store.register_types(conn, list(self.policy.event_types))
 
     def init(self, gatherer_id: str, event_types: Iterable[EventType] = ()) -> None:
@@ -382,7 +385,7 @@ class Manager(ContextManager):
         context server restarted under it. Its read_id; None for a group with no database."""
         if not os.path.exists(db_path(group)):
             return None
-        read_id = reads.record_gap(self._conn(group), properties, at=at, process=process, run=run)
+        read_id = reads.record_gap(self._conn(group), properties, group=group, at=at, process=process, run=run)
         notify(group, "read", properties, read_id)
         return read_id
 

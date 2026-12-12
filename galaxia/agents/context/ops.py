@@ -264,6 +264,9 @@ class Ops:
         if conn is not None:
             return tuple(schema.identifying_names(conn))
         path = paths.log_db()
+        from .store import owner
+        if owner.active_log(paths.home()):
+            path = str(owner.seed(paths.home()) / "log.db")
         if not os.path.exists(path):
             return None
         conn = sqlite3.connect(f"file:{pathname2url(path)}?mode=ro", uri=True, timeout=8)
@@ -496,6 +499,9 @@ class Ops:
                           process=process_of(process), run=run_of(run), stopped=_stopped())
 
     def _measure(self, group: str, read_id: int, tokens: int) -> bool:
+        from .store import owner
+        if owner.owns_read(paths.home(), read_id):
+            return self.manager(group).record_real_tokens(group, read_id, tokens)
         queue = self.measurements
         if queue is not None and queue.enabled() and queue.record(group, read_id, tokens):
             return True

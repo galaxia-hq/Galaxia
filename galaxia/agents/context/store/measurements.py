@@ -13,6 +13,7 @@ from galaxia.core import home as homes
 from galaxia.core.db import changes, client
 
 from ..feed import changed
+from . import owner
 
 BATCH = 128
 
@@ -94,6 +95,16 @@ class Measurements:
                         applied = changes.held(cast(sqlite3.Connection, replica))
                     if applied:
                         with conn:
+                            # Move the overlay into the writable local snapshot before retiring it.
+                            # Counts for legacy reads can arrive before that snapshot is initialized.
+                            conn.execute("BEGIN IMMEDIATE")
+                            if owner.active_log(self.home):
+                                path = owner.folder(self.home) / "current" / "context.db"
+                                with closing(sqlite3.connect(path, timeout=8)) as working, working:
+                                    if working.execute("SELECT 1 FROM sqlite_master WHERE name='_reads'").fetchone():
+                                        working.executemany("UPDATE _reads SET real_tokens=? WHERE read_id=? AND read_at=?",
+                                                            conn.execute("SELECT tokens,read_id,read_at FROM counts WHERE through<=?",
+                                                                         (applied["seq"],)))
                             conn.execute("DELETE FROM counts WHERE through <= ?", (applied["seq"],))
                 else:
                     with conn:

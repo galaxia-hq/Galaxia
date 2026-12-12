@@ -26,6 +26,9 @@ class Store(GathererStore):
     def __init__(self, conn: sqlite3.Connection, group: str, path: str = "", owned: bool = False,
                  quiet: bool = False):
         self.conn, self.gatherer, self.path = conn, group, path or log_db()   # where its events are: what a policy names
+        if not path and hasattr(conn, "outbox"):
+            from .owner import folder
+            self.path = str(folder(home()) / "current" / "log.db")
         self._identifying: Optional[set[str]] = None  # query planning hint from the types this policy read
         self.owned = owned                                  # close() closes the connection
         self.quiet = quiet                                  # changed() tells no one

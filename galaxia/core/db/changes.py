@@ -58,7 +58,7 @@ TRIGGER = "_db_changes_"                # each table's triggers: <TRIGGER><table
 COMMITS = "_db_service_commits"         # (server.py's): the service's own, never copied
 EVENTS = "events"                       # log.db's
 EVENTS_MUTABLE = ("tokens", "counted")  # what of an event changes in place (core/log/schema.py's MUTABLE)
-NOT_COPIED = frozenset((CHANGES, PRUNED, COMMITS, "_db_copy", "sqlite_sequence", "sqlite_stat1", "sqlite_stat4"))
+NOT_COPIED = frozenset((CHANGES, PRUNED, COMMITS, "_db_copy", "_db_copy_mutations", "_db_copy_table_positions", "sqlite_sequence", "sqlite_stat1", "sqlite_stat4"))
 LIMIT_CHANGES = 20000
 LIMIT_EVENTS = 5000
 LIMIT_BYTES = 8 * 1024 * 1024
@@ -634,6 +634,30 @@ def _schema_applied(conn: sqlite3.Connection, objects: List[List[Any]], shapes: 
     return again
 
 
+def _event_mutations(conn: sqlite3.Connection, answer: Dict[str, Any], rows: Dict[str, Dict[str, Any]]) -> None:
+    """Keys of changed event metadata for local readers with their own row numbers.
+    Keep a bounded window. A reader behind its base reconciles the full snapshot."""
+    seq = int(answer.get("seq") or 0)
+    previous = held(conn)
+    before = int(previous["seq"]) if previous else 0
+    if seq <= before and not rows and not answer.get("counts"):
+        return
+    conn.execute("CREATE TABLE IF NOT EXISTS _db_copy_mutations (row_id INTEGER PRIMARY KEY, seq INTEGER NOT NULL)")
+    conn.execute("INSERT OR IGNORE INTO _db_copy_mutations VALUES (0,?)", (before,))
+    withdrawn = rows.get("_withdrawn") or {}
+    if withdrawn.get("whole") or (rows.get(EVENTS) or {}).get("whole"):
+        conn.execute("UPDATE _db_copy_mutations SET seq=? WHERE row_id=0", (seq,))
+    ids = {int(r[0]) for r in answer.get("counts") or ()}
+    ids.update(int(r[0]) for r in withdrawn.get("put") or ())
+    ids.update(int(k) for k in withdrawn.get("gone") or ())
+    if ids:
+        conn.executemany("INSERT OR REPLACE INTO _db_copy_mutations VALUES (?,?)", [(i, seq) for i in ids])
+    if seq - before >= LIMIT_CHANGES or seq // LIMIT_CHANGES != before // LIMIT_CHANGES:
+        floor = max(0, seq - 2 * LIMIT_CHANGES)
+        conn.execute("DELETE FROM _db_copy_mutations WHERE row_id>0 AND seq<=?", (floor,))
+        conn.execute("UPDATE _db_copy_mutations SET seq=max(seq,?) WHERE row_id=0", (floor,))
+
+
 def apply(conn: sqlite3.Connection, answer: Dict[str, Any], log: bool = False) -> List[str]:
     """A `changes` answer applied to a copy, in the caller's transaction: its schema, then each table's rows -- gone
     ones deleted, the rest put as they are (a whole table's emptied first) -- the new events, the counts, and the
@@ -677,6 +701,12 @@ def apply(conn: sqlite3.Connection, answer: Dict[str, Any], log: bool = False) -
     if answer.get("counts"):
         conn.executemany(f"UPDATE {EVENTS} SET {EVENTS_MUTABLE[0]} = ?, {EVENTS_MUTABLE[1]} = ? WHERE row_id = ?",
                          ((r[1], r[2], r[0]) for r in answer["counts"]))
+    if rows_of:
+        conn.execute("CREATE TABLE IF NOT EXISTS _db_copy_table_positions (tbl TEXT PRIMARY KEY, seq INTEGER)")
+        conn.executemany("INSERT OR REPLACE INTO _db_copy_table_positions VALUES (?,?)",
+                         [(t, answer.get("seq")) for t in rows_of])
+    if log:
+        _event_mutations(conn, answer, rows_of)
     pos = {k: answer.get(k) for k in ("seq", "events", "schema", "scope")}
     if "channels" in answer:
         pos["channels"] = answer["channels"]

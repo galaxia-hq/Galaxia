@@ -200,6 +200,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     def served(started: Any, server: rpc.Server) -> None:
         held["ops"].served(server, held["lanes"])
         if started.worker in (None, 1):
+            from galaxia.agents.context.store import owner
+            threading.Thread(target=owner.run, args=(started.home, stopping, warn),
+                             name="owner-context-sync", daemon=True).start()
             queue = held["ops"].measurements
             threading.Thread(target=queue.run, args=(stopping, warn),
                              name="provider-measurements", daemon=True).start()

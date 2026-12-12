@@ -33,7 +33,7 @@ def service() -> Optional[client.Client]:
         return None
     from galaxia.core import home as homes
     from . import paths
-    if given != homes.log_socket(paths.HOME):
+    if homes.copied(paths.home()) or given != homes.log_socket(paths.HOME):
         return None
     return client.shared(given)
 

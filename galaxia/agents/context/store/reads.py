@@ -14,6 +14,7 @@ events: the items a policy made (`_made_items`, each once), the preamble a harne
 import hashlib
 import json
 import sqlite3
+from .owner import Connection as OwnerConnection
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from galaxia.agents.context.interface import Tokenizer, property_column
@@ -86,14 +87,17 @@ def record_read(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], 
     preamble = json.dumps(list(preamble_ids)) if preamble_ids else None
     pid, started = (process.get("pid"), process.get("started")) if isinstance(process, dict) else (None, None)
     with writing(conn):
-        cur = conn.execute(f"INSERT INTO _reads (read_at, row_id, manager, basis, est_tokens, limit_tokens, preamble_json, "
+        cur = conn.execute(f"INSERT INTO _reads (read_id, read_at, row_id, manager, basis, est_tokens, limit_tokens, preamble_json, "
                            f"sent_tokens, pid, pid_started, run{columns_sql(names)}) "
-                           f"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?{', ?' * len(names)})",
-                           (clock.now(), row_id, manager, basis, est_tokens, limit_tokens, preamble, sent_tokens,
-                            pid, started, run, *values))
+                           f"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?{', ?' * len(names)})",
+                           (conn.next_read() if isinstance(conn, OwnerConnection) else None, clock.now(), row_id, manager, basis,
+                            est_tokens, limit_tokens, preamble, sent_tokens, pid, started, run, *values))
         read_id = cur.lastrowid
         context = conn.execute("SELECT context_id FROM _reads WHERE read_id = ?", (read_id,)).fetchone()[0]
         log_items(conn, context, read_id, [(r.row_id, r.made_id) for r in refs])
+        if isinstance(conn, OwnerConnection):
+            conn.execute("INSERT INTO _owner_reads(local,grp) VALUES (?,?)", (read_id, group))
+            conn.execute("INSERT OR IGNORE INTO _owner_channels VALUES (?)", ((properties or {}).get("channel") or "",))
         if group is not None:
             conn.execute("INSERT OR IGNORE INTO _group_policies (group_name, policy, read_id) VALUES (?, ?, ?)",
                          (group, manager, read_id))
@@ -111,7 +115,7 @@ def group_policy(conn: sqlite3.Connection, group: str) -> Optional[str]:
 GAP = "gap"                     # a `_reads` row's manager where a call's read was cut off (`record_gap`)
 
 
-def record_gap(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], *, at: Optional[str] = None,
+def record_gap(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], *, group: Optional[str] = None, at: Optional[str] = None,
                process: Optional[Dict[str, Any]] = None, run: Optional[str] = None) -> int:
     """Log a gap in the read log: a call whose read was cut off -- the context server restarted under it, so the
     harness sent its own messages (the context service's `gap`: ops.py) -- as a `_reads` row of `properties`
@@ -120,9 +124,12 @@ def record_gap(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], *
     names, values = row_values(conn, properties, "a gap")
     pid, started = (process.get("pid"), process.get("started")) if isinstance(process, dict) else (None, None)
     with writing(conn):
-        cur = conn.execute(f"INSERT INTO _reads (read_at, manager, pid, pid_started, run{columns_sql(names)}) "
-                           f"VALUES (?, ?, ?, ?, ?{', ?' * len(names)})",
-                           (at or clock.now(), GAP, pid, started, run, *values))
+        cur = conn.execute(f"INSERT INTO _reads (read_id, read_at, manager, pid, pid_started, run{columns_sql(names)}) "
+                           f"VALUES (?, ?, ?, ?, ?, ?{', ?' * len(names)})",
+                           (conn.next_read() if isinstance(conn, OwnerConnection) else None, at or clock.now(),
+                            GAP, pid, started, run, *values))
+        if isinstance(conn, OwnerConnection):
+            conn.execute("INSERT INTO _owner_reads(local,grp) VALUES (?,?)", (cur.lastrowid, group))
     return cur.lastrowid
 
 
