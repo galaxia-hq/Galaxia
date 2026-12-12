@@ -4,7 +4,7 @@
 // drop-down or box a click away -- why nothing started; the apps to open here instead, and "Apps…"; a hint. What it
 // does is actions.ts's; where things start, where.ts's.
 import * as Popover from "@radix-ui/react-popover";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { StrokeIcon } from "@galaxia/ui/Icon";
 import { peerLaunch, peerLaunches, runsOnOffered } from "@galaxia/ui/home/instances";
 import {
@@ -29,7 +29,8 @@ import { Chip } from "./Chip";
 import { MenuChip, type Item } from "./MenuChip";
 import { FilesPicker } from "./FilesPicker";
 import { galaxia } from "./galaxia";
-import { manageApps, openApp, send, typed } from "./actions";
+import { manageApps, openApp } from "./actions";
+import { focusBox, MessageBox } from "./MessageBox";
 import { useLauncher, type AppFound, type LauncherState } from "./store";
 import { aloneOk, cwdOf, groupOf, groupOfStart, harnessOf, harnesses, keep, placeGroup, placeOf } from "./where";
 import { ALONE } from "@galaxia/ui/home/folder-groups";
@@ -50,59 +51,12 @@ const ICONS = {
 };
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
 
-/** The page's message box, if it is drawn. */
-let box: HTMLTextAreaElement | null = null;
-/** The message box in focus (not while something is started from the page) -- while this frame has the keyboard (the
- * page gave it: the tab came in sight, the new-tab key) alone: told late, as the panel starts after the tab came, it
- * takes none from where the reader has put it since (a box opened in the list: the page's slots.ts, keysFree). */
-export function focusBox(): void {
-  if (box && !box.disabled && document.hasFocus()) box.focus({ preventScroll: true });
-}
-
-/** The message box as tall as what is in it, two lines to eight (its CSS's min and max). */
-function fit(t: HTMLTextAreaElement): void {
-  t.style.height = "auto";
-  t.style.height = `${t.scrollHeight + 2}px`;
-}
-
 export function Launcher() {
   const s = useLauncher();
-  const ref = useRef<HTMLTextAreaElement | null>(null);
-  useLayoutEffect(() => {
-    if (ref.current) fit(ref.current);
-  }, [s.text]);
-  // the keyboard given for this tab (it came in sight, the new-tab key pressed on it): its box
-  useEffect(() => {
-    if (s.tab.tab) requestAnimationFrame(focusBox);
-  }, [s.tab.tab, s.tab.focus]);
   const p = s.home ? placeOf(s) : null;
   return (
     <div className="nt-page">
-      <div className="nt-ask">
-        <textarea
-          ref={(n) => {
-            ref.current = n;
-            box = n;
-          }}
-          className="nt-text"
-          rows={2}
-          placeholder="Message a new actor"
-          aria-label="Message a new actor"
-          title="Enter to start a new actor · Shift+Enter for a new line"
-          enterKeyHint="send"
-          spellCheck
-          value={s.text}
-          disabled={!!s.busy}
-          onChange={(ev) => typed(ev.currentTarget.value)}
-          onKeyDown={(ev) => {
-            if (ev.key === "Enter" && !ev.shiftKey && !ev.nativeEvent.isComposing) {
-              ev.preventDefault();
-              void send();
-            }
-          }}
-        />
-        <div className="nt-line">{s.home ? <Line s={s} p={p} /> : null}</div>
-      </div>
+      <MessageBox>{s.home ? <Line s={s} p={p} /> : null}</MessageBox>
       <div className="nt-err" role="alert">
         {s.error}
       </div>

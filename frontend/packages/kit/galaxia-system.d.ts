@@ -62,8 +62,16 @@ export interface GalaxiaSystem {
     liveReply(channel: string, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     /** what ag recorded of the agent: its calls and reads, what is pending, its tasks and builds (the Details view's) (capability `chat`) */
     detail(channel: string, options?: { group?: string }): Promise<JSONObject>;
-    /** a file pasted into a message (an image), kept in the home for its agent to read -> {path}, which the message names ([Image: <path>], as Chat writes it); its media type `type`, else guessed from `name` (capability `chat`) */
-    upload(data: Uint8Array, options?: { type?: string; name?: string }): Promise<JSONObject>;
+    /** a file pasted into a message (an image), kept in the home for its agent to read -> {path}, which the message names ([Image: <path>], as Chat writes it); its media type `type`, else guessed from `name` (Launcher uploads are scoped by `draft`) (capability `chat`) */
+    upload(data: Uint8Array, options?: { type?: string; name?: string; draft?: string }): Promise<JSONObject>;
+    /** store the managed images from this Launcher draft on its selected Galaxia before starting the agent, then return {text} with the destination image references (capability `chat`) */
+    stageImages(
+      draft: string,
+      text: string,
+      group: string,
+      machine: string,
+      options?: { alone?: boolean },
+    ): Promise<JSONObject>;
     /** the agent's terminal, cols x rows -- `open`: opened, started if it has none (`fullscreen`: the screen its settings choose); else the one open now, resized (0 x 0: left as it is) -- and what it prints, from all that is kept: items {data (bytes), at (where they end), reset (they start over: a full screen drawn again)}, then {exit: its code} once its process ends ({exit: null, none: true}: it had none) (capability `chat`) */
     terminal(
       channel: string,
@@ -378,8 +386,8 @@ export interface GalaxiaSystem {
     }): Promise<void>;
     /** the new tab the panel draws (its app's manifest's [panel] slot "new_tab": a tab showing nothing), as the page has it, as it changes, what is now first: {tab, draft, focus, selected, desktop, start} -- the tab's id (null: no new tab in sight), what is typed in it as the tab keeps it (its draft: layout.set_draft), a number that grows each time the page gives the panel the keyboard for it (the tab shown, the new-tab key pressed on it: the panel's box focused), the actor the list has selected ({group, channel}; null: none), whether the keys of the screen's tabs are the desktop app's (⌘T, ⌘W) rather than the page's, and where this browser starts things: {place, harness}, the place last picked or started in from this browser -- a new tab's page, the list's or the rail's start ({folder, group?}: a folder, null for the list's top, and a group picked other than the one it gives, "self:" on its own -- an old {g, folder} read as its folder, {alone: true} as on its own; null: none kept) -- and the harness last started on (null: none kept), as kept, whether still there or not (layout.set_start) (capability `layout`) */
     newTab(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
-    /** what is typed on the new tab's page, kept with the tab it draws (layout.new_tab's `tab`), as its draft: a tab with one is kept when left, and a task clicked in the list goes in a tab of its own; given back in layout.new_tab's items (capability `layout`) */
-    setDraft(text: string): Promise<void>;
+    /** what is typed on the new tab's page, kept with the tab it draws (layout.new_tab's `tab`), as its draft: a tab with one is kept when left, and a task clicked in the list goes in a tab of its own; given back in layout.new_tab's items. With tab and previous, replace that new tab's draft only if it still holds previous, even when another tab is shown. For an empty draft, set pending first to keep its tab during an upload, then replace the draft or clear pending (capability `layout`) */
+    setDraft(text: string, options?: { tab?: string; previous?: string; pending?: boolean }): Promise<void>;
     /** where this browser starts things next, kept by the page for every start box of it (a new tab's page, the list's, the rail's): `place` picked or started in ({folder, group?}: a folder, null for the list's top, and a group picked other than the one it gives, "self:" on its own; step 35's untie: a folder is no group's), `harness` started on; either left out: kept as it was. Given back in layout.new_tab's `start` (capability `layout`) */
     setStart(options?: { place?: JSONObject; harness?: string }): Promise<void>;
     /** (step 34) a Galaxia page this machine serves opened -- `where` "desktop": in a window of the desktop app's own, the one folder `folder` serves (a home's, a client's: its address read there, no other); "browser": in the user's browser (outside the desktop app, `url` in a new tab, a page on 127.0.0.1 alone) -> {opened, why?} (capability `manage_apps`) */

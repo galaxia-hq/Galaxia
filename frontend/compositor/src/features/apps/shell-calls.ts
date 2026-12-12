@@ -57,7 +57,11 @@ export const SHELL: Record<string, Answer> = {
   },
   /** What is typed on the new tab's page the Launcher draws, kept with its tab (its draft). */
   "layout.set_draft": (_p, a) => {
-    layout.setNewTabDraft(text(a.text));
+    if (typeof a.tab === "string") {
+      if (typeof a.previous !== "string") throw failure("invalid", "previous draft required");
+      if (!layout.replaceNewTabDraft(a.tab, a.previous, text(a.text), a.pending === true))
+        throw failure("gone", "The original New Tab draft changed or closed");
+    } else layout.setNewTabDraft(text(a.text));
     return null;
   },
   /** Where this browser starts things next (a place picked or started in, a harness started on), kept by the page for

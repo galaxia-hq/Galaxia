@@ -181,6 +181,78 @@ test("+ opens a new tab: Enter starts an actor where its line says, what was typ
   ).toEqual([JSON.stringify({ folder: FOLDER.id }), null]);
 });
 
+test("an image chosen in New Tab is saved in its draft and sent with the first message", async ({ page }) => {
+  const { asked } = await newTabHome(page);
+  await open(page);
+  await row(page, CLAUDE).click();
+  await page.locator(".lay-tab-add").click();
+
+  const chooser = page.waitForEvent("filechooser");
+  await launcher(page).getByRole("button", { name: "Attach image" }).click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "shot.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  const tag = /^\[Image: .*\/uploads\/draft-[\w-]+-[\da-f]+\.png\] $/;
+  await expect(box(page)).toHaveValue(tag);
+  const draft = await box(page).inputValue();
+
+  await tabs(page).first().click();
+  await tabs(page).nth(1).click();
+  await expect(box(page)).toHaveValue(draft);
+  await page.reload();
+  await expect(box(page)).toHaveValue(draft);
+  await box(page).press("Enter");
+  await expect
+    .poll(() => asked.find((call) => call.path === "send")?.body)
+    .toEqual({
+      channel: STARTED,
+      text: draft.trim(),
+      group: GATHERER,
+    });
+});
+
+test("an upload that finishes in another tab updates only the original draft", async ({ page }) => {
+  const { routed } = await newTabHome(page);
+  const path = "/tmp/uploads/shot.png";
+  const draft = "[Image: " + path + "] ";
+  let finish: (() => void) | undefined;
+  (await panelRouted(page, "launcher")).takers.push((call, _args, go) => {
+    if (call !== "agents.upload") return false;
+    finish = () => go.answer({ path });
+    return true;
+  });
+
+  await open(page);
+  await row(page, CLAUDE).click();
+  await page.locator(".lay-tab-add").click();
+  await launcher(page)
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "shot.png",
+      mimeType: "image/png",
+      buffer: Buffer.from([137, 80, 78, 71]),
+    });
+  await expect.poll(() => !!finish).toBe(true);
+  await tabs(page).first().click();
+  await page.locator(".lay-tab-add").click();
+  await expect(box(page)).toHaveValue("");
+
+  finish!();
+  await expect(launcher(page).getByRole("button", { name: "Attach image" })).toBeEnabled();
+  await expect(box(page)).toHaveValue("");
+  expect(routed.calls.filter((call) => call.call === "agents.create")).toHaveLength(0);
+
+  await tabs(page).filter({ hasText: "New tab" }).last().click();
+  await expect(box(page)).toHaveValue(draft);
+});
+
 test("a launch fills its New Tab even if another tab is selected before startup returns", async ({ page }) => {
   const { asked } = await newTabHome(page);
   const routed = await panelRouted(page, "launcher");

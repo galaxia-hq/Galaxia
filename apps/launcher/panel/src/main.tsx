@@ -5,7 +5,8 @@
 import "./styles";
 import { createRoot } from "react-dom/client";
 import type { PanelGalaxia } from "./galaxia";
-import { focusBox, Launcher } from "./Launcher";
+import { Launcher } from "./Launcher";
+import { focusBox } from "./MessageBox";
 import { start } from "./start";
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");

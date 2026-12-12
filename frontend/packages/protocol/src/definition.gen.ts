@@ -166,7 +166,13 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   },
   "agents.live_reply": { where: "both", params: ["channel", "group?"], capability: "chat", stream: true },
   "agents.detail": { where: "both", params: ["channel", "group?"], capability: "chat", stream: false },
-  "agents.upload": { where: "both", params: ["data", "type?", "name?"], capability: "chat", stream: false },
+  "agents.upload": { where: "both", params: ["data", "type?", "name?", "draft?"], capability: "chat", stream: false },
+  "agents.stage_images": {
+    where: "both",
+    params: ["draft", "text", "group", "machine", "alone?"],
+    capability: "chat",
+    stream: false,
+  },
   "agents.terminal": {
     where: "both",
     params: ["channel", "cols", "rows", "open?", "fullscreen?", "group?"],
@@ -405,7 +411,12 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
     stream: false,
   },
   "layout.new_tab": { where: "panel", params: [], capability: "layout", stream: true },
-  "layout.set_draft": { where: "panel", params: ["text"], capability: "layout", stream: false },
+  "layout.set_draft": {
+    where: "panel",
+    params: ["text", "tab?", "previous?", "pending?"],
+    capability: "layout",
+    stream: false,
+  },
   "layout.set_start": { where: "panel", params: ["place?", "harness?"], capability: "layout", stream: false },
   "layout.open_galaxia": {
     where: "panel",
@@ -974,7 +985,14 @@ export const TYPED: Readonly<{
     },
     "agents.upload": {
       where: "both",
-      params: { data: "bytes", "type?": "string", "name?": "string" },
+      params: { data: "bytes", "type?": "string", "name?": "string", "draft?": "string" },
+      returns: "object",
+      capability: "chat",
+      stream: false,
+    },
+    "agents.stage_images": {
+      where: "both",
+      params: { draft: "string", text: "string", group: "string", machine: "string", "alone?": "boolean" },
       returns: "object",
       capability: "chat",
       stream: false,
@@ -1639,7 +1657,7 @@ export const TYPED: Readonly<{
     "layout.new_tab": { where: "panel", params: {}, returns: "object", capability: "layout", stream: true },
     "layout.set_draft": {
       where: "panel",
-      params: { text: "string" },
+      params: { text: "string", "tab?": "string", "previous?": "string", "pending?": "boolean" },
       returns: "null",
       capability: "layout",
       stream: false,

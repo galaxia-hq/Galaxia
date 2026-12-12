@@ -20,7 +20,7 @@ export function guessType(name: string): string {
 
 /** A picture's bytes (`data`) kept where the agent can read it -> {path}. ValueError (a caller's mistake): not a
  * picture of a type kept. */
-export function saveUpload(folder: string, mime: string, data: Uint8Array): { path: string } {
+export function saveUpload(folder: string, mime: string, data: Uint8Array, prefix = ""): { path: string } {
   const ext = IMAGE_TYPES[mime];
   if (ext === undefined) {
     const err = new Error(`unsupported image type: ${mime || "unknown"}`);
@@ -28,7 +28,7 @@ export function saveUpload(folder: string, mime: string, data: Uint8Array): { pa
     throw err;
   }
   fs.mkdirSync(folder, { recursive: true });
-  const file = path.join(folder, crypto.randomUUID().replace(/-/g, "") + ext);
+  const file = path.join(folder, prefix + crypto.randomUUID().replace(/-/g, "") + ext);
   fs.writeFileSync(file, data);
   return { path: file };
 }

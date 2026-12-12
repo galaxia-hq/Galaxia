@@ -456,7 +456,7 @@ export class Tabs {
     if (this.tabs.length > 1) return this.close(this.current);
     if (windowSpecHere) return closeThisWindow();
     const tab = this.tab();
-    if (!this.hooks.shown().length && !tab.tasks.length && !tab.name && !tab.draft && !tab.page) return;
+    if (!this.hooks.shown().length && !M.holds(tab)) return;
     this.leave();
     store.update(M.closeShown);
     this.hooks.setScreen(null);
@@ -528,7 +528,7 @@ export class Tabs {
     const there = this.tabs.find((t) => t.page === page);
     if (there) return there.id === this.current ? undefined : this.show(there.id);
     const tab = this.tab(),
-      empty = !this.hooks.shown().length && !tab.tasks.length && !tab.draft && !tab.page;
+      empty = !this.hooks.shown().length && !tab.tasks.length && !tab.draft && !tab.draftPending && !tab.page;
     if (!empty) this.fresh();
     store.update(M.setPage, page);
     this.save();
@@ -543,10 +543,10 @@ export class Tabs {
     return there.id === this.current ? this.closeShown() : this.close(there.id);
   }
   /** What the new-tab page's box of tab `id` (the tab shown's, by default) holds now, kept with it (none: dropped). */
-  setDraft(text: string, id = this.current): void {
+  setDraft(text: string, id = this.current, pending = false): void {
     const t = this.tabs.find((x) => x.id === id);
-    if (!t || (t.draft || "") === text) return;
-    store.update(M.setDraft, text, id);
+    if (!t || ((t.draft || "") === text && !!t.draftPending === pending)) return;
+    store.update(M.setDraft, text, id, pending);
     this.save();
   }
 

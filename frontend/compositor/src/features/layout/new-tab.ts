@@ -146,6 +146,15 @@ export function onNewTab(fn: () => void): () => void {
 export function setNewTabDraft(text: string): void {
   if (workPlacer && ntShown()) workPlacer.tabs.setDraft(text, drawnFor);
 }
+
+/** Update the originating draft after an attachment finishes, including while another tab is shown. */
+export function replaceNewTabDraft(tab: string, previous: string, draft: string, pending: boolean): boolean {
+  const target = useLayout.getState().layout.tabs.find((entry) => entry.id === tab);
+  if (!workPlacer || !target || target.page || target.tasks.length || (target.draft ?? "") !== previous) return false;
+  if (!previous && !pending && !target.draftPending) return false;
+  workPlacer.tabs.setDraft(draft, tab, pending);
+  return true;
+}
 /** The Launcher's frame whose page has started (slots.ts says: launcherStarted); what had the keyboard when the new
  * tab asked for it before then (undefined: it has not). */
 let startedFrame: HTMLIFrameElement | null = null;

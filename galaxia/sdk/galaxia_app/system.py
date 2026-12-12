@@ -144,11 +144,35 @@ class SystemAgents(parts.Part):
         view's) (capability `chat`)"""
         return self._call("agents.detail", {"channel": channel, "group": group})
 
-    def upload(self, data: bytes, type: Optional[str] = None, name: Optional[str] = None) -> Dict[str, Any]:
+    def upload(
+        self,
+        data: bytes,
+        type: Optional[str] = None,
+        name: Optional[str] = None,
+        draft: Optional[str] = None,
+    ) -> Dict[str, Any]:
         """a file pasted into a message (an image), kept in the home for its agent to read -> {path}, which the
         message names ([Image: <path>], as Chat writes it); its media type `type`, else guessed from `name`
-        (capability `chat`)"""
-        return self._call("agents.upload", {"data": data, "type": type, "name": name})
+        (Launcher uploads are scoped by `draft`) (capability `chat`)"""
+        return self._call("agents.upload", {"data": data, "type": type, "name": name, "draft": draft})
+
+    def stage_images(
+        self,
+        draft: str,
+        text: str,
+        group: str,
+        machine: str,
+        alone: Optional[bool] = None,
+    ) -> Dict[str, Any]:
+        """store the managed images from this Launcher draft on its selected Galaxia before starting the agent, then
+        return {text} with the destination image references (capability `chat`)"""
+        return self._call("agents.stage_images", {
+            "draft": draft,
+            "text": text,
+            "group": group,
+            "machine": machine,
+            "alone": alone,
+        })
 
     def terminal(
         self,

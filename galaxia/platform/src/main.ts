@@ -56,6 +56,7 @@ import { PanelsThere } from "./apps/panels_carried.ts";
 import { homeInstances } from "./apps/instances_there.ts";
 import { PeerLaunch } from "./shared/peer_launch.ts";
 import { start as startAgent } from "./agents/starts.ts";
+import { storeDraftImages } from "./agents/draft_images.ts";
 import { linksDefault, listedWithOnTask, shownSettings } from "./apps/settings.ts";
 import { Files } from "./files/files.ts";
 import { docsHere } from "./files/there.ts";
@@ -335,6 +336,7 @@ export async function build(o: {
     say: o.say ?? say,
     ...places.readerMarks(), // every actor saved (put_away.ts); the reader's touch of an agent (step 26)
     launchAgentThere: (body) => launch.ask("agents.create", body),
+    stageImagesThere: (body) => launch.ask("agents.stageImages", body),
     ...executorParts(places, installer, machines), // (step 25: its own executor as it starts; 32.3d1: a client's run)
     // (an agent's files as its Chat shows them, read through its executor: agent_files.ts)
     executorFor: (row) => places.executorFor(row),
@@ -342,6 +344,7 @@ export async function build(o: {
       (await apps.backend(inst.app, inst)).call(inst, tool, args, { channel: null, gatherer: inst.gatherer }),
   });
   launch.serve("agents.create", (body) => startAgent(agentsPart.parts, body));
+  launch.serve("agents.stageImages", (body) => Promise.resolve(storeDraftImages(agentsPart.parts.uploads, body)));
   agentsPart.putAway.shown = () => theHome.shown(); // (an actor a page shows is never put away)
   places.agentClosed = (agent) => {
     docs.needs.runs.forget(agent); // (its run's token retired as it closed: refused at once, not after PROVEN_MS)

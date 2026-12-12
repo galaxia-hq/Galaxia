@@ -331,8 +331,16 @@ export interface SystemAgents {
   liveReply(channel: string, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
   /** what ag recorded of the agent: its calls and reads, what is pending, its tasks and builds (the Details view's) (capability `chat`) */
   detail(channel: string, options?: { group?: string }): Promise<JSONObject>;
-  /** a file pasted into a message (an image), kept in the home for its agent to read -> {path}, which the message names ([Image: <path>], as Chat writes it); its media type `type`, else guessed from `name` (capability `chat`) */
-  upload(data: Uint8Array, options?: { type?: string; name?: string }): Promise<JSONObject>;
+  /** a file pasted into a message (an image), kept in the home for its agent to read -> {path}, which the message names ([Image: <path>], as Chat writes it); its media type `type`, else guessed from `name` (Launcher uploads are scoped by `draft`) (capability `chat`) */
+  upload(data: Uint8Array, options?: { type?: string; name?: string; draft?: string }): Promise<JSONObject>;
+  /** store the managed images from this Launcher draft on its selected Galaxia before starting the agent, then return {text} with the destination image references (capability `chat`) */
+  stageImages(
+    draft: string,
+    text: string,
+    group: string,
+    machine: string,
+    options?: { alone?: boolean },
+  ): Promise<JSONObject>;
   /** the agent's terminal, cols x rows -- `open`: opened, started if it has none (`fullscreen`: the screen its settings choose); else the one open now, resized (0 x 0: left as it is) -- and what it prints, from all that is kept: items {data (bytes), at (where they end), reset (they start over: a full screen drawn again)}, then {exit: its code} once its process ends ({exit: null, none: true}: it had none) (capability `chat`) */
   terminal(
     channel: string,

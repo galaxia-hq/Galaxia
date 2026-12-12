@@ -14,6 +14,7 @@ import {
   usesAppAgentDefaults,
   type Place,
 } from "@galaxia/ui/start-rules";
+import { imageTag, uploadImage } from "@galaxia/ui/message-images";
 import { galaxia } from "./galaxia";
 import { useLauncher, type AppFound, type LauncherState } from "./store";
 import { cwdOf, groupOf, groupOfStart, harnessOf, harnesses, keep, placeKept, placeOf } from "./where";
@@ -28,6 +29,50 @@ export function typed(text: string): void {
   void galaxia()
     .system.layout.setDraft(text)
     .catch(() => {});
+}
+
+/** Upload images before the first message can be sent, and save them to the draft they came from. */
+export async function attachImages(files: File[], at: number): Promise<void> {
+  const {
+    tab: { tab },
+    text,
+    busy,
+  } = useLauncher.getState();
+  if (!tab || busy || !files.length) return;
+  const G = galaxia().system;
+  set({ busy: "Attaching…", error: "" });
+  let error = "";
+  let pending = false;
+  try {
+    // The layout normally drops an empty tab when the user leaves it.
+    if (!text) {
+      await G.layout.setDraft(text, { tab, previous: text, pending: true });
+      pending = true;
+    }
+    const results = await Promise.allSettled(
+      files.map((file) => uploadImage(file, (data, options) => G.agents.upload(data, { ...options, draft: tab }))),
+    );
+    const tags = results.flatMap((result) => (result.status === "fulfilled" ? [imageTag(result.value)] : []));
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed) error = "Image not attached: " + said(failed.reason);
+    if (tags.length) {
+      const before = text.slice(0, at);
+      const space = before && !/\s$/.test(before) ? " " : "";
+      const draft = before + space + tags.join("") + text.slice(at);
+      await G.layout.setDraft(draft, { tab, previous: text });
+      pending = false;
+      if (useLauncher.getState().tab.tab === tab) set({ text: draft });
+    }
+  } catch (e) {
+    error = "Image not attached: " + said(e);
+  } finally {
+    if (pending) await G.layout.setDraft("", { tab, previous: "" }).catch(() => {});
+    if (useLauncher.getState().tab.tab === tab) set({ busy: "", error });
+    else {
+      set({ busy: "" });
+      if (error) void G.notify.say(error).catch(() => {});
+    }
+  }
 }
 
 /** Enter: a new actor where the line says, what was typed its first message, shown in this tab. */
@@ -58,8 +103,14 @@ export async function send(): Promise<void> {
   if (!cwd) return set({ error: "Which directory? Choose one under Directory." });
   set({ busy: "Starting…", error: "" });
   const G = galaxia().system;
+  let firstMessage = text;
   let started: { session_id: string; gatherer: string };
   try {
+    if (s.machine && text.includes("[Image: ")) {
+      const staged = await G.agents.stageImages(tab, text, g.name, s.machine, { alone });
+      if (typeof staged.text !== "string") throw new Error("The selected Galaxia didn't confirm image storage.");
+      firstMessage = staged.text;
+    }
     started = (await G.agents.create(g.name, {
       cwd,
       harness: h,
@@ -80,7 +131,7 @@ export async function send(): Promise<void> {
   }
   const at = started.session_id;
   keep({ place: placeKept(s, p) });
-  const sendFirst = () => G.agents.send(at, text, { group: started.gatherer });
+  const sendFirst = () => G.agents.send(at, firstMessage, { group: started.gatherer });
   // File it before sending so its first turn gets the selected folder's tools.
   const first =
     p.folder === null

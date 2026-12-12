@@ -59,7 +59,7 @@ export function tabLook(
     page: tasks.length ? "" : t.page || "",
     name: t.name || said,
     given: !!t.name,
-    occupied: !!(tasks.length || t.page || t.name || t.draft),
+    occupied: !!(tasks.length || t.page || t.name || t.draft || t.draftPending),
     on: t.id === current,
     map,
     says: tasks.filter((k) => states.get(k)?.said).map(title),

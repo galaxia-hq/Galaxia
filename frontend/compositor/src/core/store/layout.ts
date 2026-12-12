@@ -183,6 +183,15 @@ export function persist(): void {
   const l = useLayout.getState().layout;
   const kept: Partial<M.Layout> = { ...l };
   for (const k of M.PAGE_ONLY) delete kept[k];
+  if (l.tabs.some((tab) => tab.draftPending)) {
+    kept.tabs = l.tabs
+      .map((tab) => {
+        const copy = { ...tab };
+        delete copy.draftPending;
+        return copy;
+      })
+      .filter((tab) => tab.id === l.current || M.holds(tab));
+  }
   if (l.panes) kept.panes = M.panesToKeep(l.panes);
   const now = JSON.stringify(kept);
   if (now === persisted) return;

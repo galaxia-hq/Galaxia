@@ -62,6 +62,7 @@ export const layout = {
   newTab: late(() => newTab.newTabShown),
   onNewTab: late(() => newTab.onNewTab),
   setNewTabDraft: late(() => newTab.setNewTabDraft),
+  replaceNewTabDraft: late(() => newTab.replaceNewTabDraft),
   setStart: late(() => newTab.setStart),
   focusBox: (): void => focusBoxOf(panes.focusedPane()),
   panelMenu: late(() => panelMenuAt),

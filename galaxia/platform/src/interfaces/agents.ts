@@ -74,6 +74,7 @@ export interface AgentsParts {
    * plain one (ssh, container) */
   isClient?(name: string): boolean;
   launchAgentThere?(body: Row): Promise<Row | null>;
+  stageImagesThere?(body: Row): Promise<Row | null>;
   /** relationships/: the window that runs the machine tools of the agent of `session` now, by the executor rule
    * (serving.ts's heldExecutor: its own, else its task's, else its Local one open at its folder); null: none open --
    * agent_files.ts reads the agent's files there */

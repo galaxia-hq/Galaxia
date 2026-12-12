@@ -30,6 +30,8 @@ export interface Tab {
   focus: string | null;
   /** what its new-tab page's message box holds (a tab showing nothing) */
   draft?: string;
+  /** An attachment is uploading into this draft. Only kept in the current page. */
+  draftPending?: boolean;
   /** a page of the platform's it shows in place of its new-tab page, holding no task: "apps" */
   page?: string;
   /** its panels as they were last laid out, for its map on the bar (tab-map.ts) */
@@ -132,7 +134,7 @@ let made = 0;
 export const newTabId = (): string => `t${Date.now().toString(36)}${(made++).toString(36)}`;
 
 /** A tab that holds something: tasks, a name, a draft or a page. One that holds nothing is not kept once left. */
-export const holds = (t: Tab): boolean => t.tasks.length > 0 || !!t.name || !!t.draft || !!t.page;
+export const holds = (t: Tab): boolean => t.tasks.length > 0 || !!t.name || !!t.draft || !!t.draftPending || !!t.page;
 
 export function empty(id = newTabId()): Layout {
   return { tabs: [{ id, name: "", tasks: [], screen: null, focus: null }], current: id, tasks: {} };
@@ -196,7 +198,7 @@ export function route(
   if (tab.tasks.includes(task)) return { layout: l, go: "here" };
   const holding = l.tabs.find((t) => t.id !== l.current && t.tasks.includes(task));
   if (holding) return { layout: show(l, holding.id, task), go: "tab" };
-  if (tab.page || ((tab.tasks.length || (tab.draft && !opts.fill)) && !opts.idle))
+  if (tab.page || ((tab.tasks.length || ((tab.draft || tab.draftPending) && !opts.fill)) && !opts.idle))
     return { layout: fresh(l, opts.id), go: "fresh" };
   return { layout: l, go: "in" };
 }
@@ -390,11 +392,12 @@ export const mapped = (l: Layout, id: string, map: Cell[]): Layout => withTab(l,
 /** The tab shown showing a page of the platform's in place of its new-tab page. */
 export const setPage = (l: Layout, page: string): Layout => withTab(l, l.current, (t) => ({ ...t, page }));
 /** What tab `id`'s new-tab page's box holds now ("": none). */
-export const setDraft = (l: Layout, text: string, id = l.current): Layout =>
+export const setDraft = (l: Layout, text: string, id = l.current, pending = false): Layout =>
   withTab(l, id, (t) => {
     const rest = { ...t };
     delete rest.draft;
-    return text ? { ...rest, draft: text } : rest;
+    delete rest.draftPending;
+    return { ...rest, ...(text ? { draft: text } : {}), ...(pending ? { draftPending: true } : {}) };
   });
 /** A page of the platform's (the Apps page): the tab showing it already, shown; else in the tab shown if it shows
  * nothing (no task, draft or page: its name aside), or in a new tab. */
@@ -402,7 +405,7 @@ export function openPage(l: Layout, page: string, id = newTabId()): Layout {
   const there = l.tabs.find((t) => t.page === page);
   if (there) return show(l, there.id);
   const tab = shownTab(l);
-  const into = tab.tasks.length || tab.draft || tab.page ? fresh(l, id) : l;
+  const into = tab.tasks.length || tab.draft || tab.draftPending || tab.page ? fresh(l, id) : l;
   return withTab(into, into.current, (t) => ({ ...t, page }));
 }
 

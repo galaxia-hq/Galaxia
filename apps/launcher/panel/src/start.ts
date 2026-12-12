@@ -3,7 +3,7 @@
 // draw (layout.new_tab: with this browser's start pick) -> what stops them.
 import { setGalaxia, type PanelGalaxia } from "./galaxia";
 import { followHome, readApps } from "./home";
-import { focusBox } from "./Launcher";
+import { focusBox } from "./MessageBox";
 import { tabTold, useLauncher, type NewTab } from "./store";
 import { movedOnce, takeDir } from "./where";
 

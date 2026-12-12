@@ -1051,11 +1051,19 @@
     },
     "agents.upload": {
       "where": "both",
-      "params": {"data": "bytes", "type?": "string", "name?": "string"},
+      "params": {"data": "bytes", "type?": "string", "name?": "string", "draft?": "string"},
       "returns": "object",
       "capability": "chat",
       "stream": false,
-      "doc": "a file pasted into a message (an image), kept in the home for its agent to read -> {path}, which the message names ([Image: <path>], as Chat writes it); its media type `type`, else guessed from `name`"
+      "doc": "a file pasted into a message (an image), kept in the home for its agent to read -> {path}, which the message names ([Image: <path>], as Chat writes it); its media type `type`, else guessed from `name` (Launcher uploads are scoped by `draft`)"
+    },
+    "agents.stage_images": {
+      "where": "both",
+      "params": {"draft": "string", "text": "string", "group": "string", "machine": "string", "alone?": "boolean"},
+      "returns": "object",
+      "capability": "chat",
+      "stream": false,
+      "doc": "store the managed images from this Launcher draft on its selected Galaxia before starting the agent, then return {text} with the destination image references"
     },
     "agents.terminal": {
       "where": "both",
@@ -1773,11 +1781,11 @@
     },
     "layout.set_draft": {
       "where": "panel",
-      "params": {"text": "string"},
+      "params": {"text": "string", "tab?": "string", "previous?": "string", "pending?": "boolean"},
       "returns": "null",
       "capability": "layout",
       "stream": false,
-      "doc": "what is typed on the new tab's page, kept with the tab it draws (layout.new_tab's `tab`), as its draft: a tab with one is kept when left, and a task clicked in the list goes in a tab of its own; given back in layout.new_tab's items"
+      "doc": "what is typed on the new tab's page, kept with the tab it draws (layout.new_tab's `tab`), as its draft: a tab with one is kept when left, and a task clicked in the list goes in a tab of its own; given back in layout.new_tab's items. With tab and previous, replace that new tab's draft only if it still holds previous, even when another tab is shown. For an empty draft, set pending first to keep its tab during an upload, then replace the draft or clear pending"
     },
     "layout.set_start": {
       "where": "panel",

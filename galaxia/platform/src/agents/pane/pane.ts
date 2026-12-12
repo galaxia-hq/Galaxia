@@ -53,6 +53,7 @@ import type { AgentsParts } from "../../interfaces/agents.ts";
 import { printedBy, terminalOutput } from "./details.ts";
 import { agentError, notFound, refusals } from "../errors.ts";
 import { guessType, saveUpload } from "../uploads.ts";
+import { draftUploadPrefix, stageDraftImages } from "../draft_images.ts";
 import { Views } from "./views.ts";
 import {
   bytesOf,
@@ -173,13 +174,22 @@ export class Pane {
     return { channel, queued: truthy(sent?.queued), terminal: truthy(row.terminal) };
   }
 
-  /** A file pasted into a message, kept in the home for its agent to read -> {path}. Its media type `type`, else
-   * guessed from `name`. */
+  /** Store the draft images on the selected peer before the Launcher starts its agent. */
+  stageImages(_c: CallContext, a: Row): Promise<{ text: string }> {
+    const stage = this.parts.stageImagesThere;
+    if (!stage) throw new AppError("Image delivery to another Galaxia is unavailable.", 503);
+    return stageDraftImages(this.parts.uploads, asText(a.draft), asText(a.text), (images) =>
+      stage({ machine: a.machine, gatherer: a.group, alone: a.alone === true, images }),
+    );
+  }
+
+  /** Keep a pasted image in this home, optionally scoped to a Launcher draft. */
   upload(_c: CallContext, a: Row): Row {
     const kind = (truthy(a.type) ? asText(a.type) : "") || guessType(truthy(a.name) ? asText(a.name) : "") || "";
     const data = bytesOf(a.data);
     try {
-      return saveUpload(this.parts.uploads, kind, data);
+      const prefix = typeof a.draft === "string" ? draftUploadPrefix(a.draft) : "";
+      return saveUpload(this.parts.uploads, kind, data, prefix);
     } catch (err) {
       if ((err as Error).name === "ValueError") throw new AppError((err as Error).message, 400);
       throw err;
@@ -449,6 +459,7 @@ export class Pane {
         return ag.call("detail", { agent: channel, group: await g(c, a) });
       },
       "agents.upload": (c, a) => this.upload(c, a),
+      "agents.stage_images": (c, a) => this.stageImages(c, a),
       "agents.terminal": (c, a) => this.terminal(c, a),
       "agents.type": (c, a) => this.type(c, a),
       "agents.resize": (c, a) => this.resize(c, a),
