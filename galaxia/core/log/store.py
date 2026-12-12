@@ -60,7 +60,9 @@ def spec(conn: sqlite3.Connection) -> Spec:
     props = declared(conn)
     types = {i: (n, {p: r for p, r, _ in props.get(i, ())}) for i, n in conn.execute(
         "SELECT event_type_id, name FROM event_types")}
-    return Spec(schema.property_names(conn), types, schema.identifying_names(conn),
+    names = schema.property_names(conn)
+    marked = {name for declared_props in props.values() for name, _, identifies in declared_props if identifies}
+    return Spec(names, types, [name for name in names if name in marked],
                 {name: i for i, (name, _) in types.items()})
 
 

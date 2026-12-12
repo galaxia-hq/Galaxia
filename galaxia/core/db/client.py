@@ -346,6 +346,7 @@ class Connection:
             self._opts["overlay"] = True                # every other session as before)
         self._rpc = _client(self.socket)
         self._lock = threading.RLock()
+        self.session_generation = 0  # Increases even when a restarted database service reuses a session id.
         self._sid: Optional[int] = None
         self._in_tx = False
         self._txid: Optional[str] = None
@@ -371,6 +372,7 @@ class Connection:
             try:
                 got = _call(self._rpc, self.socket, "open", self._opts, wait=max(0.0, end - time.monotonic()))
                 self._sid = int(got["session"])
+                self.session_generation += 1
                 return
             except (_Lost, _Gone) as exc:
                 if time.monotonic() >= end:

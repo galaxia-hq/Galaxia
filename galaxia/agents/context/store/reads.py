@@ -269,12 +269,23 @@ def record_counts(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]]
 def preamble_tokens(conn: sqlite3.Connection, parts) -> int:
     """The size of a call's preamble parts ({"name", "text"}) as stored: the provider's count where it
     was set (`record_counts`), else the tokenizer's taken when the part was first stored."""
-    total = 0
-    for p in parts or ():
-        row = conn.execute("SELECT tokens FROM _preambles WHERE sha = ?", (_preamble_sha(p["name"], p["text"]),)
-                           ).fetchone()
-        total += (row[0] or 0) if row else 0
-    return total
+    hashes = [_preamble_sha(p["name"], p["text"]) for p in parts or ()]
+    if not hashes:
+        return 0
+    return conn.execute("SELECT coalesce(sum(p.tokens), 0) FROM json_each(?) h "
+                        "JOIN _preambles p ON p.sha=h.value", (json.dumps(hashes),)).fetchone()[0]
+
+
+def sent_tokens(conn: sqlite3.Connection, refs, parts) -> int:
+    """Sum the stored sizes without fetching any event or made-item bodies. Each occurrence counts."""
+    rows = [r.row_id for r in refs if r.row_id is not None]
+    made = [r.made_id for r in refs if r.made_id is not None]
+    hashes = [_preamble_sha(p["name"], p["text"]) for p in parts or ()]
+    return conn.execute(
+        "SELECT (SELECT coalesce(sum(e.tokens), 0) FROM json_each(?) j JOIN events e ON e.row_id=j.value) "
+        "+ (SELECT coalesce(sum(m.tokens), 0) FROM json_each(?) j JOIN _made_items m ON m.made_id=j.value) "
+        "+ (SELECT coalesce(sum(p.tokens), 0) FROM json_each(?) j JOIN _preambles p ON p.sha=j.value)",
+        (json.dumps(rows), json.dumps(made), json.dumps(hashes))).fetchone()[0]
 
 
 def own_properties(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]]) -> Dict[str, Any]:

@@ -26,6 +26,7 @@ to keep_pinned_tokens, the newest kept. What still does not fit -- a step
 larger than the room the build leaves -- is left out with a note naming its
 rows (left_out.py's `stub_old_steps`)."""
 
+import json
 from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 from galaxia.agents.context.interface import Ref, property_column
@@ -92,7 +93,7 @@ class Assembly(Builds, ExternalEvents, Adoption, LeftOut):
                     latest_build = tables.get_latest_build(conn, channel_id)
                     draft = self.draft_context(conn, types, rows, latest_build, last_read, True, read)
             if self.get_provider_count(draft.total_tokens) > config.max_context_tokens:   # still over: the steps that do not fit, left out
-                draft = Draft(draft.build, draft.section_ids, *self.assemble_context(conn, rows, draft.build, draft.section_ids, types, read, stub=True))
+                draft = Draft(draft.build, draft.section_ids, *self.assemble_context(conn, rows, draft.build, draft.section_ids, types, read, last_read, stub=True))
             if self.get_provider_count(draft.total_tokens) > config.max_context_tokens:
                 self.log(f"[{channel_id}] context {draft.total_tokens} tokens ({self.get_provider_count(draft.total_tokens)} as the provider counts), "
                          f"over max_context_tokens={config.max_context_tokens}")
@@ -104,10 +105,10 @@ class Assembly(Builds, ExternalEvents, Adoption, LeftOut):
         """The context laid out from the build `choose_build` picks -- switching to `latest_build`, a newer ready
         one, when `may_switch_build` -- by `assemble_context`."""
         build, section_ids = self.choose_build(conn, types, rows, latest_build, last_read, may_switch_build, read)
-        return Draft(build, section_ids, *self.assemble_context(conn, rows, build, section_ids, types, read))
+        return Draft(build, section_ids, *self.assemble_context(conn, rows, build, section_ids, types, read, last_read))
 
     def assemble_context(self, conn, rows, build: Optional[dict], section_ids: List[int], types: TypeIds,
-                 read: Read, stub: bool = False) -> Tuple[list, list, int, int]:
+                 read: Read, last_read: Optional[dict], stub: bool = False) -> Tuple[list, list, int, int]:
         """(items, refs, tokens, own): the sectioned context -- preamble, the
         group guide (`make_guide_message`), the section items, the pinned rows of the condensed span (the newest that
         fit keep_pinned_tokens), the running task verbatim (or the whole
@@ -144,7 +145,7 @@ class Assembly(Builds, ExternalEvents, Adoption, LeftOut):
             made_items = conn.made_items(section_ids)
         verbatim_rows, kept_messages = self.keep_verbatim(conn, types, rows, verbatim_rows, channel_of(read))   # (1.16)
         guide = self.make_guide_message(conn, channel_of(read), types)
-        earlier_block, requests_after_row = self.make_earlier_requests_block(conn, types, rows, channel_of(read)) if build is None else ([], 0)
+        earlier_block, requests_after_row = self.make_earlier_requests_block(conn, types, rows, channel_of(read), last_read) if build is None else ([], 0)
         items = ([row.payload for row in preamble] + [guide_item[1] for guide_item in guide] + [block_item[1] for block_item in earlier_block]
                  + [made_items[made_id][1] for made_id in section_ids] + [row.payload for row in pinned])
         refs = ([Ref(row_id=row.row_id) for row in preamble] + [Ref(made_id=guide_item[0]) for guide_item in guide]
@@ -169,7 +170,7 @@ class Assembly(Builds, ExternalEvents, Adoption, LeftOut):
             items.append(item)
             refs.append(Ref(row_id=row_id) if kind == "row" else Ref(made_id=cost[0]))
         if parallel_requests:
-            places = self.get_request_positions(conn, refs, len(refs) - len(verbatim_entries), rows, types, channel_of(read), parallel_requests)
+            places = self.get_request_positions(conn, refs, len(refs) - len(verbatim_entries), rows, types, channel_of(read), parallel_requests, last_read)
             for position, i in sorted(((position, i) for i, position in enumerate(places)), reverse=True):
                 made_id, item, _, _ = parallel_requests[i]              # the last first: the earlier places stay put,
                 items.insert(position, item)                       # and the oldest at one place comes first
@@ -181,18 +182,21 @@ class Assembly(Builds, ExternalEvents, Adoption, LeftOut):
         configured. One made item while its text stays the same: the last one made for the channel,
         if it is that text, else a new one. A database whose channels have groups (`group` records:
         the home's one) has its hint say how to keep to the channel's own."""
-        hidden = self.get_hidden_sessions(conn, types, channel_id) if types is not None and types.of(GROUP) else None
+        if not self.config.gatherer_guide:
+            return []
+        hidden = (self.get_hidden_sessions(conn, types, channel_id)
+                  if self.config.db_hint and conn.path and types is not None and types.of(GROUP) else None)
         text = sections.guide(self.config, conn.path, hidden.own if hidden is not None and hidden.groups else None,
                             sorted(hidden.reads) if hidden is not None else ())
         if not text:
             return []
         item = self.format.make_section(text, GUIDE)
         col = property_column(CHANNEL)
-        last_guide = conn.execute(f"SELECT made_id FROM _made_items WHERE name = ? AND ifnull({col}, '') = ? "
+        last_guide = conn.execute(f"SELECT made_id, item_json, tokens FROM _made_items WHERE name = ? AND ifnull({col}, '') = ? "
                              f"ORDER BY made_id DESC LIMIT 1", (GUIDE, tables.get_channel_key(channel_id))).fetchone()
-        made_id = last_guide[0] if last_guide else None
-        if made_id is None or conn.made_items([made_id])[made_id][1] != item:
-            made_id = conn.make_item(item, self.tokenizer, properties=channel_filter(channel_id), name=GUIDE)
+        if last_guide and json.loads(last_guide[1]) == item:
+            return [(last_guide[0], item, last_guide[2] or 0)]
+        made_id = conn.make_item(item, self.tokenizer, properties=channel_filter(channel_id), name=GUIDE)
         return [(made_id, item, conn.made_items([made_id])[made_id][2])]
 
     # ---- the group's messages at their rows

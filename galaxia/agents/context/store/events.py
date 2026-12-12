@@ -297,18 +297,22 @@ def _types_clause(type_ids: Optional[Iterable[int]], alias: str = "e.", indexed:
     return f" AND {'' if indexed else '+'}{alias}event_type_id IN ({','.join('?' * len(ids))})", tuple(ids)
 
 
-def _by_identity(conn: sqlite3.Connection, match: Optional[Dict[str, Any]], unset_matches: bool) -> bool:
+def _by_identity(conn: sqlite3.Connection, match: Optional[Dict[str, Any]], unset_matches: bool,
+                 names: List[str], identifying: Optional[set[str]]) -> bool:
     """Whether `rows` with this `match` finds its events through the unique index (`events_id`): the index's
     first property -- the first identifying one -- is matched, with a value, in the index's own terms
     (`_filter`). Then a conversation's rows are read, and no more; by `events_type` instead, SQLite reads every
     event of those types the group has, every other conversation's tool outputs with this one's."""
-    identity = identifying_names(conn)
-    return bool(identity) and unset_matches and (match or {}).get(identity[0]) is not None
+    if not match or not unset_matches:
+        return False
+    first = (next((n for n in names if n in identifying), None) if identifying is not None
+             else next(iter(identifying_names(conn)), None))
+    return first is not None and match.get(first) is not None
 
 
 def rows(conn: sqlite3.Connection, after_row: int = 0, type_ids: Optional[Iterable[int]] = None, *,
          match: Optional[Dict[str, Any]] = None, differ: Optional[Dict[str, Any]] = None,
-         unset_matches: bool = True) -> list:
+         unset_matches: bool = True, identifying: Optional[set[str]] = None) -> list:
     """Every event whose properties pass `match` and `differ`
     (galaxia.agents.context.interface.store), as Rows, in order; only rows after `after_row`,
     and -- with `type_ids` -- only events of those types.
@@ -329,7 +333,7 @@ def rows(conn: sqlite3.Connection, after_row: int = 0, type_ids: Optional[Iterab
     if type_ids == []:
         return []                                    # of no type (one the group does not have): none
     names = property_names(conn)
-    by_identity = _by_identity(conn, match, unset_matches)
+    by_identity = _by_identity(conn, match, unset_matches, names, identifying)
     clause, params = _types_clause(type_ids, "e.", indexed=not by_identity)
     where, where_params = matching_sql(names, "e.", match, differ, unset_matches)
     once, once_params = "", []

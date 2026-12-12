@@ -30,6 +30,22 @@ from .paths import db_path, log_db
 DOWN_WAIT = 1.0
 
 
+def ensure_schema(conn: sqlite3.Connection) -> None:
+    """Recheck the shared tables when either file's schema changes or the service reopens the session."""
+    from galaxia.core.db.client import Connection
+    if not isinstance(conn, Connection) or conn.in_transaction:
+        schema.create(conn)
+        return
+    generation = conn.session_generation
+    main = conn.execute("PRAGMA main.schema_version").fetchone()[0]
+    log = conn.execute("PRAGMA log.schema_version").fetchone()[0]
+    versions = (generation, main, log)
+    if getattr(conn, "_context_schema", None) != versions or generation != conn.session_generation:
+        schema.create(conn)
+        # Save the versions from before validation. Any migration or concurrent DDL forces a recheck.
+        setattr(conn, "_context_schema", versions)
+
+
 def connect(group: str) -> sqlite3.Connection:
     """Open the context side's database (agents/context.db: every group's), the log attached to it as the log's schema
     (events_schema.ATTACHED: its tables found by their names, as they were when the two were one file) -- read only
@@ -57,7 +73,7 @@ def connect(group: str) -> sqlite3.Connection:
     if not served:
         conn.execute(f"PRAGMA {events_schema.ATTACHED}.journal_mode=WAL")
         conn.execute(f"PRAGMA {events_schema.ATTACHED}.synchronous=NORMAL")
-    schema.create(conn)
+    ensure_schema(conn)
     return conn
 
 

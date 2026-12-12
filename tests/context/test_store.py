@@ -27,7 +27,7 @@ from galaxia.agents.context.policies.proactive_context_manager import ProactiveC
 
 NO_GUIDE = ProactiveContextManagerConfig(gatherer_guide="")     # the store's reads, without the policy's guide
 from galaxia.agents.context.store import operations as store  # noqa: E402
-from galaxia.agents.context.store import paths, schema  # noqa: E402
+from galaxia.agents.context.store import paths, reads, schema  # noqa: E402
 from channels import ch, on  # noqa: E402
 
 # The policy's types (events.EVENT_TYPES, ids 1..6 in every gatherer it runs).
@@ -135,6 +135,31 @@ class InitTest(StoreTest):
             connection.release()
             self.assertEqual(self.m.store("s").execute("SELECT count(*) FROM request_setup").fetchone()[0], 0)
             self.assertEqual(init.call_count, 2)
+
+    def test_schema_check_follows_both_databases_and_service_reconnects(self):
+        conn = self.m._conn("s")
+        connection.ensure_schema(conn)
+        connection.ensure_schema(conn)
+        with patch.object(schema, "create", wraps=schema.create) as create:
+            connection.ensure_schema(conn)
+            create.assert_not_called()
+            external = joined(paths.db_path("s"))
+            try:
+                external.execute("DROP INDEX _reads_context")
+                connection.ensure_schema(conn)
+                self.assertIsNotNone(external.execute(
+                    "SELECT 1 FROM sqlite_master WHERE name='_reads_context'").fetchone())
+                connection.ensure_schema(conn)  # the restored index advanced the schema version
+                create.reset_mock()
+                external.execute("CREATE TABLE log.schema_check (id INTEGER)")
+                connection.ensure_schema(conn)
+                create.assert_called_once()
+            finally:
+                external.close()
+            create.reset_mock()
+            conn._rpc.call("close", {"session": conn._sid})
+            connection.ensure_schema(conn)
+            create.assert_called_once()
 
     def test_a_type_defined_again_keeps_what_it_was_first_defined_with(self):
         self.m.init("s", [EventType("user_message"), EventType("new")])
@@ -397,6 +422,20 @@ class ReadTest(StoreTest):
 
     def put(self, x, channel_id=None, id=None):
         return self.insert(ev(x, id), channel_id=channel_id)
+
+    def test_sent_tokens_count_each_occurrence_and_skip_missing_references(self):
+        row = self.insert(ev(A, tokens=13))
+        conn = self.m._conn("s")
+        made = reads.make_item(conn, "guide", self.m.tokenizer)
+        reads.record_preamble(conn, "system", "intro", self.m.tokenizer)
+        with conn:
+            conn.execute("UPDATE _made_items SET tokens=5 WHERE made_id=?", (made,))
+            conn.execute("UPDATE _preambles SET tokens=7 WHERE name='system'")
+        refs = [Ref(row_id=row), Ref(made_id=made)] * 2 + [Ref(row_id=999), Ref(made_id=999)]
+        parts = [{"name": "system", "text": "intro"}] * 2 + [{"name": "system", "text": "missing"}]
+        self.assertEqual(reads.sent_tokens(conn, refs, parts), 50)
+        self.assertEqual(reads.preamble_tokens(conn, parts), 14)
+        self.assertEqual(reads.sent_tokens(conn, [], []), 0)
 
     def test_returns_payloads_in_insertion_order(self):
         payloads = [item(n) for n in range(20)]

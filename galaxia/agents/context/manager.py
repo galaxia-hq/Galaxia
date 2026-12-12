@@ -21,13 +21,14 @@ policy's, else tiktoken; a policy without one is given it, so both count
 alike.
 """
 
+import json
 import os
 from dataclasses import replace
 from typing import Callable, Iterable, List, Optional, Tuple
 
 from galaxia.agents.context.interface import AG, ContextManager, Event, EventType, Tokenizer, is_ag
 from galaxia.agents.context.interface.policy import COMPACTION, READER, Context, Policy, Read
-from .store import connection, log_writes, paths, reads, schema
+from .store import connection, log_writes, paths, reads
 from .store import properties as types_store
 from .store import events as event_store
 from .store.paths import db_path
@@ -68,7 +69,7 @@ class Manager(ContextManager):
         conn = connection.connection(group)
         path = db_path(group)
         if self._prepared.get(path) is not conn:
-            schema.create(conn)
+            connection.ensure_schema(conn)
             self._prepare(conn, group)
             self._prepared[path] = conn
         return conn
@@ -98,7 +99,7 @@ class Manager(ContextManager):
         conn = connection.connect(gatherer_id) if separate else connection.connection(gatherer_id)
         try:
             if conn is current:
-                schema.create(conn)  # a newly opened session already did this in connect()
+                connection.ensure_schema(conn)  # a newly opened session already did this in connect()
             self._prepare(conn, gatherer_id)
             types_store.register_types(conn, list(event_types))
         except BaseException:
@@ -253,11 +254,7 @@ class Manager(ContextManager):
     @staticmethod
     def sent_tokens(conn, ctx: Context, preamble: Optional[List[dict]]) -> int:
         """All a read's context sends -- every item, and the preamble -- by the sizes stored now."""
-        rows = event_store.rows_by_id(conn, [r.row_id for r in ctx.refs if r.row_id is not None])
-        made = reads.made_items(conn, [r.made_id for r in ctx.refs if r.made_id is not None])
-        return (sum(rows[r.row_id].tokens or 0 for r in ctx.refs if r.row_id in rows)
-                + sum(made[r.made_id][2] or 0 for r in ctx.refs if r.made_id in made)
-                + reads.preamble_tokens(conn, preamble))
+        return reads.sent_tokens(conn, ctx.refs, preamble)
 
     def compacted(self, group: str, row_id: int, *, properties: Optional[dict] = None,
                   limit: Optional[int] = None, preamble: Optional[List[dict]] = None,
@@ -337,7 +334,7 @@ class Manager(ContextManager):
         if not ctx.items:
             return [], None, sizes
         conn = self._conn(group)
-        sizes["sent_tokens"] = self.sent_tokens(conn, ctx, preamble)          # as the read log keeps it
+        sizes["sent_tokens"] = conn.execute("SELECT sent_tokens FROM _reads WHERE read_id=?", (read_id,)).fetchone()[0]
         return self.as_events(conn, ctx, opened=reads.basis_opened(conn, properties, ctx.basis)), read_id, sizes
 
     @staticmethod
@@ -348,16 +345,19 @@ class Manager(ContextManager):
         (`reads.basis_opened`), `before_basis` on an event from before that row and `opens_basis` on
         that row's; the policy's own message an `ag` message, `{"type": "ag", "name", "text"}`, with
         its `made_id` (unless `made_ids` is false: an id a read-only read made names nothing)."""
-        rows = event_store.rows_by_id(conn, [r.row_id for r in ctx.refs if r.row_id is not None])
-        counted = event_store.counted_rows(conn, rows)
+        ids = sorted({r.row_id for r in ctx.refs if r.row_id is not None})
+        rows = {row: {"type": name, "id": event_id, "payload": json.loads(payload), "tokens": tokens,
+                      "counted": counted == 1}
+                for row, name, event_id, payload, tokens, counted in conn.execute(
+                    f"SELECT e.row_id, t.name, e.event_id, e.payload_json, e.tokens, e.counted "
+                    f"FROM {event_store.EVENT_ROWS} WHERE e.row_id IN (SELECT value FROM json_each(?))",
+                    (json.dumps(ids),))} if ids else {}
         out = []
         for item, ref in zip(ctx.items, ctx.refs):
-            if ref.row_id is not None and ref.row_id in rows:
-                row = rows[ref.row_id]
-                event = {"type": row.type.name, "id": row.event_id, "payload": row.payload,
-                         "tokens": row.tokens, "counted": row.row_id in counted}
-                if opened is not None and row.row_id <= opened:
-                    event["before_basis" if row.row_id < opened else "opens_basis"] = True
+            if ref.row_id in rows:
+                event = dict(rows[ref.row_id])
+                if opened is not None and ref.row_id <= opened:
+                    event["before_basis" if ref.row_id < opened else "opens_basis"] = True
                 out.append(event)
             elif is_ag(item):
                 ag = {"type": AG, "name": item.get("name"), "text": item["text"]}

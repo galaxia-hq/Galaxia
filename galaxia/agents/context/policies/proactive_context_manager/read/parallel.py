@@ -130,10 +130,14 @@ class ParallelSessions(AppMessages):
     def make_parallel_requests(self, conn, types: TypeIds, channel_id, after_row: int) -> List[tuple]:
         """(made_id, item, tokens, its row id) for each user message stored in
         another channel after `after_row`, oldest first."""
-        out, hidden, delivered = [], self.get_hidden_sessions(conn, types, channel_id), None
+        out, hidden, delivered = [], None, None
         for row in conn.rows(after_row, types.of(*self.type_groups.user), differ=channel_filter(channel_id)):
             other = channel_of(row)
-            if other is None or other == channel_id or other in hidden:
+            if other is None or other == channel_id:
+                continue
+            if hidden is None:
+                hidden = self.get_hidden_sessions(conn, types, channel_id)
+            if other in hidden:
                 continue
             if delivered is None:                     # (read at the first request it may be)
                 delivered = self.get_delivered(conn, types)
@@ -146,7 +150,7 @@ class ParallelSessions(AppMessages):
         return out
 
     def get_request_positions(self, conn, refs: list, verbatim_from: int, rows, types: TypeIds, channel_id,
-                        parallel_requests: List[tuple]) -> List[int]:
+                        parallel_requests: List[tuple], last_read: Optional[dict]) -> List[int]:
         """Where in the context each of `parallel_requests` goes, before any is inserted: where it was in the
         channel's last read (`get_last_read_positions`) -- before the row it came before, or, shown last, before
         the first row after the one it came after -- or, that row condensed away, before the first
@@ -161,7 +165,7 @@ class ParallelSessions(AppMessages):
         steps = types.of(*self.type_groups.messages, *self.type_groups.tools, *self.type_groups.verbatim)
         if latest_request_row is not None and any(row.row_id > latest_request_row and row.type.id in steps for row in own_rows):
             latest_request_row = None                                # mid-turn: a new one goes at the end
-        came_before, came_after = self.get_last_read_positions(conn, channel_id)
+        came_before, came_after = self.get_last_read_positions(conn, last_read)
         places = []
         for _, _, _, row in parallel_requests:
             if row in came_after:                             # shown last: right after the row it followed
@@ -174,13 +178,12 @@ class ParallelSessions(AppMessages):
             places.append(position)
         return places
 
-    def get_last_read_positions(self, conn, channel_id) -> Tuple[Dict[int, int], Dict[int, int]]:
+    def get_last_read_positions(self, conn, last_read: Optional[dict]) -> Tuple[Dict[int, int], Dict[int, int]]:
         """({request row: the row it came before}, {request row: the row it came after}) for each other
         channel's request the channel's last read showed (its made item's source names the request):
         the second for one shown last, with no row after it (shown mid-turn, at the end). Every request
         since the build's mark is shown on every read, so the last read has each one shown before, in
         its place."""
-        last_read = conn.last_read(channel_filter(channel_id))
         refs = last_read["refs"] if last_read else []
         made_ids = [ref.made_id for ref in refs if ref.made_id is not None]
         if not made_ids:
@@ -196,7 +199,7 @@ class ParallelSessions(AppMessages):
                 waiting, previous = [], ref.row_id
         return out, ({request: previous for request in waiting} if previous is not None else {})
 
-    def make_earlier_requests_block(self, conn, types: TypeIds, rows, channel_id) -> Tuple[List[tuple], int]:
+    def make_earlier_requests_block(self, conn, types: TypeIds, rows, channel_id, last_read: Optional[dict]) -> Tuple[List[tuple], int]:
         """With no build in use: ([(made_id, item, tokens)] of one block of the other channels'
         requests made before the channel's first row, or [] when they fit as messages), and the row
         after which `make_parallel_requests` shows them one by one -- 0, all, without a block.
@@ -210,13 +213,14 @@ class ParallelSessions(AppMessages):
         start = next((row.row_id for row in rows if channel_of(row) == channel_id), None)
         if start is None:
             return [], 0
-        last_read = conn.last_read(channel_filter(channel_id))
         if last_read and tables.get_basis(last_read) is None:
             made_ids = [ref.made_id for ref in last_read["refs"] if ref.made_id is not None]
             kept = [(made_id, item, tokens) for made_id, (name, item, tokens) in conn.made_items(made_ids).items()
                     if name == PARALLEL_BEFORE]
             if kept and not self.has_group_changed(conn, types, channel_id, last_read.get("row_id") or 0):
                 return kept[:1], start
+        if start <= 1:  # Other requests come from rows strictly between 0 and start.
+            return [], 0
         hidden, delivered = self.get_hidden_sessions(conn, types, channel_id), self.get_delivered(conn, types)
         shown, lined = self.other_requests_shown(conn, types, channel_id, hidden, delivered)
         earlier_requests = [(other_channel, entry) for other_channel, entry in shown if entry.row_id < start]

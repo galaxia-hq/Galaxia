@@ -70,36 +70,35 @@ def register_types(conn: sqlite3.Connection, event_types: List[EventType]) -> Di
     return ids
 
 
-def _declared_already(conn: sqlite3.Connection, event_types: List[EventType]) -> Optional[Dict[str, int]]:
+def _declared_already(conn: sqlite3.Connection, requested: List[EventType]) -> Optional[Dict[str, int]]:
     """{name: id} where every one of `event_types` is declared as it says already -- each property on it, identifying
     where it says so, and a column for it -- else None (something to declare)."""
-    have = dict(conn.execute("SELECT name, event_type_id FROM event_types"))
-    if any(t.name not in have for t in event_types):
-        return None
-    props = log_store.declared(conn)
+    known = {t.name: t for t in event_types(conn)}
     columns = set(property_names(conn))
-    for t in event_types:
-        mine = {n: k for n, _, k in props.get(have[t.name], ())}
-        if any(p.name not in mine or (p.identifies and not mine[p.name]) or p.name not in columns
+    ids = {}
+    for t in requested:
+        registered = known.get(t.name)
+        if registered is None or registered.id is None:
+            return None
+        props = {p.name: p for p in registered.properties}
+        if any(p.name not in props or (p.identifies and not props[p.name].identifies) or p.name not in columns
                for p in t.properties):
             return None
-    return {t.name: have[t.name] for t in event_types}
-
-
-def _declared(conn: sqlite3.Connection) -> Dict[int, Tuple[Property, ...]]:
-    out: Dict[int, list] = {}
-    for i, n, r, k in conn.execute("SELECT event_type_id, name, required, identifies FROM event_type_properties "
-                                   "ORDER BY rowid"):
-        out.setdefault(i, []).append(Property(n, bool(r), bool(k)))
-    return {i: tuple(ps) for i, ps in out.items()}
+        ids[t.name] = registered.id
+    return ids
 
 
 def event_types(conn: sqlite3.Connection) -> List[EventType]:
-    """Every type the group has, in the order defined, each with its id and
-    its properties."""
-    declared = _declared(conn)
-    return [EventType(n, declared.get(i, ()), id=i) for i, n in conn.execute(
-        "SELECT event_type_id, name FROM event_types ORDER BY event_type_id")]
+    """Every declared type, including those with no properties, in declaration order."""
+    types: Dict[int, str] = {}
+    props: Dict[int, list] = {}
+    for tid, name, prop, required, identifies in conn.execute(
+            "SELECT t.event_type_id, t.name, p.name, p.required, p.identifies FROM event_types t "
+            "LEFT JOIN event_type_properties p USING (event_type_id) ORDER BY t.event_type_id, p.rowid"):
+        types[tid] = name
+        if prop is not None:
+            props.setdefault(tid, []).append(Property(prop, bool(required), bool(identifies)))
+    return [EventType(name, tuple(props.get(tid, ())), id=tid) for tid, name in types.items()]
 
 
 def has_type(conn: sqlite3.Connection, type_id: int) -> bool:

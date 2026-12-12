@@ -26,18 +26,21 @@ class Store(GathererStore):
     def __init__(self, conn: sqlite3.Connection, group: str, path: str = "", owned: bool = False,
                  quiet: bool = False):
         self.conn, self.gatherer, self.path = conn, group, path or log_db()   # where its events are: what a policy names
+        self._identifying: Optional[set[str]] = None  # query planning hint from the types this policy read
         self.owned = owned                                  # close() closes the connection
         self.quiet = quiet                                  # changed() tells no one
 
     # the shared tables
     def event_types(self) -> List[EventType]:
-        return types_store.event_types(self.conn)
+        types = types_store.event_types(self.conn)
+        self._identifying = {p.name for t in types for p in t.properties if p.identifies}
+        return types
 
     def rows(self, after_row: int = 0, type_ids: Optional[Iterable[int]] = None, *,
              match: Optional[Dict[str, Any]] = None, differ: Optional[Dict[str, Any]] = None,
              unset_matches: bool = True) -> List[Row]:
         return events.rows(self.conn, after_row, type_ids, match=match, differ=differ,
-                               unset_matches=unset_matches)
+                           unset_matches=unset_matches, identifying=self._identifying)
 
     def make_item(self, item: Any, tokenizer: Tokenizer, *, properties: Optional[Dict[str, Any]] = None,
                   name: Optional[str] = None, source: Optional[str] = None) -> int:
