@@ -29,6 +29,7 @@ import { Chip } from "./Chip";
 import { MenuChip, type Item } from "./MenuChip";
 import { FilesPicker } from "./FilesPicker";
 import { galaxia } from "./galaxia";
+import { readLaunchOptions } from "./home";
 import { manageApps, openApp } from "./actions";
 import { focusBox, MessageBox } from "./MessageBox";
 import { useLauncher, type AppFound, type LauncherState } from "./store";
@@ -195,7 +196,13 @@ function DirChip({ s, p, cwd }: { s: LauncherState; p: Place | null; cwd: string
   const g: { agents: StartActor[] } | null =
     p && !peerLaunch(s.machine ?? undefined) ? (alone ? everyActor(home) : groupOf(s, p)) : null;
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
+    <Popover.Root
+      open={open}
+      onOpenChange={(shown) => {
+        setOpen(shown);
+        if (shown) void readLaunchOptions(true);
+      }}
+    >
       <Popover.Trigger asChild disabled={!p}>
         <Chip
           pop="nt:dir"

@@ -12,7 +12,8 @@ import { HomeCopies } from "../../core/store";
 import { SNAPSHOT, state } from "../../core/page/state";
 import { appWindowHere } from "../../core/page/window";
 import type { PageHome } from "../../core/page/types";
-import { firstHome, render, setLive } from "./page-data";
+import { firstHome, render, setLive, took } from "./page-data";
+import { workPlacer } from "./work-area";
 import { home as homeCalls, layout } from "./provide";
 
 let follow: HomeFollow<PageHome> | null = null;
@@ -68,9 +69,8 @@ function take(home: PageHome): void {
       firstHome(home);
       return;
     }
-    homeCalls.takeHome(home);
-    layout.enterSkipped(); // (a tab's tasks skipped for lack of their groups: entered now, if they have come)
-    if (!state.selected && !appWindowHere) {
+    took(home); // (a tab's tasks skipped for lack of their groups: entered now, if they have come)
+    if (!state.selected && !appWindowHere && !workPlacer?.tabs.showsExplicitBlank()) {
       // the first agent to appear: shown (not in an app's window of its own: core/page/window.ts)
       const g = home.gatherers.find((x) => x.agents.length);
       if (g) {

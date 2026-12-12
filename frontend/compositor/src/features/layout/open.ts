@@ -198,7 +198,7 @@ export function shownPanels(): ShownPanel[] {
     out: ShownPanel[] = [];
   const actor = (g: string, c: string, node: HTMLElement) =>
     out.push({ key: known ? taskKey(g, c) : null, item: c, node, app: false });
-  const none = known && !state.selected && !!workPlacer;
+  const none = !state.selected && !!workPlacer && (known || workPlacer.tabs.showsExplicitBlank());
   // out of sight now; in sight again, once it is placed (place.ts: placed first, then shown)
   if (isAway() || none) frames.here.node.classList.add("lay-away");
   if (!appsOnlyKey()) {

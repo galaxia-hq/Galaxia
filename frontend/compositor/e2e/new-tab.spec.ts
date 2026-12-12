@@ -6,7 +6,7 @@
 // something typed, the tab stays, and a task clicked in the list goes in a tab of its own. ⌃W closes the tab shown; the
 // only one, emptied, is a new tab again.
 import type { Page } from "@playwright/test";
-import { appFrame, chat, expect, galaxiaRouted, homeStill, pageHomeRouted, PASS, test } from "./test";
+import { appFrame, chat, expect, galaxiaHeld, galaxiaRouted, homeStill, pageHomeRouted, PASS, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { launcher, launcherAs, newTabBox } from "./launcher";
 import { withViews } from "./list-tree";
@@ -103,7 +103,14 @@ async function newTabHome(page: Page, merged = false) {
   // (started, filed and its first message sent over the Launcher's own connection: agents.create, tree.move,
   // agents.send)
   const routed = await launcherAs(page, {
-    home: (h) => made(h as Home),
+    home: (h) => {
+      const home = h as Home;
+      const demo = home.gatherers.find((g) => g.name === GATHERER);
+      const recent = { channel: CLAUDE, cwd: "/work/demo", last: 1, harness: "claude" };
+      if (!demo) home.gatherers.push({ name: GATHERER, agents: [recent] });
+      else if (!demo.agents.length) demo.agents.push(recent);
+      return made({ ...home, start_group: GATHERER });
+    },
     answers: {
       "agents.create": (body) => {
         asked.push({ path: "sessions", body });
@@ -129,10 +136,113 @@ async function newTabHome(page: Page, merged = false) {
   return { asked, routed };
 }
 
+test("a new tab opens and sends while the full workspace is unavailable", async ({ page }) => {
+  const { asked } = await newTabHome(page);
+  let release = () => {};
+  const pending = new Promise<void>((resolve) => (release = resolve));
+  const held = await galaxiaHeld(page, (call) => (call === "home.watch" || call === "home.read" ? pending : false));
+  try {
+    await page.goto("/");
+    const start = Date.now();
+    await page.getByRole("button", { name: "New tab", exact: true }).click();
+    await expect(box(page)).toBeFocused({ timeout: 3000 });
+    console.log(`New Tab accepted input in ${Date.now() - start} ms with the workspace request held`);
+    await box(page).fill("Send before the workspace arrives");
+    await expect(chip(page, "on")).toHaveText("Claude Code");
+    await box(page).press("Enter");
+    await expect.poll(() => asked.map((x) => x.path)).toEqual(["sessions", "send"]);
+    await expect(page_(page)).toHaveCount(0);
+    await expect
+      .poll(() => held.made("requests.stream").some(({ path }) => path === `chat/${STARTED}/watch`))
+      .toBe(true);
+    await expect(page.locator("#main.stale")).toBeAttached();
+    expect(held.made("home.read")).toHaveLength(0);
+  } finally {
+    release();
+  }
+  await expect(page.locator("#main.stale")).toHaveCount(0);
+  await expect(side(page).locator(`#agents .agent[data-key="${GATHERER}/${STARTED}"] .a-main`)).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(page_(page)).toHaveCount(0);
+});
+
+test("a remembered folder and a selected remote executor survive failure and retry before workspace loads", async ({
+  page,
+}) => {
+  const { asked } = await newTabHome(page);
+  await page.addInitScript((folder) => {
+    localStorage.setItem("ag-platform-start-place", JSON.stringify({ g: "demo", folder }));
+  }, FOLDER.id);
+  const routed = await panelRouted(page, "launcher");
+  routed.replies.push((call, _args, value) =>
+    call === "home.launch_options"
+      ? {
+          ...(value as Home),
+          gatherers: [...(value as Home).gatherers, { name: "another", agents: [] }],
+          launch_instances: [{ id: "peer", name: "Remote client", machine: "vm", up: true }],
+        }
+      : value,
+  );
+  let staging = 0;
+  routed.answers["agents.stage_images"] = () => {
+    if (++staging === 1) throw Error("Remote client unavailable");
+    return { text: "Read [Image: /remote/uploads/shot.png]" };
+  };
+  let release = () => {};
+  const pending = new Promise<void>((resolve) => (release = resolve));
+  const held = await galaxiaHeld(page, (call) => (call === "home.watch" || call === "home.read" ? pending : false));
+  try {
+    await page.goto("/");
+    await page.getByRole("button", { name: "New tab", exact: true }).click();
+    await expect(chip(page, "in")).toHaveText("demo › fixes");
+    await expect(chip(page, "group")).toHaveText(GATHERER);
+
+    // An explicit choice overrides the remembered filing folder for this send.
+    await chipButton(page, "in").click();
+    await menuItem(page, "Top of the list").click();
+    await expect(chip(page, "in")).toHaveText("Top of the list");
+    await chipButton(page, "group").click();
+    await menuItem(page, "another").click();
+    await expect(chip(page, "group")).toHaveText("another");
+    await launcher(page).locator('.nt-chip[data-pop="nt:machine"]').click();
+    await menuItem(page, "Remote client · vm").click();
+
+    const draft = "Read [Image: /origin/uploads/draft-shot.png]";
+    await box(page).fill(draft);
+    await box(page).press("Enter");
+    await expect(launcher(page).getByRole("alert")).toContainText("Remote client unavailable");
+    await expect(box(page)).toHaveValue(draft);
+    expect(asked).toEqual([]);
+    expect(routed.calls.find(({ call }) => call === "agents.stage_images")?.args).toMatchObject({
+      group: "another",
+      machine: "galaxia:peer",
+    });
+
+    await chipButton(page, "in").click();
+    await menuItem(page, "fixes").click();
+    await expect(chip(page, "group")).toHaveText(GATHERER);
+    await box(page).press("Enter");
+    await expect
+      .poll(() => asked)
+      .toEqual([
+        { path: "sessions", body: { group: GATHERER, cwd: "~", harness: "claude", machine: "galaxia:peer" } },
+        { path: "folders", body: { to: `folder:${FOLDER.id}`, items: [STARTED], group: GATHERER } },
+        { path: "send", body: { channel: STARTED, group: GATHERER, text: "Read [Image: /remote/uploads/shot.png]" } },
+      ]);
+    await expect(page_(page)).toHaveCount(0);
+    expect(held.made("home.read")).toHaveLength(0);
+  } finally {
+    release();
+  }
+  await expect(page_(page)).toHaveCount(0);
+});
+
 test("+ opens a new tab: Enter starts an actor where its line says, what was typed its first message, in this tab", async ({
   page,
 }) => {
-  const { asked, routed } = await newTabHome(page);
+  const { asked } = await newTabHome(page);
   await open(page);
   await row(page, CLAUDE).click();
   await page.locator(".lay-tab-add").click();
@@ -162,12 +272,6 @@ test("+ opens a new tab: Enter starts an actor where its line says, what was typ
   expect(asked[0].body).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "codex" });
   expect(asked[1].body).toEqual({ to: `folder:${FOLDER.id}`, items: [STARTED], group: GATHERER });
   expect(asked[2].body).toEqual({ channel: STARTED, text: "Look at the parser", group: GATHERER });
-  // the home handed the Launcher as the folder and the message came (`again`): the test's home made from the server's
-  // each time, the started actor in it once -- not made again on the one made before, its group's actors no records
-  // then to make the server's next change in
-  const handed = routed.homes[routed.homes.length - 1] as Home;
-  const demo = handed.gatherers.find((g) => g.name === GATHERER)!;
-  expect(demo.agents.filter((a) => a.channel === STARTED)).toHaveLength(1);
   await expect(page_(page)).toHaveCount(0); // the tab shows the actor now
   await expect(tabs(page)).toHaveCount(2);
   await expect(tabs(page).nth(1)).toHaveAttribute("aria-selected", "true");

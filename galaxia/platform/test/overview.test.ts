@@ -236,6 +236,7 @@ function parts(o: { agentHome?: () => Row; told?: () => number; slow?: () => Pro
       changes: () => 0,
       changesTold: o.told ?? (() => 0),
       listTree: () => ({ nodes: [], items: {} }),
+      titles: () => ({ g: "Lab" }),
     },
     marks: {
       saved: () => ({}),
@@ -276,6 +277,18 @@ function parts(o: { agentHome?: () => Row; told?: () => number; slow?: () => Pro
 const homeReads = (p: { asked: string[] }) => p.asked.filter((op) => op === "home_agents").length;
 
 describe("the shared read", () => {
+  it("supplies launch settings without waiting for workspace data", async () => {
+    const p = parts();
+    const home = new Overview(p, new Changes());
+    const launch = await home.launchOptions();
+    assert.deepEqual(p.asked.sort(), ["group_names", "start_options"]);
+    assert.deepEqual(launch.harnesses, ["claude"]);
+    assert.deepEqual(launch.gatherers, [
+      { name: "g", title: "Lab", last: 0, agents: [] },
+      { name: "h", title: undefined, last: 0, agents: [] },
+    ]);
+  });
+
   it("is the home as the page has it: its fields in their order, the parts' records in it", async () => {
     const p = parts();
     p.own(new Map([["c1", ["notes", "0123456789abcdef"]]]));

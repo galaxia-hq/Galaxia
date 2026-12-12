@@ -71,7 +71,7 @@ export interface HomeParts {
   /** the agent layer's changes as they come, from version `since` (connections/services/'s `rings`) */
   rings(since: number | null): AsyncIterable<Row>;
   /** relationships/: the list's tree folded in, the changes of groups and folders counted; the tree alone */
-  places: Pick<Relationships, "join" | "changes" | "changesTold" | "listTree">;
+  places: Pick<Relationships, "join" | "changes" | "changesTold" | "listTree" | "titles">;
   /** relationships/' marks: saved, seen, hidden */
   marks: Pick<Marks, "saved" | "seen">;
   /** agents/' avatars: each actor's */

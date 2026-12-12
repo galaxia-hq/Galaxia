@@ -327,6 +327,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "ui.theme": { where: "panel", params: [], capability: "chat", stream: true },
   "ui.all_actors": { where: "panel", params: [], capability: "chat", stream: true },
   "home.read": { where: "both", params: ["topics?"], capability: "home", stream: false },
+  "home.launch_options": { where: "both", params: ["recent?"], capability: "home", stream: false },
   "home.watch": { where: "both", params: ["topics?"], capability: "home", stream: true },
   "apps.list": { where: "both", params: ["group?"], capability: "home", stream: false },
   "home.seen": { where: "both", params: ["seen"], capability: "home", stream: false },
@@ -403,7 +404,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "layout.watch": { where: "panel", params: [], capability: "layout", stream: true },
   "layout.show": {
     where: "panel",
-    params: ["group", "item", "keys?", "view?", "focus?", "tab?"],
+    params: ["group", "item", "keys?", "view?", "focus?", "tab?", "session?"],
     capability: "layout",
     stream: false,
   },
@@ -1321,6 +1322,13 @@ export const TYPED: Readonly<{
       capability: "home",
       stream: false,
     },
+    "home.launch_options": {
+      where: "both",
+      params: { "recent?": "boolean" },
+      returns: "object",
+      capability: "home",
+      stream: false,
+    },
     "home.watch": {
       where: "both",
       params: { "topics?": "array" },
@@ -1626,6 +1634,7 @@ export const TYPED: Readonly<{
         "view?": "string",
         "focus?": "boolean",
         "tab?": "string",
+        "session?": "object",
       },
       returns: "null",
       capability: "layout",

@@ -11,14 +11,56 @@ import { useChrome } from "../../core/store/chrome";
 import { layoutState } from "../../core/store/layout";
 import { clock } from "@galaxia/ui/format";
 import { signature } from "../../core/page/dom";
-import type { PageHome, Pane } from "../../core/page/types";
+import type { PageActor, PageHome, PageSession, Pane } from "../../core/page/types";
 import { startLook } from "./page-look";
 import { drawPane } from "./main-view";
 import { allPanes, paneSel } from "./pane-view";
 import { home as homeCalls, layout } from "./provide";
+import { workPlacer } from "./work-area";
+
+// A create reply can arrive ahead of the workspace stream, including its first snapshot.
+const launched = new Map<string, PageActor[]>();
+
+function withLaunchedActors(home: PageHome): PageHome {
+  if (!launched.size) return home;
+  const groups = home.gatherers.slice();
+  for (const [name, actors] of launched) {
+    const at = groups.findIndex((g) => g.name === name);
+    const group = groups[at] ?? {
+      name,
+      agents: [],
+      policy: null,
+      last: null,
+      ...(name.startsWith("self:") ? { alone: true } : {}),
+    };
+    const missing = actors.filter((a) => !group.agents.some((real) => real !== a && real.channel === a.channel));
+    if (!missing.length) {
+      launched.delete(name);
+      continue;
+    }
+    launched.set(name, missing);
+    const next = { ...group, agents: [...missing.filter((a) => !group.agents.includes(a)), ...group.agents] };
+    if (at === -1) groups.unshift(next);
+    else groups[at] = next;
+  }
+  return { ...home, gatherers: groups };
+}
+
+/** Make the created session available to the layout before the full workspace has caught up. */
+export function addLaunchedActor(group: string, session: Record<string, unknown>): void {
+  const actor = {
+    channel: String(session.session_id),
+    session: session as unknown as PageSession,
+    cwd: session.cwd,
+    status: "idle",
+  } as PageActor;
+  launched.set(group, [...(launched.get(group) ?? []), actor]);
+  state.home = withLaunchedActors(state.home ?? ({ gatherers: [], now: Date.now() / 1000 } as unknown as PageHome));
+}
 
 /** The home taken. */
-function took(home: PageHome): void {
+export function took(home: PageHome): void {
+  home = withLaunchedActors(home);
   homeCalls.takeHome(home);
   layout.enterSkipped();
 }
@@ -57,8 +99,9 @@ export function firstHome(home: PageHome): void {
 /** The home taken drawn: what the page kept restored, the first actor shown if none is, its tab as it was left. */
 function shown(userAction: boolean): void {
   const home = state.home as PageHome;
-  if (!layoutState().checked) layout.restorePanes();
-  if (!state.selected && !appWindowHere) {
+  const blank = workPlacer?.tabs.showsExplicitBlank();
+  if (!layoutState().checked && !blank) layout.restorePanes();
+  if (!state.selected && !appWindowHere && !blank) {
     const first = home.gatherers.find((g) => g.agents.length);
     if (first) {
       state.selected = [first.name, homeCalls.firstAgent(first)!.channel];

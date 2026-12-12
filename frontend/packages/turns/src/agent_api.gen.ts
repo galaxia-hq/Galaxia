@@ -1595,6 +1595,8 @@ export interface StartOptions {
    * where it runs, else the first that runs; "": none runs
    */
   start_harness: string;
+  /** whether this home keeps every group in one log and supports agents on their own */
+  merged?: boolean;
   /** (10.22, step 35) the group what starts at the list's top gets, and a terminal's agent where it names none: [start]
    * group as written, "default" where none is set; "." one group per terminal session
    */

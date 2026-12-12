@@ -44,7 +44,11 @@ export const SHELL: Record<string, Answer> = {
     const item = text(a.item),
       show = () => layout.showItem(text(a.group), item, (a.keys || {}) as Keys, a.view == null ? null : text(a.view));
     if (p.app.slot === "new_tab" && typeof a.tab === "string") {
-      if (await layout.showLaunchedActor(text(a.group), item, a.tab, a.view == null ? null : text(a.view)))
+      const session =
+        p.app.name === "launcher" && p.app.first_party && a.session && typeof a.session === "object"
+          ? (a.session as Record<string, unknown>)
+          : undefined;
+      if (await layout.showLaunchedActor(text(a.group), item, a.tab, a.view == null ? null : text(a.view), session))
         layout.focusBox();
     } else if (p.app.slot !== "new_tab") {
       await show();

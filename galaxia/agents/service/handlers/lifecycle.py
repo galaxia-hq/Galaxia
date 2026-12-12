@@ -80,11 +80,12 @@ class LifecycleCalls:
         top gets, [start] group as written ("." one per terminal session)."""
         from galaxia.agents.knowledge.agents.agents import harness_info
         from galaxia.agents.model.agent import DEFAULT_HARNESS
+        from galaxia.core import home
         runtime = self.parts.runtime
         runs = runtime.available()
         return {"harness_info": harness_info(), "harness_default": DEFAULT_HARNESS,
                 "permission_modes": list(runtime.PERMISSION_MODES), "terminals": runtime.TERMINALS,
-                "harnesses": runs, "start_harness": runtime.start_harness() if runs else "",
+                "harnesses": runs, "merged": home.merged(), "start_harness": runtime.start_harness() if runs else "",
                 "start_group": runtime.start_group()}
 
     def snapshot(self) -> Optional[Dict[str, Any]]:

@@ -362,10 +362,18 @@ export class Tabs {
     this.hooks.changed();
   }
 
+  private explicitBlank: string | null = null;
+
+  showsExplicitBlank(): boolean {
+    const tab = this.tab();
+    return tab.id === this.explicitBlank && !tab.tasks.length;
+  }
+
   /** "+": a new tab, shown empty -- the tab left kept as it is, its panels closed. */
   async blank(draft = ""): Promise<void> {
     if (this.switching) await this.settling;
-    this.fresh(newId(), draft);
+    this.explicitBlank = newId();
+    this.fresh(this.explicitBlank, draft);
     await this.switch(() => this.hooks.clear?.() ?? Promise.resolve());
   }
 

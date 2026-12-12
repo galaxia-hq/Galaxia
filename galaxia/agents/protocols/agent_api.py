@@ -1605,6 +1605,8 @@ class StartOptions(TypedDict):
     start_harness: str
     """(10.3) the harness a new agent starts on where it names none: [start] harness where it runs here, else Claude
     Code where it runs, else the first that runs; "": none runs"""
+    merged: NotRequired[bool]
+    """whether this home keeps every group in one log and supports agents on their own"""
     start_group: NotRequired[str]
     """(10.22, step 35) the group what starts at the list's top gets, and a terminal's agent where it names none:
     [start] group as written, "default" where none is set; "." one group per terminal session"""

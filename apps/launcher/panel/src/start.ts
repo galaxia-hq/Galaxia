@@ -2,7 +2,7 @@
 // apps found (read again as each new tab comes in sight: an app installed meanwhile), and the new tab the page has it
 // draw (layout.new_tab: with this browser's start pick) -> what stops them.
 import { setGalaxia, type PanelGalaxia } from "./galaxia";
-import { followHome, readApps } from "./home";
+import { readApps, readLaunchOptions } from "./home";
 import { focusBox } from "./MessageBox";
 import { tabTold, useLauncher, type NewTab } from "./store";
 import { movedOnce, takeDir } from "./where";
@@ -10,7 +10,7 @@ import { movedOnce, takeDir } from "./where";
 export function start(g: PanelGalaxia): () => void {
   setGalaxia(g);
   const stopDir = useLauncher.subscribe(takeDir); // (the directory suggested: taken once for each place)
-  const stopHome = followHome();
+  void readLaunchOptions();
   void readApps();
   let first = true;
   const tab = g.system.layout.newTab((item) => {
@@ -30,10 +30,12 @@ export function start(g: PanelGalaxia): () => void {
     }
     if (early) void g.system.layout.setDraft(useLauncher.getState().text).catch(() => {}); // (kept with its tab)
     if (t.tab && (t.tab !== was || Number(t.focus) !== focus)) focusBox(); // (the keyboard given it: at once)
-    if (t.tab && t.tab !== was) void readApps();
+    if (t.tab && t.tab !== was) {
+      void readLaunchOptions();
+      void readApps();
+    }
   });
   return () => {
-    stopHome();
     tab.close();
     stopDir();
   };

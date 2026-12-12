@@ -74,7 +74,10 @@ export function placeOf(s: LauncherState): Place | null {
   const picked = placeNow(h, s.place, sel);
   if (picked) return picked;
   const kept = placeNow(h, s.tab.start.place, sel) ?? latestStart(h)?.place ?? null; // (this browser's, else the home's)
-  return startPlace(h, kept, sel);
+  const place = startPlace(h, kept, sel);
+  if (place && groupOfPlace(h, place, under(s))) return place;
+  const fallback = under(s);
+  return place && fallback ? { ...place, group: fallback.name } : place;
 }
 /** The group a start goes into (the one picked on this tab's page, else the place's) as a group -- on its own: the one
  * it runs under; null: none (a group not made yet). */

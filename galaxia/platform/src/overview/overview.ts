@@ -84,6 +84,64 @@ export class Overview implements HomeView {
     return this.shared.value;
   }
 
+  /** Launch settings can be read while the workspace is being assembled. */
+  async launchOptions(recentDirectories = false): Promise<Row> {
+    const { agents, places } = this.parts;
+    const [names, options] = (await Promise.all([
+      agents.call("group_names", {}),
+      agents.call("start_options", {}),
+    ])) as [string[], Row];
+    const cached = this.cached()?.gatherers as Row[] | undefined;
+    const listed = new Map((cached ?? []).map((group) => [group.name, group]));
+    const titles = places.titles();
+    const tree = places.listTree();
+    let latest: { group: string; actor: Row; at: number } | undefined;
+    const gatherers = names.map((name) => {
+      const group = listed.get(name);
+      const recent = new Map<string, Row>();
+      for (const actor of (group?.agents as Row[] | undefined) ?? []) {
+        const session = actor.session as Row | undefined;
+        const at = Date.parse(String(session?.created_at ?? ""));
+        if (!actor.role && !session?.role && at > (latest?.at ?? 0)) {
+          latest = {
+            group: name,
+            at,
+            actor: { channel: actor.channel, session: { created_at: session?.created_at, harness: session?.harness } },
+          };
+        }
+        if (session?.machine) continue;
+        const cwd = String(actor.cwd || session?.cwd || "");
+        const last = Number(actor.last) || 0;
+        if (cwd && last >= Number(recent.get(cwd)?.last ?? 0)) recent.set(cwd, { channel: actor.channel, cwd, last });
+      }
+      return {
+        name,
+        title: titles[name],
+        last: Number(group?.last) || 0,
+        agents: [...recent.values()]
+          .sort((a, b) => Number(b.last) - Number(a.last))
+          .slice(0, recentDirectories ? 6 : 1),
+      };
+    });
+    const launchItem = latest?.actor.channel ? String(latest.actor.channel) : "";
+    if (latest) {
+      const group = gatherers.find((group) => group.name === latest!.group);
+      const recent = group?.agents.find((a) => a.channel === launchItem);
+      if (recent) Object.assign(recent, latest.actor);
+      else group?.agents.push(latest.actor);
+    }
+    return {
+      ...options,
+      nodes: tree.nodes.filter((node) => node.kind === "folder" || node.id === tree.items[launchItem]),
+      items: launchItem && launchItem in tree.items ? { [launchItem]: tree.items[launchItem] } : {},
+      gatherers,
+      cwd: process.cwd(),
+      home_dir: os.homedir(),
+      machines: this.parts.machines?.() ?? [],
+      launch_instances: this.parts.launchInstances?.() ?? [],
+    };
+  }
+
   /** The home as the page gets it (`readHome`). One read serves every stream woken by the same change (`woken`): read
    * again only once another is rung (the hub's `version`), so a read begun after the ring that woke a stream has what
    * it rang for -- not once for each stream open, which a change woke all of at once, each reading the whole home over

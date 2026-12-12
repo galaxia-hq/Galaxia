@@ -16,6 +16,7 @@ import {
 } from "@galaxia/ui/start-rules";
 import { imageTag, uploadImage } from "@galaxia/ui/message-images";
 import { galaxia } from "./galaxia";
+import { readLaunchOptions } from "./home";
 import { useLauncher, type AppFound, type LauncherState } from "./store";
 import { cwdOf, groupOf, groupOfStart, harnessOf, harnesses, keep, placeKept, placeOf } from "./where";
 import { ALONE } from "@galaxia/ui/home/folder-groups";
@@ -80,7 +81,13 @@ export async function send(): Promise<void> {
   const s = useLauncher.getState(),
     text = s.text.trim(),
     tab = s.tab.tab;
-  if (!text || !tab || s.busy || !s.home) return;
+  if (!text || !tab || s.busy) return;
+  if (!s.home) {
+    await readLaunchOptions();
+    const current = useLauncher.getState();
+    if (current.home && current.tab.tab === tab && current.text.trim() === text) await send();
+    return;
+  }
   const home = s.home,
     p = placeOf(s),
     g = groupOf(s, p),
@@ -145,7 +152,7 @@ export async function send(): Promise<void> {
     (e: unknown) => e ?? new Error("not sent"),
   );
   try {
-    await G.layout.show(started.gatherer, at, { view: "files", tab });
+    await G.layout.show(started.gatherer, at, { view: "files", tab, session: started });
   } catch (e) {
     void G.notify.say(`Started, but not shown: ${said(e)}`).catch(() => {});
   }
@@ -216,7 +223,8 @@ export function openApp(app: AppFound, location?: { machine: string; folder: str
       await G.layout.show(g.name, `app:${got.instance.id}`).catch(() => {}); // (its panel above it)
       return;
     }
-    const fresh = (id: string) => !useLauncher.getState().home?.instances?.[id];
+    const listed = folder === null ? null : await G.apps.list({ group: g.name });
+    const existing = Array.isArray(listed?.instances) ? (listed.instances as { id: string }[]) : [];
     const inst = (await G.apps.open(
       app.name,
       g.name,
@@ -225,7 +233,7 @@ export function openApp(app: AppFound, location?: { machine: string; folder: str
       id: string;
     };
     const item = `app:${inst.id}`,
-      isNew = fresh(inst.id);
+      isNew = !existing.some((other) => other.id === inst.id);
     keep({ place: placeKept(s, p) });
     if (isNew && folder !== null)
       await G.tree.move(`folder:${folder}`, { items: [item], group: g.name }).catch(() => {});

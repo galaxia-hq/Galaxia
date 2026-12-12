@@ -2,7 +2,7 @@
 // the work area's box for a tab showing nothing, and its own connection to Galaxia routed through the test
 // (panel-as.ts: the home it follows changed on its way, the calls the test names answered here).
 import type { FrameLocator, Locator, Page } from "@playwright/test";
-import { panelAs, type PanelRouted } from "./panel-as";
+import { panelRouted, type PanelRouted } from "./panel-as";
 
 type Args = Record<string, unknown>;
 type Home = Record<string, unknown>;
@@ -17,7 +17,15 @@ export type LauncherRouted = PanelRouted;
 
 /** The Launcher's connection routed (set before the page opens): the home it follows passed through `home`, the calls
  * named in `answers` answered by them -- fn(args) -> the value; thrown (a Refusal: by its kind), refused. */
-export const launcherAs = (
+export const launcherAs = async (
   page: Page,
   opts: { home?: (home: Home) => Home; answers?: Record<string, (args: Args) => unknown> },
-): Promise<LauncherRouted> => panelAs(page, "launcher", opts);
+): Promise<LauncherRouted> => {
+  const routed = await panelRouted(page, "launcher");
+  Object.assign(routed.answers, opts.answers || {});
+  if (opts.home) {
+    const home = opts.home;
+    routed.replies.push((call, _args, value) => (call === "home.launch_options" ? home(value as Home) : value));
+  }
+  return routed;
+};

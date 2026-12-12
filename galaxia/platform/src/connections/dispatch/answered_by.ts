@@ -12,6 +12,7 @@ const CALLS: Readonly<Record<string, string>> = {
   "instances.close": "relationships",
   "home.read": "overview",
   "home.watch": "overview",
+  "home.launch_options": "overview",
   "home.seen": "relationships",
   "apps.list": "overview",
   "apps.open": "relationships",

@@ -1,33 +1,27 @@
-// The home, followed (the system tier's home.watch, its fields the new-tab page reads alone: TOPICS) by @galaxia/kit/home's
-// followHome -- the home whole first, then each change made into it, the home whole again when they don't fit, opened
-// again a second after it ends -- into the store. And the apps found (apps.list), read as the panel starts and each time
-// a new tab comes in sight.
-import { followHome as follow, type Watching } from "@galaxia/kit/home";
+// The Launcher reads its start settings independently of the workspace stream.
 import { galaxia } from "./galaxia";
 import { useLauncher, type AppFound, type LauncherHome } from "./store";
 
-/** The home's fields the page reads: the groups and their actors, their folders, the reader's names for them, where a
- * new actor starts, the harnesses and the one a new agent starts on (step 25), the apps' open instances. */
-export const TOPICS = [
-  "gatherers",
-  "nodes",
-  "items",
-  "merged",
-  "cwd",
-  "home_dir",
-  "harnesses",
-  "harness_info",
-  "harness_default",
-  "start_harness",
-  "start_group",
-  "instances",
-  "machines",
-  "launch_instances",
-];
-/** The home followed from now on, into the store -> what stops it. */
-export function followHome(): () => void {
-  const f = follow<LauncherHome>(galaxia() as unknown as Watching, TOPICS, (home) => useLauncher.setState({ home }));
-  return () => f.stop();
+let loading: Promise<void> | null = null;
+
+export function readLaunchOptions(recent = false): Promise<void> {
+  if (loading) return recent ? loading.then(() => readLaunchOptions(true)) : loading;
+  loading = galaxia()
+    .system.home.launchOptions(recent ? { recent: true } : undefined)
+    .then((value) => {
+      const home = value as unknown as LauncherHome;
+      if (!Array.isArray(home.gatherers)) return;
+      const error = useLauncher.getState().error;
+      useLauncher.setState({ home, ...(error.startsWith("Could not load launch settings:") ? { error: "" } : {}) });
+    })
+    .catch((error: unknown) => {
+      if (!useLauncher.getState().home)
+        useLauncher.setState({ error: `Could not load launch settings: ${(error as Error).message}` });
+    })
+    .finally(() => {
+      loading = null;
+    });
+  return loading;
 }
 
 /** The apps found read again (apps.list): those the reader opens -- none of Galaxia's own -- into the store. */

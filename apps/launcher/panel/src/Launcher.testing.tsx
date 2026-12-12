@@ -66,7 +66,7 @@ export function setPick(value: typeof pick): void {
   pick = value;
 }
 export const order = () =>
-  fake.calls.map((c) => c.call).filter((c) => !["home.watch", "layout.new_tab", "apps.list"].includes(c));
+  fake.calls.map((c) => c.call).filter((c) => !["home.launch_options", "layout.new_tab", "apps.list"].includes(c));
 export const box = () =>
   screen.getByRole("textbox", {
     name: "Message a new actor",
@@ -84,7 +84,8 @@ export const tab = (over: Record<string, unknown> = {}) =>
       ...over,
     }),
   );
-export const homeIs = (h: Record<string, unknown>) => act(() => fake.push("home.watch", { home: h, v: 1 }));
+export const homeIs = (h: Record<string, unknown>) =>
+  act(() => useLauncher.setState({ home: h as unknown as ReturnType<typeof useLauncher.getState>["home"] }));
 export const enter = () => act(async () => void fireEvent.keyDown(box(), { key: "Enter" }));
 
 export function startLauncher(): void {
@@ -121,6 +122,7 @@ beforeEach(() => {
     instance: { app: "launcher", group: "demo", id: "l1" },
     answers: {
       "apps.list": APPS,
+      "home.launch_options": {},
       "agents.create": (a: Record<string, unknown>) => ({
         session_id: NEW,
         gatherer: a.alone ? `self:${NEW}` : a.group,

@@ -222,8 +222,15 @@ export async function showItem(g: string, item: string, keys: Keys, view: string
 }
 
 /** Place the actor in the Launcher tab that sent its first message. True if its Chat can take focus. */
-export async function showLaunchedActor(g: string, actor: string, tab: string, view: string | null): Promise<boolean> {
+export async function showLaunchedActor(
+  g: string,
+  actor: string,
+  tab: string,
+  view: string | null,
+  session?: Record<string, unknown>,
+): Promise<boolean> {
   const has = () => !!named(g)?.agents.some((a) => a.channel === actor);
+  if (!has() && session?.session_id === actor && session.gatherer === g) pageData.addLaunchedActor(g, session);
   if (!has()) await pageData.loadHome();
   if (!has()) throw failure("not_found", `${actor}: no such actor of ${g}`);
   const task = P.taskKey(g, actor),

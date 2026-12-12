@@ -70,7 +70,9 @@ describe("a new tab's page", () => {
     ]);
     expect(fake.made("agents.create")).toEqual([{ group: "demo", cwd: "~/demo", harness: "codex" }]);
     expect(fake.made("tree.move")).toEqual([{ to: "folder:7", items: [NEW], group: "demo" }]);
-    expect(fake.made("layout.show")).toEqual([{ group: "demo", item: NEW, view: "files", tab: "t1" }]);
+    expect(fake.made("layout.show")).toEqual([
+      { group: "demo", item: NEW, view: "files", tab: "t1", session: { session_id: NEW, gatherer: "demo" } },
+    ]);
     expect(fake.made("agents.send")).toEqual([{ channel: NEW, text: "Look at the parser", group: "demo" }]);
     expect(box().value).toBe("");
     // the next new tab: where it started -- this browser's start pick, the page's -- on the home's default harness
@@ -148,7 +150,9 @@ describe("a new tab's page", () => {
     fireEvent.change(box(), { target: { value: "Look at the parser" } });
     await enter();
     expect(order().slice(-3)).toEqual(["agents.send", "layout.show", "notify.say"]);
-    expect(fake.made("layout.show")).toEqual([{ group: "demo", item: NEW, view: "files", tab: "t1" }]);
+    expect(fake.made("layout.show")).toEqual([
+      { group: "demo", item: NEW, view: "files", tab: "t1", session: { session_id: NEW, gatherer: "demo" } },
+    ]);
     expect(fake.made("notify.say")).toEqual([{ text: "Not sent: its message box can't take it now" }]);
     expect(box().value).toBe("");
     expect(document.querySelector(".nt-busy")).toBeNull();
@@ -162,7 +166,9 @@ describe("a new tab's page", () => {
     fireEvent.change(box(), { target: { value: "Look at the parser" } });
     await enter();
     expect(fake.made("agents.send")).toHaveLength(1);
-    expect(fake.made("layout.show")).toEqual([{ group: "demo", item: NEW, view: "files", tab: "t1" }]);
+    expect(fake.made("layout.show")).toEqual([
+      { group: "demo", item: NEW, view: "files", tab: "t1", session: { session_id: NEW, gatherer: "demo" } },
+    ]);
     expect(document.querySelector(".nt-busy")).toBeNull();
     await act(async () => sent({ channel: NEW, queued: true, terminal: false }));
     expect(fake.made("notify.say")).toEqual([]);
@@ -230,7 +236,15 @@ describe("a new tab's page", () => {
     // (run under the selected actor's group, in the directory of the latest active actor of any)
     expect(fake.made("agents.create")).toEqual([{ group: "demo", cwd: "~/side", harness: "claude", alone: true }]);
     expect(fake.made("tree.move")).toEqual([]);
-    expect(fake.made("layout.show")).toEqual([{ group: `self:${NEW}`, item: NEW, view: "files", tab: "t1" }]);
+    expect(fake.made("layout.show")).toEqual([
+      {
+        group: `self:${NEW}`,
+        item: NEW,
+        view: "files",
+        tab: "t1",
+        session: { session_id: NEW, gatherer: `self:${NEW}` },
+      },
+    ]);
   });
 
   it("opens an app in this tab, a new one filed in its folder; one with an agent of its own started with it", async () => {
@@ -330,35 +344,11 @@ describe("a new tab's page", () => {
     expect(fake.made("tree.move")).toEqual([]);
   });
 
-  it("follows the home's changes, and takes it whole again when they don't fit", async () => {
-    homeIs(home());
-    tab();
-    act(() => useLauncher.setState({ place: { folder: 7 } }));
-    const renamed = [
-      {
-        kind: "node",
-        id: ["folder:7"],
-        put: {
-          id: "folder:7",
-          kind: "folder",
-          parent: null,
-          name: "Fixes 2",
-          hidden: null,
-          closed: null,
-          group: "demo",
-        },
-      },
-    ];
-    act(() => fake.push("home.watch", { v: 2, base: 1, changes: renamed }));
-    expect(chip("in")).toBe("Fixes 2");
-    const watches = fake.streams("home.watch").length;
-    const was = fake.stream("home.watch");
-    act(() => was.push({ v: 9, base: 7, changes: renamed })); // (not of the home it has)
-    expect(was.closed).toBe(true);
-    await act(() => new Promise((r) => setTimeout(r, 0))); // (opened again at once: @galaxia/kit/home's followHome)
-    expect(fake.streams("home.watch").length).toBe(watches + 1); // followed again, whole
-    expect(fake.made("home.watch").pop()).toMatchObject({
-      topics: expect.arrayContaining(["gatherers", "nodes", "items"]),
-    });
+  it("reads launch settings independently and refreshes them when a new tab opens", async () => {
+    await act(async () => {});
+    const before = fake.made("home.launch_options").length;
+    await act(async () => tab({ tab: "second" }));
+    expect(fake.made("home.launch_options")).toHaveLength(before + 1);
+    expect(fake.made("home.watch")).toEqual([]);
   });
 });

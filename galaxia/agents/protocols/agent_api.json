@@ -4527,6 +4527,12 @@
      "doc": "(10.3) the harness a new agent starts on where it names none: [start] harness where it runs here, else Claude Code where it runs, else the first that runs; \"\": none runs"
     },
     {
+     "name": "merged",
+     "type": "boolean",
+     "optional": true,
+     "doc": "whether this home keeps every group in one log and supports agents on their own"
+    },
+    {
      "name": "start_group",
      "type": "string",
      "optional": true,

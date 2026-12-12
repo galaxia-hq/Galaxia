@@ -1395,6 +1395,14 @@
       "stream": false,
       "doc": "the home as the platform's list has it, read now (as /api/home): every group and its actors -- each its state, what it asks, its session -- its apps' open notifications; what the user keeps of them (the list's tree: nodes, items; saved, seen; the start group: start_group); the harnesses (harness_info, harnesses), where a new actor starts (cwd, home_dir, permission_modes), the group each open app is in (app_groups), the agents' requests to install an app (app_requests); `topics`, the home's fields wanted (none: all) -- those alone, and `now`"
     },
+    "home.launch_options": {
+      "where": "both",
+      "params": {"recent?": "boolean"},
+      "returns": "object",
+      "capability": "home",
+      "stream": false,
+      "doc": "the launcher's groups, filing folders, recent working directories, available harnesses and machines"
+    },
     "home.watch": {
       "where": "both",
       "params": {"topics?": "array"},
@@ -1734,11 +1742,11 @@
     },
     "layout.show": {
       "where": "panel",
-      "params": {"group": "string", "item": "string", "keys?": "object", "view?": "string", "focus?": "boolean", "tab?": "string"},
+      "params": {"group": "string", "item": "string", "keys?": "object", "view?": "string", "focus?": "boolean", "tab?": "string", "session?": "object"},
       "returns": "null",
       "capability": "layout",
       "stream": false,
-      "doc": "an item of the home shown as a click on its row shows it -- an actor's channel, \"app:<instance id>\", a task of several \"t<n>\" -- by the page's tab rules: where its task is open, else in a tab of its own; `keys`, those held as it was clicked ({alt, shift, ctrl, meta}: \u2325 into the tab shown, \u2318 or Ctrl beside it, \u21e7 in the pane in focus); `view`, the view its pane opens on; `focus`, the message box of the pane then in focus given the keyboard (an actor just started, to write to); the Launcher may give `tab`, the originating New Tab id for a started actor, to fill that tab and consume its draft without switching tabs. Not found: no such item"
+      "doc": "an item of the home shown as a click on its row shows it -- an actor's channel, \"app:<instance id>\", a task of several \"t<n>\" -- by the page's tab rules: where its task is open, else in a tab of its own; `keys`, those held as it was clicked ({alt, shift, ctrl, meta}: \u2325 into the tab shown, \u2318 or Ctrl beside it, \u21e7 in the pane in focus); `view`, the view its pane opens on; `focus`, the message box of the pane then in focus given the keyboard (an actor just started, to write to); the Launcher may give `tab`, the originating New Tab id for a started actor, to fill that tab and consume its draft without switching tabs, and the `session` returned by agents.create to show it before the workspace arrives. Not found: no such item"
     },
     "layout.close": {
       "where": "panel",

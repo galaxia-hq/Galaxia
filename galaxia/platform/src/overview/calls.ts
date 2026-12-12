@@ -130,6 +130,10 @@ export function answers(home: Overview): Record<string, Answer> {
   return {
     "home.read": refusals((_c, a) => read(home, a)),
     "home.watch": refusals((c, a) => watch(home, c, a)),
+    "home.launch_options": refusals(async (c, a) => {
+      if (!c.who.firstParty || c.who.name !== "launcher") throw new AppError("Launcher only", 403);
+      return home.launchOptions(a.recent === true);
+    }),
     "apps.list": refusals((_c, a) => appsList(home, a)),
   };
 }
