@@ -241,7 +241,7 @@ export function chatCard(p: Pane, given: Actor): HTMLElement {
       model: s.model || (info.harness ? harnessName(info.harness) : null),
       directory: s.cwd || info.cwd,
       permissions: info.session ? s.permission_mode : null,
-      shortcuts: parts.composer ? "Shift+Enter for newline" : null,
+      shortcuts: null,
     };
     parts.status = (style.footer ?? []).flatMap((field) => {
       const value = values[field];

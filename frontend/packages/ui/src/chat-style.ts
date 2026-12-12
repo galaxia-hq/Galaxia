@@ -24,10 +24,12 @@ export interface ChatStyle {
   dark?: Palette;
 }
 
-const galx: ChatStyle = { version: 1, name: "Galaxia", layout: "bubbles" };
-const codex: ChatStyle = {
+export const chatStylePresets = ["Chat view", "Terminal view"] as const;
+
+const chat: ChatStyle = { version: 1, name: "Chat view", layout: "bubbles" };
+const terminal: ChatStyle = {
   version: 1,
-  name: "Codex-inspired",
+  name: "Terminal view",
   layout: "transcript",
   font: "mono",
   density: "compact",
@@ -35,36 +37,69 @@ const codex: ChatStyle = {
   tools: "grouped",
   outputPreview: 3,
   turnDivider: true,
-  footer: ["model", "directory", "permissions", "shortcuts"],
+  footer: ["model", "directory", "permissions"],
 };
 
-const claude: ChatStyle = {
-  version: 1,
-  name: "Claude Code–inspired",
-  layout: "transcript",
-  font: "mono",
-  density: "comfortable",
-  prompt: "❯",
-  tools: "individual",
-  outputPreview: 2,
-  footer: ["permissions", "shortcuts"],
-  light: { accent: "#a65030" },
-  dark: { accent: "#e99572" },
-};
-
-export const chatStylePresets = ["Galaxia", "Claude Code–inspired", "Codex-inspired"] as const;
-
-export function chatStyle(value: unknown): ChatStyle {
-  if (value === "Claude Code–inspired") return claude;
-  if (value === "Codex-inspired") return codex;
-  if (value !== "Galaxia") {
-    try {
-      return readChatStyle(value);
-    } catch {
-      return galx;
-    }
+export function chatStylePreset(value: unknown): (typeof chatStylePresets)[number] | undefined {
+  switch (value) {
+    case "Chat view":
+    case "Galaxia":
+      return "Chat view";
+    case "Terminal view":
+    case "Claude Code–inspired":
+    case "Codex-inspired":
+      return "Terminal view";
   }
-  return galx;
+}
+
+export function terminalBackground(value: unknown): string | undefined {
+  return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : undefined;
+}
+
+function luminance(color: number[]): number {
+  const [r, g, b] = color.map((channel) => {
+    const c = channel / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function backgroundPalette(value: unknown): Palette | undefined {
+  const surface = terminalBackground(value);
+  if (!surface) return undefined;
+  const channels = [1, 3, 5].map((i) => Number.parseInt(surface.slice(i, i + 2), 16));
+  const background = luminance(channels);
+  // Use the foreground with the higher WCAG contrast ratio.
+  const foreground = background > Math.sqrt(0.0525) - 0.05 ? 0 : 255;
+  const text = foreground ? "#ffffff" : "#000000";
+  const shade = (amount: number, target = foreground) =>
+    channels.map((c) => Math.round(c * (1 - amount) + target * amount));
+  const hex = (rgb: number[]) => "#" + rgb.map((c) => c.toString(16).padStart(2, "0")).join("");
+  const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const prompt = shade(0.14);
+  const muted = shade(0.66);
+  return {
+    surface,
+    text,
+    muted: contrast(luminance(muted), background) >= 4.5 ? hex(muted) : text,
+    prompt: hex(contrast(luminance(prompt), foreground / 255) >= 4.5 ? prompt : shade(0.14, 255 - foreground)),
+    rule: hex(shade(0.19)),
+  };
+}
+
+export function chatStyle(value: unknown, lightBackground?: unknown, darkBackground?: unknown): ChatStyle {
+  const preset = chatStylePreset(value);
+  if (preset === "Terminal view") {
+    const light = backgroundPalette(lightBackground);
+    const dark = backgroundPalette(darkBackground);
+    return { ...terminal, ...(light && { light }), ...(dark && { dark }) };
+  }
+  if (preset === "Chat view") return chat;
+  try {
+    return readChatStyle(value);
+  } catch {
+    return chat;
+  }
 }
 
 function record(value: unknown, field: string): Record<string, unknown> {
@@ -93,9 +128,8 @@ function palette(value: unknown, field: string): Palette {
   const result: Palette = {};
   for (const key of colors) {
     if (!(key in input)) continue;
-    const color = input[key];
-    if (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color))
-      throw new Error(`${field}.${key} must be a six-digit hex color.`);
+    const color = terminalBackground(input[key]);
+    if (!color) throw new Error(`${field}.${key} must be a six-digit hex color.`);
     result[key] = color;
   }
   return result;

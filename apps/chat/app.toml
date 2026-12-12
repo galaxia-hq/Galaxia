@@ -73,8 +73,22 @@ description = "How a conversation's turns before the latest start: your messages
 name = "chat_style"
 label = "Chat style"
 type = "string"
-default = "Galaxia"
+default = "Chat view"
 description = "Choose a preset or import a style JSON file."
+
+[[settings]]
+name = "terminal_background_light"
+label = "Light background"
+type = "string"
+default = ""
+description = "Terminal view background in light mode."
+
+[[settings]]
+name = "terminal_background_dark"
+label = "Dark background"
+type = "string"
+default = ""
+description = "Terminal view background in dark mode."
 
 [capabilities]
 chat = true            # (an agent's pane: agents.*, history.*, ui.pane ...; agents.executor too -- Details' agent

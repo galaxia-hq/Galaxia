@@ -1,11 +1,14 @@
 import { readFile } from "node:fs/promises";
-import { chat, expect, test } from "./test";
+import { chat, chatAs, expect, test } from "./test";
 import { CODEX, openActor } from "./home";
 import { openSettings, settings, settingsPane } from "./settings-app";
 
 test.afterEach(async ({ request }) => {
   const reset = await request.post("/api/apps/settings", {
-    data: { app: "chat", settings: { chat_style: "Galaxia" } },
+    data: {
+      app: "chat",
+      settings: { chat_style: "Chat view", terminal_background_light: "", terminal_background_dark: "" },
+    },
   });
   expect(reset.ok()).toBe(true);
 });
@@ -18,12 +21,23 @@ test("applies a terminal preset and an imported style to an open Chat", async ({
   const app = settings(page);
   await app.locator('.ap-row[data-app="chat"]').click();
   const choice = app.getByLabel("Chat style");
-  await choice.selectOption("Codex-inspired");
-  await expect(choice).toHaveValue("Codex-inspired");
+  await choice.selectOption("Terminal view");
+  await expect(choice).toHaveValue("Terminal view");
+  await app.getByLabel("Dark background", { exact: true }).fill("#000000");
+  await app.getByRole("button", { name: "Apply dark background" }).click();
+  await expect(app.getByRole("button", { name: "Reset dark background" })).toBeVisible();
+  await choice.selectOption("Chat view");
+  await expect(card).toHaveAttribute("data-chat-layout", "bubbles");
+  await expect(app.getByLabel("Dark background", { exact: true })).toHaveCount(0);
+  await choice.selectOption("Terminal view");
+  await expect(app.getByLabel("Dark background", { exact: true })).toHaveValue("#000000");
   await settingsPane(page).locator(".app-x").click();
   await expect(card).toHaveAttribute("data-chat-layout", "transcript");
   await expect(card).toHaveAttribute("data-chat-prompt", "›");
   await expect(card.locator(".chat-style-footer")).toBeVisible();
+  await expect(card).toHaveCSS("--chat-dark-surface", "#000000");
+  await expect(card).toHaveCSS("--chat-dark-text", "#ffffff");
+  await expect(card).not.toContainText("Shift+Enter for newline");
 
   await openSettings(page, "manage-apps");
   const row = app.locator('.ap-row[data-app="chat"]');
@@ -64,4 +78,19 @@ test("applies a terminal preset and an imported style to an open Chat", async ({
   await settingsPane(page).locator(".app-x").click();
   await expect(card).toHaveAttribute("data-chat-prompt", ">>");
   await expect(card).toHaveCSS("--chat-dark-accent", "#fac047");
+});
+
+test("animates Working in Terminal view and honors reduced motion", async ({ page, request }) => {
+  const saved = await request.post("/api/apps/settings", {
+    data: { app: "chat", settings: { chat_style: "Terminal view" } },
+  });
+  expect(saved.ok()).toBe(true);
+  await chatAs(page, (v) => ({ ...v, current: { ...(v.current as object), state: "working" } }));
+  await openActor(page, CODEX);
+  const now = chat(page).locator(".fl-working:not(.fl-finished) .now");
+  await expect(now).toBeVisible();
+  const animation = () => now.evaluate((el) => getComputedStyle(el, "::before").animationName);
+  await expect.poll(animation).toBe("chat-working-spin");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(animation).toBe("none");
 });

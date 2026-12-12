@@ -49,6 +49,8 @@ export function Choice<V extends string | boolean>({
  * path on this computer) kept as the box is left or Enter is pressed. The app, and its open panels, are told. */
 export function Setting({ app: a, setting: x }: { app: CatalogApp; setting: AppSetting }) {
   if (a.name === "chat" && x.name === "chat_style") return <ChatStyleSetting app={a} setting={x} />;
+  if (a.name === "chat" && (x.name === "terminal_background_light" || x.name === "terminal_background_dark"))
+    return null;
   const pick = (v: unknown) => void chooseSetting(a, x.name, v);
   const note = x.description || undefined;
   if (x.type === "boolean")

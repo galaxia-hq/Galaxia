@@ -140,7 +140,7 @@ export function follow(told: Told): void {
   });
   const earlier = (s: Record<string, unknown>) => {
     const next = s.earlier_turns === "whole" ? "whole" : "messages";
-    const styleChanged = setChatStyle(s.chat_style);
+    const styleChanged = setChatStyle(s.chat_style, s.terminal_background_light, s.terminal_background_dark);
     if (frameState.earlier !== next) {
       frameState.earlier = next;
       told.earlier();

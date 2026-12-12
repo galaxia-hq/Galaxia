@@ -1,5 +1,13 @@
 import { useRef, useState } from "react";
-import { chatStyle, chatStylePresets, readChatStyle, type ChatStyle } from "@galaxia/ui/chat-style";
+import { terminalFont } from "@galaxia/tokens";
+import {
+  chatStyle,
+  chatStylePreset,
+  chatStylePresets,
+  readChatStyle,
+  terminalBackground,
+  type ChatStyle,
+} from "@galaxia/ui/chat-style";
 import { chooseSetting } from "./store";
 import type { AppSetting, CatalogApp } from "./types";
 
@@ -7,9 +15,11 @@ export function ChatStyleSetting({ app, setting }: { app: CatalogApp; setting: A
   const file = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<ChatStyle | null>(null);
   const [error, setError] = useState("");
-  const value = String(setting.value ?? "Galaxia");
-  const active = chatStyle(value);
-  const current = chatStylePresets.find((preset) => preset === value) ?? "Custom";
+  const value = setting.value ?? "Chat view";
+  const lightBackground = app.settings?.find(({ name }) => name === "terminal_background_light");
+  const darkBackground = app.settings?.find(({ name }) => name === "terminal_background_dark");
+  const active = chatStyle(value, lightBackground?.value, darkBackground?.value);
+  const current = chatStylePreset(value) ?? "Custom";
   const sample = draft ?? active;
   const apply = (value: string) => void chooseSetting(app, setting.name, value);
 
@@ -74,6 +84,26 @@ export function ChatStyleSetting({ app, setting }: { app: CatalogApp; setting: A
           Export JSON
         </button>
       </div>
+      {current === "Terminal view" ? (
+        <>
+          {lightBackground ? (
+            <BackgroundSetting
+              key={String(lightBackground.value)}
+              app={app}
+              setting={lightBackground}
+              fallback="#fcfcfb"
+            />
+          ) : null}
+          {darkBackground ? (
+            <BackgroundSetting
+              key={String(darkBackground.value)}
+              app={app}
+              setting={darkBackground}
+              fallback="#1f1f1d"
+            />
+          ) : null}
+        </>
+      ) : null}
       {error ? <p role="alert">{error}</p> : null}
       {draft ? (
         <div>
@@ -98,12 +128,44 @@ export function ChatStyleSetting({ app, setting }: { app: CatalogApp; setting: A
   );
 }
 
+function BackgroundSetting({ app, setting, fallback }: { app: CatalogApp; setting: AppSetting; fallback: string }) {
+  const saved = terminalBackground(setting.value)?.toLowerCase();
+  const [color, setColor] = useState(saved ?? fallback);
+  return (
+    <div className="ap-opens">
+      <label className="ap-opens-l" htmlFor={setting.name}>
+        {setting.label}
+      </label>
+      <input id={setting.name} type="color" value={color} onChange={(event) => setColor(event.currentTarget.value)} />
+      <button
+        type="button"
+        className="ap-input"
+        disabled={color === (saved ?? fallback)}
+        aria-label={`Apply ${setting.label.toLowerCase()}`}
+        onClick={() => void chooseSetting(app, setting.name, color)}
+      >
+        Apply
+      </button>
+      {saved ? (
+        <button
+          type="button"
+          className="ap-input"
+          aria-label={`Reset ${setting.label.toLowerCase()}`}
+          onClick={() => void chooseSetting(app, setting.name, "")}
+        >
+          Reset
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 function StyleSample({ style }: { style: ChatStyle }) {
   return (
     <div
       className="ap-style-preview"
       style={{
-        fontFamily: style.font === "mono" ? "var(--mono)" : undefined,
+        fontFamily: style.font === "mono" ? terminalFont : undefined,
         background: `light-dark(${style.light?.surface ?? "var(--term-bg)"}, ${style.dark?.surface ?? "var(--term-bg)"})`,
         color: `light-dark(${style.light?.text ?? "var(--term-ink)"}, ${style.dark?.text ?? "var(--term-ink)"})`,
       }}

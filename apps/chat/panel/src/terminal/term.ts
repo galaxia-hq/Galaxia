@@ -8,6 +8,7 @@
 // reaches an agent's terminal -- the system tier's agents.terminal (opened, and what it prints: from all that is kept,
 // then as it comes), agents.type (bytes, as typed) and agents.resize -- not the page's own routes: moved into Chat's
 // frame (step 4), it is the same code over the panel's connection.
+import { terminalFont } from "@galaxia/tokens";
 import type { GalaxiaStream } from "@galaxia/protocol";
 import type { Actor, Home, Session } from "../core/api/types";
 import { galaxia, shell } from "../core/features";
@@ -219,7 +220,7 @@ export function termFor(sid: string): Term {
     scrollback: 5000,
     allowProposedApi: false,
     linkHandler: linksOf(() => made.t),
-    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+    fontFamily: terminalFont,
     theme: xtermTheme(),
   });
   const fit = new window.FitAddon!.FitAddon();

@@ -219,10 +219,28 @@
          "name": "chat_style",
          "label": "Chat style",
          "type": "string",
-         "default": "Galaxia",
+         "default": "Chat view",
          "description": "Choose a preset or import a style JSON file.",
          "choices": [],
-         "value": "Galaxia"
+         "value": "Chat view"
+        },
+        {
+         "name": "terminal_background_light",
+         "label": "Light background",
+         "type": "string",
+         "default": "",
+         "description": "Terminal view background in light mode.",
+         "choices": [],
+         "value": ""
+        },
+        {
+         "name": "terminal_background_dark",
+         "label": "Dark background",
+         "type": "string",
+         "default": "",
+         "description": "Terminal view background in dark mode.",
+         "choices": [],
+         "value": ""
         }
        ]
       },
@@ -681,10 +699,28 @@
          "name": "chat_style",
          "label": "Chat style",
          "type": "string",
-         "default": "Galaxia",
+         "default": "Chat view",
          "description": "Choose a preset or import a style JSON file.",
          "choices": [],
-         "value": "Galaxia"
+         "value": "Chat view"
+        },
+        {
+         "name": "terminal_background_light",
+         "label": "Light background",
+         "type": "string",
+         "default": "",
+         "description": "Terminal view background in light mode.",
+         "choices": [],
+         "value": ""
+        },
+        {
+         "name": "terminal_background_dark",
+         "label": "Dark background",
+         "type": "string",
+         "default": "",
+         "description": "Terminal view background in dark mode.",
+         "choices": [],
+         "value": ""
         }
        ]
       },
@@ -1430,8 +1466,26 @@
          "name": "chat_style",
          "label": "Chat style",
          "type": "string",
-         "default": "Galaxia",
+         "default": "Chat view",
          "description": "Choose a preset or import a style JSON file.",
+         "choices": [],
+         "from_config": ""
+        },
+        {
+         "name": "terminal_background_light",
+         "label": "Light background",
+         "type": "string",
+         "default": "",
+         "description": "Terminal view background in light mode.",
+         "choices": [],
+         "from_config": ""
+        },
+        {
+         "name": "terminal_background_dark",
+         "label": "Dark background",
+         "type": "string",
+         "default": "",
+         "description": "Terminal view background in dark mode.",
          "choices": [],
          "from_config": ""
         }
@@ -3984,8 +4038,26 @@
          "name": "chat_style",
          "label": "Chat style",
          "type": "string",
-         "default": "Galaxia",
+         "default": "Chat view",
          "description": "Choose a preset or import a style JSON file.",
+         "choices": [],
+         "from_config": ""
+        },
+        {
+         "name": "terminal_background_light",
+         "label": "Light background",
+         "type": "string",
+         "default": "",
+         "description": "Terminal view background in light mode.",
+         "choices": [],
+         "from_config": ""
+        },
+        {
+         "name": "terminal_background_dark",
+         "label": "Dark background",
+         "type": "string",
+         "default": "",
+         "description": "Terminal view background in dark mode.",
          "choices": [],
          "from_config": ""
         }
