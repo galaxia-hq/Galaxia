@@ -89,11 +89,11 @@ describe("what an app on its own puts in, as the group its records are written u
   });
 });
 
-describe("an app with an agent of its own, started on its own", () => {
+describe("starting an app with an agent of its own", () => {
   const app = manifest("scribe", { agent: { offered: true, name: "{app} in {folder}" } } as Partial<Manifest>);
   /** startWithAgent's parts: an agent service that starts `c9` (refusing, `refuse`), places that open (failing,
    * `fail`), link and attach, each call kept. */
-  function parts(o: { fail?: boolean } = {}) {
+  function parts(o: { fail?: boolean; workspace?: string } = {}) {
     const asked: [string, Row][] = [];
     const agents: AgentCalls = {
       call: async (op: string, args: Row = {}) => {
@@ -112,12 +112,19 @@ describe("an app with an agent of its own, started on its own", () => {
         return { id: "1".repeat(16), app: name, gatherer: group, folder, title: "", data: {}, name: "" } as Instance;
       },
       close: async (group: string, id: string) => void placed.push(["close", group, id]),
-      link: async (group: string, id: string, agent: string) => (placed.push(["link", group, id, agent]), true),
+      link: async (group: string, id: string, agent: string, move: boolean, file: boolean) => (
+        placed.push(["link", group, id, agent, move, file]),
+        true
+      ),
       attach: async (group: string, id: string, agent: string) => void placed.push(["attach", group, id, agent]),
     } as unknown as AppPlaces;
     const kept: [string, string, string][] = [];
     const own = { put: (a: string, n: string, i: string) => void kept.push([a, n, i]), of: () => null };
-    return { o: { agents, places, own: own as never, manifest: () => app }, asked, placed, kept };
+    const agentWorkspace = () => {
+      assert.ok(o.workspace, "this launch uses the app workspace");
+      return o.workspace;
+    };
+    return { o: { agents, places, own: own as never, manifest: () => app, agentWorkspace }, asked, placed, kept };
   }
 
   it("starts the agent on its own first, run under the group named, then opens the instance in its group of one", async () => {
@@ -129,7 +136,7 @@ describe("an app with an agent of its own, started on its own", () => {
     assert.equal(start.alone, true, "an actor on its own");
     assert.deepEqual(p.placed, [
       ["open", "scribe", "self:c9", dir], // after the agent: in its group of one, no group of the home's
-      ["link", "self:c9", "1".repeat(16), "c9"],
+      ["link", "self:c9", "1".repeat(16), "c9", false, false],
       ["attach", "self:c9", "1".repeat(16), "c9"],
     ]);
     assert.deepEqual(p.kept, [["c9", "scribe", "1".repeat(16)]], "the instance's own agent");
@@ -155,6 +162,27 @@ describe("an app with an agent of its own, started on its own", () => {
     await startWithAgent(p.o, "scribe", "g", dir, "claude");
     assert.equal((p.asked.find(([op]) => op === "start")![1].spec as Row).alone, false);
     assert.deepEqual(p.placed[0], ["open", "scribe", "g", dir]);
+  });
+
+  it("files Browser under App agents and uses its workspace unless given a directory", async () => {
+    const dir = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR || "/tmp"), "browser-"));
+    try {
+      const workspace = path.join(dir, "apps", "browser", "agent");
+      const browser = parts({ workspace });
+      const opened = await startWithAgent(browser.o, "browser", "g", "", "claude");
+      assert.equal(opened.instance.folder, workspace);
+      assert.ok(fs.statSync(workspace).isDirectory());
+      assert.equal((browser.asked.find(([op]) => op === "start")![1].spec as Row).cwd, workspace);
+      assert.deepEqual(browser.placed[1], ["link", "g", opened.instance.id, "c9", false, true]);
+
+      const custom = parts();
+      const alternate = await startWithAgent(custom.o, "browser", "g", dir, "codex");
+      assert.equal(alternate.instance.folder, dir);
+      assert.equal((custom.asked.find(([op]) => op === "start")![1].spec as Row).cwd, dir);
+      assert.deepEqual(custom.placed[1], ["link", "g", alternate.instance.id, "c9", false, true]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

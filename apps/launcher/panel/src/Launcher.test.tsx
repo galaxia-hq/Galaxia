@@ -59,6 +59,7 @@ const APPS = {
       agent: { offered: true },
       opens_with_agent: true,
     },
+    { name: "browser", label: "Browser", agent: { offered: true }, opens_with_agent: true },
     { name: "chat", label: "Chat", first_party: true },
   ],
 };
@@ -153,6 +154,7 @@ describe("a new tab's page", () => {
       "Claude Code",
     ]);
     expect([...document.querySelectorAll(".nt-app")].map((b) => b.textContent)).toEqual([
+      "Browser",
       "DocWriter",
       "Notepad",
       "Apps…",
@@ -380,6 +382,23 @@ describe("a new tab's page", () => {
     expect(document.querySelector(".nt-err")!.textContent).toBe("Notepad: not here");
     fireEvent.click(screen.getByRole("button", { name: "Apps…" }));
     expect(fake.made("ui.link")).toEqual([{ href: "ag://settings/apps" }]);
+  });
+
+  it("lets the platform file Browser and pick its directory unless the user set one", async () => {
+    homeIs(home());
+    tab();
+    await act(async () => {});
+    act(() => useLauncher.setState({ place: { folder: 7 } }));
+    const openBrowser = () => act(async () => void fireEvent.click(screen.getByRole("button", { name: "Browser" })));
+    await openBrowser();
+    act(() => useLauncher.setState({ cwd: "~/browser-work" }));
+    await openBrowser();
+
+    expect(fake.made("apps.start")).toEqual([
+      { app: "browser", group: "demo", harness: "claude" },
+      { app: "browser", group: "demo", harness: "claude", cwd: "~/browser-work" },
+    ]);
+    expect(fake.made("tree.move")).toEqual([]);
   });
 
   it("follows the home's changes, and takes it whole again when they don't fit", async () => {

@@ -208,7 +208,13 @@ export function answers(host: Apps, panels: Panels, agents: AgentCalls, homeFold
     },
     "apps.start": async (_c, a) => {
       const got = await startWithAgent(
-        { agents, own: host.ownAgents, places: host.places, manifest: (name) => host.need(name).manifest },
+        {
+          agents,
+          own: host.ownAgents,
+          places: host.places,
+          manifest: (name) => host.need(name).manifest,
+          agentWorkspace: (name) => host.agentWorkspace(name),
+        },
         str(a.app),
         str(a.group),
         a.cwd ? str(a.cwd) : "",
@@ -284,7 +290,13 @@ export function callbacks(host: Apps, agents: AgentCalls): Record<string, Callba
       let got: Awaited<ReturnType<typeof startWithAgent>>;
       try {
         got = await startWithAgent(
-          { agents, own: host.ownAgents, places: host.places, manifest: (name) => host.need(name).manifest },
+          {
+            agents,
+            own: host.ownAgents,
+            places: host.places,
+            manifest: (name) => host.need(name).manifest,
+            agentWorkspace: (name) => host.agentWorkspace(name),
+          },
           str(a.app),
           str(a.group),
           a.cwd ? str(a.cwd) : "",

@@ -16443,8 +16443,9 @@ differs: it is an agent of the instance's own, in its group, sharing context as 
 ##### As built (44.8): the list split into Apps and Agents, and the App agents folder
 
 The sidebar gives apps a flat list and agents a folder tree. An agent appears in the tree and in the hover card for
-its app. The App agents folder is the default for agents an app creates. An agent the user starts when opening a
-Browser, DocWriter or LaTeX stays where the user started it.
+its app. The App agents folder is the default for agents an app creates, and for the agent launched with Browser.
+Browser uses its app agent workspace when the user leaves the working directory blank. An agent the user starts
+when opening DocWriter or LaTeX stays where the user started it.
 
 - **The list** (apps/sidebar/panel/src/list): its **Apps** part first -- every app open, in no folder (apps-part.ts's
   `appEntries`): an app with its own agents as its task's row, drawn as its app (44.4), its hover card listing its
@@ -16471,8 +16472,9 @@ Browser, DocWriter or LaTeX stays where the user started it.
 - **The App agents folder** (platform: relationships/tree/app_agents.ts): a folder of the list where the task of an
   agent an app makes is filed as the app makes it -- its [[agents]] as an instance opens, or one its backend starts
   (agents.start, a job's too: 44.7) -- own_agents.ts's `declared` and `start` linking with `file` (task_links.ts's
-  `link`: a task of the two made now is put there; an agent joining its app's task goes where that task is). Not
-  `startWithAgent` (the user's pick), adoptions, or the tests' /_test/attach. Kept by node in `app_agents_folder`; made
+  `link`: a task of the two made now is put there; an agent joining its app's task goes where that task is).
+  `startWithAgent` uses the same filing for Browser, including when a directory was chosen explicitly.
+  Kept by node in `app_agents_folder`; made
   at the list's top, named "App agents", first among the top's folders (its `pos` below every other's), as the first
   such agent is filed; a folder of the reader's at the top named so (any case) is taken as it; deleted, a new one made
   for the next; closed, opened again by a filing. It is no group's (step 35): filing changes no one's context. The

@@ -489,7 +489,8 @@ export class Apps implements Host {
     await this.messenger.send(instance.gatherer, String(channel), text, name, said ?? null);
   }
 
-  private agentWorkspace(app: string): string {
+  /** The working directory for an app's agents when they have no directory of their own. */
+  agentWorkspace(app: string): string {
     return path.join(this.o.home.appsFolder, app, "agent");
   }
 

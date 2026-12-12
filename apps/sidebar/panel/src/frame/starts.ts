@@ -25,6 +25,7 @@ import {
   startCwd,
   startable as startableIn,
   tooledOf as tooledIn,
+  usesAppAgentDefaults,
   type StartGroup,
 } from "@galaxia/ui/start-rules";
 import { aimStart, fileStarted, fileStartedTask, startIn } from "../list/folders";
@@ -218,7 +219,7 @@ async function startWithApp(
     keep({ place: placeKept(gatherer, !!opening.alone) });
     const at = got.session.session_id,
       g = opening.alone ? got.session.gatherer : gatherer; // (on its own: its group of one)
-    await fileStartedTask(g, at); // (with its app and its executor: one task)
+    if (!usesAppAgentDefaults(name)) await fileStartedTask(g, at); // (with its app and its executor: one task)
     state.adding = null;
     if (opening.alone) await L.data.loadHome(); // (its group of one listed before it is shown)
     try {
@@ -482,7 +483,8 @@ export function railNewBox(
 function appStartBox(g: Gatherer, hs: string[], app: AppManifest, opening: AppOpening = {}): { box: StartBox } {
   const alone = !!opening.alone;
   const of = alone ? everyActor(home()!) : (g as unknown as StartGroup);
-  const cwd = startCwd(of),
+  const useAppDefaults = usesAppAgentDefaults(app.name);
+  const cwd = useAppDefaults ? "" : startCwd(of),
     dir = cwd ? tildePath(cwd, homeDir()) : "";
   return {
     box: {
@@ -490,14 +492,14 @@ function appStartBox(g: Gatherer, hs: string[], app: AppManifest, opening: AppOp
         title: `New ${app.label}${alone ? " on its own" : ""}${onWords(opening)}`,
         alone,
         label: "Folder",
-        placeholder: "~/writing/my-paper",
+        placeholder: useAppDefaults ? "Browser app workspace" : "~/writing/my-paper",
         dir,
         picks: folderPicks(foldersOf(of, homeDir()), dir),
         picksLabel: alone ? "Where actors work" : "Where its actors work",
         runOn: "Run its agent on",
         hs: harnessButtons(hs),
         enter: hs[0],
-        ask: "Which folder?",
+        ask: useAppDefaults ? "" : "Which folder?",
         error: "",
       },
       go: (h, at) => startWithApp(g.name, at, app.name, h, opening),

@@ -73,6 +73,8 @@ export function startKind(value: string): StartKind {
 export const byLabel = (x: StartApp, y: StartApp): number => x.label.localeCompare(y.label);
 export const withAgentChosen = (a: StartApp): boolean => !!(a.agent && a.agent.offered && a.opens_with_agent !== false);
 export const opensWithAgent = (a: StartApp, tooled: string[]): boolean => withAgentChosen(a) && tooled.length > 0;
+/** Browser starts in its app workspace by default, with its agent filed under App agents by the platform. */
+export const usesAppAgentDefaults = (app: string): boolean => app === "browser";
 /** A long directory by its last two folders (the whole in its chip's title). */
 export function shortDir(d: string | null | undefined): string {
   const all = String(d || ""),

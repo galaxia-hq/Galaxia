@@ -5,7 +5,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { GalaxiaPopupSelf } from "@galaxia/kit/galaxia";
 import type { GalaxiaFirstParty } from "@galaxia/kit/galaxia-system";
 import { setGalaxia } from "../frame/features";
-import type { ExecutorBoxWire } from "../list/card-wire";
+import type { ExecutorBoxWire, StartBoxWire } from "../list/card-wire";
 import { startBox } from "./start";
 
 /** A popup's own end of its port: what it posts kept, what the panel says handed to it by `say`. */
@@ -34,6 +34,31 @@ const wire: ExecutorBoxWire = {
 // (the keys asked of the page as it opens: granted)
 beforeAll(() => setGalaxia({ ui: { requestFocus: () => Promise.resolve() } } as unknown as GalaxiaFirstParty));
 afterEach(() => document.body.replaceChildren());
+
+it("passes an empty directory through when the app supplies a default", () => {
+  const p = popupOf();
+  startBox(p.self);
+  const app: StartBoxWire = {
+    title: "New Browser",
+    alone: false,
+    label: "Folder",
+    placeholder: "Browser app workspace",
+    dir: "",
+    picks: [],
+    picksLabel: "Where its actors work",
+    runOn: "Run its agent on",
+    hs: [{ value: "codex", name: "Codex", html: "" }],
+    enter: "codex",
+    ask: "",
+    error: "",
+  };
+  p.say(app);
+  const input = document.querySelector<HTMLInputElement>("input")!;
+  fireEvent.keyDown(input, { key: "Enter" });
+  fireEvent.change(input, { target: { value: " ~/work " } });
+  fireEvent.click(document.querySelector("button.go")!);
+  expect(p.posted).toEqual([{ go: { harness: "codex", dir: "" } }, { go: { harness: "codex", dir: "~/work" } }]);
+});
 
 describe("the executor picker", () => {
   it("offers each machine, This Mac first, a folder on each; Move hands back the machine and folder", () => {

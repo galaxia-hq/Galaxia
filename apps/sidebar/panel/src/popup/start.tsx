@@ -30,7 +30,7 @@ function Box({ w, told, go }: { w: StartBoxWire; told: StartBoxTold; go: (said: 
   const input = useRef<HTMLInputElement>(null);
   const start = (harness: string) => {
     const dir = value.trim();
-    if (!dir) {
+    if (!dir && w.ask) {
       setErr(w.ask);
       input.current?.focus();
       return;

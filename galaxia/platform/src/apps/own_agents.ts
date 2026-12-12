@@ -503,7 +503,13 @@ export interface AppStarting {
  * (`self:<agent>`), as dragging an app's agent out of its group leaves them; the instance not opening, the agent
  * discarded (never started: nothing kept). */
 export async function startWithAgent(
-  o: { agents: AgentCalls; own: OwnAgents; places: AppPlaces; manifest: (app: string) => Manifest },
+  o: {
+    agents: AgentCalls;
+    own: OwnAgents;
+    places: AppPlaces;
+    manifest: (app: string) => Manifest;
+    agentWorkspace: (app: string) => string;
+  },
   app: string,
   gatherer: string,
   cwd: string,
@@ -514,7 +520,10 @@ export async function startWithAgent(
 ): Promise<{ instance: Instance; session: Record<string, unknown> }> {
   const m = o.manifest(app);
   if (!m.agent.offered) throw new AppError(`${m.label} has no agent of its own. Open it and put an actor in its task.`);
-  const given = cwd.trim() || ".";
+  const useAppDefaults = app === "browser";
+  const workspace = useAppDefaults && !cwd.trim() ? o.agentWorkspace(app) : null;
+  if (workspace) fs.mkdirSync(workspace, { recursive: true });
+  const given = cwd.trim() || workspace || ".";
   const at = path.resolve(given.startsWith("~") ? path.join(os.homedir(), given.slice(1)) : given);
   let where = at;
   try {
@@ -559,7 +568,8 @@ export async function startWithAgent(
     }
   }
   o.own.put(agent, app, inst.id); // the instance's own agent
-  if (await o.places.link(group, inst.id, agent)) await o.places.attach(group, inst.id, agent, "user"); // one task
+  if (await o.places.link(group, inst.id, agent, false, useAppDefaults))
+    await o.places.attach(group, inst.id, agent, "user"); // one task
   if (machinePart) await withExecutor(o.places, group, agent, where); // (its own executor, in that task)
   const folder = path.basename(where.replace(/\/+$/, "")) || where;
   void named(o.agents, group, agent, name || format(m.agent.name, { app: m.label, folder }));

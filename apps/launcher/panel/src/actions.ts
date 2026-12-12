@@ -6,7 +6,7 @@
 // opens in this tab instead (apps.open, filed in the folder if it is a new one), or, one that opens with an agent of
 // its own, starts with it (apps.start). Each kept as where the next new tab starts (where.ts). Why one could not be is
 // said on the page, or, the tab showing it by then, over the page (notify.say).
-import { noHarness, opensWithAgent, tooledOf, type Place } from "@galaxia/ui/start-rules";
+import { noHarness, opensWithAgent, tooledOf, usesAppAgentDefaults, type Place } from "@galaxia/ui/start-rules";
 import { galaxia } from "./galaxia";
 import { useLauncher, type AppFound } from "./store";
 import { cwdOf, groupOf, groupOfStart, harnessOf, harnesses, keep, placeKept, placeOf } from "./where";
@@ -131,8 +131,10 @@ export function openApp(app: AppFound): Promise<void> {
     if (opensWithAgent(app, tooled)) {
       const chosen = harnessOf(s);
       const h = chosen && tooled.includes(chosen) ? chosen : tooled[0];
+      const useAppDefaults = usesAppAgentDefaults(app.name);
+      const directory = useAppDefaults ? s.cwd?.trim() : cwd;
       const got = (await G.apps.start(app.name, g.name, {
-        ...(cwd ? { cwd } : {}),
+        ...(directory ? { cwd: directory } : {}),
         harness: h,
       })) as unknown as {
         instance: { id: string };
@@ -140,7 +142,8 @@ export function openApp(app: AppFound): Promise<void> {
       };
       const at = got.session.session_id;
       keep({ place: placeKept(s, p) });
-      if (folder !== null) await G.tree.move(`folder:${folder}`, { items: [at], group: g.name }).catch(() => {});
+      if (!useAppDefaults && folder !== null)
+        await G.tree.move(`folder:${folder}`, { items: [at], group: g.name }).catch(() => {});
       await G.layout.show(g.name, at, { view: "files" });
       await G.layout.show(g.name, `app:${got.instance.id}`).catch(() => {}); // (its panel above it)
       return;

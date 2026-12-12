@@ -8,6 +8,7 @@
 // start), `organize`'s apps.open (apps.start, with an agent of its own) and `layout`'s layout.show. The page around it follows what changes (the home's
 // apps_version: its panels of an app gone closed, its list drawn again).
 import { create } from "zustand";
+import { usesAppAgentDefaults } from "@galaxia/ui/start-rules";
 import { galaxia } from "../galaxia";
 import type { AgentRequest, Catalog, CatalogApp, LinksOpen, Staged } from "./types";
 
@@ -103,7 +104,7 @@ export function openApp(a: CatalogApp, withAgent = false): void {
     const cwd = home.cwd || ""; // (where a new actor starts)
     const inst = (
       withAgent && a.with_agent
-        ? (await g.system.apps.start(a.name, group.name, cwd ? { cwd } : {})).instance
+        ? (await g.system.apps.start(a.name, group.name, cwd && !usesAppAgentDefaults(a.name) ? { cwd } : {})).instance
         : await g.system.apps.open(a.name, group.name, a.instances !== "one" && cwd ? { folder: cwd } : {})
     ) as { id: string; gatherer?: string };
     await g.system.layout.show(String(inst.gatherer || group.name), `app:${inst.id}`);
