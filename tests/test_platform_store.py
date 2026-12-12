@@ -22,6 +22,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: Where the modules that keep agent.db's tables are: the agent layer and its kit for the home, store.py's (the
 #: application keeps its own in a database of its own: galaxia/platform/src/shared/store.ts).
 PACKAGES = (os.path.join("galaxia", "agents"),)
+#: Tables in separate local databases, outside agent.db's ownership and migration rules.
+LOCAL_TABLES = {"galaxia.agents.execution.runtime.session_sync": {"pending"}}
 #: The tables agent branches kept (removed since), as a home from before has them: left as they are -- another
 #: platform on the same home may still keep them -- never read, moved, merged or discarded here.
 BRANCH_TABLES = """CREATE TABLE IF NOT EXISTS projects (
@@ -84,9 +86,11 @@ class DeclaredTest(StoreBase):
                     if name.endswith(".py") and os.path.relpath(path, ROOT) != os.path.join("galaxia", "agents", "store", "db.py"):
                         with open(path, encoding="utf-8") as fh:
                             found = re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)", fh.read())
-                        made |= set(found)
+                        module = os.path.relpath(path, ROOT)[:-3].replace(os.sep, ".")
+                        found = set(found) - LOCAL_TABLES.get(module, set())
+                        made |= found
                         if found:
-                            owners.add(os.path.relpath(path, ROOT)[:-3].replace(os.sep, "."))
+                            owners.add(module)
         with store.transaction() as conn:                 # loads every owner (a move, merge or discard does)
             list(store._present(conn))
         self.assertEqual(owners, set(store.OWNERS))

@@ -10,6 +10,24 @@ import { AppError, type CallContext } from "../src/interfaces/dispatch.ts";
 
 type Row = Record<string, unknown>;
 
+function createFromSidebar(p: AgentsParts) {
+  const context: CallContext = {
+    who: {
+      name: "sidebar",
+      manifest: { name: "sidebar", label: "Sidebar", capabilities: { organize: true } },
+      firstParty: true,
+      instanced: true,
+      serves: null,
+    },
+    instance: null,
+    seat: "s",
+    panel: null,
+    signal: new AbortController().signal,
+  };
+  const create = answers(p)["agents.create"];
+  return (args: Row) => Promise.resolve(create(context, { group: "g", cwd: "/w/proj", ...args }));
+}
+
 /** What start() reads of agents/' parts: the agent layer (its start, session and discard, each call kept), the
  * executor opened for an agent, an app placed on a machine. */
 function parts(machinePart: () => boolean) {
@@ -44,8 +62,7 @@ describe("agents.create on a machine picked", () => {
   it("opens its executor there, placed first; where it can't be, refused and the new agent forgotten", async () => {
     let machinePart = true;
     const { p, asked, where, placed } = parts(() => machinePart);
-    const create = (a: Row) =>
-      Promise.resolve(answers(p)["agents.create"]({} as CallContext, { group: "g", cwd: "/w/proj", ...a }));
+    const create = createFromSidebar(p);
     const forgotten = () => asked.filter(([op]) => op === "discard").map(([, a]) => a.agent);
     // this one ("local", as none): its own folder, or the one named
     await create({ machine: "local" });
@@ -100,8 +117,7 @@ describe("agents.create on a machine picked", () => {
       where.push(at);
       return { id: "x1" };
     };
-    const create = (a: Row) =>
-      Promise.resolve(answers(p)["agents.create"]({} as CallContext, { group: "g", cwd: "/w/proj", ...a }));
+    const create = createFromSidebar(p);
     const specs = () => asked.filter(([op]) => op === "start").map(([, a]) => a.spec as Row);
     // a client: the StartSpec's machine, its cwd the folder there (its last part under the home there, or the one
     // named); its executor at the folder the client resolved
@@ -154,8 +170,7 @@ describe("agents.create on a machine picked", () => {
       where.push(at);
       return { id: "x1" };
     };
-    const create = (a: Row) =>
-      Promise.resolve(answers(p)["agents.create"]({} as CallContext, { group: "g", cwd: "/w/proj", ...a }));
+    const create = createFromSidebar(p);
     const specs = () => asked.filter(([op]) => op === "start").map(([, a]) => a.spec as Row);
     const ran = () => [specs().at(-1)?.machine, specs().at(-1)?.cwd];
     // its run here, its commands on a full client or a backend-only one: its executor there, at its folder's last part
