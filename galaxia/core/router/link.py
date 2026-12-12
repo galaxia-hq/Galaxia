@@ -26,7 +26,6 @@ from typing import Any, Callable, Dict, Optional, Tuple
 from galaxia.core import home as homes
 from galaxia.core.router import launch, server as router
 from galaxia.utils.rpc.client import open_socket
-from galaxia.utils.rpc.interface import compatible
 from galaxia.utils import rpc
 
 BACKOFF = 0.2                   # the first wait before joining again; doubled each time, to a third of the grace at
@@ -84,10 +83,8 @@ class RouterLink:
     def _serve(self, **args: Any) -> Any:
         op = str(args.get("op") or "")
         body = dict(args.get("args") or {})
-        if launch.group_key(op, body) is not None:
-            version = str(self.client.server.get("version", "")) if self.connected and self.client else ""
-            if not version or not compatible(version, launch.AUTH_VERSION):
-                raise rpc.Unavailable("Update the data server before launching on another Galaxia client.")
+        version = str(self.client.server.get("version", "")) if self.connected and self.client else ""
+        launch.require_server(op, body, version)
         return self.serve(str(args.get("from") or ""), op, body)
 
     def _open(self, path: str, wait: float) -> socket.socket:
@@ -152,6 +149,7 @@ class RouterLink:
 
     def call(self, to: str, op: str, args: Optional[Dict[str, Any]] = None, wait: float = router.CALL_WAIT) -> Any:
         client = self._client()
+        launch.require_server(op, args, str(client.server.get("version", "")))
         try:
             return client.call("call", {"to": to, "op": op, "args": args or {}, "wait": wait}, timeout=wait + 5)
         except rpc.Lost:

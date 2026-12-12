@@ -9,6 +9,7 @@ from typing import Any, Dict, Optional
 from galaxia.core.db import changes, scope
 from galaxia.core.link import channels
 from galaxia.utils import rpc
+from galaxia.utils.rpc.interface import compatible
 
 AUTH_VERSION = "1.2"
 GROUP_KEYS = {
@@ -43,7 +44,8 @@ def binding(sock: socket.socket, instance: str) -> Optional[str]:
         return "local"
     if name == _mark(instance, False):
         return "copy"
-    raise rpc.Refused("This server connection belongs to a different Galaxia instance.")
+    # Legacy routes can use an unverified logical name. A launch needs a matching binding.
+    return None
 
 
 def group_key(op: str, args: Any) -> Optional[str]:
@@ -51,6 +53,11 @@ def group_key(op: str, args: Any) -> Optional[str]:
         return None
     operation = args.get("op")
     return GROUP_KEYS.get(operation) if isinstance(operation, str) else None
+
+
+def require_server(op: str, args: Any, version: str) -> None:
+    if group_key(op, args) is not None and not compatible(version, AUTH_VERSION):
+        raise rpc.Unavailable("Update the data server before launching on another Galaxia client.")
 
 
 def allows(copies: Dict[str, Dict[str, Any]], instance: str, bound: Optional[str], group: str, alone: bool) -> bool:

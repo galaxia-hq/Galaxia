@@ -15928,8 +15928,17 @@ shared server, adding an instance, a two-instance test harness.
   and an update restart it there), on the data folder's run/router.sock (core's home.py `router_socket`). Each
   instance's agent service joins it as it starts (`join`, its id) and keeps the connection; `call` passes a request to
   the instance it names over that instance's connection (the call back `serve`) and its answer back; `instances` says
-  which are up. It decides nothing. A whole home -- its own server's only instance -- runs none and joins none: as
-  before.
+  which are up. A whole home, its own server's only instance, runs no router.
+- **Cross-instance launches and image staging** (router 1.2, core/router/launch.py). The router listens on an
+  owner-only Unix socket (0600) with no network listener. Processes running as the server's OS user are trusted.
+  A local instance's agent service binds its end on that machine. For a replica, the server-side machines or
+  server-move link opens and binds that end itself, from the configured link's replica record. The remote peer
+  controls its request and join labels but cannot choose the source address on the server. The router reads that
+  address from the kernel with `getpeername` and compares it with the local or replica binding for the claimed
+  instance ID. It checks both bound endpoints against the server's current `copies.json` before it forwards
+  `agents.create`, `apps.open`, `apps.start`, or `agents.stageImages`. Missing identity, group or scope denies the
+  request. Older and unverified connections can continue ordinary routing. New clients require router 1.2 on
+  both sides of a protected call.
 - **Its restarts, designed in** (the coordinator's): an instance joins again by itself, with backoff (a third of the
   grace at most, so a router back within it is joined within it); a call in flight when the router goes is answered
   plainly -- "whether it was done is not known" -- never left hanging; a call for an instance that went less than GRACE

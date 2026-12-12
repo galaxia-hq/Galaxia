@@ -50,9 +50,12 @@ class RouterTest(unittest.TestCase):
         if self.server is not None:
             self.server.stop(0.5)
 
-    def serve(self):
+    def serve(self, version=None):
         self.router = router.Router(grace=GRACE)
-        self.server = rpc.serve(self.sock, router.interface(), self.router, name="router-test")
+        interface = router.interface()
+        if version is not None:
+            interface = rpc.Interface({**interface.data, "version": version})
+        self.server = rpc.serve(self.sock, interface, self.router, name="router-test")
 
     def drop(self, name):
         """The instance's connection ended without its leaving (a crash, a link cut): stopped, its client closed."""
@@ -78,6 +81,25 @@ class RouterTest(unittest.TestCase):
         with self.assertRaisesRegex(rpc.Refused, "b says no"):
             self.links["a"].call("id-b", "fail")
         self.assertEqual(self.links["b"].up(), {"id-a": True, "id-b": True})
+
+    def test_older_router_still_routes_messages_but_cannot_route_launches(self):
+        self.server.stop(0.2)
+        self.serve("1.1")
+        self.assertTrue(until(lambda: all(l.connected for l in self.links.values())
+                              and set(self.router.joined) == {"id-a", "id-b"}))
+        self.assertEqual(self.links["a"].call("id-b", "send", {"text": "hi"})["by"], "b")
+        self.seen.clear()
+        for operation in ("agents.create", "agents.stageImages"):
+            args = {"op": operation, "args": {"gatherer": "g"}}
+            with self.subTest(operation=operation):
+                with self.assertRaisesRegex(rpc.Unavailable, "Update the data server"):
+                    self.links["a"].call("id-b", "platform", args)
+                # A callback forwarded by an older server, with no authorization result.
+                header, _ = self.router.joined["id-b"].link.call(
+                    "serve", rpc.frames.dumps({"from": "id-a", "op": "platform", "args": args}), 2
+                )
+                self.assertEqual(header.get("error"), "unavailable")
+        self.assertEqual(self.seen, [])
 
     def test_an_instance_not_connected_is_refused_at_once(self):
         self.router.started -= GRACE                                         # (a router up longer than the grace)
