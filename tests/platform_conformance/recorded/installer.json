@@ -57,6 +57,73 @@
        "settings": []
       },
       {
+       "name": "chat",
+       "label": "Chat",
+       "version": "<version>",
+       "description": "every agent's pane: its conversation, its terminal, its history and what Galaxia did for it",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "chat_say"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "showing any agent's conversation, terminal and history, and doing there all you do in its pane -- messaging it, answering it, stopping it, typing into its terminal, renaming, closing and discarding it, moving where it runs its commands, running the gatherer's model over its history -- as you (only an app that comes with Galaxia may ask it)",
+        "moving actors and app windows from one group to another -- who shares context with whom -- as you do in an agent's Details (merging a whole group into another also needs `organize`) -- as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)",
+        "drawing what other apps add to the screen at its own places -- their commands, menu items, badges and top bar items -- and running a command where you pick it (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/chat/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "earlier_turns",
+         "label": "Chat's earlier turns",
+         "type": "choice",
+         "default": "messages",
+         "description": "How a conversation's turns before the latest start: your messages only (click one for its replies), or whole.",
+         "choices": [
+          "messages",
+          "whole"
+         ],
+         "value": "messages"
+        },
+        {
+         "name": "chat_style",
+         "label": "Chat style",
+         "type": "string",
+         "default": "Galaxia",
+         "description": "Choose a preset or import a style JSON file.",
+         "choices": [],
+         "value": "Galaxia"
+        }
+       ]
+      },
+      {
        "name": "executor",
        "label": "Executor",
        "version": "<version>",
@@ -483,6 +550,73 @@
        },
        "failed": null,
        "settings": []
+      },
+      {
+       "name": "chat",
+       "label": "Chat",
+       "version": "<version>",
+       "description": "every agent's pane: its conversation, its terminal, its history and what Galaxia did for it",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "chat_say"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "showing any agent's conversation, terminal and history, and doing there all you do in its pane -- messaging it, answering it, stopping it, typing into its terminal, renaming, closing and discarding it, moving where it runs its commands, running the gatherer's model over its history -- as you (only an app that comes with Galaxia may ask it)",
+        "moving actors and app windows from one group to another -- who shares context with whom -- as you do in an agent's Details (merging a whole group into another also needs `organize`) -- as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)",
+        "drawing what other apps add to the screen at its own places -- their commands, menu items, badges and top bar items -- and running a command where you pick it (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/chat/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "earlier_turns",
+         "label": "Chat's earlier turns",
+         "type": "choice",
+         "default": "messages",
+         "description": "How a conversation's turns before the latest start: your messages only (click one for its replies), or whole.",
+         "choices": [
+          "messages",
+          "whole"
+         ],
+         "value": "messages"
+        },
+        {
+         "name": "chat_style",
+         "label": "Chat style",
+         "type": "string",
+         "default": "Galaxia",
+         "description": "Choose a preset or import a style JSON file.",
+         "choices": [],
+         "value": "Galaxia"
+        }
+       ]
       },
       {
        "name": "executor",
@@ -1026,6 +1160,73 @@
        "settings": []
       },
       {
+       "name": "chat",
+       "label": "Chat",
+       "version": "<version>",
+       "description": "every agent's pane: its conversation, its terminal, its history and what Galaxia did for it",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "chat_say"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "showing any agent's conversation, terminal and history, and doing there all you do in its pane -- messaging it, answering it, stopping it, typing into its terminal, renaming, closing and discarding it, moving where it runs its commands, running the gatherer's model over its history -- as you (only an app that comes with Galaxia may ask it)",
+        "moving actors and app windows from one group to another -- who shares context with whom -- as you do in an agent's Details (merging a whole group into another also needs `organize`) -- as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)",
+        "drawing what other apps add to the screen at its own places -- their commands, menu items, badges and top bar items -- and running a command where you pick it (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/chat/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "earlier_turns",
+         "label": "Chat's earlier turns",
+         "type": "choice",
+         "default": "messages",
+         "description": "How a conversation's turns before the latest start: your messages only (click one for its replies), or whole.",
+         "choices": [
+          "messages",
+          "whole"
+         ],
+         "value": "messages"
+        },
+        {
+         "name": "chat_style",
+         "label": "Chat style",
+         "type": "string",
+         "default": "Galaxia",
+         "description": "Choose a preset or import a style JSON file.",
+         "choices": [],
+         "value": "Galaxia"
+        }
+       ]
+      },
+      {
        "name": "executor",
        "label": "Executor",
        "version": "<version>",
@@ -1471,6 +1672,7 @@
    "installed",
    [
     "beacon",
+    "chat",
     "executor",
     "galaxia",
     "jotter",
@@ -1931,6 +2133,73 @@
        },
        "failed": null,
        "settings": []
+      },
+      {
+       "name": "chat",
+       "label": "Chat",
+       "version": "<version>",
+       "description": "every agent's pane: its conversation, its terminal, its history and what Galaxia did for it",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "chat_say"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "showing any agent's conversation, terminal and history, and doing there all you do in its pane -- messaging it, answering it, stopping it, typing into its terminal, renaming, closing and discarding it, moving where it runs its commands, running the gatherer's model over its history -- as you (only an app that comes with Galaxia may ask it)",
+        "moving actors and app windows from one group to another -- who shares context with whom -- as you do in an agent's Details (merging a whole group into another also needs `organize`) -- as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)",
+        "drawing what other apps add to the screen at its own places -- their commands, menu items, badges and top bar items -- and running a command where you pick it (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/chat/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "earlier_turns",
+         "label": "Chat's earlier turns",
+         "type": "choice",
+         "default": "messages",
+         "description": "How a conversation's turns before the latest start: your messages only (click one for its replies), or whole.",
+         "choices": [
+          "messages",
+          "whole"
+         ],
+         "value": "messages"
+        },
+        {
+         "name": "chat_style",
+         "label": "Chat style",
+         "type": "string",
+         "default": "Galaxia",
+         "description": "Choose a preset or import a style JSON file.",
+         "choices": [],
+         "value": "Galaxia"
+        }
+       ]
       },
       {
        "name": "executor",
@@ -2605,6 +2874,73 @@
        "settings": []
       },
       {
+       "name": "chat",
+       "label": "Chat",
+       "version": "<version>",
+       "description": "every agent's pane: its conversation, its terminal, its history and what Galaxia did for it",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "chat_say"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "showing any agent's conversation, terminal and history, and doing there all you do in its pane -- messaging it, answering it, stopping it, typing into its terminal, renaming, closing and discarding it, moving where it runs its commands, running the gatherer's model over its history -- as you (only an app that comes with Galaxia may ask it)",
+        "moving actors and app windows from one group to another -- who shares context with whom -- as you do in an agent's Details (merging a whole group into another also needs `organize`) -- as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)",
+        "drawing what other apps add to the screen at its own places -- their commands, menu items, badges and top bar items -- and running a command where you pick it (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/chat/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "earlier_turns",
+         "label": "Chat's earlier turns",
+         "type": "choice",
+         "default": "messages",
+         "description": "How a conversation's turns before the latest start: your messages only (click one for its replies), or whole.",
+         "choices": [
+          "messages",
+          "whole"
+         ],
+         "value": "messages"
+        },
+        {
+         "name": "chat_style",
+         "label": "Chat style",
+         "type": "string",
+         "default": "Galaxia",
+         "description": "Choose a preset or import a style JSON file.",
+         "choices": [],
+         "value": "Galaxia"
+        }
+       ]
+      },
+      {
        "name": "executor",
        "label": "Executor",
        "version": "<version>",
@@ -3033,6 +3369,73 @@
        },
        "failed": null,
        "settings": []
+      },
+      {
+       "name": "chat",
+       "label": "Chat",
+       "version": "<version>",
+       "description": "every agent's pane: its conversation, its terminal, its history and what Galaxia did for it",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "chat_say"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "showing any agent's conversation, terminal and history, and doing there all you do in its pane -- messaging it, answering it, stopping it, typing into its terminal, renaming, closing and discarding it, moving where it runs its commands, running the gatherer's model over its history -- as you (only an app that comes with Galaxia may ask it)",
+        "moving actors and app windows from one group to another -- who shares context with whom -- as you do in an agent's Details (merging a whole group into another also needs `organize`) -- as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)",
+        "drawing what other apps add to the screen at its own places -- their commands, menu items, badges and top bar items -- and running a command where you pick it (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/chat/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "earlier_turns",
+         "label": "Chat's earlier turns",
+         "type": "choice",
+         "default": "messages",
+         "description": "How a conversation's turns before the latest start: your messages only (click one for its replies), or whole.",
+         "choices": [
+          "messages",
+          "whole"
+         ],
+         "value": "messages"
+        },
+        {
+         "name": "chat_style",
+         "label": "Chat style",
+         "type": "string",
+         "default": "Galaxia",
+         "description": "Choose a preset or import a style JSON file.",
+         "choices": [],
+         "value": "Galaxia"
+        }
+       ]
       },
       {
        "name": "executor",
@@ -3533,6 +3936,73 @@
        },
        "failed": null,
        "settings": []
+      },
+      {
+       "name": "chat",
+       "label": "Chat",
+       "version": "<version>",
+       "description": "every agent's pane: its conversation, its terminal, its history and what Galaxia did for it",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "chat_say"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "showing any agent's conversation, terminal and history, and doing there all you do in its pane -- messaging it, answering it, stopping it, typing into its terminal, renaming, closing and discarding it, moving where it runs its commands, running the gatherer's model over its history -- as you (only an app that comes with Galaxia may ask it)",
+        "moving actors and app windows from one group to another -- who shares context with whom -- as you do in an agent's Details (merging a whole group into another also needs `organize`) -- as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)",
+        "drawing what other apps add to the screen at its own places -- their commands, menu items, badges and top bar items -- and running a command where you pick it (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/chat/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "earlier_turns",
+         "label": "Chat's earlier turns",
+         "type": "choice",
+         "default": "messages",
+         "description": "How a conversation's turns before the latest start: your messages only (click one for its replies), or whole.",
+         "choices": [
+          "messages",
+          "whole"
+         ],
+         "value": "messages"
+        },
+        {
+         "name": "chat_style",
+         "label": "Chat style",
+         "type": "string",
+         "default": "Galaxia",
+         "description": "Choose a preset or import a style JSON file.",
+         "choices": [],
+         "value": "Galaxia"
+        }
+       ]
       },
       {
        "name": "executor",
@@ -4040,6 +4510,73 @@
        "settings": []
       },
       {
+       "name": "chat",
+       "label": "Chat",
+       "version": "<version>",
+       "description": "every agent's pane: its conversation, its terminal, its history and what Galaxia did for it",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "chat_say"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "showing any agent's conversation, terminal and history, and doing there all you do in its pane -- messaging it, answering it, stopping it, typing into its terminal, renaming, closing and discarding it, moving where it runs its commands, running the gatherer's model over its history -- as you (only an app that comes with Galaxia may ask it)",
+        "moving actors and app windows from one group to another -- who shares context with whom -- as you do in an agent's Details (merging a whole group into another also needs `organize`) -- as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)",
+        "drawing what other apps add to the screen at its own places -- their commands, menu items, badges and top bar items -- and running a command where you pick it (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/chat/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "earlier_turns",
+         "label": "Chat's earlier turns",
+         "type": "choice",
+         "default": "messages",
+         "description": "How a conversation's turns before the latest start: your messages only (click one for its replies), or whole.",
+         "choices": [
+          "messages",
+          "whole"
+         ],
+         "value": "messages"
+        },
+        {
+         "name": "chat_style",
+         "label": "Chat style",
+         "type": "string",
+         "default": "Galaxia",
+         "description": "Choose a preset or import a style JSON file.",
+         "choices": [],
+         "value": "Galaxia"
+        }
+       ]
+      },
+      {
        "name": "executor",
        "label": "Executor",
        "version": "<version>",
@@ -4492,6 +5029,73 @@
        },
        "failed": null,
        "settings": []
+      },
+      {
+       "name": "chat",
+       "label": "Chat",
+       "version": "<version>",
+       "description": "every agent's pane: its conversation, its terminal, its history and what Galaxia did for it",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "chat_say"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "showing any agent's conversation, terminal and history, and doing there all you do in its pane -- messaging it, answering it, stopping it, typing into its terminal, renaming, closing and discarding it, moving where it runs its commands, running the gatherer's model over its history -- as you (only an app that comes with Galaxia may ask it)",
+        "moving actors and app windows from one group to another -- who shares context with whom -- as you do in an agent's Details (merging a whole group into another also needs `organize`) -- as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)",
+        "drawing what other apps add to the screen at its own places -- their commands, menu items, badges and top bar items -- and running a command where you pick it (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/chat/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "earlier_turns",
+         "label": "Chat's earlier turns",
+         "type": "choice",
+         "default": "messages",
+         "description": "How a conversation's turns before the latest start: your messages only (click one for its replies), or whole.",
+         "choices": [
+          "messages",
+          "whole"
+         ],
+         "value": "messages"
+        },
+        {
+         "name": "chat_style",
+         "label": "Chat style",
+         "type": "string",
+         "default": "Galaxia",
+         "description": "Choose a preset or import a style JSON file.",
+         "choices": [],
+         "value": "Galaxia"
+        }
+       ]
       },
       {
        "name": "executor",
@@ -5040,6 +5644,73 @@
        },
        "failed": null,
        "settings": []
+      },
+      {
+       "name": "chat",
+       "label": "Chat",
+       "version": "<version>",
+       "description": "every agent's pane: its conversation, its terminal, its history and what Galaxia did for it",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "chat_say"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "showing any agent's conversation, terminal and history, and doing there all you do in its pane -- messaging it, answering it, stopping it, typing into its terminal, renaming, closing and discarding it, moving where it runs its commands, running the gatherer's model over its history -- as you (only an app that comes with Galaxia may ask it)",
+        "moving actors and app windows from one group to another -- who shares context with whom -- as you do in an agent's Details (merging a whole group into another also needs `organize`) -- as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)",
+        "drawing what other apps add to the screen at its own places -- their commands, menu items, badges and top bar items -- and running a command where you pick it (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/chat/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "earlier_turns",
+         "label": "Chat's earlier turns",
+         "type": "choice",
+         "default": "messages",
+         "description": "How a conversation's turns before the latest start: your messages only (click one for its replies), or whole.",
+         "choices": [
+          "messages",
+          "whole"
+         ],
+         "value": "messages"
+        },
+        {
+         "name": "chat_style",
+         "label": "Chat style",
+         "type": "string",
+         "default": "Galaxia",
+         "description": "Choose a preset or import a style JSON file.",
+         "choices": [],
+         "value": "Galaxia"
+        }
+       ]
       },
       {
        "name": "executor",
@@ -5688,6 +6359,73 @@
        },
        "failed": null,
        "settings": []
+      },
+      {
+       "name": "chat",
+       "label": "Chat",
+       "version": "<version>",
+       "description": "every agent's pane: its conversation, its terminal, its history and what Galaxia did for it",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "all",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "links_open": "here",
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "chat_say"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "showing any agent's conversation, terminal and history, and doing there all you do in its pane -- messaging it, answering it, stopping it, typing into its terminal, renaming, closing and discarding it, moving where it runs its commands, running the gatherer's model over its history -- as you (only an app that comes with Galaxia may ask it)",
+        "moving actors and app windows from one group to another -- who shares context with whom -- as you do in an agent's Details (merging a whole group into another also needs `organize`) -- as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)",
+        "drawing what other apps add to the screen at its own places -- their commands, menu items, badges and top bar items -- and running a command where you pick it (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/chat/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "earlier_turns",
+         "label": "Chat's earlier turns",
+         "type": "choice",
+         "default": "messages",
+         "description": "How a conversation's turns before the latest start: your messages only (click one for its replies), or whole.",
+         "choices": [
+          "messages",
+          "whole"
+         ],
+         "value": "messages"
+        },
+        {
+         "name": "chat_style",
+         "label": "Chat style",
+         "type": "string",
+         "default": "Galaxia",
+         "description": "Choose a preset or import a style JSON file.",
+         "choices": [],
+         "value": "Galaxia"
+        }
+       ]
       },
       {
        "name": "executor",

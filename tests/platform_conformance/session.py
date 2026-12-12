@@ -119,6 +119,8 @@ class Session:
         self._paths = paths.TRACE_DIR, paths.HOME, where.home()      # put back as it closes, as HomeBase does
         with contextlib.redirect_stderr(io.StringIO()):
             homes.build(self.home, "g", homes.TEST_ACTORS, cwd=self.work, with_harnesses=False)
+        # The catalog checks this directory while first-party panel startup can also create it.
+        os.makedirs(os.path.join(self.home, "apps", "chat", "data"), exist_ok=True)
         from galaxia.testing import Platform
         self.d = Platform(apps=list(apps), live_updates=live_updates, home=self.home)
         self.norm = Norm({self.home: "<home>", self.work: "<work>", self.tmp: "<tmp>", ROOT: "<repo>",

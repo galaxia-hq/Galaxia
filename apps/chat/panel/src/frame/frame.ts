@@ -145,6 +145,7 @@ export function start(): Pane {
     },
     mode: () => void minRedraw(p),
     actors: () => render(),
+    chatStyle: () => render(true),
     earlier: () => {
       clearFlips();
       render(true);

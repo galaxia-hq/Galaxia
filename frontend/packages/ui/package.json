@@ -25,6 +25,7 @@
     "./items": "./src/items.ts",
     "./start-rules": "./src/start-rules.ts",
     "./asked": "./src/asked.ts",
+    "./chat-style": "./src/chat-style.ts",
     "./testing": "./src/testing.ts",
     "./envelope": "./src/envelope.ts",
     "./words": "./src/words.ts",

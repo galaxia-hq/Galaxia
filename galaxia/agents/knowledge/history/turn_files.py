@@ -679,13 +679,16 @@ def _kind(c: Dict[str, Any]) -> Dict[str, Any]:
 def _line(c: Dict[str, Any]) -> Dict[str, Any]:
     """A command by its line alone (`have` "line"): what its row shows folded -- its text, how it went, the lines it
     changed, its call's name and shape (and description), which program it is of -- not its call's input, its output
-    or its files."""
+    or its files. A compact output preview is capped independently of the full result."""
     call = _d(c.get("call"))
     view = _d(call.get("view"))
     out: Dict[str, Any] = {"have": "line", **{k: c.get(k) for k in ("text", "error", "running", "changed", "exit", "took")},
                            "call": {"name": call.get("name"),
                                     "view": {k: view[k] for k in ("shape", "description") if k in view}},
                            **_light_program(c)}
+    output = c.get("output")
+    if isinstance(output, str) and output:
+        out["output"] = output[:600]
     if c.get("loaded"):
         out["loaded"] = True
     return out

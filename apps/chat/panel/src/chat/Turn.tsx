@@ -27,6 +27,8 @@ import { cmdKind, msgKind, senderShown, useShown } from "./shown";
 import { foldsOf } from "./store";
 import {
   CommandStep,
+  ExplorationSteps,
+  explorationOf,
   commandOf,
   FilesButton,
   filesOfTurn,
@@ -39,6 +41,7 @@ import {
 import type { Command, Reply as ReplyData, Stopped, Turn as TurnData } from "./types";
 import { isOutline, pickedOf, turnsOf } from "./view";
 import { Todos } from "./Todos";
+import { useChatStyle } from "./style";
 import { activitySince, Finished, StoppedLine, Working } from "./Working";
 
 /** Where a turn is in the conversation, as the turn list reads it for each. */
@@ -63,6 +66,7 @@ export interface TurnPlace {
 
 export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
   const { feed, folds, host } = useChat();
+  const groupTools = useChatStyle((s) => s.style.tools === "grouped");
   const shown = useShown((s) => s.on),
     hiddenCmds = useShown((s) => s.hiddenCmds),
     hiddenMsgs = useShown((s) => s.hiddenMsgs);
@@ -246,8 +250,14 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
   };
   // the steps drawn, those sent outlined (not read yet: read once drawn, above) one line saying so in their place
   const drawnSteps = (xs: Step[]) =>
-    xs.flatMap((x, k) =>
-      !("r" in x && isOutline(x.r))
+    xs.flatMap((x, k) => {
+      if (groupTools && explorationOf(x)) {
+        if (explorationOf(xs[k - 1])) return [];
+        let end = k + 1;
+        while (explorationOf(xs[end])) end++;
+        if (end > k + 1) return [<ExplorationSteps key={`explore${x.ci}`} steps={xs.slice(k, end)} draw={step} />];
+      }
+      return !("r" in x && isOutline(x.r))
         ? [step(x)]
         : k && "r" in xs[k - 1] && isOutline((xs[k - 1] as { r: ReplyData }).r)
           ? []
@@ -255,8 +265,8 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
               <div key={`o${k}`} className="fl-reply fl-loading fl-reading">
                 Loading this turn…
               </div>,
-            ],
-    );
+            ];
+    });
   return (
     <div
       className={

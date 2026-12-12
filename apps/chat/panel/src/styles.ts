@@ -13,3 +13,4 @@ import "./terminal/terminal.css";
 import "./frame/top.css";
 import "./chat/files-view.css";
 import "./frame/frame.css";
+import "./chat/style.css";

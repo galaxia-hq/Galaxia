@@ -18,11 +18,14 @@ import { ComposerForm, type ComposerProps } from "./Composer";
 import type { Pane } from "./link";
 import { SendError, type SendErrorProps } from "./SendError";
 import type { Actor } from "./types";
+import type { ChatStyle } from "@galaxia/ui/chat-style";
 
 /** What a card is drawn with (chat.ts makes it from the pane's view). */
 export interface CardParts {
   /** the pane minimized: the card a strip (.chat.mini) */
   mini: boolean;
+  style?: ChatStyle;
+  status?: string[];
   /** its name: the actor's harness and group */
   label: string;
   /** the view's frame; none minimized */
@@ -97,6 +100,13 @@ function Card({ section, parts }: { section: HTMLElement; parts: CardParts }) {
       ) : null}
       {parts.composer ? <ComposerForm key={parts.composer.actor} {...parts.composer} /> : null}
       {parts.err ? <SendError ref={err} {...parts.err} /> : null}
+      {parts.status?.length ? (
+        <div className="chat-style-footer">
+          {parts.status.map((value, index) => (
+            <span key={index}>{value}</span>
+          ))}
+        </div>
+      ) : null}
     </>
   );
 }
@@ -118,6 +128,33 @@ export function drawCard(p: Pane, parts: CardParts): HTMLElement {
   const { node, root } = card;
   node.className = "chat" + (parts.mini ? " mini" : "");
   node.setAttribute("aria-label", parts.label);
+  const { style } = parts;
+  node.dataset.chatLayout = style?.layout ?? "";
+  node.dataset.chatFont = style?.font ?? "";
+  node.dataset.chatDensity = style?.density ?? "";
+  node.dataset.chatPrompt = style?.prompt ?? (style?.layout === "transcript" ? "›" : "");
+  node.toggleAttribute(
+    "data-chat-custom",
+    !!style &&
+      (style.layout === "transcript" ||
+        !!style.light ||
+        !!style.dark ||
+        !!style.prompt ||
+        !!style.footer?.length ||
+        style.tools === "grouped" ||
+        !!style.outputPreview),
+  );
+  node.toggleAttribute("data-chat-transcript", style?.layout === "transcript");
+  node.toggleAttribute("data-chat-divider", style?.turnDivider === true);
+  const light = style?.light ?? {};
+  const dark = style?.dark ?? {};
+  for (const key of Array.from(node.style)) if (key.startsWith("--chat-")) node.style.removeProperty(key);
+  if (node.dataset.chatPrompt) node.style.setProperty("--chat-prompt-mark", JSON.stringify(node.dataset.chatPrompt));
+  for (const key of new Set([...Object.keys(light), ...Object.keys(dark)])) {
+    const color = key as keyof typeof light;
+    node.style.setProperty(`--chat-light-${key}`, light[color] ?? "");
+    node.style.setProperty(`--chat-dark-${key}`, dark[color] ?? "");
+  }
   flushSync(() => root.render(<Card section={node} parts={parts} />));
   return node;
 }

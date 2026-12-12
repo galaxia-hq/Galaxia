@@ -69,6 +69,13 @@ choices = ["messages", "whole"]
 default = "messages"
 description = "How a conversation's turns before the latest start: your messages only (click one for its replies), or whole."
 
+[[settings]]
+name = "chat_style"
+label = "Chat style"
+type = "string"
+default = "Galaxia"
+description = "Choose a preset or import a style JSON file."
+
 [capabilities]
 chat = true            # (an agent's pane: agents.*, history.*, ui.pane ...; agents.executor too -- Details' agent
                        # section moves where the agent runs its commands, step 25.4)

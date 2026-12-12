@@ -190,6 +190,12 @@ export class Catalog {
     const found = this.finding.refind(); // a few ms: what is there now, whoever put it there
     const windows = await this.parts.open();
     const apps = this.offered();
+    // Chat occupies the agent slot, but its appearance is configurable in Settings.
+    const chat = this.finding.found().apps.get("chat");
+    if (chat && this.finding.firstParty(chat) && !apps.some(([name]) => name === "chat")) {
+      apps.push(["chat", chat]);
+      apps.sort(([a], [b]) => cpCompare(a, b));
+    }
     const broken = [...this.finding.found().broken.entries()].sort(([a], [b]) => cpCompare(a, b));
     const installed = [];
     for (const [name, m] of apps) {

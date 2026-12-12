@@ -7,6 +7,7 @@ import { AtRest, AtWork } from "@galaxia/ui/stage/Stage";
 import { bareAvatar, type Work } from "@galaxia/ui/stage/model";
 import { inkStyle, useChat } from "./context";
 import type { Actor, Harnesses, Turn } from "./types";
+import { useChatStyle } from "./style";
 
 /** The actor's avatar small, out of its circle (`none`: what stands for it without one); a line short of height shows it. */
 function MiniAvatar({ none }: { none: ReactNode }) {
@@ -69,10 +70,13 @@ export function Working({
  * place of the actor done under it (Done). Otherwise not shown. */
 export function Finished({ t }: { t: Turn }) {
   const { feed } = useChat();
+  const transcript = useChatStyle((state) => state.style.layout === "transcript");
   return (
     <div className="fl-working fl-finished">
       <MiniAvatar none={<span>✓</span>} />
-      <div className="fl-times">{t.at ? `took ${spell((t.end || feed.info.last || t.at) - t.at)}` : ""}</div>
+      <div className="fl-times">
+        {t.at ? `${transcript ? "Worked for" : "took"} ${spell((t.end || feed.info.last || t.at) - t.at)}` : ""}
+      </div>
       <div className="now" style={inkStyle(feed.info)}>
         Done
       </div>

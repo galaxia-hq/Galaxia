@@ -89,6 +89,7 @@ const KEY = "ag-platform-chat-shown-2",
   OLD_KEY = "ag-platform-chat-shown",
   KINDS_KEY = "ag-platform-chat-cmd-kinds-hidden",
   MSG_KINDS_KEY = "ag-platform-chat-msg-kinds-hidden";
+const TRANSCRIPT_COMMANDS = "ag-platform-chat-transcript-commands";
 const AT_FIRST: Record<Shown, boolean> = {
   messages: true,
   thoughts: true,
@@ -113,6 +114,7 @@ export function savedSwitches(): Record<Shown, boolean> {
 
 export interface ShownState {
   on: Readonly<Record<Shown, boolean>>;
+  transcript(on: boolean): void;
   /** the kinds of command left out while the commands show: never every kind; none while the commands are off */
   hiddenCmds: ReadonlySet<CmdKind>;
   /** the types of message left out while the messages show, as the kinds of command are */
@@ -149,9 +151,13 @@ function savedKinds<K extends string>(key: string, known: Set<string>): Set<K> {
 }
 
 export const useShown = create<ShownState>()((set, get) => {
+  let transcript = false;
+  const keepSwitches = (on: Readonly<Record<Shown, boolean>>) =>
+    prefs.keep(KEY, { ...on, commands: transcript ? savedSwitches().commands : on.commands });
   const keep = (now: Kinds) => {
-    prefs.keep(KEY, now.on);
-    prefs.keep(KINDS_KEY, [...now.hiddenCmds]);
+    keepSwitches(now.on);
+    if (transcript) prefs.keep(TRANSCRIPT_COMMANDS, { on: now.on.commands, hidden: [...now.hiddenCmds] });
+    else prefs.keep(KINDS_KEY, [...now.hiddenCmds]);
     prefs.keep(MSG_KINDS_KEY, [...now.hiddenMsgs]);
     set(now);
   };
@@ -172,11 +178,22 @@ export const useShown = create<ShownState>()((set, get) => {
   return {
     // (as this browser kept them -- in step, though kept apart before)
     ...inStep(savedSwitches(), savedKinds(KINDS_KEY, BY_KIND), savedKinds(MSG_KINDS_KEY, BY_MSG_KIND)),
+    transcript(on) {
+      if (on === transcript) return;
+      transcript = on;
+      const st = get();
+      const saved = prefs.json(TRANSCRIPT_COMMANDS) as { on?: boolean; hidden?: CmdKind[] } | null;
+      const commands = on ? saved?.on !== false : savedSwitches().commands;
+      const hidden = on
+        ? new Set(Array.isArray(saved?.hidden) ? saved.hidden.filter((key) => BY_KIND.has(key)) : [])
+        : savedKinds<CmdKind>(KINDS_KEY, BY_KIND);
+      set(inStep({ ...st.on, commands }, hidden, new Set(st.hiddenMsgs)));
+    },
     set: (k, on) => {
       const st = get();
       const now = { ...st.on, [k]: on };
       if (k !== "commands" && k !== "messages") {
-        prefs.keep(KEY, now);
+        keepSwitches(now);
         return set({ on: now });
       }
       keep(

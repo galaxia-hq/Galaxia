@@ -4,11 +4,14 @@
 // line saying how it went (the switch "Commands" on top of the conversation), opened to the files it touched, its call
 // and its output. The latest turn's are the files feed's own (fetched again as the turns move on); an earlier turn's
 // fetched once, when first shown: it is over.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { brief, firstLine, full, plural } from "@galaxia/ui/format";
 import { StrokeIcon } from "@galaxia/ui/Icon";
 import { useChat } from "./context";
+import { previewRows } from "@galaxia/ui/chat-style";
+import { useChatStyle } from "./style";
+import { cmdKind } from "./shown";
 import {
   fetchFileList,
   fileListKey,
@@ -308,6 +311,28 @@ export type Step =
   | { c: Command; ci: number }
   | { g: Program; first: number; head: Command | undefined; cs: { c: Command; ci: number }[] };
 
+/** Only contiguous completed reads and searches share an exploration row. */
+export function explorationOf(step: Step | undefined): step is Extract<Step, { c: Command }> {
+  if (!step || !("c" in step) || step.c.running || step.c.error) return false;
+  const kind = cmdKind(step.c);
+  return kind === "read" || kind === "search";
+}
+
+export function ExplorationSteps({ steps, draw }: { steps: Step[]; draw: (step: Step) => ReactNode }) {
+  const reads = steps.filter((step) => explorationOf(step) && cmdKind(step.c) === "read").length;
+  const searches = steps.length - reads;
+  const labels = [
+    reads ? plural(reads, "read") : "",
+    searches ? `${searches} ${searches === 1 ? "search" : "searches"}` : "",
+  ];
+  return (
+    <details className="fl-explored">
+      <summary>Explored · {labels.filter(Boolean).join(", ")}</summary>
+      <div>{steps.map(draw)}</div>
+    </details>
+  );
+}
+
 /** A turn's latest call as its view has it (Reply.tsx's useLastCall), one of its commands: drawn among them before they
  * are fetched with it. */
 export const commandOf = (c: CallRun): Command => ({
@@ -373,13 +398,22 @@ export function CommandStep({
 }) {
   const { feed } = useChat();
   const { showGit } = useSideOf(feed.key);
+  const style = useChatStyle((s) => s.style);
+  const previewSize = style.outputPreview;
+  const preview = previewRows(c.output, previewSize);
   const whichKey = which ? filesKey(which).join("\u0000") : "";
   // drawn with its kind alone: its line fetched (with the others drawn at the same moment)
   useEffect(() => {
     if (which && c.have === "kind") wantLine(which, ci);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [whichKey, ci, c.have]);
-  const [cls, word] = c.error ? ["err", "Failed:"] : c.running && running ? ["run", "Running:"] : ["ok", "Ran:"];
+  const kind = cmdKind(c);
+  const edited = style.layout === "transcript" && kind === "edit";
+  const [cls, word] = c.error
+    ? ["err", "Failed:"]
+    : c.running && running
+      ? ["run", "Running:"]
+      : ["ok", edited ? "Edited:" : "Ran:"];
   // the files it touched -- those only git changed as it ran, when shown
   const touched = (c.files || []).filter((f) => showGit || (c.did || {})[f] || !(c.git || {})[f]);
   const cwd = (feed.info.cwd || "").replace(/\/$/, "");
@@ -407,6 +441,7 @@ export function CommandStep({
           </>
         )}
         <Changed ch={c.changed} />
+        {preview ? <span className="fl-tool-preview">{preview}</span> : null}
       </summary>
       {touched.length ? (
         <div className="fl-cmd-files">

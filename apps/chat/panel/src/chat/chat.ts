@@ -23,6 +23,7 @@ import { P, type Pane } from "./link";
 import { answeredNote, askingNote, askWhere, cardsOf, errorNote } from "./notes";
 import { agPlatform } from "./own-views";
 import { send, type SendFrom } from "./send";
+import { useChatStyle } from "./style";
 import { TASK_KINDS } from "./side/marks";
 import { follow, readOnce } from "./watch";
 import type { Actor } from "./types";
@@ -232,6 +233,20 @@ export function chatCard(p: Pane, given: Actor): HTMLElement {
       toTerminal: CHAT_VIEWS.has("terminal") ? () => setChatView(p, "terminal") : null,
     };
     parts.off = { held: !!held, sending: chatOf(actor).sending };
+  }
+  const style = useChatStyle.getState().style;
+  if (view.id === "files") {
+    parts.style = style;
+    const values = {
+      model: s.model || (info.harness ? harnessName(info.harness) : null),
+      directory: s.cwd || info.cwd,
+      permissions: info.session ? s.permission_mode : null,
+      shortcuts: parts.composer ? "Shift+Enter for newline" : null,
+    };
+    parts.status = (style.footer ?? []).flatMap((field) => {
+      const value = values[field];
+      return value ? [value] : [];
+    });
   }
   parts.footer = safely(() => view.footer && view.footer(ctx));
   return drawCard(p, parts);

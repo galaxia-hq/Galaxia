@@ -2681,6 +2681,15 @@
           "whole"
          ],
          "from_config": ""
+        },
+        {
+         "name": "chat_style",
+         "label": "Chat style",
+         "type": "string",
+         "default": "Galaxia",
+         "description": "Choose a preset or import a style JSON file.",
+         "choices": [],
+         "from_config": ""
         }
        ],
        "slot": "agent",

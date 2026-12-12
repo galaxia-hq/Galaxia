@@ -9,6 +9,7 @@ import { galaxia } from "../core/features";
 import type { PageGatherer, PageHome } from "../core/page/types";
 import type { AgentOwn } from "../details/types";
 import { harnessesOf } from "../chat/data";
+import { setChatStyle } from "../chat/style";
 
 /** The agent pane as the page has it (ui.pane's item). */
 export interface PaneSaid {
@@ -84,6 +85,7 @@ export interface Told {
   mode(mode: string): void;
   actors(): void;
   earlier(): void;
+  chatStyle?(): void;
 }
 
 /** An actor as a link to it is drawn: its id, its name (else what it was asked first), avatar, group, status and role
@@ -137,8 +139,14 @@ export function follow(told: Told): void {
     told.mode(frameState.mode);
   });
   const earlier = (s: Record<string, unknown>) => {
-    frameState.earlier = s.earlier_turns === "whole" ? "whole" : "messages";
-    told.earlier();
+    const next = s.earlier_turns === "whole" ? "whole" : "messages";
+    const styleChanged = setChatStyle(s.chat_style);
+    if (frameState.earlier !== next) {
+      frameState.earlier = next;
+      told.earlier();
+    } else if (styleChanged) {
+      told.chatStyle?.();
+    }
   };
   galaxia.settings.get().then(earlier, () => {});
   galaxia.settings.onChange((s) => earlier(s as Record<string, unknown>));

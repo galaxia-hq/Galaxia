@@ -2,6 +2,7 @@
 // what "+" does with it -- and each of its own settings (its manifest's [[settings]]: application_layer/server/
 // app_settings.py), set as its type says.
 import { chooseSetting } from "./store";
+import { ChatStyleSetting } from "./ChatStyleSetting";
 import type { AppSetting, CatalogApp } from "./types";
 
 /** A choice of a row of buttons, the one chosen pressed. */
@@ -47,6 +48,7 @@ export function Choice<V extends string | boolean>({
 /** One of an app's own settings (its manifest's [[settings]]), set here: on or off, one of its choices, or text (a
  * path on this computer) kept as the box is left or Enter is pressed. The app, and its open panels, are told. */
 export function Setting({ app: a, setting: x }: { app: CatalogApp; setting: AppSetting }) {
+  if (a.name === "chat" && x.name === "chat_style") return <ChatStyleSetting app={a} setting={x} />;
   const pick = (v: unknown) => void chooseSetting(a, x.name, v);
   const note = x.description || undefined;
   if (x.type === "boolean")
