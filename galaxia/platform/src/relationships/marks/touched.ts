@@ -14,7 +14,7 @@
 //
 // Read by item alone (an actor's id and a folder's number are the home's): the group is kept so an actor's row follows
 // it to another group, and a group merged away (MOVE), and goes with it when it is discarded, as the other marks do.
-import type { Store } from "../../shared/store.ts";
+import type { SqlDb, Store } from "../../shared/store.ts";
 import { MOVE } from "../../shared/store.ts";
 import { isoNow } from "../../shared/clock.ts";
 import { hasTable, OWNER } from "./saved.ts";
@@ -28,6 +28,11 @@ export const SCHEMA = `CREATE TABLE IF NOT EXISTS touched (
 
 /** A folder as a touched item: "folder:<n>". */
 export const folderItem = (fid: number): string => `folder:${fid}`;
+
+/** Record the first touch in the transaction that made the user's change. */
+export function markTouched(db: SqlDb, group: string, item: string, at: string): void {
+  db.prepare("INSERT OR IGNORE INTO touched (group_name, item, at) VALUES (?, ?, ?)").run(group, item, at);
+}
 
 export class Touched {
   private store: Store;
@@ -67,8 +72,7 @@ export class Touched {
     if (!named.length) return;
     const at = isoNow();
     this.store.transaction(OWNER, ["touched"], (db) => {
-      const put = db.prepare("INSERT OR IGNORE INTO touched (group_name, item, at) VALUES (?, ?, ?)");
-      for (const i of named) put.run(group || "", i, at);
+      for (const i of named) markTouched(db, group || "", i, at);
     });
   }
 

@@ -274,7 +274,16 @@ export class Store {
   private prepare(db: SqlDb, tables: readonly string[]): void {
     const wanted = tables.map((t) => this.tables.get(t) as Table);
     const to = this.version;
-    if (version(db) >= to && wanted.every((t) => has(db, t.name))) return;
+    if (version(db) >= to) {
+      if (!wanted.length) return;
+      const names = [...new Set(tables)];
+      const found = db
+        .prepare(
+          `SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN (${names.map(() => "?").join(",")})`,
+        )
+        .get(...names) as { n: number };
+      if (found.n === names.length) return;
+    }
     backUp(db, this.file, to);
     db.exec("BEGIN IMMEDIATE"); // another process's, meanwhile: seen as done
     try {

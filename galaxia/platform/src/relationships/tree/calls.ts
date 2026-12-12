@@ -40,7 +40,6 @@ import { quoted, textOf } from "../../shared/text.ts";
 import { FolderError, Mistake } from "../errors.ts";
 import type { Changing } from "../calls.ts";
 import type { Groups } from "../groups.ts";
-import type { Tasks } from "../tasks.ts";
 import { ALL, ALONE, APP_ITEM, folderNode, groupNamed, groupNode, kindOf, numberOf, type Snapshot } from "./nodes.ts";
 import { type Filing, within } from "./filing.ts";
 import { folderItem } from "../marks/touched.ts";
@@ -57,7 +56,6 @@ export type TreeDeps = {
   title: (body: Row) => Record<string, string>;
   /** marks' hide: {gatherer: the node's key, choice} */
   hide: (body: Row) => Record<string, string>;
-  tasks: Tasks;
   /** the tree now, untied */
   nodes: () => Snapshot;
   /** the list's tree as the home gives it: {nodes, items, now} */
@@ -181,18 +179,14 @@ export class TreeCalls {
     if (plan) return {}; // no one's group changes: nothing to ask
     if (items.length) {
       const group = textOf(a.group).trim();
-      const got = await this.fileItems(s, group, items, to);
-      this.touchMoved(s, group, items, to);
-      return got;
+      return this.fileItems(s, group, items, to);
     }
     if (nodes.length > 1) throw new Mistake("one node at a time");
     const node = needed(nodes[0], "which node?");
     if (to !== null && kindOf(to) === "task") throw new Mistake("a task holds items, not folders or tasks");
     if (kindOf(node) === "task") {
       const g = this.taskGroup(s, node);
-      const got = await this.fileItems(s, g, s.itemsIn(node), to);
-      this.touchMoved(s, g, s.itemsIn(node), to);
-      return got;
+      return this.fileItems(s, g, s.itemsIn(node), to);
     }
     this.folder(s, node);
     await this.d.changing.made(() => this.d.filing.folders.move(node, to));
@@ -213,14 +207,19 @@ export class TreeCalls {
         throw new Mistake("a task holds one group's items: regroup them first (tree.regroup)");
       const lead = s.itemsIn(to)[0] ?? null;
       if (lead === null) throw new Mistake(`no task ${quoted(to)}`);
-      return this.answer(await this.d.taskChange({ gatherer: group, do: "add", to: lead, items }));
+      const got = await this.d.taskChange({ gatherer: group, do: "add", to: lead, items });
+      this.touchMoved(s, group, items, to);
+      return this.answer(got);
     }
     const whole = [...items];
     for (const i of items) {
-      const t = this.d.tasks.taskOf(group, i);
-      if (t !== null) for (const x of this.d.tasks.members(group, t)) if (!whole.includes(x)) whole.push(x);
+      const task = s.items.get(i)?.node;
+      if (task && kindOf(task) === "task" && s.nodes.get(task)?.grp === group) {
+        for (const member of s.itemsIn(task)) if (!whole.includes(member)) whole.push(member);
+      }
     }
-    await this.d.changing.made(() => this.d.filing.file(whole, to));
+    const actors = items.filter((i) => !i.startsWith(APP_ITEM) && kindOf(i) === null);
+    await this.d.changing.made(() => this.d.filing.file(whole, to, { group, actors }));
     return this.answer({ filed: { group, items: whole, to } });
   }
 

@@ -22,7 +22,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, cast
 
 from galaxia.agents.execution import harnesses
 from galaxia.agents.execution.runtime import actions
-from galaxia.agents.model.errors import Invalid, Refused
+from galaxia.agents.model.errors import Invalid, NotFound, Refused
 from galaxia.agents.model.event_types import CONTEXT_STREAM, NOTICE_DISMISSED
 from galaxia.agents.protocols.agent_api import (AgentId, Harness, OldRuleRun, Renamed, RunOf, Said, Sent, StartSpec,
                                                 Started, Version)
@@ -85,10 +85,13 @@ class AgentsCalls:
         would answer the dialog (its harness's `messages_answer_asks`: codex's): a question its turn waits on (a
         message's keys would pick its options), or the plan it asks whether to take (Enter would take it). None:
         nothing, or a harness whose dialogs a message waits for."""
-        row = next((x for x in self.parts.execution.list() if x.agent.id == agent), None)
-        rules = harnesses.get(row.agent.harness) if row is not None else None
-        now = row.now if row is not None else None
-        if row is None or now is None or rules is None or not rules.messages_answer_asks or not now.terminal:
+        try:
+            row = self.parts.knowledge.session(self.parts.execution, agent)
+        except NotFound:
+            return None
+        rules = harnesses.get(row.agent.harness)
+        now = row.now
+        if now is None or rules is None or not rules.messages_answer_asks or not now.terminal:
             return None
         said = self.parts.knowledge.asking_of(row.agent.group, agent, row.agent.cwd, self.parts.follower)
         ask = Asked.of(said, row.agent.harness) if said is not None else None

@@ -185,7 +185,6 @@ export class Relationships implements Offered {
       taskChange: (body) => this.taskChange(body),
       title: (body) => this.title(body),
       hide: (body) => this.marks.hide(body),
-      tasks: this.tasksKept,
       nodes: () => this.kept.read(),
       tree: async () => ({ ...this.listTree(), now: this.now() }),
       touch: (group, items) => this.marks.touch(group, items),

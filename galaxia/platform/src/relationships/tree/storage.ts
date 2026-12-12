@@ -42,9 +42,9 @@ export class Kept {
 
   /** `fn` on the tree's nodes in one transaction. FolderError if it was not kept (the database locked past the store's
    * timeout; the untie not done yet: nodes.ts's `change`). */
-  change<T>(fn: (w: Writer) => T): T {
+  change<T>(fn: (w: Writer) => T, more: readonly string[] = []): T {
     try {
-      return this.nodes.change(fn);
+      return this.nodes.change(fn, more);
     } catch (err) {
       if (err instanceof FolderError) throw err;
       if ((err as { code?: string }).code === "ERR_SQLITE_ERROR")

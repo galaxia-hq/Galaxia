@@ -78,6 +78,19 @@ describe("what the reader touched (step 26)", () => {
     assert.ok(p.reader.touched().has("a2"), "saved");
   });
 
+  it("rolls back a new agent's folder placement if recording its folder touch fails", async () => {
+    const p = home([{ session_id: "a1", gatherer: "g", cwd: "" }]);
+    const to = `folder:${mk(p, "Work")}`;
+    p.store.transaction("relationships", ["touched"], (db) =>
+      db.exec(
+        "CREATE TRIGGER fail_folder BEFORE INSERT ON touched WHEN NEW.item LIKE 'folder:%' BEGIN SELECT RAISE(ABORT, 'folder touch failed'); END",
+      ),
+    );
+    await assert.rejects(p.places.treeCalls.move({ to, items: ["a1"], group: "g" }), /folder touch failed/);
+    assert.equal(p.places.filing.read().items.has("a1"), false);
+    assert.deepEqual(p.reader.touched(), new Set());
+  });
+
   it("marks nothing for an agent's own `galaxia actors` moves, nor its saves", async () => {
     const p = home([
       { session_id: "c", gatherer: "g", cwd: "", role: "coordinator" },

@@ -19,7 +19,8 @@ import { quoted, textOf } from "../../shared/text.ts";
 import { agentError, FolderError } from "../errors.ts";
 import { sortedBy } from "../../shared/order.ts";
 import { folderNode, kindOf, numberOf, type Snapshot, type Writer } from "./nodes.ts";
-import { type Kept, place } from "./storage.ts";
+import type { Kept } from "./storage.ts";
+import { markTouched } from "../marks/touched.ts";
 import { FOLDER_CHARS, Folders, folderName, opened } from "./folders.ts";
 
 export const TOP = ["", "/", "top"]; // what names a root itself, where a folder is asked for by path
@@ -31,10 +32,14 @@ export { FOLDER_CHARS, folderName };
 
 type Row = Record<string, unknown>;
 
+function folderId(given: unknown): string {
+  const text = textOf(given).trim();
+  return /^\d+$/.test(text) ? folderNode(Number(text)) : text;
+}
+
 /** A folder's node as a caller gives it -- "folder:<n>", or its number -- checked against `s`; FolderError for none. */
 export function folderAt(s: Snapshot, given: unknown): string {
-  const text = textOf(given).trim();
-  const node = /^\d+$/.test(text) ? folderNode(Number(text)) : text;
+  const node = folderId(given);
   if (s.nodes.get(node)?.kind !== "folder") throw new FolderError(`no folder ${quoted(given)}`);
   return node;
 }
@@ -127,15 +132,27 @@ export class Filing {
   /** The items (by the channels they are filed as, or would be; app windows "app:<id>") put in folder `to` (null:
    * the list's top) -- an item in a task taking its task there -- and `to` open again. FolderError for no such
    * folder. */
-  file(items: Iterable<unknown>, to: string | null): void {
+  file(items: Iterable<unknown>, to: string | null, touched?: { group: string; actors: string[] }): void {
     const named = [...new Set([...items].map((c) => textOf(c).trim()))].filter((c) => c);
     if (!named.length) throw new FolderError("which actors?");
-    this.kept.change((w: Writer) => {
-      const into = to === null || to === "all" ? null : folderAt(w.snapshot(), to);
-      for (const c of sortedBy(named, (x) => [x]))
-        if (filedIn(w.snapshot(), c) !== into || into === null) place(w, c, into);
-      opened(w, into);
-    });
+    this.kept.change(
+      (w: Writer) => {
+        const into = to === null || to === "all" ? null : folderId(to);
+        if (into !== null && w.row(into)?.kind !== "folder") throw new FolderError(`no folder ${quoted(to)}`);
+        for (const item of sortedBy(named, (x) => [x])) {
+          const node = w.item(item)?.node;
+          if (node && kindOf(node) === "task") {
+            if (into === null || w.row(node)?.parent !== into) w.moveTask(node, into);
+          } else if (into === null || node !== into) w.leave(item, into);
+        }
+        opened(w, into);
+        if (touched) {
+          for (const actor of touched.actors) markTouched(w.db, touched.group, actor, w.at);
+          if (into !== null) markTouched(w.db, "", into, w.at);
+        }
+      },
+      touched ? ["touched"] : [],
+    );
   }
 
   /** The folder at the path `where` from `root` down: its node, `root` for TOP. FolderError for none. */
