@@ -30,6 +30,40 @@ from galaxia.utils import rpc  # noqa: E402
 from test_machines import Home, until  # noqa: E402
 
 
+class DirectUpgradeTest(unittest.TestCase):
+    def test_retires_backend_only_after_the_remote_start_succeeds(self):
+        from galaxia.core.machines import starts
+
+        with tempfile.TemporaryDirectory() as source:
+            store.add(source, "vm", ["ssh", "vm", "python3"])
+            target = {"machine": "vm", "home": "/remote/standby", "code": "/remote/galaxia", "copy": "move"}
+            data, folder = "/remote/standby/data", "~/client"
+            machines = service.Machines(source)
+            self.addCleanup(machines.close)
+            with unittest.mock.patch.object(service.found, "moved_server", return_value=target), \
+                    unittest.mock.patch.object(machines.served, "_there") as run, \
+                    unittest.mock.patch.object(machines.work, "_job") as launch:
+                plan = machines._plan("client-direct", "vm", data, folder, None)
+                machines._manage_client(plan, None, data)
+                work = launch.call_args.args[-1]
+                job = unittest.mock.Mock()
+                run.return_value.ok = False
+                run.return_value.out = b""
+                run.return_value.said.return_value = "platform failed"
+                with self.assertRaisesRegex(rpc.Refused, "platform failed"):
+                    work(job)
+                self.assertTrue(store.used(store.load(source)[0]))
+                self.assertNotIn(folder, store.folders(source, "vm"))
+
+                run.return_value.ok = True
+                run.return_value.out = b"Full client running"
+                work(job)
+                self.assertEqual(run.call_args.args[1], starts.DIRECT_CLIENT)
+                self.assertEqual(run.call_args.args[2], [target["code"], target["home"], data, "move", folder])
+                self.assertFalse(store.used(store.load(source)[0]))
+                self.assertIn(folder, store.folders(source, "vm"))
+
+
 class FolderTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="gx-cl-")

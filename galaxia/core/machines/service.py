@@ -765,7 +765,7 @@ class Machines:
                     raise ValueError("the selected client registration has changed")
                 return {"what": what, "machine": machine, "folder": path, "port": None,
                         "command": starts.said(["galaxia", "--home", self.home, "machines", "remove", machine])}
-            if what in ("client-connect", "client-upgrade", "client-disconnect"):
+            if what in ("client-connect", "client-direct", "client-upgrade", "client-disconnect"):
                 return self._client_plan(what, machine, path, folder, client or {})
             if what in ("prepare-move", "prepare-client", "switch-move", "abort-move", "stage-replicas"):
                 from galaxia.cli.server import RETURN_DESTINATION, moved_source
@@ -819,6 +819,13 @@ class Machines:
             raise rpc.NotFound(f"{machine}: no such machine")
         if machine != store.LOCAL and (store.dialed(entries[machine]) or store.instance(entries[machine])):
             raise ValueError("manage the client on its machine or through a direct machine connection")
+        if what == "client-direct":
+            local_data = homes.data(self.home)
+            target = found.moved_server(local_data, path) if path else None
+            entry = entries.get(machine)
+            if not target or target["machine"] != machine or not entry or store.client(entry):
+                raise ValueError("choose a backend client on this Galaxia's active data server")
+            return starts.client_direct(machine, folder or "", str(path), target)
         if what != "client-connect":
             return starts.client_action(what, machine, path or "", folder or "")
         if machine == store.LOCAL:
@@ -830,12 +837,20 @@ class Machines:
                                       or identity != homes.home_id(self.home)
                                       or named == machine or (named in entries and not store.client(entries[named]))):
             raise ValueError("choose a new client name to upgrade this Galaxia's backend-only connection")
+        if client.get("replace"):
+            from galaxia.core.db import copy
+
+            local_data = homes.data(self.home)
+            role = copy.role(local_data)
+            if role and (target := found.moved_server(local_data, role["server"])) and target["machine"] == machine:
+                raise ValueError("this client can connect directly to the active server; reopen its upgrade form")
         return starts.client_connect(machine, server, shlex.split(reach), path or "", folder or "", named, identity)
 
     def _manage_client(self, plan: Dict[str, Any], client: Optional[Dict[str, Any]],
                        path: Optional[str]) -> Dict[str, Any]:
         what, machine = plan["what"], plan["machine"]
-        action = {"client-connect": "Connecting the full client", "client-upgrade": "Enabling the client's window",
+        action = {"client-connect": "Connecting the full client", "client-direct": "Starting a full client on the data server",
+                  "client-upgrade": "Enabling the client's window",
                   "client-disconnect": "Disconnecting the client", "client-unlist": "Removing client registration"}[what]
 
         def work(job: Any) -> None:
@@ -850,7 +865,8 @@ class Machines:
 
                 code, tail = starts.run_here([sys.executable, "-P", "-m", "galaxia.cli", *argv], None, starts.WAIT)
             else:
-                ran = self.served._there(self.served._transport(machine), starts.CLIENT_THERE, argv, starts.WAIT)
+                script = starts.DIRECT_CLIENT if what == "client-direct" else starts.CLIENT_THERE
+                ran = self.served._there(self.served._transport(machine), script, argv, starts.WAIT)
                 code = 0 if ran.ok else 1
                 tail = ran.out.decode("utf-8", "replace").strip()
                 if not ran.ok:
@@ -860,11 +876,14 @@ class Machines:
                 raise rpc.Refused(tail[-600:] or f"exit {code}")
             if tail.strip():
                 job.said(tail.strip().splitlines()[-1])
-            if what == "client-connect":
+            if what in ("client-connect", "client-direct"):
                 searched = store.folders(self.home, machine)
                 if plan["folder"] not in searched:
                     store.set_folders(self.home, machine, [*searched, plan["folder"]])
-                if client and client.get("replace"):
+                if what == "client-direct":
+                    self.unuse(machine)
+                    job.said("The previous connection can finish its existing work")
+                elif client and client.get("replace"):
                     entry = next((e for e in store.load(self.home) if e["name"] == client["name"]), None)
                     if not entry or not store.client(entry) or not store.dialed(entry):
                         raise rpc.Refused("The new client is not registered here. The old connection is still enabled.")

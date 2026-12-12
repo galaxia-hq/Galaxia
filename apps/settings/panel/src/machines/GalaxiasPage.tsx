@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AddClientHere, AddClientOfThis, NewServer, OpenIt, RemoveClient, StartIt } from "./GalaxiaActions";
-import { ClientLifecycle, FullClientForm } from "./ClientLifecycle";
+import { ClientLifecycle, DirectClientUpgrade, FullClientForm } from "./ClientLifecycle";
 import { cards, unread, type InstanceRow, type ServerCard } from "./galaxias";
 import { Jobs } from "./Jobs";
 import { nameOf } from "./model";
@@ -10,7 +10,15 @@ import { look, showing, useMachines } from "./store";
 import { LOCAL, type Machine } from "./types";
 
 /** The jobs a start runs: Galaxias' own (a start, step 27's serve). */
-const STARTS = new Set(["start", "serve", "client-connect", "client-upgrade", "client-disconnect", "client-unlist"]);
+const STARTS = new Set([
+  "start",
+  "serve",
+  "client-connect",
+  "client-direct",
+  "client-upgrade",
+  "client-disconnect",
+  "client-unlist",
+]);
 
 export function GalaxiasPage() {
   const s = useMachines();
@@ -109,7 +117,14 @@ function Card({ c, all }: { c: ServerCard; all: Machine[] }) {
       <div className="mc-clients" role="group" aria-label="Clients">
         <h3>Clients</h3>
         {c.clients.map((r) => (
-          <Row key={r.key} r={r} tag={r.key === "local-replica" ? "this page" : null} all={all} server={c.head} />
+          <Row
+            key={r.key}
+            r={r}
+            tag={r.key === "local-replica" ? "this page" : null}
+            all={all}
+            server={c.head}
+            directData={r.machine === c.replica?.machine ? c.replica?.path : undefined}
+          />
         ))}
         {c.clients.length === 0 || c.note ? (
           <p className="mc-quiet mc-none">{c.note || (c.mine ? "No clients connected" : "No clients found")}</p>
@@ -120,7 +135,17 @@ function Card({ c, all }: { c: ServerCard; all: Machine[] }) {
 }
 
 /** What can be done to an instance, by what it is (module doc). */
-function Actions({ r, all, server }: { r: InstanceRow; all: Machine[]; server?: InstanceRow }) {
+function Actions({
+  r,
+  all,
+  server,
+  directData,
+}: {
+  r: InstanceRow;
+  all: Machine[];
+  server?: InstanceRow;
+  directData?: string;
+}) {
   if (r.what === "this")
     return (
       <>
@@ -132,7 +157,11 @@ function Actions({ r, all, server }: { r: InstanceRow; all: Machine[]; server?: 
   if (r.what === "client-of-this")
     return (
       <>
-        {server ? <FullClientForm server={server} all={all} replace={r.machine} /> : null}
+        {directData ? (
+          <DirectClientUpgrade machine={r.machine} data={directData} all={all} />
+        ) : server ? (
+          <FullClientForm server={server} all={all} replace={r.machine} />
+        ) : null}
         <RemoveClient r={r} />
       </>
     );
@@ -166,6 +195,7 @@ function Row({
   tag,
   all,
   server,
+  directData,
 }: {
   r: InstanceRow;
   heading?: string;
@@ -173,6 +203,7 @@ function Row({
   tag: string | null;
   all: Machine[];
   server?: InstanceRow;
+  directData?: string;
 }) {
   return (
     <div className="mc-row" data-instance={r.key} data-state={r.running ? "running" : "stopped"}>
@@ -192,7 +223,7 @@ function Row({
           {location || r.where ? <div className="mc-facts mc-where">{location || r.where}</div> : null}
         </div>
         <div className="mc-actions">
-          <Actions r={r} all={all} server={server} />
+          <Actions r={r} all={all} server={server} directData={directData} />
         </div>
       </div>
       {r.lines.length ? (

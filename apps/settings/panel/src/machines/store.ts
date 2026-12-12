@@ -363,6 +363,7 @@ export interface StartAsk {
     | "abort-move"
     | "stage-replicas"
     | "client-connect"
+    | "client-direct"
     | "client-upgrade"
     | "client-disconnect"
     | "client-unlist";

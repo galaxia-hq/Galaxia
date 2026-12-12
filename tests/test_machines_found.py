@@ -233,6 +233,7 @@ class SplitHomeProbeTest(unittest.TestCase):
             "promoted": {"standby": True, "machine": "vm", "copy": "promoted"},
         }})
 
+        _write(os.path.join(self.server, "server-move.json"), {"phase": "fenced", "move": "promoted"})
         (one,) = found.look_here(self.home, [self.home])["found"]
         self.assertEqual((one["replica_machine"], one["replica_of"]), ("vm", "/vm/standby/data"))
 

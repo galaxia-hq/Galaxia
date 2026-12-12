@@ -186,7 +186,22 @@ export function cards(all: Machine[], found: Found[] | null, here: Record<string
   };
   for (const f of found)
     for (const s of f.found)
-      if (s.kind === "server" && !s.this)
+      if (s.kind === "server" && !s.this) {
+        if (replica?.machine === f.machine && s.data === replica.path && !s.replica_of) {
+          mine.clients.push({
+            key: `${f.machine}:${s.path}`,
+            name: s.path.split("/").pop() || f.machine,
+            kind: "Full client",
+            where: line(machineOf(f, all), s.path, s.running ? "running" : "stopped"),
+            running: s.running,
+            lines: [],
+            what: "none",
+            machine: f.machine,
+            path: s.path,
+            here: false,
+          });
+          continue;
+        }
         card(
           servers,
           s.id || `${f.machine}:${s.path}`,
@@ -210,6 +225,7 @@ export function cards(all: Machine[], found: Found[] | null, here: Record<string
           },
           "",
         );
+      }
   const clientRow = (f: Found, c: FoundOne, kind: string, server: InstanceRow["server"]): InstanceRow => ({
     key: `${f.machine}:${c.path}`,
     name: c.as || c.mark?.as || c.path.split("/").pop() || c.path,

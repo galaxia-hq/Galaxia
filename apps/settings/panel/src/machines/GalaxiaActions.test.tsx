@@ -278,6 +278,48 @@ describe("what can be done", () => {
     ]);
   });
 
+  it("upgrades a backend on the data server without asking for a route back to this Mac", async () => {
+    const data = "/vm/standby/data";
+    const found = FOUND.map((f) => ({
+      ...f,
+      found: f.found.map((x) => (x.this ? { ...x, replica_machine: "vm", replica_of: data } : x)),
+    }));
+    const fake = page({ "machines.instances": found });
+    await settle();
+    fireEvent.click(within(row("vm")).getByRole("button", { name: "Upgrade to full client…" }));
+    const form = within(screen.getByRole("form", { name: "Upgrade to full client…" }));
+    expect(form.getByText(data)).toBeTruthy();
+    expect(form.queryByLabelText("Server alias on the client")).toBeNull();
+    expect(form.queryByLabelText("Command to reach the server from the client")).toBeNull();
+    fireEvent.click(form.getByRole("button", { name: "Review" }));
+    await settle();
+    expect(fake.made("machines.start")).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Upgrade" }));
+    await settle();
+    expect(fake.made("machines.start")).toEqual([
+      { what: "client-direct", machine: "vm", path: data, folder: "~/.galaxia-clients/vm-full" },
+    ]);
+  });
+
+  it("lists a full instance on the active server under that server’s clients", async () => {
+    const data = "/vm/standby/data";
+    const path = "/home/u/.galaxia-clients/vm-full";
+    const found = FOUND.map((f) => ({
+      ...f,
+      found: [
+        ...f.found.map((x) => (x.this ? { ...x, replica_machine: "vm", replica_of: data } : x)),
+        ...(f.machine === "vm" ? [{ kind: "server", path, data, running: true }] : []),
+      ],
+    }));
+    page({ "machines.instances": found });
+    await settle();
+    const active = within(card("Data server on vm"));
+    const client = within(active.getByRole("group", { name: "Clients" }));
+    expect(client.getByText("vm-full")).toBeTruthy();
+    expect(client.getByText("Full client")).toBeTruthy();
+    expect(screen.getAllByText(new RegExp(path)).length).toBe(1);
+  });
+
   it("disconnects a full client at the exact reviewed path", async () => {
     const found = FOUND.map((machine) => ({
       ...machine,

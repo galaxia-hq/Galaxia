@@ -7,6 +7,42 @@ import { LOCAL, type Machine } from "./types";
 
 const direct = (m: Machine) => !m.local && m.listed && !m.dialed && reachable(m);
 
+export function DirectClientUpgrade({ machine, data, all }: { machine: string; data: string; all: Machine[] }) {
+  const [open, setOpen] = useState(false);
+  const [folder, setFolder] = useState("~/.galaxia-clients/" + machine + "-full");
+  const available = all.some((m) => m.name === machine && direct(m));
+  if (!available) return null;
+  const label = "Upgrade to full client…";
+  if (!open)
+    return (
+      <button type="button" className="mc-btn" onClick={() => setOpen(true)}>
+        {label}
+      </button>
+    );
+  return (
+    <Asking
+      label={label}
+      confirm="Upgrade"
+      all={all}
+      close={() => setOpen(false)}
+      ask={() => ({ what: "client-direct", machine, path: data, folder: folder.trim() })}
+      fields={
+        <div className="mc-client-setup">
+          <h4>Upgrade to full client</h4>
+          <div className="mc-client-target">
+            <span>Data server on {machine}</span>
+            <div>
+              <code>{data}</code>
+            </div>
+          </div>
+          <div className="mc-client-fields">{field("folder", "Client folder", folder, setFolder, 0)}</div>
+          <p className="mc-quiet">Existing work can finish on the old connection.</p>
+        </div>
+      }
+    />
+  );
+}
+
 export function FullClientForm({ server, all, replace }: { server: InstanceRow; all: Machine[]; replace?: string }) {
   const choices = all.filter((m) => direct(m) && m.name !== server.machine && (!replace || m.name === replace));
   const [open, setOpen] = useState(false);

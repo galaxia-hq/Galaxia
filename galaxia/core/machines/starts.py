@@ -22,6 +22,7 @@ other's supervisor -- but the clients' folder's (GALAXIA_CLIENTS).
 """
 
 import os
+import posixpath
 import shlex
 import socket
 import subprocess
@@ -201,6 +202,69 @@ def client_connect(machine: str, server: str, reach: List[str], home: str,
             "--server-id", server_id, "--", *reach]
     return {"what": "client-connect", "machine": machine, "folder": folder, "port": None,
             "argv": argv, "command": said(["galaxia", *argv])}
+
+
+# Run on the active server using the checkout that owns its data services.
+# A retry can start an instance already created for this exact data directory.
+DIRECT_CLIENT = r"""set -eu
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+cd "$1"
+exec .venv/bin/python -P -c '
+import os, subprocess, sys
+from galaxia.cli import server, supervised
+from galaxia.core import home
+from galaxia.core.db import write_gate
+from galaxia.core.machines import probe
+from galaxia.core.router.server import interface
+from galaxia.utils import rpc
+
+def address_of(folder):
+    address = probe._server(folder)["address"]
+    return address if address and supervised.serves(address.rstrip("/") + "/", folder) else None
+
+standby, data, move, folder = sys.argv[1:]
+folder = os.path.abspath(os.path.expanduser(folder))
+if (os.path.realpath(home.data(standby)) != data or not home.is_server(data)
+        or write_gate.read_state(data) != ("open", move)):
+    raise SystemExit("The selected data server is no longer active. Search again in Settings.")
+with server._switch_lock(data):
+    if write_gate.read_state(data) != ("open", move) or not server.runs(data):
+        raise SystemExit("The active data server is unavailable or moving.")
+    if os.path.realpath(folder) != folder or folder in (standby, data):
+        raise SystemExit("Choose a separate client folder without symbolic links.")
+    if os.path.exists(os.path.join(folder, home.DATA_FILE)):
+        if home.data(folder) != data:
+            raise SystemExit("The client folder belongs to another Galaxia.")
+    else:
+        server.add(folder, data, start=False)
+    address = address_of(folder)
+    if not address:
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("GALAXIA_", "AG_"))}
+        argv = [sys.executable, "-P", "-m", "galaxia.cli", "--home", folder, "start",
+                "--port", str(server._free_port()), "--no-open"]
+        if subprocess.run(argv, stdin=subprocess.DEVNULL, env=env).returncode:
+            raise SystemExit("The full client did not start.")
+        address = address_of(folder)
+        if not address:
+            raise SystemExit("The full client has no running interface.")
+    with rpc.Client(home.router_socket(data), interface=interface()) as router:
+        peers = router.call("instances")["instances"]
+        if not any(peer["home"] == folder and peer["connected"] for peer in peers):
+            raise SystemExit("The full client has not joined the data server yet. Retry the upgrade.")
+    print(f"Full client running at {address}")
+' "$2" "$3" "$4" "$5" </dev/null
+"""
+
+
+def client_direct(machine: str, folder: str, data: str, target: Dict[str, Any]) -> Dict[str, Any]:
+    if (not folder.startswith(("/", "~/")) or folder.rstrip("/") in ("", "~")
+            or posixpath.normpath(folder) != folder):
+        raise ValueError("choose a new client folder as an absolute path or under ~/")
+    if not all(isinstance(target.get(key), str) and target[key].startswith("/") for key in ("code", "home")):
+        raise ValueError("the active data server has no recorded installation")
+    argv = [target["code"], target["home"], data, target["copy"], folder]
+    return {"what": "client-direct", "machine": machine, "folder": folder, "port": None, "argv": argv,
+            "command": f"Start a full client in {folder} using the data server at {data}"}
 
 
 def client_action(what: str, machine: str, folder: str, server: str) -> Dict[str, Any]:

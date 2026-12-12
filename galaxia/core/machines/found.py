@@ -67,27 +67,27 @@ def _tagged(home: str, got: Dict[str, Any], here: bool) -> Dict[str, Any]:
         if here and f.get("kind") == "server" and os.path.realpath(str(f.get("path"))) == real:
             f["this"] = True
             if f.get("replica_of"):
-                machine = _moved_server_machine(f["data"], f["replica_of"])
-                if machine:
-                    f["replica_machine"] = machine
+                target = moved_server(f["data"], f["replica_of"])
+                if target:
+                    f["replica_machine"] = target["machine"]
         if f.get("kind") == "node" and ((f.get("mark") or {}).get("server") or {}).get("id") == me:
             f["mine"] = True
     return got
 
 
-def _moved_server_machine(data: str, server: str) -> Optional[str]:
-    """Name the destination when this replica belongs to a standby moved from this machine."""
-    from galaxia.core.db import copy
+def moved_server(data: str, server: str) -> Optional[Dict[str, Any]]:
+    """The recorded standby now serving this former source's replica, including its checkout."""
+    from galaxia.core.db import copy, write_gate
 
     role = copy.role(data) or {}
     copy_id = role.get("copy")
     if role.get("server") != server or not isinstance(copy_id, str) or not copy_id.startswith("former-"):
         return None
     move = copy_id.removeprefix("former-")
-    for row in remote.kept(data).values():
-        if row.get("standby") and row.get("copy") == move and isinstance(row.get("machine"), str):
-            return row["machine"]
-    return None
+    if not move or write_gate.read_state(data) != ("fenced", move):
+        return None
+    return next((row for row in remote.kept(data).values()
+                 if row.get("standby") and row.get("copy") == move and isinstance(row.get("machine"), str)), None)
 
 
 def look_here(home: str, folders: Optional[List[str]] = None) -> Dict[str, Any]:
