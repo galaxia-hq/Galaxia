@@ -180,6 +180,7 @@ export interface components {
       tools: components["schemas"]["ToolListed"][];
       handles: components["schemas"]["Handles"][];
       links: components["schemas"]["LinkForm"][];
+      dock_actions?: import("@galaxia/protocol").DockAction[];
       capabilities: components["schemas"]["Capabilities"];
       folded?: string;
       origin: string;

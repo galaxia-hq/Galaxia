@@ -42,6 +42,7 @@ import {
 } from "./manifest-reader.ts";
 import {
   readBackend,
+  readDockAction,
   readCapabilities,
   readContextSource,
   readContributions,
@@ -184,6 +185,10 @@ export function parseManifest(data: unknown, folder: string | null = null, optio
   const links = r.tables(data, "links").map((k, i) => readLink(r, i, k));
   if (!unique(links.map((k) => k.form))) r.fail("links", "a form given twice");
   if (links.length && panel === null) r.fail("links", "an app opens links in its panel, and it has no [panel]");
+  const dockActions = r.tables(data, "dock_actions").map((d, i) => readDockAction(r, i, d, links, instances));
+  if (dockActions.length && (panel === null || slot !== "panel"))
+    r.fail("dock_actions", "an app needs a regular [panel] to appear in the Dock");
+  if (!unique(dockActions.map((action) => action.label))) r.fail("dock_actions", "a label given twice");
   const schedules = r
     .tables(data, "schedules")
     .map((s, i) => parseSchedule(s, i, (key, why) => r.fail(key, why), r.numbers));
@@ -237,6 +242,7 @@ export function parseManifest(data: unknown, folder: string | null = null, optio
     executor,
     handles,
     links,
+    dock_actions: dockActions,
     schedules,
     capabilities,
     folder,

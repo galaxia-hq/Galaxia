@@ -162,6 +162,7 @@ export {
   type Capabilities,
   type Command,
   type ContextSourceDef,
+  type DockAction,
   type EventDef,
   type Handles,
   type Manifest,

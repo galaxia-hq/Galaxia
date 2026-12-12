@@ -2,7 +2,7 @@
 // _context_source, _handles, _setting, _contributed, _link, _capabilities), rule by rule, in the Python's order: the
 // first thing wrong is the one refused. parseManifest (manifest-parse.ts) reads the manifest's top with them.
 import { MENU_POINTS, whenRefusal } from "./contributions.ts";
-import { linkForm, type Link } from "./links.ts";
+import { linkForm, matchLink, type Link } from "./links.ts";
 import {
   CAPABILITIES,
   ALL,
@@ -27,6 +27,7 @@ import {
   type Capabilities,
   type Command,
   type ContextSourceDef,
+  type DockAction,
   type EventDef,
   type Handles,
   type Menu,
@@ -62,6 +63,21 @@ const CLASS_IN_FILE = /* @__PURE__ */ pyRe(DEFS.poller.then.properties.class.pat
 const MODULE_CLASS = /* @__PURE__ */ pyRe(DEFS.poller.else.properties.class.pattern);
 const SOURCE_ENTRY = /* @__PURE__ */ pyRe(DEFS.context_source.properties.entry.pattern);
 const MEDIA_TYPE = /* @__PURE__ */ pyRe(DEFS.handles.properties.types.items.pattern);
+
+export function readDockAction(r: Reader, i: number, d: Dict, links: Link[], instances: string): DockAction {
+  const at = "dock_actions[" + i + "].";
+  known(r, d, at, keysOf(DEFS.dock_action));
+  const label = pyStrip(r.string(d, "label", null, at));
+  if (!label) r.fail(at + "label", "a menu label is required");
+  const path = r.string(d, "path", "", at);
+  if (path && (path.startsWith("/") || /[?#]/.test(path) || !links.some((link) => matchLink(link, path) !== null)))
+    r.fail(at + "path", "a path matching one of the app's [[links]]");
+  const fresh = r.flag(d, "new", at);
+  if (fresh && instances !== "many") r.fail(at + "new", 'a new instance requires instances = "many"');
+  const where = r.string(d, "where", "tab", at);
+  if (where !== "tab" && where !== "window") r.fail(at + "where", 'expected "tab" or "window"');
+  return { label, path, new: fresh, where };
+}
 
 export function readBackend(r: Reader, d: unknown): Backend {
   known(r, d, "backend.", keysOf(TOP.backend));

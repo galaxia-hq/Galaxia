@@ -1,10 +1,13 @@
 // The dock keeps apps by name, while its status and instance actions come from the current home.
 import type { MouseEvent } from "react";
 import { appItem, key } from "@galaxia/ui/home/keys";
+import { galaxia } from "../frame/features";
 import { appPanels, appSelected } from "../frame/shown";
 import { launchPinnedApp, openableApps } from "../frame/starts";
 import * as prefs from "../page/prefs";
 import { pressing } from "./apps-part";
+import { startOf } from "./folder-groups";
+import { aloneUnder } from "./group-moves";
 import type { MenuInfo, MenuItem } from "./host";
 import { L, S } from "./link";
 import { CTX, renderAgents } from "./list";
@@ -176,6 +179,22 @@ export function dockMenu(entry: DockApp): MenuInfo {
       items.push({ text: `Rename ${names[i]}`, icon: "pencil", run: () => startItemRename(g, appItem(item.id)) });
       items.push({ text: `Close ${names[i]}`, icon: "x", run: () => void closeApp(g.name, item) });
     }
+  }
+  if (app.dock_actions?.length) {
+    if (items.length) items.push({ sep: true, text: "", run: () => {} });
+    for (const { label } of app.dock_actions) {
+      items.push({
+        text: label,
+        run: () => {
+          const group = (startOf(CTX) ?? aloneUnder())?.name;
+          if (!group) return L.panes.paneNote("Make a group first");
+          void galaxia.system.layout
+            .dockAction(group, app.name, label)
+            .catch((err: Error) => L.panes.paneNote(app.label + ": " + err.message));
+        },
+      });
+    }
+    items.push({ sep: true, text: "", run: () => {} });
   }
   const kept = retained.names.includes(app.name);
   items.push({ text: kept ? "Remove from Dock" : "Pin to Dock", icon: "pin", run: () => keepApp(app.name, !kept) });

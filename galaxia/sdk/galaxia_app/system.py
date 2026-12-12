@@ -948,6 +948,11 @@ class SystemHome(parts.Part):
         those alone, and `now` (capability `home`)"""
         return self._call("home.read", {"topics": topics})
 
+    def launch_options(self, recent: Optional[bool] = None) -> Dict[str, Any]:
+        """the launcher's groups, filing folders, recent working directories, available harnesses and machines
+        (capability `home`)"""
+        return self._call("home.launch_options", {"recent": recent})
+
     def watch(self, topics: Optional[List[Any]] = None) -> Stream:
         """the home as it changes (the page's stream's): items {home, v} -- the home whole, home.read's, first and
         again whenever its changes would not do -- then {v, base, changes}: the changes that make the item

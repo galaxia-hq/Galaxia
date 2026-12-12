@@ -54,6 +54,17 @@ const fileLink = (href: string) => !!appLinks.filePath(href); // a file's path (
 
 /** (29.4) Where a link to something in an app opens: a new window, a screen tab, here (module doc). */
 export type LinksOpen = "window" | "tab" | "here";
+
+export async function openDockAction(group: string, name: string, label: string): Promise<void> {
+  await appHost.loaded();
+  const app = appHost.named(name);
+  const action = app?.dock_actions?.find((item) => item.label === label);
+  if (!app || app.failed || app.first_party || !action) throw new Error("That Dock action is no longer available");
+  if (!gathererNamed(group)) throw new Error("That group is no longer available");
+  const href = "ag://" + app.name + "/" + action.path + (action.new ? "?new=1" : "");
+  const where = action.where === "window" && !canOpenWindows() ? "tab" : action.where;
+  await openAppLink(group, null, href, {}, where);
+}
 /** Where a link to something in `app` opens: the reader's choice, as the platform lists it -- else (a platform older
  * than 29.4) its default: a new window for an app every agent of the group uses, else here. */
 export const linksOpen = (app: AppManifest): LinksOpen =>

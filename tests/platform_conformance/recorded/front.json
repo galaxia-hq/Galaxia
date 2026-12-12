@@ -3432,6 +3432,14 @@
          "about": "A file: its absolute path after file/. Add #L<line> for a line."
         }
        ],
+       "dock_actions": [
+        {
+         "label": "New Window",
+         "path": "",
+         "new": true,
+         "where": "window"
+        }
+       ],
        "replaces": [
         "editor"
        ],
@@ -6004,6 +6012,14 @@
          "about": "A file: its absolute path after file/. Add #L<line> for a line."
         }
        ],
+       "dock_actions": [
+        {
+         "label": "New Window",
+         "path": "",
+         "new": true,
+         "where": "window"
+        }
+       ],
        "replaces": [
         "editor"
        ],
@@ -6390,7 +6406,7 @@
   [
    "the page's hello",
    {
-    "protocol": "1.20",
+    "protocol": "1.22",
     "calls": [
      "access.usable",
      "actors.call_as",
@@ -6424,6 +6440,7 @@
      "agents.resize",
      "agents.save",
      "agents.send",
+     "agents.stage_images",
      "agents.state",
      "agents.stored_events",
      "agents.switch_harness",
@@ -6478,6 +6495,7 @@
      "home.seen",
      "home.watch",
      "layout.close",
+     "layout.dock_action",
      "layout.follow",
      "layout.new_tab",
      "layout.open_galaxia",

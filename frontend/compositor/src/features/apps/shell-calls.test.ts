@@ -55,6 +55,7 @@ describe("the page's answers to the system tier's calls of the page's", () => {
   it("serve them to an app of Galaxia's own asking each one's capability alone, checked as the platform checks", () => {
     expect(shellServed(app({ capabilities: { layout: true } })).sort()).toEqual([
       "layout.close",
+      "layout.dock_action",
       "layout.follow",
       "layout.new_tab",
       "layout.panel_menu",

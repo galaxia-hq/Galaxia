@@ -13,7 +13,7 @@ description = "a writing desk with an agent of its own"
 instances = "many"
 access = "task"
 mark = "mark.svg"
-galaxia = "1.2"
+galaxia = "1.22"
 replaces = ["editor"]
 instructions = """Scribe is a writing desk the user sees beside your conversation. scribe_write keeps a line there (the user
 sees it at once). A file ending in .scribe is the desk's: change it with scribe_write, not your own edit tools."""
@@ -44,6 +44,11 @@ intent = "open-url"
 [[handles]]
 intent = "open-file"
 types = ["text/x-tex"]
+
+[[dock_actions]]
+label = "New Window"
+new = true
+where = "window"
 
 [[links]]
 form = "file/<path...>"

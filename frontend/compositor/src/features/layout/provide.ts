@@ -50,6 +50,7 @@ export const layout = {
   overlayApps: late(() => slots.overlayApps),
   openOverlay: late(() => slots.openOverlay),
   openLink: late(() => paneLinks.openLinkHere),
+  openDockAction: late(() => paneLinks.openDockAction),
   topChanged: late(() => top.topChanged),
   topMount: late(() => top.topMount),
   chatMin: late(() => top.chatMin),

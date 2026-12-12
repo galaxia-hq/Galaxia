@@ -318,6 +318,24 @@ them, and so are the panels' (`galaxia.settings.onChange`).
 (closed, reloaded, its page left). The panel's id is what its requests carry (`Request.panel`) and its tool calls
 (`caller.panel`), so a backend can keep what each panel has open and forget it when the panel goes.
 
+## Dock menu
+
+Apps with a regular panel can add shortcuts to their Dock icon's right-click menu. Shortcuts also appear when
+the app is pinned and closed. This example opens a fresh instance in a desktop window.
+
+```toml
+[[dock_actions]]
+label = "New Window"
+new = true
+where = "window"
+```
+
+Each label must be unique within the app. Omit `new` to reuse an available instance. A fresh instance requires
+`instances = "many"`. Omit `path` to open the app itself, or set it to a path such as `compose` that matches
+the app's own `[[links]]`. A link path uses the same percent encoding as an `ag://` link. The default
+destination is a Galaxia tab. The web interface also uses a tab for `where = "window"`. These shortcuts
+require Galaxia protocol 1.22.
+
 ## Contributions
 
 (1.4) An app can add to the shared screen without a panel -- as VS Code's `contributes` -- at Galaxia's own places

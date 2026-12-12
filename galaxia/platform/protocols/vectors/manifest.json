@@ -3330,6 +3330,24 @@
       ],
       "refused": "tools[0].waits",
       "by": "rule"
+    },
+    {
+      "about": "a Dock shortcut needs a panel",
+      "toml": ["name = \"probe\"", "[[dock_actions]]", "label = \"Open\""],
+      "refused": "dock_actions",
+      "by": "schema"
+    },
+    {
+      "about": "a fresh Dock shortcut needs an app with multiple instances",
+      "toml": ["name = \"probe\"", "[panel]", "entry = \"index.html\"", "[[dock_actions]]", "label = \"New Window\"", "new = true"],
+      "refused": "dock_actions[0].new",
+      "by": "rule"
+    },
+    {
+      "about": "a Dock shortcut can open only a declared link path",
+      "toml": ["name = \"probe\"", "[panel]", "entry = \"index.html\"", "[[dock_actions]]", "label = \"Open\"", "path = \"compose\""],
+      "refused": "dock_actions[0].path",
+      "by": "rule"
     }
   ]
 }

@@ -132,6 +132,7 @@
     },
     "handles": {"type": "array", "items": {"$ref": "#/$defs/handles"}, "default": []},
     "links": {"type": "array", "items": {"$ref": "#/$defs/link"}, "default": []},
+    "dock_actions": {"type": "array", "items": {"$ref": "#/$defs/dock_action"}, "default": []},
     "schedules": {"type": "array", "items": {"$ref": "#/$defs/schedule"}, "default": []},
     "capabilities": {"$ref": "#/$defs/capabilities"},
     "replaces": {
@@ -175,6 +176,7 @@
     },
     {"if": {"required": ["handles"], "properties": {"handles": {"minItems": 1}}}, "then": {"required": ["panel"]}},
     {"if": {"required": ["links"], "properties": {"links": {"minItems": 1}}}, "then": {"required": ["panel"]}},
+    {"if": {"required": ["dock_actions"], "properties": {"dock_actions": {"minItems": 1}}}, "then": {"required": ["panel"]}},
     {
       "if": {"required": ["schedules"], "properties": {"schedules": {"minItems": 1}}},
       "then": {
@@ -344,6 +346,15 @@
       },
       "if": {"required": ["types"], "properties": {"types": {"minItems": 1}}},
       "then": {"properties": {"intent": {"const": "open-file"}}}
+    },
+    "dock_action": {
+      "type": "object", "additionalProperties": false, "required": ["label"],
+      "properties": {
+        "label": {"type": "string", "minLength": 1},
+        "path": {"type": "string", "default": ""},
+        "new": {"type": "boolean", "default": false},
+        "where": {"enum": ["tab", "window"], "default": "tab"}
+      }
     },
     "link": {
       "description": "A form of the ag://<app>/<path> links its panel opens: segments split by \"/\", each a word (letters, digits, . _ ~ -), a <name> (one segment), or a last <name...> (the rest of the path)",

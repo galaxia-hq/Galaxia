@@ -86,6 +86,10 @@ export const SHELL: Record<string, Answer> = {
     } else await layout.closeItem(group, item);
     return null;
   },
+  "layout.dock_action": async (_p, a) => {
+    await layout.openDockAction(text(a.group), text(a.app), text(a.label));
+    return null;
+  },
   /** An item's panel's menu (an app's: where it moves, "Close panel"), opened at a point of the asking panel's frame. */
   "layout.panel_menu": (p, a) => {
     const at = p.frame.getBoundingClientRect();

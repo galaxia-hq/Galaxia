@@ -9,8 +9,8 @@ import type { GalaxiaStream } from "@galaxia/protocol";
 
 export type JSONObject = Record<string, unknown>;
 
-/** Protocol 1.21: within a major version only additions. */
-export const PROTOCOL = "1.21";
+/** Protocol 1.22: within a major version only additions. */
+export const PROTOCOL = "1.22";
 /** The media type of a stream of frames (a request answered with Response.stream). */
 export const FRAMES = "application/vnd.galaxia.frames";
 /** The calls of the unbound object: the app's own, not one instance's. */
@@ -633,6 +633,8 @@ export interface SystemHistory {
 export interface SystemHome {
   /** the home as the platform's list has it, read now (as /api/home): every group and its actors -- each its state, what it asks, its session -- its apps' open notifications; what the user keeps of them (the list's tree: nodes, items; saved, seen; the start group: start_group); the harnesses (harness_info, harnesses), where a new actor starts (cwd, home_dir, permission_modes), the group each open app is in (app_groups), the agents' requests to install an app (app_requests); `topics`, the home's fields wanted (none: all) -- those alone, and `now` (capability `home`) */
   read(options?: { topics?: unknown[] }): Promise<JSONObject>;
+  /** the launcher's groups, filing folders, recent working directories, available harnesses and machines (capability `home`) */
+  launchOptions(options?: { recent?: boolean }): Promise<JSONObject>;
   /** the home as it changes (the page's stream's): items {home, v} -- the home whole, home.read's, first and again whenever its changes would not do -- then {v, base, changes}: the changes that make the item before's home (`base`, its `v`) this one, each {kind, id, set?, unset?, put?, delete?}: a record of the home by its kind (home, group, agent, app, notice, folders, folder, tasks, task, saved, seen, harness, app_group, app_request) and the keys on the way to it (sync/patch.py); `topics`, the home's fields followed (none: all) -- their records and changes alone, and `now`. A watcher whose home the changes don't fit closes the stream and opens it again: the home whole (capability `home`) */
   watch(options?: { topics?: unknown[] }, each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
   watch(each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;

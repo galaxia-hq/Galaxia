@@ -378,6 +378,8 @@ export interface GalaxiaSystem {
     ): Promise<void>;
     /** an item's panes and panels closed wherever the page shows them, and taken out of the tabs' tasks. With end_app, close the app instance too (requires organize) (capability `layout`) */
     close(group: string, item: string, options?: { end_app?: boolean }): Promise<void>;
+    /** run the shortcut with this label from the app's Dock menu in the group (capability `layout`) */
+    dockAction(group: string, app: string, label: string): Promise<void>;
     /** the page's menu of an item's panel in sight -- an app's instance, "app:<instance id>" (an app's panel has no head of its own): where it can be moved, and the panel closed, its app left open -- opened at (x, y) in the asking panel's own coordinates, as a right click on its row opens it -> whether it opened (false: no panel of it in sight) (capability `layout`) */
     panelMenu(group: string, item: string, x: number, y: number): Promise<boolean>;
     /** what a change of groups took (groups.move, merge, own, split, alone, place; folders.create, move, file: Groups', the Sidebar's list's), followed by the page: the home read again; the panes and panels showing an actor (`actors`, channels) or an app's instance (`apps`, ids) that went from group `group` to `to` shown in `to` -- one closed for `to`'s own of its app (`joined`, {its id: that one's}) showing that one -- and the actor selected selected there; `open`, folders of `to` shown open in the list, with those they are in, and `to` itself. None given: the home read again alone (capability `layout`) */

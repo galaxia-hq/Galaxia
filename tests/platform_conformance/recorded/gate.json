@@ -3,7 +3,7 @@
   [
    "notepad's hello",
    {
-    "protocol": "1.20",
+    "protocol": "1.22",
     "calls": [
      "agents.answer",
      "agents.attach",
@@ -60,7 +60,7 @@
   [
    "shelf's hello",
    {
-    "protocol": "1.20",
+    "protocol": "1.22",
     "calls": [
      "agents.answer",
      "agents.attach",
@@ -403,6 +403,10 @@
      "invalid",
      "agents.send: channel is required"
     ],
+    "agents.stage_images": [
+     "invalid",
+     "agents.stage_images: draft is required"
+    ],
     "agents.state": [
      "invalid",
      "agents.state: channel is required"
@@ -597,6 +601,10 @@
     "layout.close": [
      "not_found",
      "layout.close: no call a panel makes"
+    ],
+    "layout.dock_action": [
+     "not_found",
+     "layout.dock_action: no call a panel makes"
     ],
     "layout.follow": [
      "not_found",

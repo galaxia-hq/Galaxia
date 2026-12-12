@@ -10,6 +10,7 @@ import { chat, expect, oneProcess, panelMenu, paneChat, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { addNotepad } from "./task-home";
 import { side } from "./sidebar";
+import { menuItem } from "./sidebar-starts-kit";
 import { desktopWindows, windowPage } from "./desktop-windows";
 
 oneProcess(); // (a drag out of a frame: e2e/test.ts)
@@ -34,6 +35,63 @@ async function whole(page: Page) {
 }
 const closedCount = (own: Page) => own.evaluate(() => (window as unknown as { __closed: number }).__closed);
 const ownChat = (own: Page): Locator => paneChat(own.locator("#pane-here")).locator("#panes .fl-grid");
+
+test("a Dock shortcut opens a fresh app in a new window", async ({ page, request }) => {
+  const app = await desktopWindows(page);
+  const started = await request.post("/api/apps/open", { data: { app: "scribe", gatherer: GATHERER } });
+  expect(started.ok()).toBe(true);
+  const { id } = (await started.json()) as { id: string };
+  await open(page);
+
+  const scribe = side(page).getByRole("button", { name: "Open Scribe", exact: true });
+  const shown = page.locator('.app-pane[data-app="scribe"]:visible iframe');
+  await scribe.click();
+  await expect(shown).toHaveAttribute("src", new RegExp("instance=" + id));
+  await scribe.click({ button: "right" });
+  await menuItem(page, "New Window").click();
+
+  await expect.poll(async () => (await app.asked()).length).toBe(1);
+  const [{ spec }] = await app.asked();
+  expect(spec).toMatchObject({ kind: "item", group: GATHERER, app: "scribe" });
+  expect(spec.item).not.toBe("app:" + id);
+  const { page: own } = await windowPage(page, spec);
+  await expect(own.locator('.app-pane[data-app="scribe"]:visible iframe')).toHaveAttribute(
+    "src",
+    new RegExp("instance=" + spec.item.slice("app:".length)),
+  );
+  await expect(shown).toHaveAttribute("src", new RegExp("instance=" + id));
+
+  await own.close();
+  for (const instance of [id, spec.item.slice("app:".length)]) {
+    const closed = await request.post("/api/apps/close", { data: { gatherer: GATHERER, instance } });
+    expect(closed.ok()).toBe(true);
+  }
+  await expect(scribe).toBeVisible();
+  await expect(scribe).not.toHaveAttribute("data-open", "true");
+  await scribe.click({ button: "right" });
+  await menuItem(page, "New Window").click();
+  await expect.poll(async () => (await app.asked()).length).toBe(2);
+});
+
+test("a window Dock shortcut opens a fresh app in a tab on the web", async ({ page, request }) => {
+  const started = await request.post("/api/apps/open", { data: { app: "scribe", gatherer: GATHERER } });
+  expect(started.ok()).toBe(true);
+  const { id } = (await started.json()) as { id: string };
+  await open(page);
+
+  const scribe = side(page).getByRole("button", { name: "Open Scribe", exact: true });
+  const shown = page.locator('.app-pane[data-app="scribe"]:visible iframe');
+  await scribe.click();
+  await expect(shown).toHaveAttribute("src", new RegExp("instance=" + id));
+  const before = await tabs(page).count();
+
+  await scribe.click({ button: "right" });
+  await menuItem(page, "New Window").click();
+
+  await expect(tabs(page)).toHaveCount(before + 1);
+  await expect(shown).toHaveAttribute("src", /[?&]instance=[^&]+/);
+  await expect(shown).not.toHaveAttribute("src", new RegExp("instance=" + id));
+});
 
 test("an actor's pane opened in a window of its own from its menu: asked of the desktop app, closed here", async ({
   page,

@@ -4652,6 +4652,14 @@
          "about": "A file: its absolute path after file/. Add #L<line> for a line."
         }
        ],
+       "dock_actions": [
+        {
+         "label": "New Window",
+         "path": "",
+         "new": true,
+         "where": "window"
+        }
+       ],
        "replaces": [
         "editor"
        ],
