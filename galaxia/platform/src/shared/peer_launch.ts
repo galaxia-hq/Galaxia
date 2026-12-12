@@ -1,10 +1,13 @@
 // Launches on another Galaxia of this data server use its platform and local start handlers.
 import { AppError } from "../interfaces/dispatch.ts";
 import type { AgentCalls } from "../interfaces/services.ts";
-import type { Store } from "./store.ts";
+import { setTimeout as delay } from "node:timers/promises";
 
 type Row = Record<string, unknown>;
-type Operation = "agents.create" | "apps.open" | "apps.start";
+type Operation = "agents.create" | "agents.stageImages" | "apps.open" | "apps.start";
+
+const GROUP_READY_MS = 5_000;
+const GROUP_RETRY_MS = 100;
 
 interface Peer {
   id: string;
@@ -26,12 +29,10 @@ export const PEER_PREFIX = "galaxia:";
 export class PeerLaunch {
   private readonly router: Router;
   private readonly agents: AgentCalls;
-  private readonly replica: Store | null;
 
-  constructor(router: Router, agents: AgentCalls, replica: Store | null) {
+  constructor(router: Router, agents: AgentCalls) {
     this.router = router;
     this.agents = agents;
-    this.replica = replica;
   }
 
   choices(): readonly Peer[] {
@@ -48,8 +49,6 @@ export class PeerLaunch {
     if (!peer) throw new AppError("That Galaxia is no longer a client of this data server.", 404);
     if (peer.up !== true) throw new AppError(`${peer.name} is not running.`, 503);
     if (input.commands_on) throw new AppError("The agent and its commands run on the same Galaxia for this launch.");
-    const group = String(input[operation === "apps.start" ? "group" : "gatherer"] ?? "").trim();
-    if (!this.allows(group, !!input.alone)) throw new AppError("Choose a group shared with this Galaxia.", 403);
     const args = { ...input };
     delete args.machine;
     if (operation === "agents.create" && args.folder) args.cwd = args.folder;
@@ -62,28 +61,30 @@ export class PeerLaunch {
   }
 
   serve(operation: Operation, start: (input: Row) => Promise<unknown>, flush?: () => Promise<void>): void {
-    this.router.serve(operation, async (_from, input) => {
-      // The server router authenticates the sending instance before it delivers the request.
+    this.router.serve(operation, async (from, input) => {
+      // The data server verifies both peers and their group before routing a launch.
+      if (!from) throw new AppError("The launch did not come from another Galaxia client.", 403);
       if (input.machine || input.commands_on) throw new AppError("Choose one Galaxia for this launch.");
       const key = operation === "apps.start" ? "group" : "gatherer";
       const group = String(input[key] ?? "").trim();
-      const groups = (await this.agents.call("group_names", {})) as string[];
-      if (!groups.includes(group) || !this.allows(group, !!input.alone))
-        throw new AppError(`That launch needs a group shared with this Galaxia (selected: ${group || "none"}).`, 403);
+      await this.waitForGroup(group);
       const result = await start({ ...input, [key]: group });
       await flush?.();
       return result;
     });
   }
 
-  private allows(group: string, alone: boolean): boolean {
-    return (
-      this.replica?.reading((db) => {
-        if (!db?.prepare("SELECT name FROM sqlite_master WHERE name = '_db_copy'").get()) return false;
-        if (db.prepare("SELECT scope FROM _db_copy").get()?.scope === "whole") return true;
-        // A filtered copy cannot see a new private group. Its shared settings contain only the groups it can see.
-        return !alone && !!db.prepare("SELECT 1 FROM shared_settings WHERE name = ?").get(`group/${group}`);
-      }) ?? true
-    );
+  private async waitForGroup(group: string): Promise<void> {
+    // The server has checked permission. The receiver's settings can still be catching up.
+    const deadline = performance.now() + GROUP_READY_MS;
+    let remaining = GROUP_READY_MS;
+    while (remaining > 0) {
+      const groups = (await this.agents.call("group_names", {}, { timeoutMs: Math.ceil(remaining) })) as string[];
+      if (groups.includes(group)) return;
+      remaining = deadline - performance.now();
+      if (remaining > 0) await delay(Math.min(GROUP_RETRY_MS, remaining));
+      remaining = deadline - performance.now();
+    }
+    throw new AppError(`Group "${group}" is not available on the selected Galaxia yet.`, 503, "launch_pending");
   }
 }

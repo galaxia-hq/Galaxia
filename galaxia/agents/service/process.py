@@ -253,6 +253,8 @@ REMOVED_OK = frozenset({"stop", "discard"})
 #: (step 43, I5b) What one instance's platform asks of another's (AgentAPI's `route`): passed through the router as this
 #: op, {op, args}, and answered there by that instance's platform (its call back `routed`).
 PLATFORM = "platform"
+LAUNCH_READY = 5.0
+LAUNCH_RETRY = 0.05
 
 class Daemon:
     def __init__(self, home: str, live_updates: bool = True, socket_path: Optional[str] = None):
@@ -591,9 +593,32 @@ class Daemon:
         if self.router is None:
             raise Refused("this Galaxia is not joined to its server's router: there is no other instance to ask")
         try:
-            return self.router.call(to, PLATFORM, {"op": op, "args": args}, wait=wait)
+            result = self.router.call(to, PLATFORM, {"op": op, "args": args}, wait=wait)
         except rpc.Unavailable as exc:
             raise Refused(str(exc)) from None
+
+        if op == "agents.create" and isinstance(result, dict):
+            channel = result.get("session_id")
+            if isinstance(channel, str) and channel:
+                self._wait_for_launch_owner(channel, to)
+        return result
+
+    def _wait_for_launch_owner(self, channel: str, target: str) -> None:
+        """The next send must see the same owner that created the session before it can route."""
+        from galaxia.agents.execution.runtime import agents
+
+        end = time.monotonic() + LAUNCH_READY
+        while not self.stopping.is_set():
+            owner = agents.instance_of(channel)
+            if owner == target:
+                return
+            remaining = end - time.monotonic()
+            if owner is not None or remaining <= 0:
+                break
+            self.stopping.wait(min(remaining, LAUNCH_RETRY))
+        raise rpc.Error(f"Agent {channel} was created, but its owner could not be confirmed here. "
+                        "Open the existing agent on the selected Galaxia to send its first message.",
+                        {"channel": channel}, kind="launch_pending")
 
     def _stop(self) -> None:
         if self.router is not None:

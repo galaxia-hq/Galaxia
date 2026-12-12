@@ -118,7 +118,7 @@ class Channel:
         #                                 other end could not connect it (nothing came for it)
 
 
-def connect(to, supervisor=None):
+def connect(to, supervisor=None, *, source=None):
     """A socket connecting (non-blocking) to what `to` names on this machine -> (socket, still connecting).
     `supervisor`: the supervisor's socket's path (a callable giving it). OSError where it cannot be."""
     if to == "supervisor":
@@ -134,6 +134,8 @@ def connect(to, supervisor=None):
     sock = socket.socket(family, socket.SOCK_STREAM)
     sock.setblocking(False)
     try:
+        if source is not None:
+            sock.bind(source)
         err = sock.connect_ex(where)
     except OSError:
         sock.close()

@@ -413,10 +413,25 @@ class Machine:
             where, what = SERVER_SOCKETS[name]
         path = where(self.owner.home)
         try:
+            if name == "router":
+                from galaxia.core.router import launch
+                copy = self.router_copy()
+                if copy:
+                    return launch.connect(path, copy)
             return channels.connect({"path": path})
         except OSError as exc:
             raise OSError(exc.errno or errno.ECONNREFUSED,
                           f"the server's {what} does not answer at {path}: {exc.strerror or exc}") from None
+
+    def router_copy(self) -> Optional[str]:
+        """The replica on this configured link, from this server's own records."""
+        if not self.instance:
+            from . import endpoints
+            return (endpoints.return_route(self.owner.home) or {}).get("copy")
+        from . import remote
+        matches = [row.get("copy") for row in remote.kept(self.owner.home).values()
+                   if row.get("link") == self.name and row.get("home") == self.entry["home"]]
+        return matches[0] if len(matches) == 1 else None
 
     def _back_ended(self, runner: Any) -> None:
         with self.lock:

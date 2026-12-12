@@ -17,11 +17,16 @@ A home with no router (a whole home: its only instance needs none) is simply nev
 every agent there is its own."""
 
 import os
+import select
+import socket
 import threading
 import time
 from typing import Any, Callable, Dict, Optional, Tuple
 
-from galaxia.core.router import server as router
+from galaxia.core import home as homes
+from galaxia.core.router import launch, server as router
+from galaxia.utils.rpc.client import open_socket
+from galaxia.utils.rpc.interface import compatible
 from galaxia.utils import rpc
 
 BACKOFF = 0.2                   # the first wait before joining again; doubled each time, to a third of the grace at
@@ -77,7 +82,28 @@ class RouterLink:
             self.said(text)
 
     def _serve(self, **args: Any) -> Any:
-        return self.serve(str(args.get("from") or ""), str(args.get("op") or ""), dict(args.get("args") or {}))
+        op = str(args.get("op") or "")
+        body = dict(args.get("args") or {})
+        if launch.group_key(op, body) is not None:
+            version = str(self.client.server.get("version", "")) if self.connected and self.client else ""
+            if not version or not compatible(version, launch.AUTH_VERSION):
+                raise rpc.Unavailable("Update the data server before launching on another Galaxia client.")
+        return self.serve(str(args.get("from") or ""), op, body)
+
+    def _open(self, path: str, wait: float) -> socket.socket:
+        if homes.copied(self.home):
+            return open_socket(path, wait)
+        try:
+            sock, connecting = launch.connect(path, self.instance, local=True)
+            if connecting:
+                _, ready, _ = select.select([], [sock], [], wait)
+                if not ready or sock.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR):
+                    sock.close()
+                    raise OSError("connection could not be established")
+            sock.setblocking(True)
+            return sock
+        except OSError as exc:
+            raise rpc.Lost(f"nothing answers at {path}: {exc}") from None
 
     def _keep(self) -> None:
         """Joined, and joined again whenever the connection ends, with backoff -- until closed."""
@@ -88,9 +114,9 @@ class RouterLink:
                 wait = min(wait * 2, self.longest)
                 continue
             try:
-                client = rpc.Client(self.socket, interface=router.interface(),
+                client = rpc.Client(self.socket, interface=router.interface(), version="1.1",
                                     handlers={"serve": self._serve}, timeout=None, connect_wait=0.5,
-                                    reconnect=False, name="router-link")
+                                    reconnect=False, name="router-link", open_connection=self._open)
                 client.call("join", {"instance": self.instance, "name": self.name, "home": self.home}, timeout=10)
             except rpc.Error as exc:
                 self._say_once(f"not joined to the server's router at {self.socket} ({exc}): trying again")

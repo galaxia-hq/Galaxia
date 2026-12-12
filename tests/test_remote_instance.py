@@ -28,7 +28,7 @@ import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, befo
 from galaxia.core import home as homes  # noqa: E402
 from galaxia.core.db import changes as C  # noqa: E402
 from galaxia.core.db import copy  # noqa: E402
-from galaxia.core.machines import store  # noqa: E402
+from galaxia.core.machines import remote, store  # noqa: E402
 
 from two_instances import Bed  # noqa: E402
 
@@ -57,9 +57,13 @@ class RemoteInstanceTest(unittest.TestCase):
             vm = bed.homes["vm"]
             with open(os.path.join(vm, homes.DATA_FILE), "w", encoding="utf-8") as fh:
                 json.dump({"folder": "data"}, fh)                  # (its data a copy, in a folder of its own)
-            copy.mark(os.path.join(vm, "data"), bed.server, "vm1")
+            vm_id = homes.home_id(vm)
+            copy.mark(os.path.join(vm, "data"), bed.server, vm_id)
+            replica = {"name": "vm", "machine": "standin", "home": vm, "scope": "whole"}
             with open(os.path.join(bed.server, C.COPIES_FILE), "w", encoding="utf-8") as fh:
-                json.dump({"copies": {"vm1": {"name": "vm", "machine": "standin", "home": vm, "scope": "whole"}}}, fh)
+                json.dump({"copies": {vm_id: replica}}, fh)
+            with open(os.path.join(bed.server, remote.FILE), "w", encoding="utf-8") as fh:
+                json.dump({"instances": {"vm": {**replica, "copy": vm_id, "link": "standin"}}}, fh)
             store.add(bed.server, "standin", [sys.executable, "-"], vm, instance=True)
             for home in bed.homes.values():                         # (headless: a turn the stub's, its end known)
                 with open(os.path.join(home, "config.toml"), "a", encoding="utf-8") as fh:
@@ -118,7 +122,9 @@ class RemoteInstanceTest(unittest.TestCase):
         self.made["a"] = self.agent("a")
         self.made["vm"] = self.agent("vm")
         for name in ("a", "vm"):
-            self.assertNotIn("error", self.send(name, self.made[name], f"hello from {name}'s own page"))
+            sent = self.bed.call(name, "agents.send", {"channel": self.made[name], "group": "g",
+                                                    "text": f"hello from {name}'s own page"})
+            self.assertNotIn("error", sent, sent)
         instances = dict(self.bed.db("agents").execute("SELECT id, name FROM instances").fetchall())
         owner = {sid: instances.get(i) for sid, i in self.bed.db("agents").execute("SELECT session_id, instance FROM sessions")}
         self.assertEqual(owner[self.made["vm"]], "vm")
@@ -132,19 +138,51 @@ class RemoteInstanceTest(unittest.TestCase):
         folder = os.path.join(self.bed.homes["vm"], "work")
         for harness in ("claude", "codex"):
             with self.subTest(harness=harness):
-                got = self.bed.call("a", "agents.create", {"group": "g", "machine": machine,
+                group = f"launch-{harness}"
+                made = self.bed.call("a", "tree.make", {"kind": "group", "name": group})
+                self.assertIn("value", made, made)
+                got = self.bed.call("a", "agents.create", {"group": group, "machine": machine,
                                                            "cwd": folder, "harness": harness})
                 self.assertIn("value", got, got)
-                channel = got["value"]["session_id"]
+                session = got["value"]
+                channel = session["session_id"]
                 prompt = f"Hello from the other client via {harness}"
-                self.assertNotIn("error", self.send("a", channel, prompt))
+                # The Launcher passes the returned group on the first send, without waiting for a list refresh.
+                sent = self.bed.call("a", "agents.send", {"channel": channel, "group": session["gatherer"],
+                                                        "text": prompt})
+                self.assertNotIn("error", sent, sent)
                 self.assertTrue(until(lambda: self.heard("vm", prompt), 30))
+                self.assertFalse(self.heard("a", prompt))
                 with contextlib.closing(self.bed.db("agents")) as db:
                     self.assertEqual(db.execute("SELECT instance, cwd FROM sessions WHERE session_id = ?",
-                                                (channel,)).fetchone(), (peer["id"], folder))
-        got = self.bed.call("a", "agents.create", {"group": "unavailable", "machine": machine,
-                                                   "cwd": folder, "harness": "claude"})
-        self.assertIn("group shared with this Galaxia", got.get("message", ""))
+                                                (channel,)).fetchall(), [(peer["id"], folder)])
+
+    def test_1c_filtered_peer_can_launch_only_in_shared_groups(self):
+        a = self.bed.homes["a"]
+        vm = self.bed.homes["vm"]
+        copies = C.copies(self.bed.server)
+        vm_id = homes.home_id(vm)
+        scoped = {**copies, vm_id: {**copies[vm_id], "scope": {"groups": ["g"]}}}
+        remote.replace_copies(self.bed.server, scoped)
+        self.addCleanup(remote.replace_copies, self.bed.server, copies)
+        a_id = homes.home_id(a)
+        launch = {"machine": f"galaxia:{a_id}", "cwd": os.path.join(a, "work"), "harness": "claude"}
+        permitted = self.bed.call("vm", "agents.create", {**launch, "group": "g"})
+        self.assertIn("value", permitted, permitted)
+        from galaxia.agents.protocols import agent_api
+        from galaxia.utils import rpc
+
+        with contextlib.closing(self.bed.db("agents")) as db, rpc.Client(
+            homes.agents_socket(vm), interface=agent_api.INTERFACE, caller="platform", timeout=10
+        ) as link:
+            before = db.execute("SELECT count(*) FROM sessions").fetchone()[0]
+            with self.assertRaises(rpc.Error) as denied:
+                link.call("route", {"to": a_id, "op": "agents.stageImages",
+                                    "args": {"gatherer": "launch-claude", "images": []}})
+            self.assertEqual(denied.exception.kind, "launch_forbidden")
+            denied_create = self.bed.call("vm", "agents.create", {**launch, "group": "launch-claude"})
+            self.assertEqual(denied_create.get("error"), "launch_forbidden", denied_create)
+            self.assertEqual(db.execute("SELECT count(*) FROM sessions").fetchone()[0], before)
 
     def test_2_messages_both_ways_through_the_router_over_the_link(self):
         self.assertNotIn("error", self.send("a", self.made["vm"], "from a's page"))
@@ -245,10 +283,17 @@ class RemoteInstanceTest(unittest.TestCase):
         self.addCleanup(link.close)
         ids = lambda: sorted(i["id"] for i in link.call("galaxia_instances", {})["instances"])   # noqa: E731
         self.assertEqual(ids(), sorted([a, vm]))
+        self.bed.stop("vm")
+        with contextlib.closing(self.bed.db("agents")) as db:
+            before = db.execute("SELECT count(*) FROM sessions").fetchone()[0]
+            refused = self.bed.call("a", "agents.create", {"group": "g", "machine": f"galaxia:{vm}",
+                                                          "cwd": os.path.join(self.bed.homes["vm"], "work"),
+                                                          "harness": "claude"})
+            self.assertIn("error", refused, refused)
+            self.assertEqual(db.execute("SELECT count(*) FROM sessions").fetchone()[0], before)
         row = server_cli.Instances(self.bed.server).drop(vm)
         self.assertEqual((row or {}).get("id"), vm)
         self.assertGreaterEqual(server_cli.Instances(self.bed.server).left(vm)[0], 1, "vm's agent, left in the list")
-        self.bed.stop("vm")
         self.assertEqual(ids(), [a])
         self.assertIsNone(server_cli.Instances(self.bed.server).drop(vm), "dropped once")
 

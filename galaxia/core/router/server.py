@@ -32,6 +32,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
+from galaxia.core.router import launch
 from galaxia.core.services import process
 from galaxia.core.services.declared import Service as Declared
 from galaxia.utils import rpc
@@ -78,8 +79,9 @@ class Joined:
 class Router:
     """The handlers (module doc)."""
 
-    def __init__(self, grace: float = GRACE):
+    def __init__(self, grace: float = GRACE, folder: Optional[str] = None):
         self.grace = grace
+        self.folder = folder
         self.started = time.time()
         self.lock = threading.Condition()
         self.joined: Dict[str, Joined] = {}
@@ -93,10 +95,14 @@ class Router:
         if not instance:
             raise rpc.Invalid("join: which instance")
         link = request.link
+        bound = launch.binding(link.sock, instance)
         with self.lock:
             was = self.joined.get(instance)
+            if was is not None and was.link.data.get("launch_binding") and not bound:
+                raise rpc.Refused("This Galaxia already has an authenticated server connection.")
             self.joined[instance] = Joined(instance, name, home, link, time.time())   # (`left` no more: back)
             link.data["instance"] = instance
+            link.data["launch_binding"] = bound
             self.lock.notify_all()
         if was is not None and was.link is not link and was.gone is None:
             was.link.close("the instance joined again over another connection")
@@ -142,6 +148,9 @@ class Router:
         if not frm:
             raise rpc.Refused("call: this connection has not joined as an instance")
         link = self._link_of(to)
+        group = launch.group_key(op, args)
+        if group is not None:
+            launch.authorize(self.folder, request.link, link, group, args)
         try:
             header, body = link.call("serve", rpc.frames.dumps({"from": frm, "op": op, "args": args or {}}),
                                      max(0.1, float(wait)))
@@ -181,7 +190,7 @@ class Router:
 def main(argv: Optional[List[str]] = None) -> int:
     def handlers(started: process.Started) -> Router:
         say(f"serving {started.socket} for the instances of {started.home} (router {interface().version})")
-        return Router()
+        return Router(folder=started.home)
     return process.main(interface(), handlers, argv, name=NAME, stop_wait=STOP_WAIT)
 
 

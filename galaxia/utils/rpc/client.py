@@ -22,7 +22,7 @@ server asks of it -- calls back -- each on a thread of its own, as the server's 
 import socket
 import threading
 import time
-from typing import Any, Dict, Generic, Iterator, Mapping, Optional, Type, TypeVar, Union, cast
+from typing import Any, Callable, Dict, Generic, Iterator, Mapping, Optional, Type, TypeVar, Union, cast
 
 from . import frames
 from .errors import KINDS, Error, Invalid, Lost, Mismatch, TimedOut, raised
@@ -109,9 +109,10 @@ class Client:
                  timeout: Optional[float] = CALL_WAIT, connect_wait: float = CONNECT_WAIT,
                  handlers: Optional[Handlers] = None, callbacks: Optional[Interface] = None,
                  errors: Optional[Mapping[str, Type[Error]]] = None, reconnect: bool = True, lazy: bool = False,
-                 name: str = "rpc-client"):
+                 name: str = "rpc-client", open_connection: Callable[[str, float], socket.socket] = open_socket):
         self.path, self.timeout, self.connect_wait, self.reconnect, self.name = \
             path, timeout, connect_wait, reconnect, name
+        self._open_connection = open_connection
         self.said = hello_of(interface, version, caller, hello)
         self.kinds: Dict[str, Type[Error]] = {**KINDS, **(errors or {})}
         self.server: Dict[str, Any] = {}                    # its hello, as the server answered it
@@ -136,7 +137,7 @@ class Client:
                 return link
             if self._closed or (link is not None and not self.reconnect):
                 raise Lost(link.why if link is not None else "closed")
-            sock = open_socket(self.path, self.connect_wait)
+            sock = self._open_connection(self.path, self.connect_wait)
             link = Link(sock, requests=self._incoming if self._answerer is not None else None, name=self.name)
             link.data["pending"] = {}
             link.start()

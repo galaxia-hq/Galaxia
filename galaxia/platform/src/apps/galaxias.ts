@@ -189,7 +189,13 @@ export class Galaxias {
     } catch (err) {
       const e = err as { kind?: string; message?: string; status?: number };
       if (err instanceof AppError) throw err;
-      const status = e.kind === "not_found" ? 404 : e.kind === "invalid" ? 400 : e.kind === "refused" ? 503 : 502;
+      const status =
+        (
+          { not_found: 404, invalid: 400, launch_forbidden: 403, launch_pending: 503, refused: 503 } as Record<
+            string,
+            number
+          >
+        )[e.kind ?? ""] ?? 502;
       throw new AppError(String(e.message ?? err), status, e.kind === "refused" ? "unavailable" : (e.kind ?? ""));
     }
   }

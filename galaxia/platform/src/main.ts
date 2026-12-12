@@ -190,14 +190,7 @@ export async function build(o: {
   });
   // (step 43, I5b) the Galaxia instances of the server, and whose each app instance is: what another asks answered
   const galaxias = galaxiasFor(agents, apps, () => void changes.ring(null, "list"), o.say ?? say);
-  const replica = path.join(home.data, "role.json");
-  const launch = new PeerLaunch(
-    galaxias,
-    agents,
-    fs.existsSync(replica) && JSON.parse(fs.readFileSync(replica, "utf8")).role === "copy"
-      ? new Store(path.join(home.data, "agents", "agents.db"), serviceOpener)
-      : null,
-  );
+  const launch = new PeerLaunch(galaxias, agents);
   const refreshApps = (): Promise<void> | undefined => places.instances.follow?.();
   const places: Relationships = new Relationships({
     store,
