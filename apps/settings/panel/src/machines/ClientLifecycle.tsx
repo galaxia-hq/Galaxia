@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Asking, field } from "./GalaxiaActions";
 import type { InstanceRow } from "./galaxias";
-import { nameOf, reachable } from "./model";
+import { homeMachine, nameOf, reachable } from "./model";
 import type { StartAsk } from "./store";
 import { LOCAL, type Machine } from "./types";
 
@@ -26,6 +26,7 @@ export function FullClientForm({ server, all, replace }: { server: InstanceRow; 
     );
   const clientName = name || picked.name + "-full";
   const clientFolder = folder || (alias ? "~/.galaxia-clients/" + alias : "");
+  const endpoint = server.here ? homeMachine(all) : server.machine;
   return (
     <Asking
       label={label}
@@ -47,26 +48,49 @@ export function FullClientForm({ server, all, replace }: { server: InstanceRow; 
       })}
       fields={
         <>
-          {replace ? (
-            <span>After the full client connects, existing work can finish on the old connection.</span>
-          ) : null}
-          <label className="mc-field">
-            <span>Client machine</span>
-            <select value={picked.name} onChange={(e) => setMachine(e.currentTarget.value)}>
-              {choices.map((m) => (
-                <option key={m.name} value={m.name}>
-                  {nameOf(m)}
-                </option>
-              ))}
-            </select>
-          </label>
-          {field("server", "Server alias on the client", alias, setAlias)}
-          {field("reach", "Command to reach the server from the client", reach, setReach)}
-          {field("name", "Client name on the server", clientName, setName)}
-          {field("folder", "Client folder", clientFolder, setFolder)}
-          <span>
-            Use a command that runs Python on the server, such as <code>ssh server python3</code>.
-          </span>
+          <div className="mc-client-setup">
+            <h4>{replace ? "Upgrade to full client" : "Add a full client"}</h4>
+            <div className="mc-client-target">
+              <span>Connection target</span>
+              <div>
+                {endpoint} <code>{server.path}</code>
+              </div>
+            </div>
+            <div className="mc-client-fields">
+              {!replace ? (
+                <label className="mc-field">
+                  <span>Client machine</span>
+                  <select value={picked.name} onChange={(e) => setMachine(e.currentTarget.value)}>
+                    {choices.map((m) => (
+                      <option key={m.name} value={m.name}>
+                        {nameOf(m)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              {field("server", "Server alias on the client", alias, setAlias, 0)}
+              <label className={replace ? "mc-field" : "mc-field mc-reach"}>
+                <span>Command to reach the server from the client</span>
+                <input
+                  name="reach"
+                  value={reach}
+                  onChange={(e) => setReach(e.currentTarget.value)}
+                  placeholder="ssh server python3"
+                  spellCheck={false}
+                  autoComplete="off"
+                />
+              </label>
+            </div>
+            <details className="mc-details">
+              <summary>Client name and folder</summary>
+              <div className="mc-client-fields">
+                {field("name", "Client name on the server", clientName, setName, 0)}
+                {field("folder", "Client folder", clientFolder, setFolder, 0)}
+              </div>
+            </details>
+            {replace ? <p className="mc-quiet">Existing work can finish on the old connection.</p> : null}
+          </div>
         </>
       }
     />

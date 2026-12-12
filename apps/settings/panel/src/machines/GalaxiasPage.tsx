@@ -1,8 +1,3 @@
-// SETTINGS' GALAXIAS (DESIGN.md, step 34; the user's, 2026-12-07): "Start a new server…" and "Look again" at its top,
-// each machine's Galaxia folders (OnMachine.tsx), then the servers found in them, each a card with its clients below it
-// -- this one first, the page's own, marked -- read only; what couldn't be looked at said below. On a server: Start it
-// (stopped), Add a client here (this machine its client, in a folder named), Open (on this machine); on This Galaxia:
-// Add a client (on a machine reached), Remove the client -- each asked first (GalaxiaActions.tsx). galaxias.ts's rules.
 import { useEffect, useState } from "react";
 import { AddClientHere, AddClientOfThis, NewServer, OpenIt, RemoveClient, StartIt } from "./GalaxiaActions";
 import { ClientLifecycle, FullClientForm } from "./ClientLifecycle";
@@ -28,7 +23,7 @@ export function GalaxiasPage() {
   const all = s.machines || [];
   const missed = unread(s.found, all);
   return (
-    <div className="mc-page">
+    <div className="mc-page mc-galaxias">
       <div className="mc-head">
         <h1>Galaxias</h1>
         {!starting ? (
@@ -40,10 +35,6 @@ export function GalaxiasPage() {
           {s.looking ? "Searching…" : "Search again"}
         </button>
       </div>
-      <p className="mc-lede">
-        The marked card shows this Galaxia and where its data server runs. The following cards show Galaxias discovered
-        in each machine’s Galaxia folders.
-      </p>
       {s.error ? (
         <div className="mc-error" role="alert">
           {s.error}
@@ -56,40 +47,43 @@ export function GalaxiasPage() {
           <p className="mc-quiet">Loading Galaxias…</p>
         )
       ) : (
-        <>
-          <FoldersPart all={all} />
-          <div className="mc-servers" aria-label="Servers">
-            {cards(all, s.found, s.here).map((c) => (
-              <Card key={c.key} c={c} all={all} />
-            ))}
-          </div>
-        </>
+        <div className="mc-servers" aria-label="Servers">
+          {cards(all, s.found, s.here).map((c) => (
+            <Card key={c.key} c={c} all={all} />
+          ))}
+        </div>
       )}
       {s.found === null && s.looking ? <p className="mc-quiet">Searching each machine's Galaxia folders…</p> : null}
-      {missed.length ? (
-        <div className="mc-unread" role="note" aria-label="Not searched">
-          <p>Not everything could be searched:</p>
-          <ul>
-            {missed.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      {s.found ? (
-        <details className="mc-details mc-looked">
-          <summary>What each folder held</summary>
-          {s.found.map((f) => (
-            <div key={f.machine} className="mc-facts">
-              {f.machine === LOCAL ? nameOf(all.find((m) => m.local) ?? { name: LOCAL }) : f.machine}:{" "}
-              {f.error ?? f.folders.join(", ")}
-              {f.said.map((x) => (
-                <div key={x.folder} className="mc-said">
-                  {x.folder}: {x.why}
+      {s.machines !== null ? (
+        <details className="mc-details mc-discovery">
+          <summary>Discovery settings{missed.length ? " · Some folders couldn’t be searched" : ""}</summary>
+          <FoldersPart all={all} />
+          {missed.length ? (
+            <div className="mc-unread" role="note" aria-label="Not searched">
+              <ul>
+                {missed.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {s.found ? (
+            <details className="mc-details">
+              <summary>Scan results</summary>
+              {s.found.map((f) => (
+                <div key={f.machine} className="mc-facts">
+                  {f.machine === LOCAL ? nameOf(all.find((m) => m.local) ?? { name: LOCAL }) : f.machine}
+                  {" · "}
+                  {f.error ?? f.folders.join(", ")}
+                  {f.said.map((x) => (
+                    <div key={x.folder} className="mc-said">
+                      {x.folder} · {x.why}
+                    </div>
+                  ))}
                 </div>
               ))}
-            </div>
-          ))}
+            </details>
+          ) : null}
         </details>
       ) : null}
     </div>
@@ -97,15 +91,29 @@ export function GalaxiasPage() {
 }
 
 function Card({ c, all }: { c: ServerCard; all: Machine[] }) {
+  const title = c.replica
+    ? c.replica.machine
+      ? `Data server on ${c.replica.machine}`
+      : "Remote data server"
+    : c.head.name;
+
   return (
-    <section className={`mc-server${c.mine ? " mc-this" : ""}`} aria-label={c.head.name}>
-      <Row r={c.head} tag={c.mine ? "this page" : null} all={all} />
-      {c.mine ? <MoveServer all={all} /> : null}
-      <div className="mc-clients" aria-label="Its clients">
+    <section className={`mc-server${c.mine ? " mc-this" : ""}`} aria-label={title}>
+      <Row
+        r={c.head}
+        heading={title}
+        location={c.replica?.path}
+        tag={c.mine ? (c.replica ? "Current Galaxia" : "this page") : null}
+        all={all}
+      />
+      <div className="mc-clients" role="group" aria-label="Clients">
+        <h3>Clients</h3>
         {c.clients.map((r) => (
-          <Row key={r.key} r={r} tag={null} all={all} server={c.head} />
+          <Row key={r.key} r={r} tag={r.key === "local-replica" ? "this page" : null} all={all} server={c.head} />
         ))}
-        {c.note ? <p className="mc-quiet mc-none">{c.note}</p> : null}
+        {c.clients.length === 0 || c.note ? (
+          <p className="mc-quiet mc-none">{c.note || (c.mine ? "No clients connected" : "No clients found")}</p>
+        ) : null}
       </div>
     </section>
   );
@@ -118,6 +126,7 @@ function Actions({ r, all, server }: { r: InstanceRow; all: Machine[]; server?: 
       <>
         <AddClientOfThis all={all} />
         <FullClientForm server={r} all={all} />
+        <MoveServer all={all} />
       </>
     );
   if (r.what === "client-of-this")
@@ -150,28 +159,52 @@ function Actions({ r, all, server }: { r: InstanceRow; all: Machine[]; server?: 
   );
 }
 
-function Row({ r, tag, all, server }: { r: InstanceRow; tag: string | null; all: Machine[]; server?: InstanceRow }) {
+function Row({
+  r,
+  heading,
+  location,
+  tag,
+  all,
+  server,
+}: {
+  r: InstanceRow;
+  heading?: string;
+  location?: string;
+  tag: string | null;
+  all: Machine[];
+  server?: InstanceRow;
+}) {
   return (
     <div className="mc-row" data-instance={r.key} data-state={r.running ? "running" : "stopped"}>
       <div className="mc-line">
-        <span className={`mc-dot ${r.running ? "on" : "off"}`} aria-hidden="true" />
-        <span className="mc-name">{r.name}</span>
-        {r.kind ? <span className="mc-kind">{r.kind}</span> : null}
-        {tag ? (
-          <span className="mc-tag" title="The Galaxia whose page you're looking at">
-            {tag}
-          </span>
-        ) : null}
-        <span className="mc-actions">
-          <Actions r={r} all={all} server={server} />
-        </span>
-      </div>
-      {r.where ? <div className="mc-facts mc-where">{r.where}</div> : null}
-      {r.lines.map((line) => (
-        <div key={line} className="mc-facts mc-agents">
-          {line}
+        <div className="mc-instance-summary">
+          <div className="mc-instance-title">
+            <span
+              className={`mc-dot ${r.what === "none" && !r.path ? "" : r.running ? "on" : "off"}`}
+              aria-hidden="true"
+            />
+            {heading ? <h2 className="mc-name">{heading}</h2> : <span className="mc-name">{r.name}</span>}
+            {r.kind && !location && r.what !== "this" && r.what !== "server" ? (
+              <span className="mc-kind">{r.kind.replace(/^a /, "")}</span>
+            ) : null}
+            {tag ? <span className="mc-tag">{tag}</span> : null}
+          </div>
+          {location || r.where ? <div className="mc-facts mc-where">{location || r.where}</div> : null}
         </div>
-      ))}
+        <div className="mc-actions">
+          <Actions r={r} all={all} server={server} />
+        </div>
+      </div>
+      {r.lines.length ? (
+        <details className="mc-details mc-instance-details">
+          <summary>Activity</summary>
+          {r.lines.map((line) => (
+            <div key={line} className="mc-facts">
+              {line}
+            </div>
+          ))}
+        </details>
+      ) : null}
     </div>
   );
 }

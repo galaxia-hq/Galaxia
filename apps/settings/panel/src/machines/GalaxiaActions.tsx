@@ -198,7 +198,7 @@ export function AddClientOfThis({ all }: { all: Machine[] }) {
   if (!open)
     return (
       <button type="button" className="mc-btn" onClick={() => setOpen(true)}>
-        Add a client…
+        Add a backend client…
       </button>
     );
   return (

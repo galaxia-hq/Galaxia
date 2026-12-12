@@ -45,6 +45,7 @@ export interface ServerCard {
   clients: InstanceRow[];
   note: string;
   mine: boolean;
+  replica?: { machine?: string | null; path: string };
 }
 
 /** What runs on an instance of this Galaxia's (its machine's name `local` for this one): the agents whose runs are
@@ -104,7 +105,7 @@ export function hereSaid(h: Here | undefined): string[] {
   const others = (h?.commands ?? []).filter((a) => !h?.runs.includes(a));
   if (others.length) out.push(`Runs the commands of: ${named(others)}`);
   if (h?.apps.length) out.push(`Apps open here: ${named(h.apps)}`);
-  return out.length ? out : ["No agent or app runs here"];
+  return out;
 }
 
 const line = (machine: string, path: string | null | undefined, state: string, data?: string | null): string =>
@@ -130,25 +131,26 @@ export function cards(all: Machine[], found: Found[] | null, here: Record<string
   const local = all.find((m) => m.local);
   const me = found?.flatMap((f) => f.found).find((x) => x.kind === "server" && x.this);
   const myId = me?.id ?? null;
-  const dataServer = me?.replica_of && [me.replica_machine, me.replica_of].filter(Boolean).join(" · ");
+  const replica = me?.replica_of ? { machine: me.replica_machine, path: me.replica_of } : undefined;
   const clients = all.filter((m) => !m.local && m.listed && (m.used !== false || m.dialed));
   const mine: ServerCard = {
     key: "this",
     mine: true,
+    replica,
     head: {
       key: LOCAL,
       id: me?.id,
       name: "This Galaxia",
-      kind: dataServer ? "uses a local replica" : me ? "the data server" : "",
+      kind: me ? "the data server" : "",
       where: line(homeMachine(all), local?.there ?? local?.home, "running"),
       running: true,
-      lines: [...(dataServer ? ["Current data server: " + dataServer] : []), ...hereSaid(here[LOCAL])],
+      lines: replica ? [] : hereSaid(here[LOCAL]),
       what: "this",
       machine: LOCAL,
       path: local?.there ?? null,
       here: true,
     },
-    clients: clients.map((m) => ({
+    clients: clients.map<InstanceRow>((m) => ({
       key: m.name,
       name: m.name,
       kind: clientKind(m),
@@ -161,10 +163,18 @@ export function cards(all: Machine[], found: Found[] | null, here: Record<string
       path: m.there ?? m.home,
       here: false,
     })),
-    note: clients.length
-      ? ""
-      : "No client yet: start one on a machine in Machines, or connect one from its own machine.",
+    note: "",
   };
+  if (replica) {
+    mine.clients.unshift({
+      ...mine.head,
+      key: "local-replica",
+      name: nameOf(local ?? { name: LOCAL }),
+      kind: "Local replica",
+      lines: hereSaid(here[LOCAL]),
+      what: "none",
+    });
+  }
   const out: ServerCard[] = [mine];
   if (!found) return out;
   const servers = new Map<string, ServerCard>(); // by id (else its machine and path)
@@ -302,13 +312,12 @@ export function cards(all: Machine[], found: Found[] | null, here: Record<string
               path: null,
               here: false,
             },
-            "Their server can't be told from their folders",
+            "",
           ).clients.push(row);
       }
     }
   // (a server found only by following a join that turned out another's: not shown)
   const shown = [...servers.values()].filter((c) => !c.head.followed || c.clients.length);
-  for (const c of shown) if (!c.clients.length) c.note = "No client of it in the folders searched";
   return [...out, ...shown, ...unfound.values()];
 }
 

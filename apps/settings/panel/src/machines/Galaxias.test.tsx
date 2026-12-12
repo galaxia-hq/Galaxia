@@ -304,13 +304,16 @@ describe("the page", () => {
   it("names the current data server even when the VM's discovered Galaxia is a different installation", async () => {
     page({ "machines.instances": moved });
     await settle();
-    const own = within(screen.getByRole("region", { name: "This Galaxia" }));
-    expect(own.getByText("uses a local replica")).toBeTruthy();
-    expect(own.getByText("Current data server: vm · /vm/galaxia-standby/data")).toBeTruthy();
-    expect(own.getByRole("button", { name: "Move server…" })).toBeTruthy();
+    const own = within(screen.getByRole("region", { name: "Data server on vm" }));
+    const header = own.getByRole("heading", { name: "Data server on vm" }).closest(".mc-row") as HTMLElement;
+    expect(within(header).getByText("/vm/galaxia-standby/data")).toBeTruthy();
+    expect(within(header).getByRole("button", { name: "Move server…" })).toBeTruthy();
+    const clients = within(own.getByRole("group", { name: "Clients" }));
+    expect(clients.getByText("Local replica")).toBeTruthy();
+    expect(clients.getByText("this page")).toBeTruthy();
+    expect(clients.getByRole("button", { name: "Upgrade to full client…" })).toBeTruthy();
     const other = within(screen.getByRole("region", { name: "Server on vm" }));
     expect(other.getByText("on instance-1 · home path: /home/u/.galaxia · running")).toBeTruthy();
-    expect(other.queryByText(/Current data server/)).toBeNull();
   });
 
   it("refreshes the data server after a switch even if a pre-switch search is still running", async () => {
@@ -326,7 +329,7 @@ describe("the page", () => {
 
     await act(async () => begin({ what: "switch-move", machine: "local", path: "standby" }));
     await act(async () => finish(FOUND));
-    await waitFor(() => expect(screen.getByText("Current data server: vm · /vm/galaxia-standby/data")).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Data server on vm" })).toBeTruthy());
     expect(searches).toBe(2);
   });
 

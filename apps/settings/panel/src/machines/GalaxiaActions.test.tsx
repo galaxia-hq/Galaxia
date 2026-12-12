@@ -232,7 +232,7 @@ describe("what can be done", () => {
     const fake = page();
     await settle();
     const mine = card("This Galaxia");
-    fireEvent.click(within(mine).getByRole("button", { name: "Add a client…" }));
+    fireEvent.click(within(mine).getByRole("button", { name: "Add a backend client…" }));
     const ask = within(mine).getByRole("group", { name: "Add a client of this Galaxia" });
     expect(ask.textContent).toContain("run its agents' commands and apps without a panel on box");
     expect(fake.made("machines.use")).toEqual([]);
@@ -253,7 +253,11 @@ describe("what can be done", () => {
     const fake = page();
     await settle();
     fireEvent.click(within(row("vm")).getByRole("button", { name: "Upgrade to full client…" }));
-    const form = within(screen.getByRole("form", { name: "Upgrade to full client…" }));
+    const setup = screen.getByRole("form", { name: "Upgrade to full client…" });
+    const form = within(setup);
+    expect(form.getByText("Connection target")).toBeTruthy();
+    expect(form.getByText("/Users/u/.galaxia")).toBeTruthy();
+    expect(form.getByText("Client name and folder").closest("details")?.open).toBe(false);
     fireEvent.change(form.getByLabelText("Server alias on the client"), { target: { value: "mac" } });
     fireEvent.change(form.getByLabelText("Command to reach the server from the client"), {
       target: { value: "ssh mac python3" },

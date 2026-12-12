@@ -37,37 +37,164 @@
   color: var(--muted);
   font-size: var(--fs-meta);
 }
-/* (step 34) the servers, each a card -- its own row, then its clients below it, on a line down their left -- the one
-   whose page this is in the accent colour, tagged "this page" */
+/* Server groups and their client rows. */
+.mc-galaxias {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mc-galaxias .mc-head {
+  flex-wrap: wrap;
+}
 .mc-servers {
   display: grid;
-  gap: 14px;
+  gap: 16px;
 }
 .mc-server {
+  container-type: inline-size;
+  min-width: 0;
   border: 1px solid var(--grid);
   border-radius: 10px;
-  overflow: hidden;
 }
-.mc-server.mc-this {
-  border-color: var(--s1);
+.mc-server > .mc-row {
+  padding: 14px 16px;
 }
 .mc-server.mc-this > .mc-row {
-  background: color-mix(in srgb, var(--s1) 12%, transparent);
+  box-shadow: inset 3px 0 var(--s1);
+  border-radius: 9px 9px 0 0;
 }
+.mc-server .mc-line {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.mc-instance-summary {
+  flex: 1 1 13rem;
+  min-width: 0;
+}
+.mc-instance-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  overflow-wrap: anywhere;
+}
+.mc-instance-title h2 {
+  margin: 0;
+  font-size: 15px;
+}
+.mc-instance-title .mc-kind,
 .mc-tag {
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--s1);
-  color: #fff;
   font-size: var(--fs-meta);
 }
+.mc-tag {
+  padding: 0 6px;
+  border: 1px solid var(--grid);
+  border-radius: 4px;
+  color: var(--ink-2);
+}
 .mc-clients {
-  margin: 0 12px 10px 17px;
-  border-left: 2px solid var(--grid);
+  border-top: 1px solid var(--grid);
+  padding: 10px 16px 4px;
+}
+.mc-clients h3 {
+  margin: 0 0 1px;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  font-weight: 600;
 }
 .mc-clients > .mc-row {
+  padding: 9px 0;
+}
+.mc-clients > .mc-row:nth-child(2) {
   border-top: 0;
-  padding-left: 14px;
+}
+.mc-server .mc-actions {
+  display: contents;
+}
+.mc-server .mc-line > .mc-actions > .mc-btn,
+.mc-server .mc-line > .mc-actions > .mc-btns {
+  margin-left: 0;
+}
+.mc-galaxias .mc-ask {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--grid);
+  border-radius: 8px;
+  background: var(--wash);
+}
+.mc-server .mc-actions > .mc-ask {
+  flex: 1 0 100%;
+  order: 1;
+  margin-top: 4px;
+}
+.mc-galaxias .mc-ask .mc-btn {
+  margin-left: 0;
+}
+.mc-galaxias .mc-ask input,
+.mc-galaxias .mc-ask select {
+  max-width: 100%;
+  min-width: 0;
+}
+.mc-galaxias .mc-confirm > span {
+  flex-basis: 100%;
+}
+.mc-client-setup {
+  flex: 1 0 100%;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+.mc-client-setup h4 {
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+}
+.mc-client-target {
+  font-size: var(--fs-meta);
+  overflow-wrap: anywhere;
+}
+.mc-client-target span {
+  color: var(--muted);
+}
+.mc-client-target code {
+  margin-left: 4px;
+}
+.mc-client-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+@container (max-width: 480px) {
+  .mc-instance-summary {
+    flex-basis: 100%;
+  }
+  .mc-client-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.mc-client-fields .mc-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.mc-client-fields .mc-reach {
+  grid-column: 1 / -1;
+}
+.mc-client-setup .mc-details,
+.mc-discovery.mc-details,
+.mc-discovery .mc-details {
+  margin-left: 0;
+}
+.mc-client-setup details[open] > summary,
+.mc-discovery[open] > summary {
+  margin-bottom: 8px;
+}
+.mc-discovery > summary {
+  max-width: 100%;
+}
+.mc-instance-details {
+  margin-top: 3px;
 }
 .mc-details {
   margin-left: 18px;
@@ -146,14 +273,11 @@
   overflow-wrap: anywhere;
 }
 .mc-none {
-  padding: 8px 14px;
+  padding: 4px 0 7px;
 }
 .mc-line a.mc-btn {
   margin-left: auto;
   text-decoration: none;
-}
-.mc-looked {
-  margin-left: 0;
 }
 .mc-unread {
   color: var(--ink-2);
