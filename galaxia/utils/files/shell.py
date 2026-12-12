@@ -1304,11 +1304,12 @@ def script_calls(script: str) -> List[Tuple[str, Any]]:
     return out
 
 
-def direct_tool_calls(script: str) -> List[str]:
-    """Recognize an entire script of direct, awaited tool calls with literal args or bare references.
-    Templates may interpolate a preceding literal string directly or with JSON.stringify.
-    A single call may also bind and print its result. Return [] for any other JavaScript."""
-    names: List[str] = []
+def direct_tool_calls(script: str) -> List[Tuple[str, Any]]:
+    """Read the names and arguments of a script consisting entirely of direct, awaited tool calls.
+    Bare references may stand in for argument values. Templates may interpolate a preceding literal string
+    directly or with JSON.stringify. A single call may also bind and print its result. Return [] for any other
+    JavaScript."""
+    calls: List[Tuple[str, Any]] = []
     pos, binding = _space(script, 0), None
     strings: Dict[str, str] = {}
     # Read leading literal declarations, such as a command inserted into Python source.
@@ -1331,29 +1332,29 @@ def direct_tool_calls(script: str) -> List[str]:
         if start is None:
             return []
         try:
-            _, end = _literal(script, tool.end(), references=True, template_strings=strings)
+            args, end = _literal(script, tool.end(), references=True, template_strings=strings)
         except (_NotLiteral, ValueError, IndexError, OverflowError, RecursionError):
             return []
         end = _space(script, end)
         if script[end:end + 1] != ")":
             return []
         pos = _space(script, end + 1)
-        names.append(tool.group(1))
+        calls.append((tool.group(1), args))
         binding = start.group(1)
         if binding == "JSON":
             return []
         if binding is not None:
             strings.pop(binding, None)
         if pos == len(script):
-            return names
+            return calls
         if script[pos] != ";":
             return []
         pos = _space(script, pos + 1)
     if pos == len(script):
-        return names
-    if len(names) == 1 and binding and binding != "text" and re.fullmatch(
+        return calls
+    if len(calls) == 1 and binding and binding != "text" and re.fullmatch(
             rf"text\s*\(\s*{re.escape(binding)}(?:\s*\.\s*content)?\s*\)\s*;?\s*", script[pos:]):
-        return names
+        return calls
     return []
 
 

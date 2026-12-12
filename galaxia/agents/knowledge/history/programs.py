@@ -145,11 +145,12 @@ def runtime_runs(conn: sqlite3.Connection, channel: str, after: int, before: Opt
     return runs
 
 
-def _runtime_wrapper(conn: sqlite3.Connection, channel: str, before: int) -> Optional[Dict[str, Any]]:
-    """Find the sole call in the current model answer that could start a program."""
+def _runtime_wrapper(conn: sqlite3.Connection, channel: str, before: int,
+                     started: Dict[str, Any], binding: int) -> Optional[Dict[str, Any]]:
+    """Find the model call that started the program, even if Codex yielded before it started."""
     from galaxia.utils.files.shell import CODE_MODE
 
-    floor = max(0, before - RUN_SPAN)
+    floor = max(binding, before - RUN_SPAN)
     step = next((row for row, p in _latest(conn, event_types.MODEL_CALL, channel, before, floor)
                  if p.get("kind") == "turn"), floor)
     wrappers = []
@@ -160,20 +161,48 @@ def _runtime_wrapper(conn: sqlite3.Connection, channel: str, before: int) -> Opt
             wrappers.append(p)
             if len(wrappers) > 1:
                 return None
-    return wrappers[0] if wrappers else None
+    if wrappers:
+        return wrappers[0]
+
+    # Code Mode can yield to the next model call while the tool is still starting. Beyond the current
+    # answer, require the Python code to match and stay within this user turn.
+    code = code_of(started)
+    if code is None:
+        return None
+    recent, _ = next(_latest(conn, event_types.USER_MESSAGE, channel, step, floor), (floor, {}))
+    match = None
+    for _, reply in islice(_latest(conn, event_types.REPLY_PART, channel, step, recent), RUNS_LOOKED_AT):
+        p = agent_log.obj(reply.get("payload"))
+        source = p.get("input")
+        if not (p.get("call_id") and p.get("name") == CODE_MODE and isinstance(source, str)):
+            continue
+        direct = direct_program_script(source)
+        if len(direct) != 1:
+            continue
+        given = agent_log.obj(direct[0][1])
+        description = given.get("description")
+        if code_of(given) != code:
+            continue
+        if isinstance(description, str) and (" ".join(description.split()) or None) != started.get("description"):
+            continue
+        if match is not None:
+            return None
+        match = p
+    return match
 
 
-def direct_program_script(source: str) -> List[str]:
+def direct_program_script(source: str) -> List[Tuple[str, Any]]:
     """The direct calls of a script with exactly one program invocation, or [] if its coverage is uncertain."""
     from galaxia.utils.files.shell import direct_tool_calls
 
     calls = direct_tool_calls(source)
-    return calls if sum(is_program(name) for name in calls) == 1 else []
+    return calls if sum(is_program(name) for name, _ in calls) == 1 else []
 
 
-def runtime_parent(conn: sqlite3.Connection, channel: str, before: int) -> Optional[str]:
+def runtime_parent(conn: sqlite3.Connection, channel: str, before: int, started: Dict[str, Any],
+                   binding: int) -> Optional[str]:
     """A wrapper Chat can hide whole because its only invocation started a recorded program."""
-    wrapper = _runtime_wrapper(conn, channel, before)
+    wrapper = _runtime_wrapper(conn, channel, before, started, binding)
     if wrapper is None:
         return None
     if is_program(wrapper.get("name")):
@@ -182,12 +211,12 @@ def runtime_parent(conn: sqlite3.Connection, channel: str, before: int) -> Optio
     return wrapper["call_id"] if len(calls) == 1 else None
 
 
-def has_runtime_program(conn: sqlite3.Connection, channel: str, before: int, cid: str) -> bool:
-    """Whether the preceding run was started by this exact Code Mode call."""
-    started = next(_latest(conn, event_types.EXEC_STARTED, channel, before, max(0, before - RUN_SPAN)), None)
+def has_runtime_program(conn: sqlite3.Connection, channel: str, before: int, cid: str, binding: int) -> bool:
+    """Whether the preceding run in this harness binding was started by this exact Code Mode call."""
+    started = next(_latest(conn, event_types.EXEC_STARTED, channel, before, max(binding, before - RUN_SPAN)), None)
     if started is None:
         return False
-    wrapper = _runtime_wrapper(conn, channel, started[0])
+    wrapper = _runtime_wrapper(conn, channel, started[0], started[1], binding)
     return wrapper is not None and wrapper.get("call_id") == cid
 
 

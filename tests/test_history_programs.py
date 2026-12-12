@@ -402,6 +402,64 @@ class ProgramsTest(unittest.TestCase):
         self.assertEqual(done["call"]["view"]["command"], "grep -c TODO a.py")
         self.assertFalse(done["running"])
 
+    def test_a_yielded_codex_wrapper_has_one_program_when_the_runtime_start_arrives_late(self):
+        source = ('const command = "grep -c TODO a.py";\n'
+                  'const r = await tools.mcp__ag_apps__galaxia_exec({description: "Find TODOs",'
+                  'code: `print(${JSON.stringify(command)})`}); text(r.content);')
+        call = {"type": "custom_tool_call", "call_id": "x1", "name": "exec", "input": source}
+        yielded = {"type": "custom_tool_call_output", "call_id": "x1",
+                   "output": "Script running with cell ID 33\nWall time 1.0 seconds\nOutput:\n"}
+        poll = {"type": "function_call", "call_id": "x2", "name": "wait", "arguments": '{"cell_id":"33"}'}
+        channel = "codex-yielded-program"
+        transcript = (
+            ("model_call", {"kind": "turn", "harness": "codex"}), files_test.asked("count"),
+            ("reply_part", {"type": "tool_call", "payload": call}),
+            ("model_call", {"kind": "turn", "harness": "codex"}), ("tool_call", call), ("tool_output", yielded),
+        )
+        self.add(*transcript, channel=channel)
+        with sqlite3.connect(self.db) as conn:
+            backend = chat_backend.backend()
+            before = backend.view(conn, channel, None, 0, mode="first")["turns"][-1]
+            self.assertEqual(before["calls"], 1)
+            self.add(("exec_started", {"run": "r1", "code": 'print("grep -c TODO a.py")',
+                                       "description": "Find TODOs"}), channel=channel)
+            after = backend.view(conn, channel, None, 0, mode="follow")["turns"][-1]
+            self.assertEqual(after["calls"], 1)
+            self.assertEqual(after["now"]["text"], "Find TODOs")
+
+        self.add(("reply_part", {"type": "tool_call", "payload": poll}),
+                 ("exec_call", {"run": "r1", "n": 1, "chat": True, **grep()}),
+                 ("exec_ended", {"run": "r1", "ok": True, "chat": True, "output": "2"}),
+                 ("model_call", {"kind": "turn", "harness": "codex"}), ("tool_call", poll),
+                 ("tool_output", {"type": "function_call_output", "call_id": "x2",
+                                  "output": "Script completed\nWall time 0.0 seconds\nOutput:\n2"}),
+                 files_test.said("Two."), channel=channel)
+        commands = self.commands(channel)
+        self.assertEqual([c["text"] for c in commands], ["grep -c TODO a.py", "wait"])
+        self.assertEqual(commands[0]["program"]["text"], "Find TODOs")
+        self.assertEqual(chat_backend.files("g", channel, cwd="/w")["turns"][-1]["calls"], 2)
+
+        different = "codex-yielded-different-program"
+        self.add(*transcript, ("exec_started", {"run": "r2", "code": "print(3)", "description": "Find TODOs"}),
+                 channel=different)
+        self.assertEqual(len(self.commands(different)), 2)
+
+    def test_a_late_program_does_not_match_an_earlier_codex_binding(self):
+        source = ('const r = await tools.mcp__ag_apps__galaxia_exec({code: "print(2)"});'
+                  'text(r.content);')
+        call = {"type": "custom_tool_call", "call_id": "old", "name": "exec", "input": source}
+        channel = "codex-rebound"
+        self.add(("model_call", {"kind": "turn", "harness": "codex"}), files_test.asked("count"),
+                 ("reply_part", {"type": "tool_call", "payload": call}),
+                 ("harness", {"switched_from": "codex", "harness": "claude"}),
+                 ("harness", {"switched_from": "claude", "harness": "codex"}),
+                 ("model_call", {"kind": "turn", "harness": "codex"}),
+                 ("exec_started", {"run": "new", "code": "print(2)"}), channel=channel)
+        event = next(e for e in self.page(channel) if e["type"] == "exec_started")
+        runtime, = event["parts"]
+        self.assertEqual(runtime["id"], "new")
+        self.assertNotIn("parent", runtime)
+
     def test_a_mixed_codex_script_keeps_its_other_tool_without_a_second_program_row(self):
         source = ('await tools.mcp__ag_apps__galaxia_exec({code: program, description: label});'
                   'await tools.exec_command({cmd: "pwd"});')

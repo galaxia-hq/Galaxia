@@ -305,7 +305,8 @@ def _programs_in(part: Dict[str, Any], calls: "_Calls", row: int) -> Optional[st
     told = False
     program_slots = [k for k, v in enumerate(views) if programs.is_program(v.get("name"))]
     runtime_slots = set()
-    if program_slots and part.get("id") and programs.has_runtime_program(calls.conn, calls.channel, row, part["id"]):
+    if program_slots and part.get("id") and programs.has_runtime_program(
+            calls.conn, calls.channel, row, part["id"], calls.binding_at(row)):
         source = part.get("input")
         direct = programs.direct_program_script(source) if isinstance(source, str) else []
         if not direct:
@@ -470,7 +471,7 @@ def _event(r: Sequence[Any], cols: _Columns, channel: str, harness: Optional[str
     if typ in event_types.EXEC_RECORDS and is_object(payload):
         parts = programs.runtime_parts(typ, payload)
         if typ == event_types.EXEC_STARTED and parts and calls is not None:
-            parent = programs.runtime_parent(calls.conn, channel, r[0])
+            parent = programs.runtime_parent(calls.conn, channel, r[0], payload, calls.binding_at(r[0]))
             if parent:
                 parts[0]["parent"] = parent
     if typ == "reply_part" and is_object(payload):
