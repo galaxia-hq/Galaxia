@@ -78,6 +78,7 @@ class Given:
     titles: Callable[[], Dict[str, str]] = dict
     coordinator_names: Callable[[List[Agent], Dict[str, str]], Dict[str, str]] = _no_names
     places: Callable[[], Dict[str, Dict[str, Any]]] = dict
+    places_for: Optional[Callable[[Set[Any]], Dict[str, Dict[str, Any]]]] = None
 
 
 NOTHING = Given()                       # a read given nothing: no follower, no titles, no scope's names (a test)
@@ -286,14 +287,15 @@ def entries(group: GroupId, channels: Set[Any], started: List[Listed], given: Gi
     mine = [s for s in started if s.agent.group == group and s.agent.id in channels]
     starters: Dict[str, Dict[str, Dict[str, Any]]] = {}
     try:
-        agents = indexed(conn, now, set(channels)) if conn is not None else []
+        # A pane must not catch up or persist the workspace-wide index while reading one agent.
+        agents = home_reads.agents_of(conn, now, channels) if conn is not None else []
         if conn is not None and {s.agent.id for s in mine} - {a.channel for a in agents}:
-            starters[group] = home_reads.starts_of(conn)
+            starters[group] = home_reads.starts_of(conn, channels)
     finally:
         if conn is not None:
             conn.close()
     g: List[Dict[str, Any]] = [{"name": group, "agents": [Entry(read=a) for a in agents], "last": None}]
-    with_started(g, mine, now, reading=given, starters=starters)
+    with_started(g, mine, now, reading=given, starters=starters, channels=channels)
     return g[0]["agents"]                            # (what home() would watch: not from here)
 
 
@@ -304,12 +306,24 @@ def agent_record(group: GroupId, channel: str, started: List[Listed], given: Giv
     return next(iter(actors(group, {channel}, started, given)), None)
 
 
+def _selected(registry: Optional["Started"], channels: Sequence[AgentId]) -> List[Listed]:
+    if not registry:
+        return []
+    selected = []
+    for channel in channels:
+        try:
+            selected.append(who.session(registry, channel))
+        except NotFound:
+            pass  # Externally started agents have history without a runtime session.
+    return selected
+
+
 def agent_now(registry: Optional["Started"], group: GroupId, agent: AgentId, given: Given = NOTHING) -> AgentNow:
     """`agent_record`'s read, with the platform's sessions (none, where it runs none), as AgentAPI's AgentNow (records.py's
     `now_of_entry`: its state's version, context and recap with it): NotFound where the home lists no such agent of
     the group; Refused where its database could not be read."""
     try:
-        found = entries(group, {agent}, who.sessions(registry), given)
+        found = entries(group, {agent}, _selected(registry, [agent]), given)
     except sqlite3.Error as exc:
         _down(exc)
         raise Refused(f"{group}'s records were not read: {exc}") from exc
@@ -323,7 +337,7 @@ def home_records(registry: Optional["Started"], group: GroupId, agents: Sequence
     """The records of those agents of the group, each with its session, as the home lists them
     (`actors`): read for them alone."""
     try:
-        return actors(group, set(agents), who.sessions(registry), given)
+        return actors(group, set(agents), _selected(registry, agents), given)
     except sqlite3.Error as exc:
         _down(exc)
         raise Refused(f"{group}'s records were not read: {exc}") from exc
@@ -342,7 +356,7 @@ def group_agents(group: GroupId, started: List[Listed], given: Given = NOTHING) 
         mine = [s for s in started if s.agent.group == group]
         if conn is not None and {s.agent.id for s in mine} - {a.channel for a in agents}:
             named[group] = home_reads.names_of(conn)
-            starters[group] = home_reads.starts_of(conn)
+            starters[group] = home_reads.starts_of(conn, channels)
     finally:
         if conn is not None:
             conn.close()
@@ -389,7 +403,7 @@ class Kept:
 def with_started(groups: List[Dict[str, Any]], started: List[Listed], now: Optional[float] = None,
                  named: Optional[Dict[str, Dict[str, NameRead]]] = None, newest: bool = False,
                  stored: Optional[Dict[str, Dict[str, Answered]]] = None, reading: Given = NOTHING,
-                 starters: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None) -> None:
+                 starters: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None, channels: Optional[Set[Any]] = None) -> None:
     """Each session started here on its agent's record (each group's `agents` the read's Entries: its `session`); one
     with no message yet listed all the same, with the name the reader gave it (`named`: {gatherer: names}), if any, and
     the agent that started it (`starters`: {gatherer: {channel: its `started_by` record}}), if one did. Then
@@ -400,7 +414,8 @@ def with_started(groups: List[Dict[str, Any]], started: List[Listed], now: Optio
     now = time.time() if now is None else now
     by_name = {g["name"]: g for g in groups}
     # each coordinator agent named after its scope: "Figures coordinator"; over a group, its title
-    coordinators = reading.coordinator_names([s.agent for s in started], reading.titles() or {})
+    named_agents = [s.agent for s in started if s.agent.role == COORDINATOR]
+    coordinators = reading.coordinator_names(named_agents, reading.titles() or {}) if named_agents else {}
     listed_in: Dict[str, Dict[str, Entry]] = {}     # each group's agents by id, as a session asks for its own
     for listed in started:
         s, now_held = listed.agent, listed.now
@@ -439,8 +454,11 @@ def with_started(groups: List[Dict[str, Any]], started: List[Listed], now: Optio
                                                           now_held.pid if now_held is not None else None):
             a.read.holder.platform = True          # the platform's own agent or terminal (or a process under it)
         a.read.created = min((x for x in (a.read.created, agent_log.seconds(s.created_at)) if x), default=None)
-    view_status.with_states(groups, now, reading.follower, {listed.agent.id: listed for listed in started})
-    with_instances(groups, reading.places())
+    # The workspace follower catches up every agent and can be saving its snapshot upstream.
+    # A pane takes its ready states or replays just those channels on the local log.
+    view_status.with_states(groups, now, reading.follower, {listed.agent.id: listed for listed in started},
+                            selected=channels is not None)
+    with_instances(groups, reading.places_for(channels) if channels is not None and reading.places_for else reading.places())
     for g in groups:                  # newest created first, as `_agents` has them
         for a in g["agents"]:
             a.chattable = view_status.chattable(a)

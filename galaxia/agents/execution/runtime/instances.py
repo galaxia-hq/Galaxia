@@ -34,7 +34,7 @@ agents were there before instances were kept: the user's own home, where it was 
 import os
 import socket
 import time
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from galaxia.agents import db
 
@@ -155,13 +155,14 @@ def _up_of(seen: Seen, instance: str) -> Optional[bool]:
     return False if settled else None
 
 
-def places() -> Dict[str, Dict[str, Any]]:
+def places(channels: Optional[Iterable[str]] = None) -> Dict[str, Dict[str, Any]]:
     """(module doc) Every agent of another instance than this one, with where it runs and whether that is up."""
     from galaxia.agents.execution.runtime import agents
-    owners = agents.others()
+    owners = agents.others() if channels is None else agents.others(tuple(channels))
     if not owners:
         return {}
-    rows = {r["id"]: r for r in every()}
+    rows = ({r["id"]: r for r in every()} if channels is None else
+            {owner: get(owner) for owner in set(owners.values())})
     seen = _seen_now()
     out: Dict[str, Dict[str, Any]] = {}
     for agent, owner in owners.items():

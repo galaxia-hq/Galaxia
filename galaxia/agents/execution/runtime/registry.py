@@ -227,7 +227,12 @@ class Sessions:
 
     def listed(self, session_id: str) -> Listed:
         """The session as `list` has it."""
-        return next(x for x in self.list() if x.agent.id == session_id)
+        row = agents.get(session_id)
+        if row is None:
+            raise StopIteration(session_id)
+        with self.lock:
+            runner = self.runners.get(session_id)
+        return self._listed(row, runner)
 
     def live(self) -> List[str]:
         """(32.3a) The sessions whose process this registry holds, alive now: a terminal, or a headless agent's
@@ -325,7 +330,7 @@ class Sessions:
                     permission_mode=permission_mode, created_at=sessions.timestamp(), status=RunPhase.STOPPED,
                     model=model, role=own, machine=machine)
         if reserved_id is None:
-            made, created = agents.add(row), True
+            made, created = agents.add(row, local=machine is None), True
         else:
             made, created = agents.add_reserved(row)
             if made.role != own:
@@ -335,7 +340,7 @@ class Sessions:
                 event = {"type": event_types.GROUP, "id": f"{event_types.GROUP}:{session_id}:first",
                          "properties": {"channel": session_id}, "payload": {"group": group, "under": under, "name": ""}}
                 try:
-                    actions.insert(under, [event])
+                    actions.start_record(under, event)
                 except (RuntimeError, OSError, ValueError) as exc:
                     self.discard(session_id)
                     raise SessionError(f"Galaxia couldn't record it ({exc}). Nothing was started.") from None

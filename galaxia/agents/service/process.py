@@ -949,6 +949,11 @@ def build(live_updates: bool, contributions: Optional["ContributionsProvider"] =
     parts.coordination = coordination.Coordination(started, hub.ring, watch=live_updates, application=application,
                                                    records=records, runtime=parts.runtime,
                                                    organization=parts.organization)
+    if homes.copied(homes.HOME):
+        from galaxia.agents.execution.runtime import session_sync
+        parts.session_sync_stop = threading.Event()
+        threading.Thread(target=session_sync.run, args=(homes.HOME, parts.session_sync_stop, say),
+                         name="session-sync", daemon=True).start()
     return LocalAgentAPI(parts)
 
 
@@ -1023,6 +1028,8 @@ def shutdown(parts: "AgentParts") -> None:
         home_index.keep(False)
     if parts.sessions is not None:
         parts.sessions.close()
+    if parts.session_sync_stop is not None:
+        parts.session_sync_stop.set()
 
 
 def _locked(path: str, pid_path: str) -> Optional[int]:

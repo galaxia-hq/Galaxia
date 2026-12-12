@@ -79,6 +79,11 @@ export class Overview implements HomeView {
 
   // -- what it offers the other parts (interfaces/home.ts)
 
+  /** Presentation metadata from the last completed workspace read. */
+  cached(): Row | null {
+    return this.shared.value;
+  }
+
   /** The home as the page gets it (`readHome`). One read serves every stream woken by the same change (`woken`): read
    * again only once another is rung (the hub's `version`), so a read begun after the ring that woke a stream has what
    * it rang for -- not once for each stream open, which a change woke all of at once, each reading the whole home over

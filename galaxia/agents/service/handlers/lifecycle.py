@@ -78,9 +78,12 @@ class LifecycleCalls:
         """What a new agent can start with: permission modes, whether a terminal can be opened, the harnesses, and the
         one it starts on where it names none (execution's; step 25); and (step 35) the group what starts at the list's
         top gets, [start] group as written ("." one per terminal session)."""
+        from galaxia.agents.knowledge.agents.agents import harness_info
+        from galaxia.agents.model.agent import DEFAULT_HARNESS
         runtime = self.parts.runtime
         runs = runtime.available()
-        return {"permission_modes": list(runtime.PERMISSION_MODES), "terminals": runtime.TERMINALS,
+        return {"harness_info": harness_info(), "harness_default": DEFAULT_HARNESS,
+                "permission_modes": list(runtime.PERMISSION_MODES), "terminals": runtime.TERMINALS,
                 "harnesses": runs, "start_harness": runtime.start_harness() if runs else "",
                 "start_group": runtime.start_group()}
 

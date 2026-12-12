@@ -31,6 +31,7 @@ from galaxia.agents.model.roles import kept
 from galaxia.agents import db
 from galaxia.agents.organization import members as groups, kept_scopes as scopes
 from galaxia.core import home
+from . import session_sync
 
 TABLE = "sessions"
 SCHEMA = """CREATE TABLE IF NOT EXISTS sessions (
@@ -82,7 +83,7 @@ def _stays(conn: sqlite3.Connection, group: GroupId, to: str, actors: Sequence[s
 db.table(TABLE, SCHEMA, added=ADDED, on_added=_added, actor="session_id", merged=db.MOVE, on_move=_stays)
 
 
-def _agent(row: sqlite3.Row, recorded: Dict[str, Optional[str]]) -> Agent:
+def _agent(row: sqlite3.Row | Dict[str, Any], recorded: Dict[str, Optional[str]]) -> Agent:
     r: Dict[str, Any] = dict(row)
     started_in = r["group_name"]
     return Agent(id=r["session_id"], group=groups.group_of(recorded, r["session_id"], r.get("started_as")) or started_in,
@@ -107,10 +108,10 @@ def _db() -> sqlite3.Connection:
     return db.write(TABLE, rows=True)
 
 
-def add(agent: Agent) -> Agent:
+def add(agent: Agent, *, local: bool = False) -> Agent:
     """`agent` kept, its row made: its group as the one it is started in. -> it, as read back. ValueError for a role
     not the agent layer's own (COORDINATOR or None)."""
-    return _add(agent, False)[0]
+    return _add(agent, False, local=local)[0]
 
 
 def add_reserved(agent: Agent) -> Tuple[Agent, bool]:
@@ -118,7 +119,7 @@ def add_reserved(agent: Agent) -> Tuple[Agent, bool]:
     return _add(agent, True)
 
 
-def _add(agent: Agent, if_absent: bool) -> Tuple[Agent, bool]:
+def _add(agent: Agent, if_absent: bool, *, local: bool = False) -> Tuple[Agent, bool]:
     if kept(agent.role) != agent.role:
         raise ValueError(f"role {agent.role!r}: an agent layer's own, or none")
     row = {"session_id": agent.id, "group_name": agent.started_in or agent.group, "harness": str(agent.harness),
@@ -127,35 +128,43 @@ def _add(agent: Agent, if_absent: bool) -> Tuple[Agent, bool]:
            "model": agent.model, "started_as": agent.started_as, "ended": agent.ended,
            "role": agent.role.value if agent.role is not None else None, "harness_id": agent.harness_id,
            "machine": agent.machine or None, "instance": own_instance}
+    if local and own_instance:
+        file = session_sync.path(home.HOME)
+        if file:
+            session_sync.add(file, row)
+            return agent, True
     conn = _db()
     try:
         conflict = " ON CONFLICT(session_id) DO NOTHING" if if_absent else ""
         written = conn.execute(f"INSERT INTO sessions ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})" + conflict,
                                tuple(row.values())).rowcount
+        stored = conn.execute("SELECT * FROM sessions WHERE session_id=?", (agent.id,)).fetchone()
     finally:
         conn.close()
-    made = get(agent.id)
-    assert made is not None, agent.id               # (its row, just made)
-    return made, bool(written)
+    return _agent(stored, groups.recorded_for(agent.id, dict(stored).get("started_as"))), bool(written)
 
 
 def get(agent_id: str) -> Optional[Agent]:
     """The agent kept under `agent_id`; None: none is."""
-    conn = _db()
-    try:
-        r = conn.execute(f"SELECT {', '.join(COLUMNS)} FROM sessions WHERE session_id = ?", (agent_id,)).fetchone()
-    finally:
-        conn.close()
-    return _agent(r, _recorded()) if r else None
+    pending = session_sync.rows(session_sync.path(home.HOME), agent_id)
+    if agent_id in pending:
+        row = pending[agent_id]
+        return _agent(row, groups.recorded_for(agent_id, row.get("started_as")))
+    with db.reading(rows=True) as conn:
+        if conn is None or not db.has(conn, TABLE):
+            return None
+        r = conn.execute("SELECT * FROM sessions WHERE session_id=?", (agent_id,)).fetchone()
+    return _agent(r, groups.recorded_for(agent_id, dict(r).get("started_as"))) if r else None
 
 
 def instance_of(agent_id: str) -> Optional[str]:
-    """(step 43) The instance that started the agent (module doc); None: none kept, or no such agent."""
-    conn = _db()
-    try:
-        r = conn.execute("SELECT instance FROM sessions WHERE session_id = ?", (agent_id,)).fetchone()
-    finally:
-        conn.close()
+    pending = session_sync.rows(session_sync.path(home.HOME), agent_id)
+    if agent_id in pending:
+        return pending[agent_id]["instance"]
+    with db.reading() as conn:
+        if conn is None or "instance" not in db.columns(conn, TABLE):
+            return None
+        r = conn.execute("SELECT instance FROM sessions WHERE session_id=?", (agent_id,)).fetchone()
     return r[0] if r else None
 
 
@@ -187,7 +196,7 @@ def own(instance: Optional[str]) -> None:
     own_instance = instance
 
 
-def others() -> Dict[str, str]:
+def others(channels: Optional[Sequence[str]] = None) -> Dict[str, str]:
     """(step 43, I3) Every agent another instance started: {agent: that instance} -- one read; {} where no instance is
     registered here, or none but this one has an agent (a whole home's, always)."""
     if own_instance is None:
@@ -195,8 +204,12 @@ def others() -> Dict[str, str]:
     with db.reading() as conn:
         if conn is None or not db.has(conn, TABLE) or "instance" not in db.columns(conn, TABLE):
             return {}
-        return {r[0]: r[1] for r in conn.execute(
-            "SELECT session_id, instance FROM sessions WHERE instance IS NOT NULL AND instance != ?", (own_instance,))}
+        query = "SELECT session_id, instance FROM sessions WHERE instance IS NOT NULL AND instance != ?"
+        args = [own_instance]
+        if channels is not None:
+            query += f" AND session_id IN ({', '.join('?' for _ in channels)})"
+            args.extend(channels)
+        return dict(conn.execute(query, args))
 
 
 def own_unowned(conn: sqlite3.Connection, instance: str) -> int:
@@ -214,14 +227,15 @@ def _ours() -> Tuple[str, Tuple[Any, ...]]:
 
 def every() -> List[Agent]:
     """Every agent kept, newest first, read-only: [] while there is no table."""
+    pending = session_sync.rows(session_sync.path(home.HOME))
     with db.reading(rows=True) as conn:
-        if conn is None or not db.has(conn, TABLE):
-            return []
-        have = db.columns(conn, TABLE)      # a table from before columns were added (read before any write added them)
-        rows = conn.execute(f"SELECT {', '.join(c for c in COLUMNS if c in have)} FROM sessions "
-                            "ORDER BY created_at DESC").fetchall()
+        rows = list(conn.execute("SELECT * FROM sessions ORDER BY created_at DESC")) if conn and db.has(conn, TABLE) else []
     recorded = _recorded()
-    return [_agent(r, recorded) for r in rows]
+    result = [_agent(r, recorded) for r in rows if r["session_id"] not in pending]
+    if pending:
+        result.extend(_agent(r, recorded) for r in pending.values())
+        result.sort(key=lambda a: a.created_at, reverse=True)
+    return result
 
 
 def change(agent_id: str, **values: Any) -> Optional[Agent]:
@@ -232,7 +246,7 @@ def change(agent_id: str, **values: Any) -> Optional[Agent]:
     if "role" in values and kept(values["role"]) != values["role"]:
         raise ValueError(f"role {values['role']!r}: an agent layer's own, or none")
     columns = {k: v.value if isinstance(v, enum.Enum) else v for k, v in values.items()}   # (an enum: its word)
-    if columns:
+    if columns and not session_sync.change(session_sync.path(home.HOME), agent_id, columns):
         conn = _db()
         try:
             conn.execute(f"UPDATE sessions SET {', '.join(k + ' = ?' for k in columns)} WHERE session_id = ?",
@@ -247,6 +261,7 @@ def left_running(held: Iterable[str], at: Optional[float] = None) -> Tuple[List[
     supervisor holds it on), stopped and kept as of `at`: (those ids, every agent's id). Of this process's instance's
     agents alone (`mine`, step 43): another instance holds its own."""
     held = set(held)
+    pending = session_sync.rows(session_sync.path(home.HOME))
     ours, params = _ours()                  # (step 43) another instance's agents are its own to stop
     conn = _db()
     try:
@@ -254,12 +269,16 @@ def left_running(held: Iterable[str], at: Optional[float] = None) -> Tuple[List[
             "SELECT session_id FROM sessions WHERE status IN ('starting', 'running', 'idle', 'terminal')" + ours,
             params)]
         known = {r[0] for r in conn.execute("SELECT session_id FROM sessions")}
-        stopped = [sid for sid in running if sid not in held]
+        stopped = [sid for sid in running if sid not in held and sid not in pending]
         conn.executemany("UPDATE sessions SET status = 'stopped', kept = ? WHERE session_id = ?",
                          [(time.time() if at is None else at, sid) for sid in stopped])
     finally:
         conn.close()
-    return stopped, known
+    for sid, row in pending.items():
+        if sid not in held and row["status"] in ("starting", "running", "idle", "terminal"):
+            change(sid, status="stopped", kept=time.time() if at is None else at)
+            stopped.append(sid)
+    return stopped, known | pending.keys()
 
 
 def placed_running() -> Dict[str, str]:

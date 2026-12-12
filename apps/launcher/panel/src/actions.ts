@@ -13,9 +13,6 @@ import { cwdOf, groupOf, groupOfStart, harnessOf, harnesses, keep, placeKept, pl
 import { ALONE } from "@galaxia/ui/home/folder-groups";
 
 const said = (e: unknown): string => String((e as Error)?.message || e);
-/** How long Enter waits for a new actor's first message to be sent before it is shown anyway (a harness slow to take
- * it): long enough for a send's usual round trip, short enough that the click is seen to do something. */
-export const SEND_WAIT_MS = 2000;
 const set = (part: Partial<ReturnType<typeof useLauncher.getState>>) => useLauncher.setState(part);
 
 /** What is typed kept with the tab, as its draft. */
@@ -75,19 +72,19 @@ export async function send(): Promise<void> {
   }
   const at = started.session_id;
   keep({ place: placeKept(s, p) });
-  if (p.folder !== null)
-    await G.tree.move(`folder:${p.folder}`, { items: [at], group: started.gatherer }).catch(() => {}); // (else at the top)
-  // (sent before it is shown: Chat draws it from its first look as the turn it opens -- else, for a moment, its hello to
-  // an actor with no message yet; shown whatever comes of it, once sent, refused, or SEND_WAIT_MS gone by, its message
-  // still on its way)
-  const sending: Promise<unknown> = G.agents.send(at, text, { group: started.gatherer }).then(
+  const sendFirst = () => G.agents.send(at, text, { group: started.gatherer });
+  // File it before sending so its first turn gets the selected folder's tools.
+  const first =
+    p.folder === null
+      ? sendFirst()
+      : G.tree
+          .move(`folder:${p.folder}`, { items: [at], group: started.gatherer })
+          .catch(() => {})
+          .then(sendFirst);
+  const sending = first.then(
     () => null,
     (e: unknown) => e ?? new Error("not sent"),
   );
-  const slow = Symbol("slow");
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const first = await Promise.race([sending, new Promise((r) => (timer = setTimeout(() => r(slow), SEND_WAIT_MS)))]);
-  clearTimeout(timer);
   try {
     await G.layout.show(started.gatherer, at, { view: "files", tab });
   } catch (e) {
@@ -97,7 +94,7 @@ export async function send(): Promise<void> {
     busy: "",
     ...(current.tab.tab === tab ? { text: "" } : {}),
   }));
-  const unsent = first === slow ? await sending : first;
+  const unsent = await sending;
   if (unsent) void G.notify.say(`Not sent: ${said(unsent)}`).catch(() => {});
 }
 

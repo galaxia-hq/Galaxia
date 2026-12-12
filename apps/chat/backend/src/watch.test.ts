@@ -64,6 +64,22 @@ describe("Chat's backend's view of an agent as it changes", () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 
+  it("opens history while the first status is still pending", { timeout: 4000 }, async () => {
+    const fake = await start();
+    let release!: (value: unknown) => void;
+    fake.platform.answers["agents.now"] = () => new Promise((resolve) => (release = resolve));
+    const items = await watch(fake);
+    try {
+      const next = viewsOf<View>(items);
+      assert.equal((await counted(next)).turns_count, 2);
+      release({ now: { ...NOW, status: "running", code: "running", turn_over: false } });
+      assert.equal((await next()).current.state, "working");
+    } finally {
+      release?.({ now: NOW });
+      await items.return?.(undefined);
+    }
+  });
+
   it("watches it change, as its events are stored and its status changes", async () => {
     const fake = await start();
     const items = await watch(fake);

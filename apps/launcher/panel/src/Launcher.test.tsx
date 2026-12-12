@@ -9,7 +9,6 @@ import { failure } from "@galaxia/protocol";
 import { FakeGalaxia } from "@galaxia/kit/testing";
 import type { PanelGalaxia } from "./galaxia";
 import { Launcher } from "./Launcher";
-import { SEND_WAIT_MS } from "./actions";
 import { start } from "./start";
 import { NO_TAB, useLauncher } from "./store";
 
@@ -184,8 +183,8 @@ describe("a new tab's page", () => {
       "agents.create",
       "layout.set_start",
       "tree.move",
-      "agents.send", // (sent before it is shown: Chat's first look has its turn opening, not its hello)
       "layout.show",
+      "agents.send",
     ]);
     expect(fake.made("agents.create")).toEqual([{ group: "demo", cwd: "~/demo", harness: "codex" }]);
     expect(fake.made("tree.move")).toEqual([{ to: "folder:7", items: [NEW], group: "demo" }]);
@@ -273,26 +272,18 @@ describe("a new tab's page", () => {
     expect(document.querySelector(".nt-busy")).toBeNull();
   });
 
-  it("shows the actor started once its first message has been on its way SEND_WAIT_MS, not waiting on a slow harness", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    try {
-      homeIs(home());
-      tab();
-      let sent: (v: unknown) => void = () => {};
-      fake.answers["agents.send"] = () => new Promise((r) => (sent = r));
-      fireEvent.change(box(), { target: { value: "Look at the parser" } });
-      await enter();
-      expect(fake.made("agents.send")).toHaveLength(1);
-      expect(fake.made("layout.show")).toEqual([]); // (its message on its way: shown once it is sent...)
-      expect(document.querySelector(".nt-busy")!.textContent).toBe("Starting…");
-      await act(async () => void (await vi.advanceTimersByTimeAsync(SEND_WAIT_MS)));
-      expect(fake.made("layout.show")).toEqual([{ group: "demo", item: NEW, view: "files", tab: "t1" }]);
-      expect(document.querySelector(".nt-busy")).toBeNull();
-      await act(async () => sent({ channel: NEW, queued: true, terminal: false }));
-      expect(fake.made("notify.say")).toEqual([]);
-    } finally {
-      vi.useRealTimers();
-    }
+  it("opens the new chat while its first send is still pending", async () => {
+    homeIs(home());
+    tab();
+    let sent: (v: unknown) => void = () => {};
+    fake.answers["agents.send"] = () => new Promise((r) => (sent = r));
+    fireEvent.change(box(), { target: { value: "Look at the parser" } });
+    await enter();
+    expect(fake.made("agents.send")).toHaveLength(1);
+    expect(fake.made("layout.show")).toEqual([{ group: "demo", item: NEW, view: "files", tab: "t1" }]);
+    expect(document.querySelector(".nt-busy")).toBeNull();
+    await act(async () => sent({ channel: NEW, queued: true, terminal: false }));
+    expect(fake.made("notify.say")).toEqual([]);
   });
 
   it("takes a directory from its box -- typed, or one its group's actors work in, a click away -- and starts there", async () => {

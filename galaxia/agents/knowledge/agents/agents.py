@@ -34,6 +34,12 @@ def sessions(registry: Optional[Started]) -> List[Listed]:
 
 def session(registry: Optional[Started], agent: AgentId) -> Listed:
     """The agent's session, as `sessions` lists it."""
+    lookup = getattr(registry, "listed", None)
+    if lookup is not None:
+        try:
+            return lookup(agent)
+        except StopIteration:
+            raise NotFound(f"no session {agent} started from the platform") from None
     row = next((x for x in sessions(registry) if x.agent.id == agent), None)
     if row is None:
         raise NotFound(f"no session {agent} started from the platform")

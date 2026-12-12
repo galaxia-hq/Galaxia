@@ -1,7 +1,6 @@
 // agents/ (step 15.6), its own rules -- what the conformance suite reaches only through a real agent layer, or by
 // timing: what agents.state says an agent asks and why it fails (the Python server's calls.py's `_asking`,
-// `_failing`), an agent's record as agents.now answers it (pane.py's `record_now`), a terminal's output as it comes
-// (agent_pane.py's `terminal_output`), what a stream compares (`signature`), the group a call names (`group_of`), a
+// `_failing`), an agent's record as agents.now answers it (pane.py's `record_now`), the group a call names (`group_of`), a
 // message its box cannot take (busy), the agent layer's refusals by their kind, a pasted file kept, the streams woken
 // by the hub (agents.view's order: the agent listed, the harnesses, its detail; agents.now's change), and Python's
 // int(), float(), bytes() of an argument.
@@ -10,10 +9,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { detailOf, signature, terminalOutput, type Printed } from "../src/agents/pane/details.ts";
+import { detailOf } from "../src/agents/pane/details.ts";
 import { asking, Calls, failing, stateOf } from "../src/agents/calls.ts";
 import { refusals } from "../src/agents/errors.ts";
-import { answers, openExecutor } from "../src/agents/starts.ts";
+import { answers, executorOpening, openExecutor } from "../src/agents/starts.ts";
 import { answers as executorAnswers } from "../src/agents/executors.ts";
 import { Pane } from "../src/agents/pane/pane.ts";
 import { guessType, saveUpload } from "../src/agents/uploads.ts";
@@ -62,7 +61,9 @@ class FakeWatch implements HomeWatch {
   }
 }
 
-function parts(o: { calls?: Record<string, (a: Row) => unknown>; home?: () => Row; uploads?: string } = {}) {
+function parts(
+  o: { calls?: Record<string, (a: Row) => unknown>; home?: () => Row; cached?: () => Row; uploads?: string } = {},
+) {
   const watches: FakeWatch[] = [];
   const said: string[] = [];
   const asked: [string, Row][] = [];
@@ -81,6 +82,7 @@ function parts(o: { calls?: Record<string, (a: Row) => unknown>; home?: () => Ro
     },
     home: {
       read: async () => (o.home ? o.home() : {}),
+      cached: () => o.cached?.() ?? null,
       watch: () => {
         const w = new FakeWatch();
         watches.push(w);
@@ -227,49 +229,6 @@ describe("an agent's own now", () => {
   });
 });
 
-describe("a terminal's output", () => {
-  it("comes as it is printed: a look with nothing a keep-alive's moment, then its exit", async () => {
-    const looks: ([Buffer, number, boolean, number | null] | null)[] = [
-      [Buffer.from("ready"), 5, true, null],
-      [Buffer.alloc(0), 5, false, null],
-      [Buffer.from("!"), 6, false, null],
-      [Buffer.alloc(0), 6, false, 3],
-    ];
-    const since: number[] = [];
-    const printed: Printed = async (_t, s) => {
-      since.push(s);
-      return looks.shift() ?? null;
-    };
-    const got = [];
-    for await (const x of terminalOutput(printed, "t", 0)) got.push(x);
-    assert.deepEqual(got, [
-      ["out", { data: Buffer.from("ready"), at: 5, reset: true }],
-      null,
-      ["out", { data: Buffer.from("!"), at: 6, reset: false }],
-      ["exit", { code: 3 }],
-    ]);
-    assert.deepEqual(since, [-1, 5, 5, 6]);
-  });
-
-  it("says none where there is no terminal, and exit once one goes", async () => {
-    const none = [];
-    for await (const x of terminalOutput(async () => null, "t", 0)) none.push(x);
-    assert.deepEqual(none, [["none", { code: null }]]);
-    const looks = [[Buffer.from("x"), 1, false, null] as [Buffer, number, boolean, null], null];
-    const gone = [];
-    for await (const x of terminalOutput(async () => looks.shift() ?? null, "t", 0)) gone.push(x);
-    assert.deepEqual(gone[1], ["exit", { code: null }]);
-  });
-});
-
-describe("a stream's signature", () => {
-  it("is the value less its `now`, its keys in order at every depth", () => {
-    assert.equal(signature({ b: 1, a: { d: 2, c: 3 }, now: 5 }), signature({ a: { c: 3, d: 2 }, b: 1, now: 9 }));
-    assert.notEqual(signature({ a: 1 }), signature({ a: 2 }));
-    assert.equal(signature(null), "null");
-  });
-});
-
 describe("the pane's calls", () => {
   it("name an agent's group: the call's, else its session's, else the instance's; else refused", async () => {
     const { p } = parts({ calls: { session: (a) => (a.agent === "mine" ? { gatherer: "g2" } : refusedThrow(a)) } });
@@ -351,8 +310,15 @@ describe("the pane's streams", () => {
   it("agents.view: the agent as the home lists it first, then the harnesses, then its detail; a change told", async () => {
     let status = "idle";
     const { p, watches } = parts({
-      calls: { session: () => ({ gatherer: "g" }), detail: () => ({ calls: [] }) },
-      home: () => ({ ...home, gatherers: [{ name: "g", agents: [{ channel: "a", status }] }] }),
+      calls: {
+        session: () => ({ gatherer: "g" }),
+        detail: () => ({ calls: [] }),
+        home_records: (a) => {
+          assert.deepEqual(a.agents, ["a"]);
+          return [{ channel: "a", status }];
+        },
+      },
+      cached: () => ({ ...home, gatherers: [{ name: "g", agents: [{ channel: "a", status }] }] }),
     });
     const ac = new AbortController();
     const c = { ...ctx(), signal: ac.signal };
@@ -378,8 +344,16 @@ describe("the pane's streams", () => {
   it("agents.now: its record as the home lists it, null for none, then each change", async () => {
     let terminal = false;
     const { p, watches } = parts({
-      calls: { session: () => ({ gatherer: "g" }) },
-      home: () => ({ gatherers: [{ name: "g", agents: [{ channel: "a", status: "idle", session: { terminal } }] }] }),
+      calls: {
+        session: () => ({ gatherer: "g" }),
+        agent_now: (a) => {
+          if (a.agent !== "a") throw refused("not_found", "no agent");
+          return { terminal: { open: terminal } };
+        },
+      },
+      home: () => {
+        throw new Error("a pane must not read the home");
+      },
     });
     const pane = new Pane(p);
     const s = (await pane.answers()["agents.now"](ctx(), { channel: "a" })) as Streamed;
@@ -387,7 +361,7 @@ describe("the pane's streams", () => {
     const first = (await it.next()).value as Row;
     assert.equal(((first.now as Row).terminal as Row).open, false);
     terminal = true;
-    watches[0].ring(true, false);
+    watches[0].ring(true, true);
     const then = (await it.next()).value as Row;
     assert.equal(((then.now as Row).terminal as Row).open, true);
     const none = (await pane.answers()["agents.now"](ctx(), { channel: "zz", group: "g" })) as Streamed;
@@ -453,6 +427,24 @@ describe("the public agents.* calls", () => {
     ]); // (This Mac, its own folder) -- or as a start says
     await openExecutor(p, { session_id: "new2", gatherer: "g", cwd: "/w" }, "vm", "/far");
     assert.deepEqual(where.at(-1), { machine: "vm", folder: "/far" });
+  });
+
+  it("returns a launcher session while the local executor is opening", async () => {
+    let opened!: () => void;
+    const { p } = parts({
+      calls: {
+        start: () => ({ agent: "local", v: 1, machine: true }),
+        session: () => ({ session_id: "local", gatherer: "g" }),
+      },
+    });
+    p.ownExecutor = () => new Promise<void>((resolve) => (opened = resolve));
+    const session = await answers(p)["agents.create"](ctx(null, {}, true, "launcher"), { group: "g" });
+    assert.deepEqual(session, { session_id: "local", gatherer: "g" });
+    const ready = executorOpening("local");
+    assert.ok(ready);
+    opened();
+    await ready;
+    assert.equal(executorOpening("local"), undefined);
   });
 
   it("agents.executor: an agent's own executor moved, the executor placed on its machine first where it is not", async () => {

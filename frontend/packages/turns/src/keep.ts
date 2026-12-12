@@ -126,7 +126,6 @@ export class Chats {
         }
       });
       this.#follow(e, source);
-      await e.nowSeen;
     })().catch((err) => {
       e.opened = null;
       this.#close(e);
@@ -155,11 +154,9 @@ export class Chats {
       e.waits.now = FOLLOW_AGAIN[0];
       const got = (item as { now?: AgentNow | null }).now ?? null;
       const taken = e.tookNow(got);
-      e.sawNow();
       if (taken) e.changed();
     }));
     void stream.done.then((why) => {
-      e.sawNow();
       this.#again(
         e,
         "now",
@@ -590,7 +587,6 @@ export class Chats {
     now?.close();
     e.takeAhead();
     e.opened = null;
-    e.nowSeen = new Promise((ok) => (e.sawNow = ok));
     if (e.view) void e.locked(() => this.#write(e));
   }
 

@@ -48,6 +48,7 @@ service need -- in its own supervisor (galaxia/cli/supervised.py).
 import argparse
 import base64
 import fcntl
+import hashlib
 import itertools
 import json
 import os
@@ -117,6 +118,15 @@ def _down(what: str, exc: BaseException) -> rpc.Refused:
     return rpc.Refused(f"the server's {what} is not reached from this machine ({getattr(exc, 'message', None) or exc}):"
                        " its link is down or it is starting again -- a write waits for it; reads go on, on this "
                        "machine's copy", {"sqlite": "OperationalError", "unavailable": "database"})
+
+
+def identity_key(home: str) -> str:
+    """Namespace for durable local writes belonging to this copy of the data folder."""
+    data = os.path.realpath(homes.data(home))
+    identity = (role(data) or {}).get("copy")
+    if not identity:
+        raise sqlite3.OperationalError("no assigned copy identity")
+    return hashlib.sha256(json.dumps([data, identity]).encode()).hexdigest()
 
 
 class Upstream:

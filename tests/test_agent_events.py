@@ -404,6 +404,16 @@ class AgentNowTest(HomeBase):
         self.local = LocalAgentAPI(AgentParts(sessions=None, hub=None))
         self.api = loopback.Loopback(self.local)
 
+    def test_status_reads_local_history_while_the_workspace_follower_is_busy(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from galaxia.agents.knowledge.state.follow import Follower
+        expected = self.local.agent_now("c1", group="g")
+        follower = self.local.parts.follower = Follower(keep=False)
+        with ThreadPoolExecutor(1) as pool, follower.lock:
+            got = pool.submit(self.local.agent_now, "c1", group="g").result(timeout=2)
+        self.assertGreater(got.as_of, 0)
+        self.assertEqual((got.as_of, got.status), (expected.as_of, expected.status))
+
     def test_the_status_the_home_lists(self):
         home = self.local.home_agents()
         records = {a["channel"]: a for g in home["gatherers"] if g["name"] == "g" for a in g["agents"]}

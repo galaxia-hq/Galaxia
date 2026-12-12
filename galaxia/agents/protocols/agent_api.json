@@ -4494,6 +4494,18 @@
    "doc": "What a new agent can start with here (`start_options`): the permission modes, whether it can run in a terminal, the harnesses it can run on, and the one it starts on by default.",
    "fields": [
     {
+     "name": "harness_info",
+     "type": {
+      "map": "HarnessInfo"
+     },
+     "optional": true
+    },
+    {
+     "name": "harness_default",
+     "type": "string",
+     "optional": true
+    },
+    {
      "name": "permission_modes",
      "type": {
       "list": "string"

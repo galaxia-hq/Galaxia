@@ -174,6 +174,39 @@ def group_of(groups: Mapping[str, Optional[str]], *channels: Optional[str]) -> O
     return None
 
 
+def recorded_for(*channels: Optional[str]) -> Dict[str, Optional[str]]:
+    """Only the requested channels' latest valid membership records, using the log's channel index."""
+    if not home.merged() or not os.path.exists(home.home_db()):
+        return {}
+    found = {}
+    with query.reading(home.home_db()) as conn:
+        if conn is None:
+            return {}
+        try:
+            for channel in filter(None, channels):
+                rows = conn.execute("SELECT payload_json FROM events WHERE ifnull(p_channel, '')=? AND "
+                                    "event_type_id=(SELECT event_type_id FROM event_types WHERE name=?) "
+                                    "ORDER BY row_id DESC", (channel, GROUP))
+                for raw, in rows:
+                    p = payload(raw)
+                    if p is not None:
+                        found[channel] = p.get("group")
+                        break
+        except sqlite3.OperationalError as exc:
+            if not _missing(exc):
+                raise
+    return found
+
+
+def start_record(group: str, event: Dict[str, Any]) -> None:
+    """Commit a new private session's membership locally before its first turn."""
+    if not home.copied(home.HOME):
+        insert(group, [event])
+        return
+    from galaxia.agents.log import insert_local
+    insert_local(group, [event], event["properties"])
+
+
 def group_names(every: bool = False) -> List[str]:
     """The home's groups, by name: each a settings file of groups/ -- but those merged into another (merges.py), unless
     `every`."""
@@ -223,7 +256,16 @@ def launch_group(channel: str, group: GroupId) -> str:
     if not is_alone(group):
         return group
     path = paths.home_db()
-    if os.path.exists(path):
+    candidates = [path]
+    if home.copied(home.HOME):
+        from galaxia.agents import db
+        try:
+            candidates.append(db.history_files(group)[0])
+        except FileNotFoundError:
+            pass
+    for path in candidates:
+        if not os.path.exists(path):
+            continue
         conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=8)
         try:
             row = conn.execute("SELECT e.payload_json FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "

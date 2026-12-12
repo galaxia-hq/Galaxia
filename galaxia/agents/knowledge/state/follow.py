@@ -203,6 +203,17 @@ class Follower:
 
     # ---- answering
 
+    def current(self, source: str, agents: Iterable[str], through: int) -> Optional[Dict[str, reducer.AgentState]]:
+        """Use the requested states if the follower has this snapshot. A busy follower can be saving remotely."""
+        if not self.lock.acquire(blocking=False):
+            return None
+        try:
+            if not self.caught_up or self.rows.get(source, 0) != through:
+                return None
+            return {agent: state for agent in agents if (state := self.states.get((source, agent))) is not None}
+        finally:
+            self.lock.release()
+
     def tracked(self, agent: str) -> Optional[reducer.AgentState]:
         with self.lock:
             key = self.where.get(agent)
@@ -360,13 +371,15 @@ class Follower:
 
 
 def states(source: str, agents: Optional[Iterable[str]] = None, now: Optional[float] = None,
-           follower: Optional[Follower] = None, info: Optional[reducer.Lookup] = None) -> Dict[str, reducer.AgentState]:
+           follower: Optional[Follower] = None, info: Optional[reducer.Lookup] = None, *, selected: bool = False) -> Dict[str, reducer.AgentState]:
     """The states of `agents` of the database `source` (None: every one it has), by agent, as a read of the home finds
     them (module doc): `follower`'s, the agent service's (the reader is given it), where it follows this home --
     caught up first, so it has read at least what the database held as the read began -- else read for them alone
     (`replayed`). An agent nothing is known of is left out. sqlite3.Error: the database could not be read."""
     wanted = None if agents is None else set(agents)
-    if follower is not None and follower.home == home.HOME and not follower.stopping.is_set():
+    if follower is not None and (follower.home != home.HOME or follower.stopping.is_set()):
+        follower = None
+    if follower is not None and not selected:
         try:
             follower.catch_up(now)
         except Exception as exc:  # noqa: BLE001 - this read works them out itself
@@ -379,7 +392,9 @@ def states(source: str, agents: Optional[Iterable[str]] = None, now: Optional[fl
     if conn is None:
         return {}
     try:
-        got = replayed(conn, wanted, info)
+        cached = (follower.current(source, wanted, tail.newest_row(conn))
+                  if selected and follower is not None and wanted is not None else None)
+        got = replayed(conn, wanted, info) if cached is None else cached
     finally:
         conn.close()
     if now is not None:

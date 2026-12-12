@@ -1586,6 +1586,8 @@ export interface Models {
  * harnesses it can run on, and the one it starts on by default.
  */
 export interface StartOptions {
+  harness_info?: Record<string, HarnessInfo>;
+  harness_default?: string;
   permission_modes: string[];
   terminals: boolean;
   harnesses: string[];

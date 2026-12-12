@@ -190,7 +190,7 @@ def start_alone(started: Started, group: GroupId, cwd: str, harness: HarnessName
     event = {"type": GROUP, "id": f"{GROUP}:{channel}:{secrets.token_hex(6)}", "properties": {"channel": channel},
              "payload": {"group": ALONE + channel, "under": group, "name": ""}}
     try:
-        store_groups.insert(group, [event])
+        store_groups.start_record(group, event)
     except (RuntimeError, OSError, ValueError) as exc:
         started.discard(channel)
         raise GroupError(f"Galaxia couldn't record it ({exc}). Nothing was started.") from None
@@ -422,6 +422,7 @@ class Groups:
         same group, an actor on its own on either side, or a record ag did not take -- nothing of the platform's then
         changed."""
         channels, insts = self._merging(group, to)
+        self.runtime.flush_group(group)
         folds = self._folds(to, insts)
         said = {"group": to, "was": group, "name": self._title(to), "was_name": self._title(group)}
         events = [{"type": GROUP, "id": f"{GROUP}:{c}:{secrets.token_hex(6)}", "properties": {"channel": c},

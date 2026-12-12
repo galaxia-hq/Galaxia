@@ -91,6 +91,13 @@ def insert(group: GroupId, events: List[Dict[str, Any]]) -> List[Optional[int]]:
         raise RuntimeError(str(exc)) from None
 
 
+def start_record(group: GroupId, event: Dict[str, Any]) -> None:
+    if home.copied(home.HOME):
+        store_groups.start_record(group, event)
+    else:
+        insert(group, [event])
+
+
 def record(group: Optional[GroupId], channel: Optional[str], events: List[Dict[str, Any]], wait: bool = False) -> None:
     """`events` put in the actor's channel, in the background, in their place in the order (`wait`: before returning).
     A new group's, before its first call made its database: tried again, AGAIN_SECONDS apart, for
@@ -157,8 +164,12 @@ def chat_sending(group: GroupId, channel: str, text: str, at: float, cid: str,
         return
     events = [new_event(CHAT_SENDING, text=text, at=at, cid=cid, **({"sender": sender} if sender is not None else {}))]
     try:
-        writer.insert(home.galaxia(), store_groups.runs_under(group), events, {"channel": channel})
-    except (writer.NoLog, writer.NotWritten, ValueError):
+        if home.copied(home.HOME):
+            from galaxia.agents.log import insert_local
+            insert_local(store_groups.runs_under(group), events, {"channel": channel})
+        else:
+            writer.insert(home.galaxia(), store_groups.runs_under(group), events, {"channel": channel})
+    except (RuntimeError, writer.NoLog, writer.NotWritten, ValueError):
         record(group, channel, events)
 
 

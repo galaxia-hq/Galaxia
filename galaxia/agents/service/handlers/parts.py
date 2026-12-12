@@ -5,6 +5,7 @@ them as it wired them (the hub, the state follower, the agents kept between read
 made here but the parts' interfaces, which are the same for every agent side (`runtime`, `organization`,
 `knowledge`)."""
 
+import threading
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Callable, Optional, cast
 
@@ -40,6 +41,7 @@ class AgentParts:
     fallback: Optional["Fallback"] = None           # the files compared, once watching
     follower: Optional["Follower"] = None           # the reducer's follower, once watching: what each
     #                                                 read of the home takes its agents' states from
+    session_sync_stop: Optional[threading.Event] = None
     keeps_actions: bool = False                     # the reader's actions kept in the gatherers while this serves
     keeps_index: bool = False                       # the home's index kept in agent.db while this serves (home_index.py)
     #: the application's side (model/ports.py's Application), handed in by `build`: what coordination and groups read of
@@ -59,7 +61,7 @@ class AgentParts:
         from galaxia.agents.execution.runtime import instances
         from galaxia.agents.knowledge.agents.home import Given
         return Given(follower=self.follower, titles=self.application.group_titles,
-                     coordinator_names=self.organization.scope_names, places=instances.places)
+                     coordinator_names=self.organization.scope_names, places=instances.places, places_for=instances.places)
 
     @property
     def execution(self) -> Execution:

@@ -96,65 +96,65 @@ export class Views {
       if (cancelled()) return;
       if (woken && sent.size) await sleep(this.home.timing.coalesce * 1000); // the rest of a burst
       const [homeChanged, changed] = watch.take();
-      const reads: (() => Promise<[string, unknown][]>)[] = [];
-      // the agent as the home lists it first: what says it can be messaged (Chat's message box), a read of the home
-      // every stream shares
-      if (actor && (homeChanged || !woken)) reads.push(() => this.listed(group, channel, woken));
-      if (detail && changed) reads.push(async () => [["detail", await detailOf(this.parts.agents, group, channel)]]);
-      for (const read of reads) {
-        for (const [name, value] of await read()) {
-          const sig = signature(value);
-          if (sent.get(name) !== sig) {
-            sent.set(name, sig);
-            yield { [name]: value };
-          }
-        }
+      const emit = (name: string, value: unknown): Row[] => {
+        const sig = signature(value);
+        if (sent.get(name) === sig) return [];
+        sent.set(name, sig);
+        return [{ [name]: value }];
+      };
+      if (actor && (changed || homeChanged || !woken)) {
+        for await (const [name, value] of this.listed(group, channel)) yield* emit(name, value);
       }
+      if (detail && changed) yield* emit("detail", await detailOf(this.parts.agents, group, channel));
     }
   }
 
-  /** The agent as the home lists it -- the page's stream's `home`, the same read (overview/'s, one for every stream a
-   * change woke) -- its session, state, what it asks and what Esc took back among it: [["actor", its record, or null:
-   * the home lists no such agent of the group], ["harnesses", {info, default, terminals}: the harnesses' facts as the
-   * home has them -- their labels, what each says it asks and stopped with -- and whether the platform runs agents'
-   * terminals, the home's `terminals`, where it says]]. The home not read now: nothing, read again next time. */
-  async listed(group: string, channel: string, woken = false): Promise<[string, unknown][]> {
-    let home: Row;
+  /** The selected agent's live record, decorated with cached platform metadata, then the harness options. */
+  private async *listed(group: string, channel: string): AsyncGenerator<[string, unknown]> {
+    const cached = this.home.cached?.();
+    let found: Row | undefined;
     try {
-      home = await this.home.read(woken);
+      [found] = (await this.parts.agents.call("home_records", { group, agents: [channel] })) as Row[];
     } catch (err) {
-      // as the page's stream: the record kept as it was sent, read again later
       this.parts.say(`platform: agents.view's actor not read now (${messageOf(err)})`);
-      return [];
+      return;
     }
-    let record: unknown = null;
-    for (const g of (home.gatherers as Row[] | undefined) ?? []) {
-      if (g.name !== group) continue;
-      const found = ((g.agents as Row[] | undefined) ?? []).find((x) => x.channel === channel);
-      if (found) {
-        const agents = (g.agents as Row[] | undefined) ?? [];
-        record = this.withNotifications(found, channel, (target) => {
-          const actor = agents.find(
-            (agent) => agent.channel === target || (agent.session as Row | undefined)?.started_as === target,
-          );
-          const name = actor?.name;
-          return typeof name === "string" ? name : asText((name as Row | undefined)?.text ?? "");
-        });
-        break;
+    const agents = this.cachedAgents(cached, group);
+    const listed = agents.find((r) => r.channel === channel);
+    let record: Row | null = null;
+    if (found) {
+      const actor = { ...found };
+      if (listed) {
+        for (const key of ["avatar", "avatar_hue", "avatar_hello", "avatar_motion", "lead", "touched"]) {
+          if (key in listed) actor[key] = listed[key];
+        }
+        const previous = listed.session as Row | undefined;
+        if (found.session && previous) {
+          const session = { ...(found.session as Row) };
+          if (previous.over && session.role === "coordinator") session.over = previous.over;
+          if (!session.role && typeof previous.role === "string" && previous.role.startsWith("{")) {
+            actor.role = session.role = previous.role;
+          }
+          actor.session = session;
+        }
       }
+      record = this.withNotifications(actor, channel, agents);
     }
-    return [
-      ["actor", record],
-      [
+    yield ["actor", record];
+    try {
+      const home = cached ?? ((await this.parts.agents.call("start_options", {})) as Row);
+      yield [
         "harnesses",
         {
-          info: truthy(home.harness_info) ? home.harness_info : {},
+          info: home.harness_info ?? {},
           default: home.harness_default ?? null,
           ...(Array.isArray(home.harnesses) ? { available: home.harnesses } : {}),
           ...("terminals" in home ? { terminals: home.terminals } : {}),
         },
-      ],
-    ];
+      ];
+    } catch (err) {
+      this.parts.say(`platform: agents.view's harness options not read now (${messageOf(err)})`);
+    }
   }
 
   /** The agent's events as they are stored (module doc): items {page} -- the pages from `after` to the newest at once,
@@ -216,28 +216,32 @@ export class Views {
     }
   }
 
-  /** What is the agent's own now (agents.now's): its record in overview/'s read -- the one home.watch carries to the
-   * Sidebar (`listed`) -- as an AgentNow, JSON; a home not read now, AgentAPI's agent_now. null: the home lists no such
-   * agent. */
-  async nowOf(group: string, channel: string, woken = false): Promise<Row | null> {
-    const got = new Map(await this.listed(group, channel, woken));
-    if (got.has("actor")) {
-      const actor = got.get("actor") as Row | null;
-      return actor !== null ? recordNow(group, actor) : null;
-    }
+  /** The selected agent's current status, or null if the agent has gone. */
+  async nowOf(group: string, channel: string): Promise<Row | null> {
     try {
       const now = (await this.parts.agents.call("agent_now", { agent: channel, group })) as Row;
-      return this.withNotifications(now, channel, () => "");
+      return this.withNotifications(now, channel, this.cachedAgents(this.home.cached?.(), group));
     } catch (err) {
       if (notFound(err)) return null;
       throw err;
     }
   }
 
-  private withNotifications(record: Row, channel: string, names: (target: string) => string): Row {
+  private cachedAgents(home: Row | undefined | null, group: string): Row[] {
+    return ((home?.gatherers as Row[] | undefined)?.find((g) => g.name === group)?.agents ?? []) as Row[];
+  }
+
+  private withNotifications(record: Row, channel: string, agents: Row[]): Row {
     if (record.status === "closed") return record;
-    const startedAs = (record.session as Row | undefined)?.started_as;
+    const session = (record.session ?? agents.find((a) => a.channel === channel)?.session) as Row | undefined;
+    const startedAs = session?.started_as;
     const channels = typeof startedAs === "string" && startedAs !== channel ? [channel, startedAs] : [channel];
+    const names = (target: string) => {
+      const name = agents.find(
+        (r) => r.channel === target || (r.session as Row | undefined)?.started_as === target,
+      )?.name;
+      return typeof name === "string" ? name : asText((name as Row | undefined)?.text ?? "");
+    };
     const pending = this.parts.notifications?.(channels, names) ?? [];
     return pending.length ? { ...record, background: [...listOf(record.background), ...pending] } : record;
   }
@@ -261,9 +265,9 @@ export class Views {
       const woken = await watch.wait(this.home.timing.keepalive * 1000);
       if (cancelled()) return;
       if (woken && sent !== null) await sleep(this.home.timing.coalesce * 1000);
-      const [homeChanged, changed] = watch.take();
-      if (woken && !(homeChanged || changed)) continue;
-      const value = await this.nowOf(group, channel, woken);
+      const [, changed] = watch.take();
+      if (woken && !changed && sent !== null) continue;
+      const value = await this.nowOf(group, channel);
       const sig = signature(value);
       if (sig !== sent) {
         sent = sig;

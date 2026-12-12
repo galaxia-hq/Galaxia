@@ -47,6 +47,7 @@
 // (`app_instances`).
 import type { Manifest } from "@galaxia/protocol";
 import { paneHref, SYSTEM_SLOTS } from "@galaxia/protocol";
+import { executorOpening } from "../agents/starts.ts";
 import type { Callbacks } from "../interfaces/services.ts";
 import type { InstalledApps } from "../interfaces/installer.ts";
 import type { Store } from "../shared/store.ts";
@@ -232,6 +233,7 @@ export class Application {
   }
 
   async agentDiscarded(group: string, agent: string): Promise<void> {
+    await executorOpening(agent);
     this.d.store.told((db) => this.d.store.discardActor(db, group, agent));
     this.d.own.forget?.(agent);
     const host = this.d.host();

@@ -22,7 +22,7 @@
 // A call's mistake (a ValueError's) is invalid (400); the list's refusal (a FolderError's) refused (403); the agent
 // layer's refusal by its kind (organize.py's `_call`, calls.py's `serve`). A route's: the agent layer's refusal 400
 // {error, ...its details}, a ValueError's 400 {error} (api/common.py's Errors).
-import { AppError, type Answer } from "../interfaces/dispatch.ts";
+import { AppError, type Answer, type CallContext } from "../interfaces/dispatch.ts";
 import type { AgentsParts } from "../interfaces/agents.ts";
 import type { Req, Routes } from "../interfaces/http.ts";
 import { answer, HttpError, jsonBody } from "../shared/http_answers.ts";
@@ -34,6 +34,12 @@ import { ArgumentError, textOrNone, truthy } from "../shared/arguments.ts";
 import { lastPartOn } from "../shared/folders_there.ts";
 
 type Row = Record<string, unknown>;
+
+// The launcher can display the session while its executor opens. Tool assembly and discard need it settled.
+const openingExecutors = new Map<string, Promise<void>>();
+export function executorOpening(agent: string): Promise<void> | undefined {
+  return openingExecutors.get(agent);
+}
 
 /** {gatherer, cwd?, permission_mode?, harness?, model?, alone?, machine?, folder?, commands_on?}: a new session (on the harness
  * named; none, the home's default: [start] harness, else Claude Code) -> the session. `alone`: an actor on its own from
@@ -49,7 +55,7 @@ type Row = Record<string, unknown>;
  * executor on that instance -- this home's own (`local`) at `cwd` here, another at `~/<cwd's last part>` there (placed
  * first) -- its run where `machine` says (a full client), else here; beside a `machine` that is no full client,
  * refused before anything starts: that `machine` names where its commands run already. */
-export async function start(parts: AgentsParts, body: Row): Promise<unknown> {
+export async function start(parts: AgentsParts, body: Row, fromLauncher = false): Promise<unknown> {
   const named = truthy(body.machine) ? asText(body.machine).trim() : "";
   const machine = named && named !== LOCAL ? named : null;
   const folder = truthy(body.folder) ? asText(body.folder).trim() : null;
@@ -86,7 +92,14 @@ export async function start(parts: AgentsParts, body: Row): Promise<unknown> {
   const row = session as Row;
   if (commandsOn === null) {
     // (its run here, or (34b) on a client with its commands here: at its folder here, never the client's)
-    if (started.machine === true) await openExecutor(parts, row, null, client ? here || null : folder);
+    if (started.machine === true) {
+      const opening = openExecutor(parts, row, null, client ? here || null : folder);
+      if (fromLauncher && !client) {
+        const id = asText(row.session_id);
+        openingExecutors.set(id, opening);
+        void opening.finally(() => openingExecutors.delete(id));
+      } else await opening;
+    }
     return session;
   }
   try {
@@ -161,10 +174,10 @@ function renamed(a: Row, names: Record<string, string>): Row {
 /** A call of the system tier (organize.py's `_call`): a caller's mistake (a ValueError's) invalid, 400; the agent
  * layer's refusal -- and the list's, relationships/' coordinators' (a Refused of the agent layer's kind) -- by its
  * kind. */
-function call(fn: (a: Row) => unknown): Answer {
-  return async (_c, a) => {
+function call(fn: (a: Row, c: CallContext) => unknown): Answer {
+  return async (c, a) => {
     try {
-      return await fn(a);
+      return await fn(a, c);
     } catch (err) {
       if (err instanceof AppError) throw err;
       const e = agentError(err);
@@ -194,7 +207,9 @@ function route(fn: (body: Row) => unknown) {
 
 export function answers(parts: AgentsParts): Record<string, Answer> {
   return {
-    "agents.create": call((a) => start(parts, renamed(a, { group: "gatherer" }))),
+    "agents.create": call((a, c) =>
+      start(parts, renamed(a, { group: "gatherer" }), c.who.firstParty && c.who.name === "launcher"),
+    ),
     "agents.coordinator": call((a) => coordinator(parts, a)),
   };
 }

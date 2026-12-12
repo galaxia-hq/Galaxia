@@ -2,7 +2,6 @@
 the replica, which the copy service can replace while this worker is offline.
 """
 import fcntl
-import hashlib
 import json
 import os
 import sqlite3
@@ -22,13 +21,8 @@ from galaxia.core.log.sync import Outbox
 
 
 def folder(home: str) -> Path:
-    from galaxia.core.db.copy import role
-    data = os.path.realpath(homes.data(home))
-    identity = (role(data) or {}).get("copy")
-    if not identity:
-        raise sqlite3.OperationalError("context owner has no assigned copy identity")
-    key = hashlib.sha256(json.dumps([data, identity]).encode()).hexdigest()
-    return Path(home, "agents", "context-owner", key)
+    from galaxia.core.db.copy import identity_key
+    return Path(home, "agents", "context-owner", identity_key(home))
 
 
 def active_log(home: str) -> bool:

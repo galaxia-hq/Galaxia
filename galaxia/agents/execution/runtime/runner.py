@@ -562,6 +562,8 @@ class Runner:
                 raise SessionError("it's running. Close it first.")
             if s.turns:
                 raise SessionError("it has already had a turn. Close it instead.")
+            from . import session_sync
+            session_sync.flush(s.id)
             with store.transaction("sessions") as conn:  # its row and every one kept of it as an actor; a task it
                 agents.discard(conn, s)                     # was one of two in, gone
             self.agent, self.answered, self.rename_held, self.sent = None, None, None, []

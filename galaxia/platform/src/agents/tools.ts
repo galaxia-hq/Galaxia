@@ -89,6 +89,7 @@ import { TIMER, timerCall, timersOf, type Timers } from "./timer_host.ts";
 import { described, EXEC, KILL, OUTPUT, Programs, RUNNING, type Caller, type ProgramTool } from "./exec.ts";
 import { programRecorder } from "./exec_records.ts";
 import { EXECUTOR } from "./executors.ts";
+import { executorOpening } from "./starts.ts";
 import { launchKit } from "./launch_kit.ts";
 export { programRecords } from "./exec.ts"; // (main.ts's: a program's records, through the host's writer)
 
@@ -275,7 +276,8 @@ export class AgentTools implements AgentToolsOffered {
     return instructions(this.on(), cli, head, skillNames);
   }
 
-  launchKit(given: Row): Promise<LaunchKit> {
+  async launchKit(given: Row): Promise<LaunchKit> {
+    await executorOpening(String(given.session_id));
     return launchKit(this, this.p.marked(given));
   }
 

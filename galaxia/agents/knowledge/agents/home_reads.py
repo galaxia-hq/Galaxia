@@ -121,10 +121,16 @@ class AgentRead:
             self.holder, self.pid, self.alive, self.since = p.holder, p.pid, True, p.since
 
 
-def running_builds(conn: sqlite3.Connection) -> Set[str]:
+def _only(column: str, channels: Optional[Set[str]]) -> str:
+    """A predicate for the selected channels; the caller binds them in the same order."""
+    return "" if channels is None else f" AND {column} IN ({', '.join('?' for _ in channels)})"
+
+
+def running_builds(conn: sqlite3.Connection, only: Optional[Set[str]] = None) -> Set[str]:
     if "_builds" not in agent_log.tables(conn):
         return set()
-    return {str(r[0]) for r in conn.execute("SELECT channel_key FROM _builds WHERE status = 'running'")}
+    return {str(r[0]) for r in conn.execute("SELECT channel_key FROM _builds WHERE status = 'running'" +
+                                            _only("channel_key", only), tuple(only or ()))}
 
 
 def has_conversation(conn: sqlite3.Connection, channel: str) -> bool:
@@ -149,7 +155,7 @@ def agents_of(conn: sqlite3.Connection, now: float, only: Optional[Set[str]] = N
     out: Dict[str, AgentRead] = {}
     asked = tuple(only or ())                        # by ifnull(channel, ''), as ag's indexes have it: not every event read
     def which(e: str) -> str:
-        return "" if only is None else f" AND ifnull({e}{agent_log.CHANNEL}, '') IN ({', '.join('?' * len(asked))})"
+        return _only(f"ifnull({e}{agent_log.CHANNEL}, '')", only)
     for r in conn.execute(f"SELECT {agent_log.CHANNEL} AS ch, count(*) AS n, min(inserted_at) AS first, max(inserted_at) AS last FROM events e "
                           f"WHERE {agent_log.CHANNEL} IS NOT NULL AND {agent_log.NOT_RECORD}{which('e.')} GROUP BY {agent_log.CHANNEL}", asked):
         out[r["ch"]] = AgentRead(channel=r["ch"], events=r["n"], created=agent_log.seconds(r["first"]),
@@ -173,11 +179,15 @@ def agents_of(conn: sqlite3.Connection, now: float, only: Optional[Set[str]] = N
                 a.sent_tokens = read_sent(conn, last["read_id"])
             if len(process) == 2:                    # the newest call that named its process
                 a.took(_called_from(conn, ch))
-    for ch, held in _holders().items():          # which process has each session open (ag's launcher, its calls)
+    if not out:
+        return []
+    holders = _holders() if only is None else {k: v for ch in out for k, v in _holders(ch).items()}
+    for ch, held in holders.items():          # which process has each session open (ag's launcher, its calls)
         if ch in out:
             out[ch].took(held)
     if "tasks" in agent_log.tables(conn):
-        for r in conn.execute("SELECT channel_key AS ch, count(*) AS n FROM tasks GROUP BY channel_key"):
+        for r in conn.execute("SELECT channel_key AS ch, count(*) AS n FROM tasks WHERE 1" +
+                              _only("channel_key", only) + " GROUP BY channel_key", asked):
             if r["ch"] in out:
                 out[r["ch"]].tasks = r["n"]
     answered: Dict[str, Optional[float]] = {}        # each agent's newest answer, recorded as it came (`reply_*`)
@@ -185,19 +195,19 @@ def agents_of(conn: sqlite3.Connection, now: float, only: Optional[Set[str]] = N
                               f"t.event_type_id = {'e' if only is None else '+e'}.event_type_id WHERE t.name IN ('reply_part', "
                               f"'reply_end') AND e.{agent_log.CHANNEL} IS NOT NULL{which('e.')} GROUP BY e.{agent_log.CHANNEL}", asked):
         answered[ch] = max(answered.get(ch) or 0, agent_log.seconds(t) or 0) or None
-    building = running_builds(conn)
+    building = running_builds(conn, only)
     user_at: Dict[str, Optional[float]] = {}         # when each agent's newest user message was stored
     words = "e.p_words" if "p_words" in agent_log.columns(conn, "events") else "NULL"
     # each agent's newest user messages (USERS_KEPT), newest first: its row, its words as typed or its text, when stored
     # -- what it was last asked is among them (`asked_of`)
     candidates: Dict[str, List[Tuple[int, Tuple[Optional[str], Optional[str]], Optional[float]]]] = {}
-    withdrawn = withdrawn_rows(conn)                 # (the home index's way: its newest USERS_KEPT, less those taken back)
+    withdrawn = withdrawn_rows(conn, only)                 # (the home index's way: its newest USERS_KEPT, less those taken back)
     for ch, text, payload, said, stored, row in conn.execute(   # not a background agent's report, which comes as one (HANDBACK)
             f"SELECT ch, text, payload, said, stored, row FROM (SELECT e.{agent_log.CHANNEL} AS ch, e.text AS text, "
             f"e.payload_json AS payload, {words} AS said, e.inserted_at AS stored, e.row_id AS row, ROW_NUMBER() OVER "
             f"(PARTITION BY e.{agent_log.CHANNEL} ORDER BY e.row_id DESC) AS k FROM events e JOIN event_types t ON "
             f"t.event_type_id = e.event_type_id WHERE t.name = 'user_message' AND ifnull(e.text, '') NOT LIKE "
-            f"'%[Subagent hand-back]%') WHERE k <= {USERS_KEPT} ORDER BY ch, row DESC"):
+            f"'%[Subagent hand-back]%'{which('e.')}) WHERE k <= {USERS_KEPT} ORDER BY ch, row DESC", asked):
         if row in withdrawn:
             continue
         typed = (said, None) if said is not None else (None, (text if text else agent_log.readable(payload)) or "")
@@ -206,7 +216,7 @@ def agents_of(conn: sqlite3.Connection, now: float, only: Optional[Set[str]] = N
             f"SELECT e.{agent_log.CHANNEL}, e.text, e.payload_json, {words}, e.inserted_at, e.row_id FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
             f"WHERE t.name = 'user_message' AND e.row_id IN (SELECT max(e2.row_id) FROM events e2 "
             f"JOIN event_types t2 ON t2.event_type_id = e2.event_type_id WHERE t2.name = 'user_message' "
-            f"AND ifnull(e2.text, '') NOT LIKE '%[Subagent hand-back]%'{agent_log.kept(agent_log.tables(conn), 'e2')} GROUP BY e2.{agent_log.CHANNEL})"):
+            f"AND ifnull(e2.text, '') NOT LIKE '%[Subagent hand-back]%'{agent_log.kept(agent_log.tables(conn), 'e2')}{which('e2.')} GROUP BY e2.{agent_log.CHANNEL})", asked):
         if ch not in candidates:
             typed = (said, None) if said is not None else (None, (text if text else agent_log.readable(payload)) or "")
             candidates[ch] = [(row, typed, agent_log.seconds(stored))]
@@ -215,12 +225,12 @@ def agents_of(conn: sqlite3.Connection, now: float, only: Optional[Set[str]] = N
     recaps: Dict[str, RecapRead] = {}                # each agent's newest recap (Claude Code's, while the user was away)
     found = [(ch, at, (agent_log.parsed(raw) or {}).get("text")) for ch, at, raw in conn.execute(
         f"SELECT e.{agent_log.CHANNEL}, e.inserted_at, e.payload_json FROM events e WHERE e.row_id IN (SELECT max(x.row_id) FROM "
-        f"events x JOIN event_types t ON t.event_type_id = x.event_type_id WHERE t.name = 'recap' GROUP BY x.{agent_log.CHANNEL})")]
+        f"events x JOIN event_types t ON t.event_type_id = x.event_type_id WHERE t.name = 'recap'{which('x.')} GROUP BY x.{agent_log.CHANNEL})", asked)]
     for ch, made, text in found:
         if ch and (ch not in recaps or (agent_log.seconds(made) or 0) >= (recaps[ch].at or 0)):
             recaps[ch] = RecapRead(text=" ".join((text or "").split())[:600], at=agent_log.seconds(made))
-    names = names_of(conn)
-    starts = starts_of(conn)
+    names = names_of(conn) if only is None else _names_of(conn, only)
+    starts = starts_of(conn, only)
     delivered, by_row = senders.deliveries(conn, list(out)), senders.delivered_rows(conn, list(out))   # (step 30)
     fired = senders.firings(conn, list(out))
     for ch, a in out.items():
@@ -301,11 +311,14 @@ _KEPT_LOCK = threading.Lock()
 USERS_KEPT = 8
 
 
-def withdrawn_rows(conn: sqlite3.Connection) -> Set[int]:
+def withdrawn_rows(conn: sqlite3.Connection, only: Optional[Set[str]] = None) -> Set[int]:
     """The rows ag keeps as taken back (`_withdrawn`: a message its harness put back in its box)."""
     if "_withdrawn" not in agent_log.tables(conn):
         return set()
-    return {r for (r,) in conn.execute("SELECT row_id FROM _withdrawn")}
+    if only is None:
+        return {r for (r,) in conn.execute("SELECT row_id FROM _withdrawn")}
+    return {r for (r,) in conn.execute("SELECT row_id FROM events JOIN _withdrawn USING(row_id) WHERE 1" +
+                                       _only(f"ifnull({agent_log.CHANNEL}, '')", only), tuple(only))}
 
 
 def asked_of(candidates: List[Tuple[int, Tuple[Optional[str], Optional[str]], Optional[float]]],
@@ -355,11 +368,12 @@ def names_of(conn: sqlite3.Connection) -> Dict[str, NameRead]:
     return cast(Dict[str, NameRead], _kept(conn, "name", _names_of))
 
 
-def _names_of(conn: sqlite3.Connection) -> Dict[str, NameRead]:
+def _names_of(conn: sqlite3.Connection, only: Optional[Set[str]] = None) -> Dict[str, NameRead]:
     """`names_of`, read now."""
     given: List[Tuple[Any, Any, Any, Any]] = []
     for ch, at, raw in conn.execute(f"SELECT e.{agent_log.CHANNEL}, e.inserted_at, e.payload_json FROM events e JOIN event_types t "
-                                    f"ON t.event_type_id = e.event_type_id WHERE t.name = 'name' ORDER BY e.row_id"):
+                                    f"ON t.event_type_id = e.event_type_id WHERE t.name = 'name'" +
+                                    _only(f"ifnull(e.{agent_log.CHANNEL}, '')", only) + " ORDER BY e.row_id", tuple(only or ())):
         got: Dict[str, Any] = agent_log.parsed(raw) or {}
         given.append((ch, got.get("by"), got.get("text"), at))
     users: Dict[str, NameRead] = {}
@@ -370,21 +384,24 @@ def _names_of(conn: sqlite3.Connection) -> Dict[str, NameRead]:
     return {**others, **{ch: n for ch, n in users.items() if n.text}}
 
 
-def starts_of(conn: sqlite3.Connection) -> Dict[str, Dict[str, Any]]:
+def starts_of(conn: sqlite3.Connection, channels: Optional[Set[Any]] = None) -> Dict[str, Dict[str, Any]]:
     """{channel: its newest `started_by` record's payload} -- {by, subagent, stay} (step 26) -- of the channels an agent
     started (`galaxia actors new`). None in a database with no log yet. Read again only once one is written
     (`_kept`)."""
+    if channels is not None:
+        return _starts_of(conn, channels) if channels else {}
     return _kept(conn, event_types.STARTED_BY, _starts_of)
 
 
-def _starts_of(conn: sqlite3.Connection) -> Dict[str, Dict[str, Any]]:
+def _starts_of(conn: sqlite3.Connection, channels: Optional[Set[Any]] = None) -> Dict[str, Dict[str, Any]]:
     """`starts_of`, read now."""
     out: Dict[str, Dict[str, Any]] = {}
     if agent_log.CHANNEL not in agent_log.columns(conn, "events"):
         return out
+    only = f"AND ifnull(e.{agent_log.CHANNEL}, '') IN ({','.join('?' for _ in channels)}) " if channels else ""
     for ch, raw in conn.execute(f"SELECT e.{agent_log.CHANNEL}, e.payload_json FROM events e JOIN event_types t "
                                 f"ON t.event_type_id = e.event_type_id WHERE t.name = '{event_types.STARTED_BY}' "
-                                f"ORDER BY e.row_id"):
+                                f"{only}ORDER BY e.row_id", tuple(channels or ())):
         got = agent_log.parsed(raw)
         if ch and isinstance(got, dict) and got.get("by"):
             out[ch] = dict(got)

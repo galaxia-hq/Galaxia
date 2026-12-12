@@ -1597,6 +1597,8 @@ class Models(TypedDict):
 class StartOptions(TypedDict):
     """What a new agent can start with here (`start_options`): the permission modes, whether it can run in a terminal,
     the harnesses it can run on, and the one it starts on by default."""
+    harness_info: NotRequired[Dict[str, HarnessInfo]]
+    harness_default: NotRequired[str]
     permission_modes: List[str]
     terminals: bool
     harnesses: List[str]

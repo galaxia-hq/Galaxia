@@ -15,7 +15,7 @@ from typing import Any, Dict, Optional, Tuple, cast
 from galaxia.agents.execution import harnesses
 from galaxia.agents.model.agent import HarnessName
 from galaxia.agents.protocols.execution import Runtime
-from galaxia.agents.execution.runtime import actions, agents, builds, config, jobs, launch, saves, sessions
+from galaxia.agents.execution.runtime import actions, agents, builds, config, jobs, launch, saves, session_sync, sessions
 
 
 def tell_name(harness: Optional[HarnessName], channel: str, name: str, cwd: Optional[str] = None) -> str:
@@ -37,6 +37,7 @@ class Runtimes:
         "TERMINALS": (sessions, "TERMINALS"),
         "stored": (sessions, "stored"), "row": (agents, "get"), "available": (sessions, "available"),
         "start_harness": (sessions, "start_harness"), "start_group": (sessions, "start_group"),
+        "flush_group": (session_sync, "flush_group"),
         "first_group": (sessions, "first_group"),
         "models": (sessions, "models"), "has_calls": (sessions, "has_calls"), "new_group": (sessions, "new_group"),
         "agent_env": (sessions, "agent_env"), "tell_name": (sys.modules[__name__], "tell_name"),

@@ -124,7 +124,7 @@ PLAN_CHARS = 20000             # the most of a plan it returns
 ERROR_CHARS = 2000             # the most of an error's words it returns
 
 
-def with_states(groups: List[Dict[str, Any]], now: float, follower: Optional["Follower"] = None, listed: Optional[Mapping[str, Listed]] = None) -> None:
+def with_states(groups: List[Dict[str, Any]], now: float, follower: Optional["Follower"] = None, listed: Optional[Mapping[str, Listed]] = None, *, selected: bool = False) -> None:
     """Each agent's status, as the reducer has it (galaxia/agents/knowledge/state: its state read now, with its
     session's row -- `listed`, the runtime's Listed of each agent that has a `session`, by its id -- and what is seen of
     its process and terminal -- step.py's `as_read`), in the words the page reads (`with_state`): each group's `agents`
@@ -137,7 +137,7 @@ def with_states(groups: List[Dict[str, Any]], now: float, follower: Optional["Fo
             by_source.setdefault(agent_log.HOME_SOURCE if merged else g["name"], []).append((g["name"], a))
     for source, agents in by_source.items():
         try:
-            states = follow.states(source, {a.channel for _, a in agents}, now, follower, registry.info)
+            states = follow.states(source, {a.channel for _, a in agents}, now, follower, registry.info, selected=selected)
         except Exception as exc:  # noqa: BLE001 - the home read all the same, its statuses as nothing of them read
             states = {}
             agent_log.say(f"the statuses of {source or 'the home'}'s agents not read: {exc!r}")

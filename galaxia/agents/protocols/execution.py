@@ -202,6 +202,10 @@ class Runtime(Protocol):
         """Whether the agent made a model call (its harness has saved it, so it can be resumed)."""
         ...
 
+    def flush_group(self, group: str) -> None:
+        """Publish pending session creations before merging their starting group on the server."""
+        ...
+
     def new_group(self, name: str) -> Dict[str, str]:
         """A new group's context made (its config, its policy and sources: what `ag new` did) -> {name}; the runtime's
         SessionError: a name taken, or not one the context takes."""

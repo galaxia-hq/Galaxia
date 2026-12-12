@@ -41,7 +41,7 @@ export interface AgentsParts {
   /** Passive notifications owned by the platform, shown in the agent's pane. */
   notifications?(channels: readonly string[], names: (target: string) => string): Row[];
   /** overview/: the home as the page gets it (an agent as the home lists it), and the hub a pane's stream waits on */
-  home: Pick<HomeView, "read" | "watch" | "drop" | "timing">;
+  home: Pick<HomeView, "read" | "watch" | "drop" | "timing"> & { cached?(): Row | null };
   /** relationships/: the coordinator agent over `node`, started if it has none -> its session (folders/coordinators.py)
    * */
   coordinator(node: string, cwd: string | null, harness: string | null): Promise<Row>;

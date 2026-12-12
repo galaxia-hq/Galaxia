@@ -165,3 +165,18 @@ def readable(payload_json: Optional[str]) -> str:
         return "\n\n".join(words)
     has_blocks = any(isinstance(got.get(k), list) for k in ("content", "summary", "parts"))
     return "" if has_blocks else payload_json or ""
+
+
+def insert_local(group: str, events: List[Dict[str, Any]], properties: Dict[str, Any]) -> List[Optional[int]]:
+    """Commit runtime events to this copy's writable history and its replication queue."""
+    from galaxia.agents.protocols import context_client
+    from galaxia.core import home
+    from galaxia.utils import rpc
+    try:
+        client = context_client.connect(home.context_socket(home.HOME), name="runtime records")
+        try:
+            return client.insert(group, events, properties=properties)["rows"]
+        finally:
+            client.rpc.close()
+    except rpc.Error as exc:
+        raise RuntimeError(str(exc)) from exc

@@ -34,9 +34,6 @@ export class Entry {
   waits = { events: FOLLOW_AGAIN[0] as number, now: FOLLOW_AGAIN[0] as number };
   /** The timers of a stream to be followed again: cleared as it is closed. */
   readonly again = new Set<ReturnType<typeof setTimeout>>();
-  /** The first of agents.now's items come (or the stream ended). */
-  nowSeen: Promise<void>;
-  sawNow!: () => void;
   #lock: Promise<unknown> = Promise.resolve();
   events: Followed | null = null;
   nowStream: Followed | null = null;
@@ -61,7 +58,6 @@ export class Entry {
     this.agent = agent;
     this.group = group;
     this.key = JSON.stringify([group, agent]);
-    this.nowSeen = new Promise((ok) => (this.sawNow = ok));
   }
   /** `fn` run once every change before it is made. */
   locked<T>(fn: () => Promise<T>): Promise<T> {
