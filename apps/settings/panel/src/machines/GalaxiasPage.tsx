@@ -5,6 +5,7 @@
 // Add a client (on a machine reached), Remove the client -- each asked first (GalaxiaActions.tsx). galaxias.ts's rules.
 import { useEffect, useState } from "react";
 import { AddClientHere, AddClientOfThis, NewServer, OpenIt, RemoveClient, StartIt } from "./GalaxiaActions";
+import { ClientLifecycle, FullClientForm } from "./ClientLifecycle";
 import { cards, unread, type InstanceRow, type ServerCard } from "./galaxias";
 import { Jobs } from "./Jobs";
 import { nameOf } from "./model";
@@ -14,7 +15,7 @@ import { look, showing, useMachines } from "./store";
 import { LOCAL, type Machine } from "./types";
 
 /** The jobs a start runs: Galaxias' own (a start, step 27's serve). */
-const STARTS = new Set(["start", "serve"]);
+const STARTS = new Set(["start", "serve", "client-connect", "client-upgrade", "client-disconnect", "client-unlist"]);
 
 export function GalaxiasPage() {
   const s = useMachines();
@@ -40,8 +41,8 @@ export function GalaxiasPage() {
         </button>
       </div>
       <p className="mc-lede">
-        Each server with its clients below it, found in each machine's Galaxia folders, reading only. Machines says how
-        each machine is reached. The server whose page this is is marked.
+        The marked card shows this Galaxia and where its data server runs. The following cards show Galaxias discovered
+        in each machine’s Galaxia folders.
       </p>
       {s.error ? (
         <div className="mc-error" role="alert">
@@ -102,7 +103,7 @@ function Card({ c, all }: { c: ServerCard; all: Machine[] }) {
       {c.mine ? <MoveServer all={all} /> : null}
       <div className="mc-clients" aria-label="Its clients">
         {c.clients.map((r) => (
-          <Row key={r.key} r={r} tag={null} all={all} />
+          <Row key={r.key} r={r} tag={null} all={all} server={c.head} />
         ))}
         {c.note ? <p className="mc-quiet mc-none">{c.note}</p> : null}
       </div>
@@ -111,32 +112,58 @@ function Card({ c, all }: { c: ServerCard; all: Machine[] }) {
 }
 
 /** What can be done to an instance, by what it is (module doc). */
-function Actions({ r, all }: { r: InstanceRow; all: Machine[] }) {
-  if (r.what === "this") return <AddClientOfThis all={all} />;
-  if (r.what === "client-of-this") return <RemoveClient r={r} />;
+function Actions({ r, all, server }: { r: InstanceRow; all: Machine[]; server?: InstanceRow }) {
+  if (r.what === "this")
+    return (
+      <>
+        <AddClientOfThis all={all} />
+        <FullClientForm server={r} all={all} />
+      </>
+    );
+  if (r.what === "client-of-this")
+    return (
+      <>
+        {server ? <FullClientForm server={server} all={all} replace={r.machine} /> : null}
+        <RemoveClient r={r} />
+      </>
+    );
   if (r.what === "server" && !r.running) return <StartIt r={r} all={all} />;
   // (a client joins a server on another machine, step 32: this machine's own are opened, not joined)
-  if (r.what === "server") return r.here ? <OpenIt r={r} /> : <AddClientHere r={r} all={all} />;
-  if (r.what === "client" && r.here && r.running)
-    // (the user's: a server not running is started first -- its card's Start it -- before a client of it is opened)
-    return r.server === "stopped" ? <span className="mc-facts">Its server isn't running</span> : <OpenIt r={r} />;
-  return null;
+  if (r.what === "server")
+    return (
+      <>
+        {r.here ? <OpenIt r={r} /> : <AddClientHere r={r} all={all} />}
+        <FullClientForm server={r} all={all} />
+      </>
+    );
+  return (
+    <>
+      {r.what === "client" && r.here && r.running && !r.noWindow ? (
+        r.server === "stopped" ? (
+          <span className="mc-facts">Its server isn't running</span>
+        ) : (
+          <OpenIt r={r} />
+        )
+      ) : null}
+      <ClientLifecycle r={r} all={all} />
+    </>
+  );
 }
 
-function Row({ r, tag, all }: { r: InstanceRow; tag: string | null; all: Machine[] }) {
+function Row({ r, tag, all, server }: { r: InstanceRow; tag: string | null; all: Machine[]; server?: InstanceRow }) {
   return (
     <div className="mc-row" data-instance={r.key} data-state={r.running ? "running" : "stopped"}>
       <div className="mc-line">
         <span className={`mc-dot ${r.running ? "on" : "off"}`} aria-hidden="true" />
         <span className="mc-name">{r.name}</span>
-        <span className="mc-kind">{r.kind}</span>
+        {r.kind ? <span className="mc-kind">{r.kind}</span> : null}
         {tag ? (
           <span className="mc-tag" title="The Galaxia whose page you're looking at">
             {tag}
           </span>
         ) : null}
         <span className="mc-actions">
-          <Actions r={r} all={all} />
+          <Actions r={r} all={all} server={server} />
         </span>
       </div>
       {r.where ? <div className="mc-facts mc-where">{r.where}</div> : null}

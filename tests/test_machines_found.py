@@ -225,6 +225,23 @@ class SplitHomeProbeTest(unittest.TestCase):
         self.assertEqual((one["path"], one["data"], one["replica_of"]), (self.home, self.server, "/vm/data"))
         self.assertEqual(got["said"], [])
 
+    def test_former_server_names_the_standby_that_now_serves_its_data(self):
+        _write(os.path.join(self.server, "role.json"),
+               {"role": "copy", "server": "/vm/standby/data", "copy": "former-promoted"})
+        _write(os.path.join(self.server, "instances.json"), {"instances": {
+            "unused": {"standby": True, "machine": "another", "copy": "other"},
+            "promoted": {"standby": True, "machine": "vm", "copy": "promoted"},
+        }})
+
+        (one,) = found.look_here(self.home, [self.home])["found"]
+        self.assertEqual((one["replica_machine"], one["replica_of"]), ("vm", "/vm/standby/data"))
+
+        _write(os.path.join(self.server, "role.json"),
+               {"role": "copy", "server": "/remote/data", "copy": "ordinary-replica"})
+        (one,) = found.look_here(self.home, [self.home])["found"]
+        self.assertEqual(one["replica_of"], "/remote/data")
+        self.assertNotIn("replica_machine", one)
+
     def test_its_data_folder_looked_at_alone_is_no_instance_said_so(self):
         got = probe.look([self.server])
         self.assertEqual(got["found"], [], "no server, and no node for its supervisor's files")

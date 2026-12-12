@@ -181,6 +181,38 @@ def found_server(machine: str, path: str, port: Any) -> Dict[str, Any]:
             "command": said([own, "--home", path, "start", "--port", str(p), "--no-open"])}
 
 
+CLIENT_THERE = r"""
+export PATH="$HOME/.local/bin:$HOME/galaxia/.venv/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+if ! command -v galaxia >/dev/null 2>&1; then
+    echo "Install Galaxia on this machine before managing a full client there." >&2
+    exit 127
+fi
+exec galaxia "$@"
+"""
+
+
+def client_connect(machine: str, server: str, reach: List[str], home: str,
+                   folder: str, named: str, server_id: str) -> Dict[str, Any]:
+    store.check(server, reach)
+    store.check(named, reach)
+    if not home.startswith("/") or not folder.startswith(("/", "~/")) or folder.rstrip("/") in ("", "~"):
+        raise ValueError("use absolute paths, or ~/ for the client folder")
+    argv = ["client", "connect", server, "--as", named, "--home", home, "--folder", folder,
+            "--server-id", server_id, "--", *reach]
+    return {"what": "client-connect", "machine": machine, "folder": folder, "port": None,
+            "argv": argv, "command": said(["galaxia", *argv])}
+
+
+def client_action(what: str, machine: str, folder: str, server: str) -> Dict[str, Any]:
+    store.check(server, ["python3"])
+    if not folder.startswith("/"):
+        raise ValueError("the client's exact folder is required")
+    action = {"client-upgrade": "enable-window", "client-disconnect": "stop"}[what]
+    argv = ["client", action, server, "--folder", folder]
+    return {"what": what, "machine": machine, "folder": folder, "port": None,
+            "argv": argv, "command": said(["galaxia", *argv])}
+
+
 def client_here(server: str, reach: List[str], home: str, folder: str) -> Dict[str, Any]:
     if not (folder or "").strip():
         raise ValueError("the client's folder: a full path here")

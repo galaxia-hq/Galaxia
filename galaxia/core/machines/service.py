@@ -64,6 +64,7 @@ import errno
 import json
 import os
 import queue
+import shlex
 import shutil
 import signal
 import socket
@@ -737,12 +738,20 @@ class Machines:
     # -- (1.7, step 34) the starts the user asks for (starts.py): `starting` says what one runs, `start` runs it
 
     def _plan(self, what: str, machine: str, path: Optional[str], folder: Optional[str],
-              port: Optional[int]) -> Dict[str, Any]:
+              port: Optional[int], client: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         try:
             if machine != store.LOCAL and not any(e["name"] == machine for e in store.load(self.home)):
                 raise rpc.NotFound(f"no machine {machine} is listed")
             if machine != store.LOCAL:
                 self._no_instance(machine, "what starts there")
+            if what == "client-unlist":
+                entry = next((e for e in store.load(self.home) if e["name"] == machine), None)
+                if not entry or not store.dialed(entry) or entry["home"] != path:
+                    raise ValueError("the selected client registration has changed")
+                return {"what": what, "machine": machine, "folder": path, "port": None,
+                        "command": starts.said(["galaxia", "--home", self.home, "machines", "remove", machine])}
+            if what in ("client-connect", "client-upgrade", "client-disconnect"):
+                return self._client_plan(what, machine, path, folder, client or {})
             if what in ("prepare-move", "prepare-client", "switch-move", "abort-move", "stage-replicas"):
                 from galaxia.cli.server import RETURN_DESTINATION, moved_source
 
@@ -787,6 +796,67 @@ class Machines:
             raise ValueError(f"what to start: server, found or client, not {what!r}")
         except ValueError as exc:
             raise rpc.Invalid(str(exc)) from None
+
+    def _client_plan(self, what: str, machine: str, path: Optional[str], folder: Optional[str],
+                     client: Dict[str, Any]) -> Dict[str, Any]:
+        entries = {entry["name"]: entry for entry in store.load(self.home)}
+        if machine != store.LOCAL and machine not in entries:
+            raise rpc.NotFound(f"{machine}: no such machine")
+        if machine != store.LOCAL and (store.dialed(entries[machine]) or store.instance(entries[machine])):
+            raise ValueError("manage the client on its machine or through a direct machine connection")
+        if what != "client-connect":
+            return starts.client_action(what, machine, path or "", folder or "")
+        if machine == store.LOCAL:
+            raise ValueError("choose another machine for the full client")
+        server, named, reach, identity = (client.get(key) for key in ("server", "name", "reach", "id"))
+        if not all(isinstance(value, str) and value.strip() for value in (server, named, reach, identity)):
+            raise ValueError("enter the server alias, client name and connection command")
+        if client.get("replace") and (not path or os.path.realpath(path) != os.path.realpath(self.home)
+                                      or identity != homes.home_id(self.home)
+                                      or named == machine or (named in entries and not store.client(entries[named]))):
+            raise ValueError("choose a new client name to upgrade this Galaxia's backend-only connection")
+        return starts.client_connect(machine, server, shlex.split(reach), path or "", folder or "", named, identity)
+
+    def _manage_client(self, plan: Dict[str, Any], client: Optional[Dict[str, Any]],
+                       path: Optional[str]) -> Dict[str, Any]:
+        what, machine = plan["what"], plan["machine"]
+        action = {"client-connect": "Connecting the full client", "client-upgrade": "Enabling the client's window",
+                  "client-disconnect": "Disconnecting the client", "client-unlist": "Removing client registration"}[what]
+
+        def work(job: Any) -> None:
+            job.step(f"{action} on {machine}: {plan['folder']}")
+            if what == "client-unlist":
+                self._plan(what, machine, path, None, None)
+                self.remove(machine)
+                return
+            argv = plan["argv"]
+            if machine == store.LOCAL:
+                import sys
+
+                code, tail = starts.run_here([sys.executable, "-P", "-m", "galaxia.cli", *argv], None, starts.WAIT)
+            else:
+                ran = self.served._there(self.served._transport(machine), starts.CLIENT_THERE, argv, starts.WAIT)
+                code = 0 if ran.ok else 1
+                tail = ran.out.decode("utf-8", "replace").strip()
+                if not ran.ok:
+                    last = tail.splitlines()[-1] if tail else ""
+                    tail = "\n".join(dict.fromkeys(line for line in (ran.said(), last) if line))
+            if code:
+                raise rpc.Refused(tail[-600:] or f"exit {code}")
+            if tail.strip():
+                job.said(tail.strip().splitlines()[-1])
+            if what == "client-connect":
+                searched = store.folders(self.home, machine)
+                if plan["folder"] not in searched:
+                    store.set_folders(self.home, machine, [*searched, plan["folder"]])
+                if client and client.get("replace"):
+                    entry = next((e for e in store.load(self.home) if e["name"] == client["name"]), None)
+                    if not entry or not store.client(entry) or not store.dialed(entry):
+                        raise rpc.Refused("The new client is not registered here. The old connection is still enabled.")
+                    self.unuse(machine)
+                    job.said("The previous connection can finish its existing work")
+
+        return self.work._job(what, machine, action, work)
 
     def _move_status(self, name: Optional[str]) -> Dict[str, Any]:
         from galaxia.cli import server_clients, server_link_return
@@ -871,17 +941,19 @@ class Machines:
         return result
 
     def starting(self, what: str, machine: str, path: Optional[str] = None, folder: Optional[str] = None,
-                 port: Optional[int] = None) -> Dict[str, Any]:
+                 port: Optional[int] = None, client: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """What starting it would run -- the machine, the folder, the port, the exact command -- running nothing."""
         if what == "move-status":
             return self._move_status(path)
-        plan = self._plan(what, machine, path, folder, port)
+        plan = self._plan(what, machine, path, folder, port, client)
         return {k: plan[k] for k in ("what", "machine", "folder", "port", "command")}
 
     def start(self, what: str, machine: str, path: Optional[str] = None, folder: Optional[str] = None,
-              port: Optional[int] = None) -> Dict[str, Any]:
+              port: Optional[int] = None, client: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """It started, as a job (the user's click, once confirmed: never from a look)."""
-        plan = self._plan(what, machine, path, folder, port)
+        plan = self._plan(what, machine, path, folder, port, client)
+        if what.startswith("client-"):
+            return self._manage_client(plan, client, path)
         if what == "server" and machine != store.LOCAL:
             return self.served.serve(machine, plan["folder"], plan["port"])
         titles = {"prepare-move": "Preparing a server move", "prepare-client": "Preparing the selected client",

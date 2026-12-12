@@ -385,6 +385,122 @@ class EndToEndTest(Home):
         self.assertFalse(os.path.exists(homes.machine_socket(self.home, "mac1")))
         self.assertEqual(C.mark(folder)["server"], "srv", "its folder kept, marked")
 
+    def test_verified_connection_disconnects_from_the_server_and_keeps_its_folder(self):
+        identity = homes.home_id(self.home)
+        reach = [self.ssh, "srv", "python3"]
+        folder = os.path.join(self.clients, "srv")
+        self.assertEqual(cli.connect("srv", reach, "mac1", self.home, None, self.far,
+                                     window=False, folder_at=folder, server_id="wrong-home"), 1)
+        self.assertFalse(os.path.lexists(folder))
+        self.assertEqual(cli.connect("srv", reach, "mac1", self.home, None, self.far,
+                                     window=False, folder_at=folder, server_id=identity), 0)
+        self.assertEqual(cli.manage_folder("srv", folder + "-other", "stop"), 1)
+        self.assertIsNotNone(sv.running(folder))
+        self.assertEqual(cli.manage_folder("srv", os.path.realpath(folder), "stop"), 0)
+        self.assertTrue(os.path.isdir(folder))
+        self.assertTrue(all(e["name"] != "mac1" for e in self.server().list()))
+
+    def test_disconnect_reports_when_server_cleanup_cannot_be_confirmed(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from galaxia.cli import machines
+
+        self.assertEqual(cli.connect("srv", [self.ssh, "srv", "python3"], "mac1", self.home, None, self.far,
+                                     window=False), 0)
+        folder = os.path.join(self.clients, "srv")
+        output = StringIO()
+        with unittest.mock.patch.object(machines, "job", side_effect=rpc.Refused("synthetic server unavailable")), \
+                redirect_stdout(output):
+            self.assertEqual(cli.manage_folder("srv", os.path.realpath(folder), "stop"), 1)
+        self.assertIsNone(sv.running(folder))
+        self.assertTrue(os.path.isdir(folder))
+        self.assertIn("Client stopped; files kept at", output.getvalue())
+        self.assertIn("Could not confirm removal of its server registration", output.getvalue())
+        self.assertTrue(any(e["name"] == "mac1" for e in self.server().list()))
+
+    def run_upgrade(self, client_command):
+        server = self.server()
+        transport = os.path.join(self.tmp, 'upgrade-transport')
+        with open(transport, 'w', encoding='utf-8') as fh:
+            fh.write(f'#!{sys.executable}\nimport os, shlex, sys\n'
+                     'words = shlex.split(" ".join(sys.argv[2:]))\n'
+                     'if words[:2] == ["sh", "-c"] and "managing a full client" in words[2]:\n'
+                     f' os.environ["HOME"] = {self.user!r}\n'
+                     f' os.environ["GALAXIA_CLIENTS"] = {self.clients!r}\n'
+                     f' os.execv("/bin/sh", ["sh", "-c", {client_command!r}, "sh", *words[4:]])\n'
+                     'os.execv("/bin/sh", ["sh", "-c", " ".join(sys.argv[2:])])\n')
+        os.chmod(transport, 0o755)
+        # Use the test's synthetic SSH transport for both the old backend and the new client's connection.
+        reach = [self.ssh, "srv", "python3"]
+        server.add("backend", [transport, "client", "python3"], self.there, used=True)
+        self.assertTrue(until(lambda: server.state("backend")[0]["state"] == "reachable", 30))
+        waiting, release, done = (os.path.join(self.tmp, part) for part in ("waiting", "release", "done"))
+        worker = sv.Client(homes.machine_socket(self.home, "backend"), self.owner_token())
+        self.closing.append(worker.close)
+        worker.start({"name": "existing-work", "argv": [sys.executable, "-c",
+                     "from pathlib import Path; import sys, time\n"
+                     "waiting, release, done = map(Path, sys.argv[1:])\n"
+                     "waiting.touch()\n"
+                     "while not release.exists(): time.sleep(0.05)\n"
+                     "done.touch()\n", waiting, release, done], "env": {}})
+        self.assertTrue(until(lambda: os.path.exists(waiting), 10))
+        folder = os.path.join(self.clients, "srv")
+        args = {"what": "client-connect", "machine": "backend", "path": self.home, "folder": folder,
+                "client": {"id": homes.home_id(self.home), "server": "srv", "name": "mac1",
+                           "reach": " ".join(reach), "replace": True}}
+        preview = server.starting(**args)
+        self.assertEqual(preview["folder"], folder)
+        self.assertTrue(next(e for e in server.list() if e["name"] == "backend")["used"])
+        job = server.start(**args)
+
+        def finished():
+            return next((j for j in server.jobs() if j["id"] == job["id"] and j["state"] != "running"), None)
+
+        self.assertTrue(until(lambda: finished() is not None, 70), server.jobs())
+        old = next(e for e in server.list() if e["name"] == "backend")
+        self.assertEqual([p["state"] for p in worker.list() if p["name"] == "existing-work"], ["running"])
+        open(release, "w").close()
+        self.assertEqual(worker.wait("existing-work", 15), 0)
+        self.assertTrue(os.path.isfile(done))
+        return server, old, folder, finished()
+
+    def test_upgrade_keeps_running_backend_work_until_it_finishes(self):
+        from galaxia.core.machines import starts
+
+        # Use the real connect CLI and link. A synthetic window process writes its own address.
+        shim = os.path.join(self.tmp, "window_fixture.py")
+        with open(shim, "w", encoding="utf-8") as fh:
+            fh.write("from pathlib import Path\nimport sys, time\n"
+                     "Path(sys.argv[-1], 'run', 'address.json').write_text("
+                     "'{\"url\":\"http://127.0.0.1:4399\"}')\n"
+                     "time.sleep(120)\n")
+        wrapper = os.path.join(self.tmp, "connect_fixture.py")
+        with open(wrapper, "w", encoding="utf-8") as fh:
+            fh.write("import sys\nfrom galaxia.cli import client\nfrom galaxia.core.machines import client as C\n"
+                     "window = C.window\n"
+                     "C.window = lambda folder, server, port: window(folder, server, port, [sys.executable, "
+                     + repr(shim) + "])\n"
+                     "sys.exit(client.main(sys.argv[2:]))\n")
+        # The client and server share a test filesystem, so the link's normally remote path is explicit.
+        # The transport invokes POSIX sh, which has shift in place of array slicing.
+        command = ('action="$2"; alias="$3"; shift 3; exec ' + starts.said([sys.executable, wrapper, "client"])
+                   + ' "$action" "$alias" ' + starts.said(["--there", self.far, "--code", os.path.join(self.tmp, "code")])
+                   + ' "$@"')
+        server, old, folder, job = self.run_upgrade(command)
+        self.assertEqual(job["state"], "done", job)
+        self.assertFalse(old["used"])
+        full = next(e for e in server.list() if e["name"] == "mac1")
+        self.assertTrue(full["client"] and full["dialed"] and full.get("window") is not False)
+        self.assertEqual(C.page_of(folder, "srv"), "http://127.0.0.1:4399")
+
+    def test_failed_upgrade_keeps_backend_enabled_and_running_work(self):
+        server, old, folder, job = self.run_upgrade("echo synthetic connection failure >&2; exit 1")
+        self.assertEqual(job["state"], "failed", job)
+        self.assertIn("synthetic connection failure", job["error"])
+        self.assertTrue(old["used"])
+        self.assertFalse(os.path.exists(folder))
+        self.assertTrue(all(e["name"] != "mac1" for e in server.list()))
+
     def echo(self, path):
         """A stand-in for one of the server's services: what it is sent, sent back, at `path` there."""
         import socket

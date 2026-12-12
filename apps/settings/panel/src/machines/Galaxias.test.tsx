@@ -10,7 +10,7 @@ import { fakeGalaxia } from "../testing";
 import { cards, hereOf, unread } from "./galaxias";
 import { GalaxiasPage } from "./GalaxiasPage";
 import { machinesOf } from "./model";
-import { showing, useMachines } from "./store";
+import { begin, showing, useMachines } from "./store";
 import type { Details, Found, Job, Listed } from "./types";
 
 const LISTED: Listed[] = [
@@ -296,17 +296,38 @@ afterEach(() => {
 });
 
 describe("the page", () => {
-  it("labels this Galaxia as a replica after its data server moves", async () => {
-    const found = FOUND.map((f) => ({
-      ...f,
-      found: f.found.map((x) => (x.this ? { ...x, replica_of: "/vm/galaxia-standby/data" } : x)),
-    }));
-    page({ "machines.instances": found });
+  const moved = FOUND.map((f) => ({
+    ...f,
+    found: f.found.map((x) => (x.this ? { ...x, replica_machine: "vm", replica_of: "/vm/galaxia-standby/data" } : x)),
+  }));
+
+  it("names the current data server even when the VM's discovered Galaxia is a different installation", async () => {
+    page({ "machines.instances": moved });
     await settle();
     const own = within(screen.getByRole("region", { name: "This Galaxia" }));
     expect(own.getByText("uses a local replica")).toBeTruthy();
-    expect(own.getByText("Data server: /vm/galaxia-standby/data")).toBeTruthy();
+    expect(own.getByText("Current data server: vm · /vm/galaxia-standby/data")).toBeTruthy();
     expect(own.getByRole("button", { name: "Move server…" })).toBeTruthy();
+    const other = within(screen.getByRole("region", { name: "Server on vm" }));
+    expect(other.getByText("on instance-1 · home path: /home/u/.galaxia · running")).toBeTruthy();
+    expect(other.queryByText(/Current data server/)).toBeNull();
+  });
+
+  it("refreshes the data server after a switch even if a pre-switch search is still running", async () => {
+    let finish!: (result: Found[]) => void;
+    let searches = 0;
+    page({
+      "machines.instances": () => (++searches === 1 ? new Promise<Found[]>((resolve) => (finish = resolve)) : moved),
+      "machines.start": {},
+    });
+    await settle();
+    const own = within(screen.getByRole("region", { name: "This Galaxia" }));
+    expect(own.queryByText(/the (data )?server/)).toBeNull();
+
+    await act(async () => begin({ what: "switch-move", machine: "local", path: "standby" }));
+    await act(async () => finish(FOUND));
+    await waitFor(() => expect(screen.getByText("Current data server: vm · /vm/galaxia-standby/data")).toBeTruthy());
+    expect(searches).toBe(2);
   });
 
   it("prepares a server copy and waits for a separate switch click", async () => {

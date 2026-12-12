@@ -87,7 +87,11 @@ export interface Job {
     | "prepare-client"
     | "switch-move"
     | "abort-move"
-    | "stage-replicas";
+    | "stage-replicas"
+    | "client-connect"
+    | "client-upgrade"
+    | "client-disconnect"
+    | "client-unlist";
   machine: string;
   title: string;
   state: "running" | "done" | "failed";
@@ -148,7 +152,11 @@ export interface FoundOne {
   /** (a server's, step 42) the folder a split home's data is in, as its data.json says: its server's; none: whole */
   data?: string | null;
   /** the remote data server's folder, when this home reads a local replica */
+  window?: boolean | null;
+  client_folder?: string;
   replica_of?: string;
+  /** The upstream machine's configured name, when kept by the former server. */
+  replica_machine?: string;
   /** a client's server, as the client names it, the name it is listed by there, its page here while it runs, and its
    * server's id and home there where its join said them */
   server?: string | null;

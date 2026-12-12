@@ -121,7 +121,8 @@ def _stopped(folder: str, name: str) -> None:
 
 def connect(server: str, reach: List[str], as_name: Optional[str], home: Optional[str], code: Optional[str],
             there: Optional[str], under: Optional[str] = None, window: bool = True,
-            endpoints: Optional[bool] = None, folder_at: Optional[str] = None) -> int:
+            endpoints: Optional[bool] = None, folder_at: Optional[str] = None,
+            server_id: Optional[str] = None) -> int:
     from galaxia.core.clients import supervisor as sv
     from galaxia.core.machines import servers, store
     from galaxia.utils import rpc
@@ -132,6 +133,38 @@ def connect(server: str, reach: List[str], as_name: Optional[str], home: Optiona
         say(str(exc))
         return 1
     folder = C.folder_of(server, under)
+    destination = os.path.abspath(os.path.expanduser(folder_at)) if folder_at else folder
+    if os.path.lexists(destination) and not os.path.isdir(destination):
+        say(f"{destination} is not a directory")
+        return 1
+    destination_exists = os.path.lexists(destination)
+    saved = servers.Kept(folder).read().get(server, {})
+    existing = C.mark(folder)
+    if server_id and saved and (
+            saved.get("id") != server_id or (home and saved.get("home") != home)
+            or (existing and existing.get("as") != as_name)):
+        say("the existing client alias points to a different Galaxia or client name")
+        return 1
+    if server_id and not saved and destination_exists and (
+            not os.path.isdir(destination) or os.path.islink(destination) or os.listdir(destination)):
+        say(f"{destination} already exists and is not an empty folder")
+        return 1
+    if server_id:
+        from galaxia.core.machines import kinds, runner
+
+        transport = kinds.transport_of(reach)
+        if not transport.words:
+            say("the server is on another machine; enter a connection command")
+            return 1
+        argv = kinds.there(transport, ["sh", "-c", servers.JOIN, "sh", home or "", code or ""])
+        try:
+            ran = runner.Runner().run(argv, timeout=servers.STATE_WAIT)
+        except (OSError, rpc.Error) as exc:
+            say(f"could not verify the selected Galaxia: {exc}")
+            return 1
+        if not ran.ok or f"id {server_id}" not in ran.out.decode("utf-8", "replace").splitlines():
+            say("the connection did not reach the Galaxia selected in Settings" if ran.ok else ran.said())
+            return 1
     if folder_at:                                       # (step 34: in the folder named, linked where it is looked for)
         try:
             folder = C.placed(server, folder_at, under)
@@ -184,6 +217,9 @@ def connect(server: str, reach: List[str], as_name: Optional[str], home: Optiona
         print(f"Joining the Galaxia home on {server}", flush=True)
         if machines.job(folder, "join", name=server, home=home or (kept.get(server) or {}).get("home"), code=code):
             return _left(server)
+    if server_id and (servers.Kept(folder).read().get(server, {}).get("id") != server_id):
+        say("the connection did not reach the Galaxia selected in Settings")
+        return 1
     lent = kept.get(server) or {}
     # (1.8) lent again where its window is not as it was lent: its server lists it so (no window: no agent run there)
     if not lent.get("lent") or (lent.get("window") is not False) != window:
@@ -245,13 +281,14 @@ def _sockets(folder: str, server: str) -> dict:
 
 def stop(server: str, under: Optional[str] = None) -> int:
     from galaxia.core.clients import supervisor as sv
+    from galaxia.utils import rpc
     from . import machines
     folder = C.folder_of(server, under)
     if C.mark(folder) is None:
         say(f"no client of {server} here")
         return 1
     if sv.running(folder) is None:
-        print(f"the client of {server} is stopped already")
+        print(f"The client of {server} is already stopped. Server registration was not checked.")
         return 0
     owner = sv.connect(folder)
     try:
@@ -262,17 +299,19 @@ def stop(server: str, under: Optional[str] = None) -> int:
             owner.collect(job)
     finally:
         owner.close()
-    mc = machines.service(folder, start=False, **_ours(server))
-    lent = False
-    if mc is not None:
-        try:
-            lent = any(s["machine"] == server and s.get("lent") for s in mc.servers())
-        finally:
-            mc.rpc.close()
-    code = 0
-    if lent:
-        print(f"Taking this machine back from the Galaxia home on {server}", flush=True)
-        code = machines.job(folder, "unlend", name=server)
+    registration_cleared = False
+    try:
+        mc = machines.service(folder, start=False, **_ours(server))
+        if mc is not None:
+            try:
+                lent = any(s["machine"] == server and s.get("lent") for s in mc.servers())
+            finally:
+                mc.rpc.close()
+            if lent:
+                print(f"Taking this machine back from the Galaxia home on {server}", flush=True)
+                registration_cleared = machines.job(folder, "unlend", name=server) == 0
+    except (OSError, RuntimeError, rpc.Error) as exc:
+        say(f"Could not check the server registration: {exc}")
     owner = sv.connect(folder)
     try:
         owner.shutdown()
@@ -281,8 +320,36 @@ def stop(server: str, under: Optional[str] = None) -> int:
     end = time.time() + 15
     while sv.running(folder) is not None and time.time() < end:
         time.sleep(0.2)
-    print(f"the client of {server} stopped; its folder kept: {folder}")
-    return code
+    if sv.running(folder) is not None:
+        say(f"the client supervisor in {folder} did not stop")
+        return 1
+    if not registration_cleared:
+        print(f"Client stopped; files kept at {folder}. Could not confirm removal of its server registration.")
+        return 1
+    print(f"Client stopped; files kept at {folder}. Server registration cleared.")
+    return 0
+
+
+def manage_folder(server: str, folder: str, action: str, under: Optional[str] = None) -> int:
+    """Manage a client by its alias and folder, as shown in Settings."""
+    from galaxia.core.machines import store
+
+    try:
+        store.check(server, ["python3"])
+    except ValueError as exc:
+        say(str(exc))
+        return 1
+    link = C.folder_of(server, under)
+    expected = os.path.abspath(folder)
+    target = os.path.realpath(link)
+    mark = C.mark(link)
+    if (target != expected or not mark or mark.get("server") != server
+            or C.a_home(target) or os.path.lexists(os.path.join(target, "role.json"))):
+        say(f"{expected} is not the registered client folder for {server}")
+        return 1
+    if action == "enable-window":
+        return connect(server, [], None, None, None, None, under=under)
+    return stop(server, under)
 
 
 def restart(names: List[str], changed: bool, under: Optional[str] = None) -> int:
@@ -429,6 +496,7 @@ def _main(argv: List[str]) -> int:
         ap.add_argument("--there", default=None, help="this client's Galaxia folder there (~/.galaxia-node-<as>)")
         ap.add_argument("--folder", default=None, help="(step 34) this client's own folder here (else "
                         "~/.galaxia-clients/<server>): one holding no other Galaxia; linked there")
+        ap.add_argument("--server-id", help="verify the selected Galaxia before lending this machine")
         ap.add_argument("--no-window", action="store_true", help="no window onto its page here: only what the "
                         "server places here runs (a client nobody looks at: a container)")
         ap.add_argument("--endpoints", dest="endpoints", action="store_true", default=None,
@@ -439,7 +507,7 @@ def _main(argv: List[str]) -> int:
         mine, reach = _split(words[1:])
         args = ap.parse_args(mine)
         return connect(args.server, reach, args.as_name, args.home, args.code, args.there, window=not args.no_window,
-                       endpoints=args.endpoints, folder_at=args.folder)
+                       endpoints=args.endpoints, folder_at=args.folder, server_id=args.server_id)
     ap = argparse.ArgumentParser(prog="galaxia client", description="This machine a client of a Galaxia server "
                                  "(DESIGN.md, Step 32).")
     sub = ap.add_subparsers(dest="command")
@@ -447,13 +515,19 @@ def _main(argv: List[str]) -> int:
     sub.add_parser("connect", help="this machine a client of the home on SERVER: connect SERVER [options] REACH...")
     stopped = sub.add_parser("stop", help="a client stopped, this machine taken back from its server")
     stopped.add_argument("server")
+    stopped.add_argument("--folder", help="verify the registered client's exact folder")
+    window = sub.add_parser("enable-window", help="open a window for an existing client")
+    window.add_argument("server")
+    window.add_argument("--folder", required=True)
     again = sub.add_parser("restart", help="clients started again on the code here (none named: every one of this "
                            "checkout)")
     again.add_argument("servers", nargs="*")
     again.add_argument("--changed", action="store_true", help="only what changed since the commit each runs, as "
                        "`galaxia update` does")
     args = ap.parse_args(words)
-    if args.command == "stop":
+    if args.command in ("stop", "enable-window"):
+        if args.folder:
+            return manage_folder(args.server, args.folder, args.command)
         return stop(args.server)
     if args.command == "restart":
         return restart(args.servers, args.changed)
@@ -474,7 +548,7 @@ def _split(words: List[str]) -> "tuple[List[str], List[str]]":
             mine.append(w)
             i += 1
             continue
-        if name in ("--as", "--home", "--code", "--there", "--folder"):
+        if name in ("--as", "--home", "--code", "--there", "--folder", "--server-id"):
             if "=" in w:
                 mine.append(w)
                 i += 1

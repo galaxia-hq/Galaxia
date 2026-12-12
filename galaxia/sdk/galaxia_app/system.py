@@ -1076,6 +1076,7 @@ class SystemMachines(parts.Part):
         path: Optional[str] = None,
         folder: Optional[str] = None,
         port: Optional[int] = None,
+        client: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """(step 34) what starting it would run, running nothing, for the user's confirmation: `what` server (a new
         one on `machine`, its home `folder`), found (the server found stopped at `path`), client (this machine a
@@ -1087,6 +1088,7 @@ class SystemMachines(parts.Part):
             "path": path,
             "folder": folder,
             "port": port,
+            "client": client,
         })
 
     def start(
@@ -1096,6 +1098,7 @@ class SystemMachines(parts.Part):
         path: Optional[str] = None,
         folder: Optional[str] = None,
         port: Optional[int] = None,
+        client: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """(step 34) it started, as machines.starting says it, as a job -- the user's click, once confirmed, alone ->
         its job (capability `manage_apps`)"""
@@ -1105,6 +1108,7 @@ class SystemMachines(parts.Part):
             "path": path,
             "folder": folder,
             "port": port,
+            "client": client,
         })
 
 

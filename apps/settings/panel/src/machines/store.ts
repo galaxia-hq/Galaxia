@@ -294,16 +294,25 @@ export const openForm = (on: boolean): void => set({ adding: on, error: "" });
 
 // ---- (step 34) Galaxias: the instances found, and the machines this home uses as clients
 
-/** Each machine's Galaxia folders looked through now (machines.instances: reading only, which may take seconds a
- * machine); a platform without the call: none shown. */
-export async function look(): Promise<void> {
-  if (useMachines.getState().looking) return;
-  set({ looking: true });
+let lookAgain = false;
+
+/** Each machine's Galaxia folders looked through now (machines.instances: reading only). */
+export async function look(afterJob = false): Promise<void> {
+  if (useMachines.getState().looking) {
+    lookAgain ||= afterJob;
+    return;
+  }
+  set({ looking: true, error: "" });
   try {
     const got = (await galaxia().system.machines.instances()) as unknown as Found[];
-    set({ found: Array.isArray(got) ? got : null, looking: false });
+    if (!lookAgain) set({ found: Array.isArray(got) ? got : null });
   } catch (e) {
-    set({ looking: false, error: `Couldn't look for Galaxias: ${said(e)}` });
+    if (!lookAgain) set({ found: null, error: `Couldn't look for Galaxias: ${said(e)}` });
+  } finally {
+    const repeat = lookAgain;
+    lookAgain = false;
+    set({ looking: false });
+    if (repeat) void look();
   }
 }
 
@@ -345,11 +354,23 @@ async function loadLocalFolders(): Promise<void> {
  * client of the server found at `path` (in `folder`). */
 export interface StartAsk {
   what:
-    "server" | "found" | "client" | "prepare-move" | "prepare-client" | "switch-move" | "abort-move" | "stage-replicas";
+    | "server"
+    | "found"
+    | "client"
+    | "prepare-move"
+    | "prepare-client"
+    | "switch-move"
+    | "abort-move"
+    | "stage-replicas"
+    | "client-connect"
+    | "client-upgrade"
+    | "client-disconnect"
+    | "client-unlist";
   machine: string;
   path?: string;
   folder?: string;
   port?: number;
+  client?: { id: string; server: string; name: string; reach: string; replace: boolean };
 }
 /** What it would run, for the confirmation (machines.starting): the machine, the folder, the port, the exact command. */
 export interface Planned {
@@ -364,6 +385,7 @@ const startOptions = (a: StartAsk) => ({
   ...(a.path ? { path: a.path } : {}),
   ...(a.folder ? { folder: a.folder } : {}),
   ...(a.port ? { port: a.port } : {}),
+  ...(a.client ? { client: a.client } : {}),
 });
 
 /** What starting it would run, running nothing; refused: said, and null. */
@@ -415,7 +437,8 @@ export async function begin(a: StartAsk): Promise<void> {
 function startsDone(jobs: Job[]): void {
   if (started && !jobs.some((j) => j.state === "running")) {
     started = false;
-    void look();
+    set({ found: null });
+    void look(true);
   }
 }
 

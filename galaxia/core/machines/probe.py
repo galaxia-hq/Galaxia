@@ -127,7 +127,10 @@ def _client(path, mark):
             "running": running, "page": page,
             "server_id": joined.get("id") if isinstance(joined, dict) else None,
             "server_home": joined.get("home") if isinstance(joined, dict) else None,
-            "server_port": joined.get("port") if isinstance(joined, dict) else None}
+            "server_port": joined.get("port") if isinstance(joined, dict) else None,
+            "window": joined["lent"].get("window") if isinstance(joined, dict)
+            and isinstance(joined.get("lent"), dict) else None,
+            "client_folder": os.path.realpath(path)}
 
 
 def _node(path):
@@ -182,7 +185,7 @@ def _one(path):
 
 def look(folders):
     home = _home_dir()
-    found, said, seen = [], [], set()
+    found, said, seen, client_paths = [], [], set(), set()
     for folder in folders:
         where = _expand(folder, home)
         paths = sorted(glob.glob(where)) if any(ch in where for ch in "*?[") else [where]
@@ -202,7 +205,13 @@ def look(folders):
             except OSError as exc:
                 said.append({"folder": path, "why": f"couldn't be read: {exc.strerror or exc}"})
                 continue
-            found.extend(got)
+            for row in got:
+                if row["kind"] == "client":
+                    key = row["client_folder"]
+                    if key in client_paths:
+                        continue
+                    client_paths.add(key)
+                found.append(row)
             if why:
                 said.append({"folder": path, "why": why})
     # a data folder said only where no home found names it: one that is, is on its home's card

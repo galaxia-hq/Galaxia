@@ -13,7 +13,19 @@ import { LOCAL, type Machine } from "./types";
 const onWords = (machine: string, all: Machine[]): string => (machine === LOCAL ? homeMachine(all) : machine);
 
 /** What a start would run, said, then Start or Cancel. */
-function Confirm({ p, all, ask, done }: { p: Planned; all: Machine[]; ask: StartAsk; done: () => void }) {
+function Confirm({
+  p,
+  all,
+  ask,
+  done,
+  confirm,
+}: {
+  p: Planned;
+  all: Machine[];
+  ask: StartAsk;
+  done: () => void;
+  confirm: string;
+}) {
   return (
     <div className="mc-ask mc-confirm" role="group" aria-label="Start it?">
       <span>
@@ -28,7 +40,7 @@ function Confirm({ p, all, ask, done }: { p: Planned; all: Machine[]; ask: Start
           void begin(ask);
         }}
       >
-        Start
+        {confirm}
       </button>
       <button type="button" className="mc-btn" onClick={done}>
         Cancel
@@ -38,21 +50,23 @@ function Confirm({ p, all, ask, done }: { p: Planned; all: Machine[]; ask: Start
 }
 
 /** A form of a start's own fields, then Review: what it would run said (Confirm). */
-function Asking({
+export function Asking({
   label,
+  confirm = "Start",
   fields,
   ask,
   all,
   close,
 }: {
   label: string;
+  confirm?: string;
   fields: React.ReactNode;
   ask: () => StartAsk | null;
   all: Machine[];
   close: () => void;
 }) {
   const [planned, setPlanned] = useState<{ p: Planned; a: StartAsk } | null>(null);
-  if (planned) return <Confirm p={planned.p} ask={planned.a} all={all} done={close} />;
+  if (planned) return <Confirm p={planned.p} ask={planned.a} all={all} done={close} confirm={confirm} />;
   return (
     <form
       className="mc-ask"
@@ -74,7 +88,7 @@ function Asking({
   );
 }
 
-const field = (name: string, label: string, value: string, set: (v: string) => void, width = 260) => (
+export const field = (name: string, label: string, value: string, set: (v: string) => void, width = 260) => (
   <label className="mc-field">
     <span>{label}</span>
     <input

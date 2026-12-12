@@ -178,7 +178,8 @@ h=$(eval echo "$2")
 GALAXIA_HOME="$h" .venv/bin/galaxia --home "$h" stop --all </dev/null 2>&1 | tail -n 20
 """
 #: whether the home there answers: its address file, and its platform asked
-STATE = r"""h=$(eval echo "$1")
+STATE = r"""h="$1"
+case "$h" in "~") h="$HOME";; "~/"*) h="$HOME/${h#??}";; esac
 [ -f "$h/run/address.json" ] || { echo stopped; exit 0; }
 node -e '
 const a = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
@@ -191,14 +192,17 @@ fetch(u + "/api/home", {signal: AbortSignal.timeout(10000)}).then(
 #: way back, back.py), "taken" (another), or "free"; with --state, that machine's link's state ("reachable", or what
 #: it is and why)
 LISTED = r"""import json, sys
-name, state = sys.argv[1], sys.argv[2:] == ["--state"]
+name = sys.argv[1]
+state = sys.argv[2:] == ["--state"]
+node = sys.argv[2] if len(sys.argv) > 2 and not state else None
 for e in json.load(sys.stdin):
     if e.get("name") == name:
         if state:
             s = e.get("link") or {}
             print(s.get("state") or "connecting", s.get("why") or "")
         else:
-            print("ours" if "galaxia.core.link.back" in " ".join(e.get("reach") or []) else "taken")
+            ours = "galaxia.core.link.back" in (e.get("reach") or []) and (node is None or e.get("home") == node)
+            print("ours" if ours else "taken")
         break
 else:
     print("free")
@@ -207,8 +211,9 @@ else:
 #: through its link's far end's socket $5 -- one listed so before replaced, another machine of that name refused (3);
 #: $6 "client" (32.3d1): listed as a client of that home (`machines add --client`), as a client's join lends it
 LEND = r"""cd "$1" || exit 1
-h=$(eval echo "$2")
-was=$(.venv/bin/galaxia --home "$h" machines list --json | python3 -c """ + shlex.quote(LISTED) + r""" "$3") || exit 1
+h="$2"
+case "$h" in "~") h="$HOME";; "~/"*) h="$HOME/${h#??}";; esac
+was=$(.venv/bin/galaxia --home "$h" machines list --json | python3 -c """ + shlex.quote(LISTED) + r""" "$3" "$4") || exit 1
 [ "$was" = taken ] && { echo "the home there lists another machine named $3"; exit 3; }
 [ "$was" = ours ] && .venv/bin/galaxia --home "$h" machines remove "$3" >/dev/null 2>&1
 nowin=""                                         # (1.8: $7, no window here -- said where its galaxia knows how)
@@ -219,15 +224,17 @@ if [ -n "$nowin" ]; then echo "listed with no window"; fi
 """
 #: (27.3) the state there of the machine listed as $3 (LISTED --state)
 LENT = r"""cd "$1" || exit 1
-h=$(eval echo "$2")
+h="$2"
+case "$h" in "~") h="$HOME";; "~/"*) h="$HOME/${h#??}";; esac
 .venv/bin/galaxia --home "$h" machines list --json | python3 -c """ + shlex.quote(LISTED) + r""" "$3" --state
 """
 #: (27.3) this machine no longer lent: the machine listed there as $3 removed, if it is the one lending made -> on
 #: stdout, what it was there (LISTED's word); what removing it said, on stderr
 UNLEND = r"""cd "$1" || exit 1
-h=$(eval echo "$2")
-was=$(.venv/bin/galaxia --home "$h" machines list --json | python3 -c """ + shlex.quote(LISTED) + r""" "$3") || exit 1
-[ "$was" = ours ] && .venv/bin/galaxia --home "$h" machines remove "$3" >&2
+h="$2"
+case "$h" in "~") h="$HOME";; "~/"*) h="$HOME/${h#??}";; esac
+was=$(.venv/bin/galaxia --home "$h" machines list --json | python3 -c """ + shlex.quote(LISTED) + r""" "$3" "$4") || exit 1
+if [ "$was" = ours ]; then .venv/bin/galaxia --home "$h" machines remove "$3" >&2 || exit 1; fi
 echo "$was"
 """
 
@@ -236,7 +243,8 @@ echo "$was"
 #: Python of <code>/.venv, else ~/galaxia) said as `code <folder>`, its folder's path there as `home <path>`, (32.2a)
 #: its services' sockets as its own Galaxia places them (a temporary file where its run/ path is too long) as
 #: `sockets {name: path}` -- none from a Galaxia too old to say -- then its run/address.json on one line
-JOIN = r"""h=$(eval echo "$1")
+JOIN = r"""h="$1"
+case "$h" in "~") h="$HOME";; "~/"*) h="$HOME/${h#??}";; esac
 [ -f "$h/run/address.json" ] || { echo "no Galaxia home runs at $h there (no run/address.json)"; exit 3; }
 code="$2"
 if [ -z "$code" ] && [ -f "$h/agents/bin/galaxia" ]; then
@@ -244,7 +252,7 @@ if [ -z "$code" ] && [ -f "$h/agents/bin/galaxia" ]; then
   [ -n "$py" ] && code=$(dirname "$(dirname "$(dirname "$py")")")
 fi
 [ -n "$code" ] || code="$HOME/galaxia"
-code=$(eval echo "$code")
+case "$code" in "~") code="$HOME";; "~/"*) code="$HOME/${code#??}";; esac
 [ -x "$code/.venv/bin/galaxia" ] || {
   echo "no Galaxia at $code there (no .venv/bin/galaxia): say where with --code"; exit 4; }
 echo "code $code"
@@ -252,6 +260,7 @@ echo "home $h"
 "$code/.venv/bin/python" -c 'import json, sys
 from galaxia.core import home as g
 h = sys.argv[1]
+print("id " + g.home_id(h))
 print("sockets " + json.dumps({"context": g.context_socket(h), "agents": g.agents_socket(h), "log": g.log_socket(h)}))
 ' "$h" 2>/dev/null || true
 python3 -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1]))))' "$h/run/address.json"
@@ -621,6 +630,7 @@ class Servers:
         text = (ran.out or b"").decode("utf-8", "replace")
         found = next((ln[5:].strip() for ln in text.splitlines() if ln.startswith("code ")), "")
         where = next((ln[5:].strip() for ln in text.splitlines() if ln.startswith("home ")), "")
+        identity = next((ln[3:].strip() for ln in text.splitlines() if ln.startswith("id ")), "")
         sockets: Dict[str, str] = {}
         for ln in text.splitlines():
             if ln.startswith("sockets "):
@@ -635,7 +645,7 @@ class Servers:
         port = urllib.parse.urlsplit(address).port or DEFAULT_PORT
         record: Dict[str, Any] = {"code": found, "home": home, "port": port, "address": address,
                                   "started": time.time(), "joined": True, "there": where or None,
-                                  "sockets": sockets or None}
+                                  "sockets": sockets or None, "id": identity or None}
         if had and had.get("lent") and had.get("home") == home:     # (joined again: still lent to it)
             record["lent"] = had["lent"]
         self.kept.put(name, record)
@@ -724,13 +734,18 @@ class Servers:
         if self.kept.read().get(name, {}).get("lent"):
             self._drop_lent(name)
         job.step(f"Removing {lent.get('as')} from the home on {name}")
-        ran = self._there(transport, UNLEND, [str(record["code"]), str(record["home"]), str(lent.get("as"))],
-                          run.PROBE_WAIT)
-        word = run.first_line(ran) if ran.ok else ""
-        job.said("removed" if word == "ours" else "it was not listed there" if word == "free" else
-                 f"not removed there ({_said(ran)}): it can no longer reach this machine")
-        job.step("Stopping what it ran on this machine")
-        job.said(stop_node(str(lent.get("node") or "")))
+        try:
+            ran = self._there(transport, UNLEND,
+                              [str(record["code"]), str(record["home"]), str(lent.get("as")),
+                               str(lent.get("node") or "")], run.PROBE_WAIT)
+            word = run.first_line(ran) if ran.ok else ""
+            if word not in ("ours", "free"):
+                why = "the name now belongs to another machine" if word == "taken" else _said(ran)
+                raise rpc.Refused(f"Could not confirm removal of the server registration: {why}")
+            job.said("Server registration cleared" if word == "ours" else "No matching server registration remained")
+        finally:
+            job.step("Stopping what it ran on this machine")
+            job.said(stop_node(str(lent.get("node") or "")))
 
     # -- what is there
 

@@ -27,6 +27,10 @@ export interface InstanceRow {
   path: string | null;
   here: boolean;
   port?: number | null;
+  id?: string | null;
+  clientAlias?: string;
+  noWindow?: boolean;
+  registration?: string;
   /** (a server's) found only by following a client's join: shown only once a client of it is found */
   followed?: boolean;
   /** (a client's) its server's state as found: running, stopped, or not found in the folders searched -- Open only
@@ -126,17 +130,19 @@ export function cards(all: Machine[], found: Found[] | null, here: Record<string
   const local = all.find((m) => m.local);
   const me = found?.flatMap((f) => f.found).find((x) => x.kind === "server" && x.this);
   const myId = me?.id ?? null;
+  const dataServer = me?.replica_of && [me.replica_machine, me.replica_of].filter(Boolean).join(" · ");
   const clients = all.filter((m) => !m.local && m.listed && (m.used !== false || m.dialed));
   const mine: ServerCard = {
     key: "this",
     mine: true,
     head: {
       key: LOCAL,
+      id: me?.id,
       name: "This Galaxia",
-      kind: me?.replica_of ? "uses a local replica" : "the server",
+      kind: dataServer ? "uses a local replica" : me ? "the data server" : "",
       where: line(homeMachine(all), local?.there ?? local?.home, "running"),
       running: true,
-      lines: [...(me?.replica_of ? ["Data server: " + me.replica_of] : []), ...hereSaid(here[LOCAL])],
+      lines: [...(dataServer ? ["Current data server: " + dataServer] : []), ...hereSaid(here[LOCAL])],
       what: "this",
       machine: LOCAL,
       path: local?.there ?? null,
@@ -150,8 +156,9 @@ export function cards(all: Machine[], found: Found[] | null, here: Record<string
       running: m.state === "reachable",
       lines: hereSaid(here[m.name]),
       what: m.dialed ? ("none" as const) : ("client-of-this" as const),
+      registration: m.dialed ? m.home : undefined,
       machine: m.name,
-      path: m.there ?? null,
+      path: m.there ?? m.home,
       here: false,
     })),
     note: clients.length
@@ -175,6 +182,7 @@ export function cards(all: Machine[], found: Found[] | null, here: Record<string
           s.id || `${f.machine}:${s.path}`,
           {
             key: `${f.machine}:${s.path}`,
+            id: s.id,
             name:
               (s.replica_of ? "Galaxia on " : "Server on ") +
               (f.machine === LOCAL ? nameOf(local ?? { name: LOCAL }) : f.machine),
@@ -202,9 +210,11 @@ export function cards(all: Machine[], found: Found[] | null, here: Record<string
     lines: [],
     what: c.kind === "client" ? "client" : "node",
     machine: f.machine,
-    path: c.path,
+    path: c.client_folder ?? c.path,
     here: f.machine === LOCAL,
     server,
+    clientAlias: c.server ?? undefined,
+    noWindow: c.window === false,
   });
   /** The card of a server its client names but no folder searched holds: what its client's join says of it. */
   const unfoundHead = (key: string, name: string, f: Found, home: string | null | undefined): InstanceRow => ({
@@ -223,7 +233,15 @@ export function cards(all: Machine[], found: Found[] | null, here: Record<string
   for (const f of found)
     for (const c of f.found) {
       if (c.kind === "client") {
-        if (myId && c.server_id === myId) continue; // (this one's: listed above)
+        if (myId && c.server_id === myId) {
+          const existing = mine.clients.findIndex((r) => r.registration && r.name === c.as);
+          const row = clientRow(f, c, c.window === false ? "a full client, no window" : "a full client", "running");
+          if (existing === -1) mine.clients.push(row);
+          else if (f.machine === LOCAL || all.some((m) => m.name === f.machine && m.listed && !m.dialed)) {
+            mine.clients[existing] = { ...row, lines: mine.clients[existing].lines };
+          }
+          continue;
+        }
         // its server by id; a server with none (before step 34): the one its join names -- its home folder there, and
         // its machine by the name this one reaches it by, or the port it joined it on (a machine this one names
         // otherwise: This Mac's "local")
@@ -235,7 +253,12 @@ export function cards(all: Machine[], found: Found[] | null, here: Record<string
               x.head.path === c.server_home &&
               (x.head.machine === c.server || (!!c.server_port && x.head.port === c.server_port)),
           );
-        const row = clientRow(f, c, "a full client", at ? (at.head.running ? "running" : "stopped") : "unknown");
+        const row = clientRow(
+          f,
+          c,
+          c.window === false ? "a full client, no window" : "a full client",
+          at ? (at.head.running ? "running" : "stopped") : "unknown",
+        );
         if (at) at.clients.push(row);
         else
           card(

@@ -1,4 +1,4 @@
-"""machines 1.9's clients and types: GENERATED from galaxia/core/machines/machines.json by `python -m
+"""machines 1.10's clients and types: GENERATED from galaxia/core/machines/machines.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -18,7 +18,7 @@ from galaxia.utils import rpc
 from galaxia.utils.rpc import aio
 
 INTERFACE = "machines"
-VERSION = "1.9"
+VERSION = "1.10"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -345,7 +345,7 @@ class Handlers(Protocol):
         ...
 
     def starting(self, what: str, machine: str, path: Optional[str] = None, folder: Optional[str] = None,
-                 port: Optional[int] = None) -> Dict[str, Any]:
+                 port: Optional[int] = None, client: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """(1.7, DESIGN.md "Step 34") What starting it would run, running nothing -- for the user's confirmation: {what,
         machine, folder, port, command}. `what`: server (a new server on `machine` -- here, a home at `folder` started
         from this checkout; another, step 27's serve, its home `folder`), found (the server found stopped at `path` on
@@ -355,9 +355,9 @@ class Handlers(Protocol):
         ...
 
     def start(self, what: str, machine: str, path: Optional[str] = None, folder: Optional[str] = None,
-              port: Optional[int] = None) -> Job:
+              port: Optional[int] = None, client: Optional[Dict[str, Any]] = None) -> Job:
         """(1.7) It started (`starting`'s), as a job -- only ever the user's click, once confirmed; never from a look
-        (`instances`)."""
+        (`instances`). (1.10) Also runs the reviewed client lifecycle jobs."""
         ...
 
     def unlend(self, name: str) -> Job:
@@ -501,21 +501,23 @@ class Client:
         return cast(List[str], self.rpc.call("folders", {"name": name, "folders": folders}, timeout=timeout))
 
     def starting(self, what: str, machine: str, path: Optional[str] = None, folder: Optional[str] = None,
-                 port: Optional[int] = None, *, timeout: Optional[float] = None) -> Dict[str, Any]:
+                 port: Optional[int] = None, client: Optional[Dict[str, Any]] = None, *, timeout: Optional[float] = None
+                 ) -> Dict[str, Any]:
         """(1.7, DESIGN.md "Step 34") What starting it would run, running nothing -- for the user's confirmation: {what,
         machine, folder, port, command}. `what`: server (a new server on `machine` -- here, a home at `folder` started
         from this checkout; another, step 27's serve, its home `folder`), found (the server found stopped at `path` on
         `machine`, started by its own galaxia), client (this machine a client of the server found running at `path` on
         `machine`, in `folder`: `galaxia client connect --folder`). Invalid: why it can't (a folder holding another
         Galaxia, a port in use here). not_found: no such machine."""
-        return cast(Dict[str, Any], self.rpc.call("starting", {"what": what, "machine": machine, "path": path, "folder": folder, "port": port},
+        return cast(Dict[str, Any], self.rpc.call("starting", {"what": what, "machine": machine, "path": path, "folder": folder, "port": port, "client": client},
                                                               timeout=timeout))
 
     def start(self, what: str, machine: str, path: Optional[str] = None, folder: Optional[str] = None,
-              port: Optional[int] = None, *, timeout: Optional[float] = None) -> Job:
+              port: Optional[int] = None, client: Optional[Dict[str, Any]] = None, *, timeout: Optional[float] = None
+              ) -> Job:
         """(1.7) It started (`starting`'s), as a job -- only ever the user's click, once confirmed; never from a look
-        (`instances`)."""
-        return cast(Job, self.rpc.call("start", {"what": what, "machine": machine, "path": path, "folder": folder, "port": port},
+        (`instances`). (1.10) Also runs the reviewed client lifecycle jobs."""
+        return cast(Job, self.rpc.call("start", {"what": what, "machine": machine, "path": path, "folder": folder, "port": port, "client": client},
                                                 timeout=timeout))
 
     def unlend(self, name: str, *, timeout: Optional[float] = None) -> Job:
@@ -662,21 +664,23 @@ class AsyncClient:
         return cast(List[str], await self.rpc.call("folders", {"name": name, "folders": folders}, timeout=timeout))
 
     async def starting(self, what: str, machine: str, path: Optional[str] = None, folder: Optional[str] = None,
-                       port: Optional[int] = None, *, timeout: Optional[float] = None) -> Dict[str, Any]:
+                       port: Optional[int] = None, client: Optional[Dict[str, Any]] = None, *,
+                       timeout: Optional[float] = None) -> Dict[str, Any]:
         """(1.7, DESIGN.md "Step 34") What starting it would run, running nothing -- for the user's confirmation: {what,
         machine, folder, port, command}. `what`: server (a new server on `machine` -- here, a home at `folder` started
         from this checkout; another, step 27's serve, its home `folder`), found (the server found stopped at `path` on
         `machine`, started by its own galaxia), client (this machine a client of the server found running at `path` on
         `machine`, in `folder`: `galaxia client connect --folder`). Invalid: why it can't (a folder holding another
         Galaxia, a port in use here). not_found: no such machine."""
-        return cast(Dict[str, Any], await self.rpc.call("starting", {"what": what, "machine": machine, "path": path, "folder": folder, "port": port},
+        return cast(Dict[str, Any], await self.rpc.call("starting", {"what": what, "machine": machine, "path": path, "folder": folder, "port": port, "client": client},
                                                                     timeout=timeout))
 
     async def start(self, what: str, machine: str, path: Optional[str] = None, folder: Optional[str] = None,
-                    port: Optional[int] = None, *, timeout: Optional[float] = None) -> Job:
+                    port: Optional[int] = None, client: Optional[Dict[str, Any]] = None, *,
+                    timeout: Optional[float] = None) -> Job:
         """(1.7) It started (`starting`'s), as a job -- only ever the user's click, once confirmed; never from a look
-        (`instances`)."""
-        return cast(Job, await self.rpc.call("start", {"what": what, "machine": machine, "path": path, "folder": folder, "port": port},
+        (`instances`). (1.10) Also runs the reviewed client lifecycle jobs."""
+        return cast(Job, await self.rpc.call("start", {"what": what, "machine": machine, "path": path, "folder": folder, "port": port, "client": client},
                                                       timeout=timeout))
 
     async def unlend(self, name: str, *, timeout: Optional[float] = None) -> Job:

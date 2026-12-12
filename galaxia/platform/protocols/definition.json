@@ -1,6 +1,6 @@
 {
   "$schema": "./definition.schema.json",
-  "protocol": "1.20",
+  "protocol": "1.21",
   "added": {
     "1.1": "ui.request_focus; a request's answer may be a file the platform serves (`file`: Response.file_at)",
     "1.2": "ui.native_stills, ui.native_drawn: a native page's still picture, drawn by its panel while it is covered; agents.harnesses; agents.list's agents with their hue, said, last and harness; ui.actors; agents.send to \"gatherer\": the group's coordinator agent, started if it has none; events.subscribe's channel; data.home; settings.get and the settings_changed handler (the app's own [[settings]]); the panel_opened and panel_closed handlers, and the panel a request (`panel`) or a tool call (its caller's `panel`) came from; the error kind \"busy\" (a refusal that may pass later: an agent's terminal busy); a request answered with frames (Response.stream: each {head, data}); the capability `context`, which events.insert of a context type (context_stream, environment_update) needs",
@@ -21,7 +21,8 @@
     "1.17": "apps' own agents (DESIGN.md, step 44: no tasks, its 44.2): the manifest's [[agents]] -- the agents an app has, one made for each as an instance of it opens, named as it says ({app}, {folder}), the instance's own, started once something messages it -- and an instance closed closes its own agents",
     "1.18": "an app told which agents are its own (DESIGN.md, step 44, its 44.6): agents.list's `own` -- true for an agent the app made for the instance (one of its [[agents]], or one agents.start started attached), false for any other it lists -- so an app finds its own agents by `own`, not by their names",
     "1.19": "an app's own agents closed by the app (DESIGN.md, step 44, its 44.7): agents.close -- one of the instance's own agents (agents.list's `own`) closed as the list's × closes one, its process ended and its conversation kept; any other agent refused -- so an app can run a job on an agent of its own, start it, wait for its turn to end and close it (the Python library's here.agents.job, @galaxia/app's agents.job)",
-    "1.20": "apps.open_as lets the platform's agent tools open an app instance in the calling agent's group and folder"
+    "1.20": "apps.open_as lets the platform's agent tools open an app instance in the calling agent's group and folder",
+    "1.21": "Settings can plan and run client lifecycle jobs with machines.starting and machines.start"
   },
   "frames": "application/vnd.galaxia.frames",
   "system_capabilities": ["chat", "home", "organize", "regroup", "layout", "config", "manage_apps", "notifications", "coordinate", "contributions"],
@@ -2076,7 +2077,7 @@
     },
     "machines.starting": {
       "where": "both",
-      "params": {"what": "string", "machine": "string", "path?": "string", "folder?": "string", "port?": "integer"},
+      "params": {"what": "string", "machine": "string", "path?": "string", "folder?": "string", "port?": "integer", "client?": "object"},
       "returns": "object",
       "capability": "manage_apps",
       "stream": false,
@@ -2084,7 +2085,7 @@
     },
     "machines.start": {
       "where": "both",
-      "params": {"what": "string", "machine": "string", "path?": "string", "folder?": "string", "port?": "integer"},
+      "params": {"what": "string", "machine": "string", "path?": "string", "folder?": "string", "port?": "integer", "client?": "object"},
       "returns": "object",
       "capability": "manage_apps",
       "stream": false,

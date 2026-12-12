@@ -109,8 +109,9 @@ def placed(server: str, folder: str, under: Optional[str] = None) -> str:
     if what and (mark(real) or {}).get("server") != server:
         raise ValueError(f"{real} holds {what} already: name an empty folder, or a new one")
     os.makedirs(real, mode=0o700, exist_ok=True)
-    os.makedirs(os.path.dirname(link), exist_ok=True)
-    os.symlink(real, link)
+    if os.path.realpath(link) != os.path.realpath(real):
+        os.makedirs(os.path.dirname(link), exist_ok=True)
+        os.symlink(real, link)
     return link
 
 

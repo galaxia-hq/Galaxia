@@ -443,13 +443,13 @@ export interface GalaxiaSystem {
     starting(
       what: string,
       machine: string,
-      options?: { path?: string; folder?: string; port?: number },
+      options?: { path?: string; folder?: string; port?: number; client?: JSONObject },
     ): Promise<JSONObject>;
     /** (step 34) it started, as machines.starting says it, as a job -- the user's click, once confirmed, alone -> its job (capability `manage_apps`) */
     start(
       what: string,
       machine: string,
-      options?: { path?: string; folder?: string; port?: number },
+      options?: { path?: string; folder?: string; port?: number; client?: JSONObject },
     ): Promise<JSONObject>;
   };
   readonly update: {

@@ -673,11 +673,21 @@ class LendTest(Case):
         self.assertFalse(s.lent("vm"))
         job = finished(self.jobs, job)
         self.assertEqual(job["state"], "done", job)
-        self.assertEqual(self.ran(servers.UNLEND)[0][-3:], ["/home/me/galaxia", shlex.quote("~/.galaxia"), "mac1"])
+        self.assertEqual(self.ran(servers.UNLEND)[0][-4:],
+                         ["/home/me/galaxia", shlex.quote("~/.galaxia"), "mac1",
+                          shlex.quote(os.path.join(self.home, "windows", "vm", "node"))])
         self.assertEqual(self.stopped, [os.path.join(self.home, "windows", "vm", "node")])
         self.assertEqual(s.record("vm")["address"], "http://127.0.0.1:4300", "the home there kept")
         with self.assertRaises(rpc.NotFound):
             s.unlend("vm")
+
+    def test_failed_server_deregistration_still_stops_the_local_node(self):
+        s = self.lending(listed="taken")
+        finished(self.jobs, s.lend("vm", "mac1"))
+        job = finished(self.jobs, s.unlend("vm"))
+        self.assertEqual(job["state"], "failed", job)
+        self.assertIn("Could not confirm removal of the server registration", job["error"])
+        self.assertEqual(self.stopped, [os.path.join(self.home, "windows", "vm", "node")])
 
     def test_serving_that_home_again_keeps_it_lent(self):
         s = self.lending()
@@ -777,7 +787,8 @@ class LentNamesTest(unittest.TestCase):
     def test_what_the_home_there_lists_is_read_as_ours_taken_free_or_its_state(self):
         import subprocess
         listed = json.dumps([{"name": "mac1", "reach": ["/g/.venv/bin/python", "-m", "galaxia.core.link.back", "/s",
-                                                        "python3"], "link": {"state": "reachable"}},
+                                                        "python3"], "home": "/client/node",
+                              "link": {"state": "reachable"}},
                              {"name": "vm2", "reach": ["ssh", "vm2", "python3"],
                               "link": {"state": "unreachable", "why": "gone"}}])
 
@@ -785,6 +796,7 @@ class LentNamesTest(unittest.TestCase):
             return subprocess.run([sys.executable, "-c", servers.LISTED, *words], input=listed.encode(),
                                   capture_output=True, check=True).stdout.decode().strip()
         self.assertEqual([ask("mac1"), ask("vm2"), ask("mac9")], ["ours", "taken", "free"])
+        self.assertEqual([ask("mac1", "/client/node"), ask("mac1", "/another/node")], ["ours", "taken"])
         self.assertEqual([ask("mac1", "--state"), ask("vm2", "--state")], ["reachable", "unreachable gone"])
 
     def test_stopping_a_folder_stops_its_supervisor_and_what_it_runs(self):
@@ -805,7 +817,7 @@ class InterfaceTest(unittest.TestCase):
         ops = {op for op in dir(machines_client.Client) if not op.startswith("_")}
         self.assertTrue({"serve", "unserve", "servers", "lend", "unlend", "retry", "join", "instances", "use", "unuse",
                          "folders"} <= ops)
-        self.assertEqual(machines_client.VERSION, "1.9")
+        self.assertEqual(machines_client.VERSION, "1.10")
 
 
 if __name__ == "__main__":

@@ -249,6 +249,52 @@ describe("what can be done", () => {
     expect(fake.made("machines.unuse")).toEqual([{ name: "vm" }]);
   });
 
+  it("reviews a backend-only upgrade and pins the selected server", async () => {
+    const fake = page();
+    await settle();
+    fireEvent.click(within(row("vm")).getByRole("button", { name: "Upgrade to full client…" }));
+    const form = within(screen.getByRole("form", { name: "Upgrade to full client…" }));
+    fireEvent.change(form.getByLabelText("Server alias on the client"), { target: { value: "mac" } });
+    fireEvent.change(form.getByLabelText("Command to reach the server from the client"), {
+      target: { value: "ssh mac python3" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Review" }));
+    await settle();
+    expect(fake.made("machines.start")).toEqual([]);
+    fireEvent.click(within(screen.getByRole("group", { name: "Start it?" })).getByRole("button", { name: "Upgrade" }));
+    await settle();
+    expect(fake.made("machines.start")).toEqual([
+      {
+        what: "client-connect",
+        machine: "vm",
+        path: "/Users/u/.galaxia",
+        folder: "~/.galaxia-clients/mac",
+        client: { id: "me", name: "vm-full", server: "mac", reach: "ssh mac python3", replace: true },
+      },
+    ]);
+  });
+
+  it("disconnects a full client at the exact reviewed path", async () => {
+    const found = FOUND.map((machine) => ({
+      ...machine,
+      found: machine.found.map((entry) =>
+        entry.kind === "client" ? { ...entry, client_folder: "/managed/vm" } : entry,
+      ),
+    }));
+    const fake = page({ "machines.instances": found });
+    await settle();
+    const client = within(row("local:/Users/u/.galaxia-clients/vm"));
+    fireEvent.click(client.getByRole("button", { name: "Disconnect…" }));
+    fireEvent.click(client.getByRole("button", { name: "Review" }));
+    await settle();
+    expect(fake.made("machines.start")).toEqual([]);
+    fireEvent.click(client.getByRole("button", { name: "Disconnect" }));
+    await settle();
+    expect(fake.made("machines.start")).toEqual([
+      { what: "client-disconnect", machine: "local", path: "/managed/vm", folder: "vm" },
+    ]);
+  });
+
   it("says why a start was refused", async () => {
     page({
       "machines.starting": () => {

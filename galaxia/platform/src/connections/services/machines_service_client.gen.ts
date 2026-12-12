@@ -1,11 +1,11 @@
-// machines 1.9's client and types: GENERATED from galaxia/core/machines/machines.json by
+// machines 1.10's client and types: GENERATED from galaxia/core/machines/machines.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "machines";
-export const VERSION = "1.9";
+export const VERSION = "1.10";
 
 /** a machine, as machines.json lists it */
 export interface Machine {
@@ -349,6 +349,7 @@ export interface StartingArgs {
 	path?: string | null;
 	folder?: string | null;
 	port?: number | null;
+	client?: Record<string, unknown> | null;
 }
 
 /** start's arguments. */
@@ -358,6 +359,7 @@ export interface StartArgs {
 	path?: string | null;
 	folder?: string | null;
 	port?: number | null;
+	client?: Record<string, unknown> | null;
 }
 
 /** unlend's arguments. */
@@ -538,7 +540,7 @@ export class MachinesClient {
 	}
 
 	/** (1.7) It started (`starting`'s), as a job -- only ever the user's click, once confirmed; never from a look
-	 * (`instances`).
+	 * (`instances`). (1.10) Also runs the reviewed client lifecycle jobs.
 	 */
 	start(args: StartArgs, options: CallOptions = {}): Promise<Job> {
 		return this.rpc.call("start", args, options) as Promise<Job>;

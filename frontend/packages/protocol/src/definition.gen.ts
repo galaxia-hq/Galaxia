@@ -5,8 +5,8 @@
 // stale. Not edited by hand.
 import type { CallDef, HandlerDef, TypedCall } from "./definition.ts";
 
-/** Protocol 1.20: within a major version only additions. */
-export const PROTOCOL = "1.20";
+/** Protocol 1.21: within a major version only additions. */
+export const PROTOCOL = "1.21";
 /** Each call a panel makes. */
 export const CALLS: Readonly<Record<string, CallDef>> = {
   "agents.attached": { where: "both", params: [], capability: null, stream: false },
@@ -475,13 +475,13 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "machines.folders": { where: "both", params: ["name", "folders?"], capability: "manage_apps", stream: false },
   "machines.starting": {
     where: "both",
-    params: ["what", "machine", "path?", "folder?", "port?"],
+    params: ["what", "machine", "path?", "folder?", "port?", "client?"],
     capability: "manage_apps",
     stream: false,
   },
   "machines.start": {
     where: "both",
-    params: ["what", "machine", "path?", "folder?", "port?"],
+    params: ["what", "machine", "path?", "folder?", "port?", "client?"],
     capability: "manage_apps",
     stream: false,
   },
@@ -1871,14 +1871,28 @@ export const TYPED: Readonly<{
     },
     "machines.starting": {
       where: "both",
-      params: { what: "string", machine: "string", "path?": "string", "folder?": "string", "port?": "integer" },
+      params: {
+        what: "string",
+        machine: "string",
+        "path?": "string",
+        "folder?": "string",
+        "port?": "integer",
+        "client?": "object",
+      },
       returns: "object",
       capability: "manage_apps",
       stream: false,
     },
     "machines.start": {
       where: "both",
-      params: { what: "string", machine: "string", "path?": "string", "folder?": "string", "port?": "integer" },
+      params: {
+        what: "string",
+        machine: "string",
+        "path?": "string",
+        "folder?": "string",
+        "port?": "integer",
+        "client?": "object",
+      },
       returns: "object",
       capability: "manage_apps",
       stream: false,

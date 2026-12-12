@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional
 from galaxia.core import home as homes
 
 from . import client as clients
-from . import probe, store
+from . import probe, remote, store
 
 ID_FILE = probe.ID_FILE
 NODE_MARK = probe.NODE_MARK
@@ -66,9 +66,28 @@ def _tagged(home: str, got: Dict[str, Any], here: bool) -> Dict[str, Any]:
     for f in got.get("found", []):
         if here and f.get("kind") == "server" and os.path.realpath(str(f.get("path"))) == real:
             f["this"] = True
+            if f.get("replica_of"):
+                machine = _moved_server_machine(f["data"], f["replica_of"])
+                if machine:
+                    f["replica_machine"] = machine
         if f.get("kind") == "node" and ((f.get("mark") or {}).get("server") or {}).get("id") == me:
             f["mine"] = True
     return got
+
+
+def _moved_server_machine(data: str, server: str) -> Optional[str]:
+    """Name the destination when this replica belongs to a standby moved from this machine."""
+    from galaxia.core.db import copy
+
+    role = copy.role(data) or {}
+    copy_id = role.get("copy")
+    if role.get("server") != server or not isinstance(copy_id, str) or not copy_id.startswith("former-"):
+        return None
+    move = copy_id.removeprefix("former-")
+    for row in remote.kept(data).values():
+        if row.get("standby") and row.get("copy") == move and isinstance(row.get("machine"), str):
+            return row["machine"]
+    return None
 
 
 def look_here(home: str, folders: Optional[List[str]] = None) -> Dict[str, Any]:

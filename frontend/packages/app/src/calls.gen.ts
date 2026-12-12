@@ -9,8 +9,8 @@ import type { GalaxiaStream } from "@galaxia/protocol";
 
 export type JSONObject = Record<string, unknown>;
 
-/** Protocol 1.20: within a major version only additions. */
-export const PROTOCOL = "1.20";
+/** Protocol 1.21: within a major version only additions. */
+export const PROTOCOL = "1.21";
 /** The media type of a stream of frames (a request answered with Response.stream). */
 export const FRAMES = "application/vnd.galaxia.frames";
 /** The calls of the unbound object: the app's own, not one instance's. */
@@ -673,13 +673,13 @@ export interface SystemMachines {
   starting(
     what: string,
     machine: string,
-    options?: { path?: string; folder?: string; port?: number },
+    options?: { path?: string; folder?: string; port?: number; client?: JSONObject },
   ): Promise<JSONObject>;
   /** (step 34) it started, as machines.starting says it, as a job -- the user's click, once confirmed, alone -> its job (capability `manage_apps`) */
   start(
     what: string,
     machine: string,
-    options?: { path?: string; folder?: string; port?: number },
+    options?: { path?: string; folder?: string; port?: number; client?: JSONObject },
   ): Promise<JSONObject>;
 }
 
