@@ -19,6 +19,11 @@ function MiniAvatar({ none }: { none: ReactNode }) {
   );
 }
 
+// The actor's latest activity can still be from the previous turn. Sending a message starts the elapsed timer.
+export function activitySince(last: number | null | undefined, began: number | null): number | null {
+  return last != null && began != null && last > began ? last : null;
+}
+
 /** The line under a running turn: when the actor last did something (`last`; its last try, `retrying`), how long the
  * turn has run (since `at`), and what it does now (`now`). Short of height (the `talk` container), all on one line,
  * behind the actor's avatar small; tall, the words are its stage's, below (Status), and these only read out. */
@@ -38,12 +43,19 @@ export function Working({
     <div className="fl-working">
       <MiniAvatar none={<span className="spin" />} />
       <div className="fl-times" aria-hidden="true">
-        {retrying ? "last try " : "last activity "}
-        <span data-ago={last || ""}>{ago(last)}</span>
-        {at ? " · " : null}
-        {at ? <span data-lasting={at}>{lasting(at)}</span> : null}
-        {at ? " so far" : null}
-        {feed.canInterrupt ? " · esc to interrupt" : null}
+        {last != null ? (
+          <>
+            {retrying ? "last try " : "last activity "}
+            <span data-ago={last}>{ago(last)}</span>
+          </>
+        ) : null}
+        {at != null ? (
+          <>
+            {last != null ? " · " : null}
+            <span data-lasting={at}>{lasting(at)}</span> so far
+          </>
+        ) : null}
+        {feed.canInterrupt ? `${last != null || at != null ? " · " : ""}esc to interrupt` : null}
       </div>
       <div className="now" role="status" style={inkStyle(feed.info)}>
         {now}

@@ -39,7 +39,7 @@ import {
 import type { Command, Reply as ReplyData, Stopped, Turn as TurnData } from "./types";
 import { isOutline, pickedOf, turnsOf } from "./view";
 import { Todos } from "./Todos";
-import { Finished, StoppedLine, Working } from "./Working";
+import { activitySince, Finished, StoppedLine, Working } from "./Working";
 
 /** Where a turn is in the conversation, as the turn list reads it for each. */
 export interface TurnPlace {
@@ -317,7 +317,7 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
           {live ? <LiveReply turn={t} /> : null}
           {live ? (
             <Working
-              last={place.failing ? place.failing.at : Math.max(info.last || 0, from || 0) || null}
+              last={place.failing ? place.failing.at : activitySince(info.last, from)}
               at={from}
               now={place.now}
               retrying={!!place.failing}

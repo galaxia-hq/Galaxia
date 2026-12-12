@@ -313,7 +313,7 @@ describe("Turns", () => {
     const node = page.draw();
     const opened = node.querySelector(".fl-item > .fl-turn.opened")!;
     expect(opened.querySelector(".fl-user")!.getAttribute("title")).toBe("Sent to the agent");
-    expect(opened.querySelector(".fl-times")!.textContent).toBe("last activity 30s ago · 30s so far");
+    expect(opened.querySelector(".fl-times")!.textContent).toBe("30s so far");
     const status = node.querySelector(".fl-foot > .fl-status")!;
     const item = opened.closest(".fl-item");
     expect(status).not.toBeNull();
@@ -324,7 +324,7 @@ describe("Turns", () => {
     expect(node.querySelector(".fl-turn.opened")).toBeNull();
     expect(node.querySelector("#fl-turn-2")!.closest(".fl-item")).toBe(item);
     expect(node.querySelector(".fl-foot > .fl-status")).toBe(status);
-    expect(node.querySelector("#fl-turn-2 .fl-times")!.textContent).toBe("last activity 30s ago · 30s so far");
+    expect(node.querySelector("#fl-turn-2 .fl-times")!.textContent).toBe("30s so far");
   });
 
   it("keeps the two previous answers open until the new turn ends", () => {
@@ -354,8 +354,12 @@ describe("Turns", () => {
     const node = page.draw({ mine: [{ cid: "p1", text: "And now?", at: NOW * 1000 }] });
     expect(node.querySelector(".fl-done")).toBeNull();
     expect(node.querySelector(".fl-item > .fl-turn.opened .tx")!.textContent).toBe("And now?");
-    expect(node.querySelector(".fl-turn.opened .fl-times")!.textContent).toBe("last activity 0s ago · 0s so far");
+    expect(node.querySelector(".fl-turn.opened .fl-times")!.textContent).toBe("0s so far");
     expect(node.querySelector(".fl-pending")).toBeNull();
+    // The actor might have recent activity from another turn while this send is still unconfirmed.
+    vi.setSystemTime((NOW + 5) * 1000);
+    page.draw({ info: { ...page.feed.info, last: NOW + 2 } });
+    expect(node.querySelector(".fl-turn.opened .fl-times")!.textContent).toBe("5s so far");
   });
 
   it("says a turn sent and stopped before the harness recorded it is interrupted, not at work", () => {
