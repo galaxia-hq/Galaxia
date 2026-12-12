@@ -118,7 +118,7 @@ async function running(what: string, run: () => Promise<void>): Promise<void> {
 /** An app opened in the place's group: a new one filed in the folder chosen (one open there already stays put), shown
  * as a click on its row shows it; one that opens with an agent of its own started with it, on the harness chosen (or
  * one that can give it its tools). */
-export function openApp(app: AppFound): Promise<void> {
+export function openApp(app: AppFound, location?: { machine: string; folder: string }): Promise<void> {
   return running(app.label, async () => {
     const s = useLauncher.getState(),
       home = s.home!,
@@ -149,7 +149,9 @@ export function openApp(app: AppFound): Promise<void> {
       return;
     }
     const fresh = (id: string) => !useLauncher.getState().home?.instances?.[id];
-    const inst = (await G.apps.open(app.name, g.name, cwd ? { folder: cwd } : {})) as unknown as { id: string };
+    const inst = (await G.apps.open(app.name, g.name, location ?? (cwd ? { folder: cwd } : {}))) as unknown as {
+      id: string;
+    };
     const item = `app:${inst.id}`,
       isNew = fresh(inst.id);
     keep({ place: placeKept(s, p) });

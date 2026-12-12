@@ -7,6 +7,7 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type ReactNode } from "react";
 import { StrokeIcon } from "@galaxia/ui/Icon";
+import { runsOnOffered } from "@galaxia/ui/home/instances";
 import {
   byLabel,
   everyActor,
@@ -25,6 +26,7 @@ import {
   type Place,
   type StartActor,
 } from "@galaxia/ui/start-rules";
+import { FilesPicker } from "./FilesPicker";
 import { galaxia } from "./galaxia";
 import { manageApps, openApp, send, typed } from "./actions";
 import { useLauncher, type AppFound, type LauncherState } from "./store";
@@ -422,6 +424,7 @@ function Apps({ s, p }: { s: LauncherState; p: Place | null }) {
   const alone = groupOfStart(s, p) === ALONE,
     off = !p || alone || !!s.busy;
   const tooled = tooledOf(s.home, harnesses(s));
+  const machines = s.home ? runsOnOffered(s.home) : [];
   const apps = s.apps.filter((a) => !a.failed).sort(byLabel); // (a group's "+ ⋯" order)
   const why = alone ? "Apps open in a group. Pick one under Group." : !p ? "Make a group first" : "";
   const markOf = (a: AppFound) =>
@@ -439,24 +442,30 @@ function Apps({ s, p }: { s: LauncherState; p: Place | null }) {
     <>
       <div className="nt-lbl">Or open</div>
       <div className="nt-row">
-        {apps.map((a) => (
-          <button
-            key={a.name}
-            type="button"
-            className="nt-app"
-            title={
-              why ||
-              (opensWithAgent(a, tooled)
-                ? `${a.description || a.label} · with its own agent`
-                : a.description || a.label)
-            }
-            disabled={off}
-            onClick={() => void openApp(a)}
-          >
-            {markOf(a)}
-            <span>{a.label}</span>
-          </button>
-        ))}
+        {apps.map((a) =>
+          a.name === "files" && machines.length > 1 ? (
+            <FilesPicker key={a.name} app={a} machines={machines} cwd={cwdOf(s, p)} disabled={off} title={why}>
+              {markOf(a)}
+            </FilesPicker>
+          ) : (
+            <button
+              key={a.name}
+              type="button"
+              className="nt-app"
+              title={
+                why ||
+                (opensWithAgent(a, tooled)
+                  ? `${a.description || a.label} · with its own agent`
+                  : a.description || a.label)
+              }
+              disabled={off}
+              onClick={() => void openApp(a)}
+            >
+              {markOf(a)}
+              <span>{a.label}</span>
+            </button>
+          ),
+        )}
         <button type="button" className="nt-app manage" title="Manage apps" onClick={manageApps}>
           <StrokeIcon d={ICONS.app} size={16} />
           <span>Apps…</span>

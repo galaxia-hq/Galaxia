@@ -129,6 +129,53 @@ function home(o: { windows?: Instance[]; noLocal?: boolean } = {}) {
   return { host, known, sp, serving: new Serving(sp), opened, linked, manifests, windows };
 }
 
+describe("files_open", () => {
+  const files = app("files", { access: "group", tools: [tool("open")] });
+  const actor = { session_id: "c1", gatherer: "g", cwd: "/local", harness: "codex" };
+  const remote = (id: string, name: string, folder: string, owner?: string) => ({
+    ...inst(id, name, folder, owner),
+    machine: "vm1",
+  });
+
+  it("uses the executor's machine and cwd even with a local Files panel in the task", async () => {
+    const local = inst("here", "files", "/local");
+    const there = remote("there", "files", "/remote");
+    const h = home({ windows: [local, there, remote("ex", LOCAL_EXECUTOR, "/remote/project", "c1")] });
+    h.sp.usable = async () => [
+      [local, "its task"],
+      [there, "other"],
+    ];
+    const [, , picked, args] = await h.serving.resolve([files], actor, "files_open", {
+      path: "src/a.py",
+      line: 3,
+    });
+    assert.equal(picked, there);
+    assert.deepEqual(args, { path: "/remote/project/src/a.py", line: 3 });
+    assert.deepEqual(h.opened, []);
+  });
+
+  it("respects an explicit machine and refuses a mismatched instance and a cross-machine relative path", async () => {
+    const here = inst("here", "files", "/local");
+    const elsewhere = remote("other", "files", "/different");
+    const h = home({ windows: [here, elsewhere] });
+    h.sp.usable = async () => [
+      [here, "its task"],
+      [elsewhere, "other"],
+    ];
+    const [, , , args] = await h.serving.resolve([files], actor, "files_open", { machine: "vm1", path: "/remote/a" });
+    assert.deepEqual(args, { path: "/remote/a" });
+    assert.deepEqual(h.opened, ["files /remote c1 on vm1"]);
+    await assert.rejects(
+      h.serving.resolve([files], actor, "files_open", { instance: "here", machine: "vm1", path: "/remote/a" }),
+      /instance is on a different machine/,
+    );
+    await assert.rejects(
+      h.serving.resolve([files], actor, "files_open", { machine: "vm1", path: "a" }),
+      /absolute path on the other machine/,
+    );
+  });
+});
+
 const ROWS: Row[] = [
   { session_id: "c1", gatherer: "g", cwd: "/t", harness: "claude" },
   { session_id: "c2", gatherer: "g", cwd: "/w", harness: "claude" },

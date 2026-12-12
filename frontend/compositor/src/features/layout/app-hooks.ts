@@ -16,6 +16,7 @@ import { offeredMenu, pressedAway } from "./popups";
 import { taskLayout } from "./remember";
 import { show } from "./show";
 import { cwdOf, startCwd } from "@galaxia/ui/start-rules";
+import { LOCAL } from "@galaxia/ui/home/executors";
 import type { PaneHooks as AppFrameHooks } from "../apps/host";
 import type { Actor, AppManifest, AppPanel, Gatherer, Instance } from "./types";
 import * as H from "./home";
@@ -109,6 +110,7 @@ export function frameHooks(): Omit<AppFrameHooks, "close"> {
     openLink: (href, from) =>
       openAppLink(from.instance.gatherer, null, href, {
         folder: from.instance.folder,
+        machine: H.CTX.home?.instances?.[from.instance.id]?.machine || LOCAL,
         item: H.appItem(from.instance.id),
       }),
     selection: () => appsSelection(),

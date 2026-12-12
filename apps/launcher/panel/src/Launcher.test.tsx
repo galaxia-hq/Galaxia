@@ -384,6 +384,18 @@ describe("a new tab's page", () => {
     expect(fake.made("ui.link")).toEqual([{ href: "ag://settings/apps" }]);
   });
 
+  it("opens Files with the chosen client and its directory", async () => {
+    fake.answers["apps.list"] = { apps: [{ name: "files", label: "Files" }] };
+    homeIs(home({ machines: [{ name: "vm1", client: true, state: "reachable" }] }));
+    tab();
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Files" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Machine" }), { target: { value: "vm1" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Folder" }), { target: { value: "/srv/project" } });
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Open Files" })));
+    expect(fake.made("apps.open")).toEqual([{ app: "files", group: "demo", folder: "/srv/project", machine: "vm1" }]);
+  });
+
   it("lets the platform file Browser and pick its directory unless the user set one", async () => {
     homeIs(home());
     tab();

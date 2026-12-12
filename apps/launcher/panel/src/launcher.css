@@ -310,7 +310,8 @@ body {
   display: grid;
   gap: 3px;
 }
-.start-box input {
+.start-box input,
+.start-box select {
   font: var(--fs-meta) / 1.4 var(--mono, ui-monospace, monospace);
   padding: 4px 6px;
   color: var(--ink);

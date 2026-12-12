@@ -95,6 +95,7 @@ export function matchPath(forms: LinkForm[] | undefined, path: string): LinkMatc
 
 /** The link form an app takes files by: `file/` and the absolute path after it (its first / left out). */
 export const FILE_FORM = "file/<path...>";
+export const FOLDER_FORM = "folder/<path...>";
 
 export interface FilePath {
   /** decoded; relative to the agent's folder unless it starts with / */

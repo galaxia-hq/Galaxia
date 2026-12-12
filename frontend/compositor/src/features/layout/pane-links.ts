@@ -30,7 +30,7 @@ import { googleConsent, webLink } from "./link-rules";
 import { selectAppPane, selectedTask, taskKey } from "./open";
 import { instOf, showAppPanel } from "./app-panels";
 import { cwdOf } from "@galaxia/ui/start-rules";
-import { executorOf, LOCAL } from "@galaxia/ui/home/executors";
+import { executorOf, LOCAL, machineTrouble } from "@galaxia/ui/home/executors";
 import { isExecutor } from "./agent-own";
 import { SETTINGS, showSettings } from "./settings-page";
 import { canOpenWindows, hasHere, openAppInWindow, viaWindows } from "./windows";
@@ -222,6 +222,9 @@ export async function openAppLink(
     throw new Error(`${app.label}: its panel is managed by Galaxia`);
   if (app.name === SETTINGS) return showSettings(href);
   const linked = m ? { href: h.href, path: h.path, part: h.part, values: m.values, form: m.form } : null;
+  const isFile = m?.form === appLinks.FILE_FORM;
+  const isFilePlace = isFile || m?.form === appLinks.FOLDER_FORM;
+  const pinned = isFilePlace ? query.get("machine") || null : null;
   if (app.slot === "overlay") {
     if (!(await openOverlayAt(app.name, linked))) throw new Error(`${app.label} isn't here yet: it has not started`);
     return;
@@ -234,28 +237,69 @@ export async function openAppLink(
   const here = a ? taskKey(gname, a.channel) : from.item ? taskKey(gname, from.item) : selectedTask();
   const shown = (id: string) => frames.apps.find((q) => !q.held && q.instance.id === id);
   const elsewhere = (id: string) => H.appTaskOf(id) !== null && taskKey(gname, H.appItem(id)) !== here;
-  const machine = from.machine || null;
-  const folder = (machine && from.folder) || (a && cwdOf(a)) || from.folder || null;
+  let machine = pinned || (isFilePlace ? from.machine : null) || null;
+  let folder = (a && cwdOf(a)) || from.folder || null;
+  let fileTarget: string | null = null;
+  if (linked && isFilePlace) {
+    const path = linked.values.path;
+    // Existing app links omit the leading slash. An explicit ./ or ../ is relative to the source.
+    const relative = /^(?:\.\.?)(?:\/|$)/.test(path);
+    let absolute = relative ? path : path.startsWith("/") ? path : `/${path}`;
+    if (pinned) {
+      if (relative) throw new Error(`${app.label}: a machine link needs an absolute path`);
+      folder = isFile ? absolute.slice(0, absolute.lastIndexOf("/")) || "/" : absolute;
+    } else if (from.machine) {
+      folder = from.folder ?? null;
+    } else if (a && !h.instance) {
+      const executor = executorOf(H.CTX, g.name, a, isExecutor);
+      if (executor) {
+        machine = executor.machine;
+        folder = executor.folder;
+        if (machine !== LOCAL || folder?.startsWith("~")) {
+          [folder, absolute] = await wholeThere(g.name, a.channel, machine, folder, absolute);
+        }
+      }
+    }
+    if (!absolute.startsWith("/")) {
+      if (!folder?.startsWith("/")) throw new Error(`${path}: from which folder isn't known`);
+      absolute = appLinks.joinPath(folder, absolute);
+    }
+    if (absolute !== (path.startsWith("/") ? path : `/${path}`)) linked.values.path = absolute.slice(1);
+    if (app.name === "files" && !h.instance) machine ??= LOCAL;
+    if (app.name === "files" && machine && machine !== LOCAL) {
+      fileTarget = appLinks.joinPath("/", absolute);
+      if (!underFolder(fileTarget, folder)) {
+        folder = isFile ? fileTarget.slice(0, fileTarget.lastIndexOf("/")) || "/" : fileTarget;
+      }
+    }
+  }
+  if (isFilePlace && machine && H.CTX.home.machines?.some((m) => m.name === machine)) {
+    const trouble = machineTrouble(H.CTX.home, machine);
+    if (trouble) throw new Error(`${app.label}: ${machine} is ${trouble}`);
+  }
   const onMachine = (i: unknown) =>
     !machine || ((i as { machine?: string | null } | null)?.machine || LOCAL) === machine;
+  const fits = (i: unknown, root: string | null) => onMachine(i) && (!fileTarget || underFolder(fileTarget, root));
   let inst: Instance | null = null;
   if (h.instance) {
     inst = await appHost.instanceOf(app.name, gname, h.instance);
     if (!inst) throw new Error(`${app.label}: that one (${h.instance}) is closed`);
+    if (!onMachine(inst)) throw new Error(`${app.label}: that instance is on a different machine than ${machine}`);
+    if (!fits(inst, inst.folder)) throw new Error(`${app.label}: that instance does not include ${fileTarget}`);
   }
   if (!inst && !make && a) {
-    const had = (await appHost.attachedTo(gname, a.channel)).filter((i) => i.app === app.name && onMachine(i));
+    const had = (await appHost.attachedTo(gname, a.channel)).filter((i) => i.app === app.name && fits(i, i.folder));
     inst = had.find((i) => shown(i.id)) || had[0] || null;
   }
   if (!inst && !make) {
     const p = frames.apps.find(
-      (q) => !q.held && q.app.name === app.name && q.instance.gatherer === gname && onMachine(q.instance),
+      (q) => !q.held && q.app.name === app.name && q.instance.gatherer === gname && fits(q.instance, q.instance.folder),
     );
     if (p) inst = p.instance;
   }
   if (!inst && !make) {
     await H.readApps(gname);
-    const open = H.gathererApps(gname).filter((o) => o.app.name === app.name && onMachine(o.inst));
+    const open = H.gathererApps(gname).filter((o) => o.app.name === app.name && fits(o.inst, o.folder));
     const onFolder = (list: typeof open) => (folder && list.find((o) => o.folder === folder)) || list[0];
     const o = onFolder(open.filter((x) => !elsewhere(x.id))) || onFolder(open.filter((x) => elsewhere(x.id)));
     if (o) inst = instOf(o);
@@ -268,6 +312,13 @@ export async function openAppLink(
   const hand = url ? { intent: LINK_INTENT, data: { url } } : linked ? { intent: "link", data: linked } : null;
   await shownHanded(gname, app, inst, fresh, how ?? linksOpen(app), hand, elsewhere(inst.id));
 }
+/** Remote file reads are limited to the folder the app instance was opened on. */
+function underFolder(path: string, folder: string | null): boolean {
+  if (!folder?.startsWith("/")) return false;
+  const root = appLinks.joinPath("/", folder);
+  return path === root || path.startsWith(root === "/" ? root : root + "/");
+}
+
 /** Instance `inst` of `app` (of group `gname`; `fresh`, just opened) shown where `where` -- the reader's choice for the
  * app (29.4) -- says, and handed `hand` (none: shown as it is): its panel here, selected there; else another window's,
  * or "window", there (openedElsewhere); else -- of another task (`elsewhere`), or "tab" -- as a click on its row shows

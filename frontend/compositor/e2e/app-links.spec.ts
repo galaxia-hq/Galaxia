@@ -308,6 +308,7 @@ test("a file's path from an agent whose executor is on another machine opens in 
   // the agent's own executor, on machine vm1 at a folder from its user's home there
   await homeAs(page, (home) => ({
     ...home,
+    machines: [...((home.machines as unknown[]) || []), { name: "offline", client: true, state: "unreachable" }],
     instances: {
       ...((home.instances as Record<string, unknown>) || {}),
       "ex-vm1": {
@@ -328,11 +329,13 @@ test("a file's path from an agent whose executor is on another machine opens in 
     "agents.paths": (args) => ({
       machine: "vm1",
       paths: (args.paths as string[]).map((p) =>
-        p === "." ? { path: "/home/me/proj", type: "folder" } : { path: `/home/me/proj/${p}`, type: null },
+        p === "."
+          ? { path: "/home/me/proj", type: "folder" }
+          : { path: p.startsWith("/") ? p : path.posix.resolve("/home/me/proj", p), type: null },
       ),
     }),
     "apps.open": (args) => {
-      if (args.machine) throw Object.assign(new Error("Shelf: not placed on vm1"), { kind: "refused" });
+      if (args.machine) throw Object.assign(new Error(`Shelf: not placed on ${args.machine}`), { kind: "refused" });
       return PASS;
     },
   });
@@ -346,7 +349,23 @@ test("a file's path from an agent whose executor is on another machine opens in 
   expect(asked.made("apps.open").filter((a) => a.app === "shelf")).toEqual([
     expect.objectContaining({ app: "shelf", folder: "/home/me/proj", machine: "vm1" }),
   ]);
-  await expect(appPane(page, "shelf").filter({ visible: true })).toHaveCount(0); // not this machine's
+  await (await says(page, "said-m2", "[relative](ag://shelf/file/./src/a.py#L3)")).click();
+  const shelfOpens = () => asked.made("apps.open").filter((args) => args.app === "shelf");
+  await expect.poll(() => shelfOpens().length).toBe(2);
+  expect(shelfOpens()[1]).toMatchObject({ machine: "vm1", folder: "/home/me/proj" });
+  await (await says(page, "said-m3", "[pinned](ag://shelf/file/srv/other/a.py?machine=vm2#L3)")).click();
+  await expect(page.locator(".pane-note").filter({ hasText: "Shelf: not placed on vm2" })).toBeVisible();
+  expect(shelfOpens()[2]).toMatchObject({ machine: "vm2", folder: "/srv/other" });
+  await (
+    await says(page, "said-m4", `[wrong instance](ag://shelf/file/srv/other/a.py?machine=vm2&instance=${here})`)
+  ).click();
+  await expect(
+    page.locator(".pane-note").filter({ hasText: "instance is on a different machine than vm2" }),
+  ).toBeVisible();
+  await (await says(page, "said-m5", "[offline](ag://shelf/file/srv/other/a.py?machine=offline)")).click();
+  await expect(page.locator(".pane-note").filter({ hasText: "Shelf: offline is unreachable" })).toBeVisible();
+  expect(shelfOpens()).toHaveLength(3);
+  await expect(appPane(page, "shelf").filter({ visible: true })).toHaveCount(0); // neither opens the local instance
   await page.request.post("/api/apps/close", { data: { gatherer: GATHERER, instance: here } });
 });
 

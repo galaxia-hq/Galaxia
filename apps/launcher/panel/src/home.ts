@@ -21,6 +21,7 @@ export const TOPICS = [
   "start_harness",
   "start_group",
   "instances",
+  "machines",
 ];
 /** The home followed from now on, into the store -> what stops it. */
 export function followHome(): () => void {

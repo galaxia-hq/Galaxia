@@ -181,11 +181,14 @@ export class Serving {
     const named = args[INSTANCE_ARG];
     delete args[INSTANCE_ARG];
     const mine = await this.p.usable(row, app);
-    if (truthy(named)) {
-      const inst = mine.find(([i]) => i.id === named)?.[0];
-      if (inst === undefined) throw new AppError(await this.notYours(row, m, asText(named), mine), 403);
-      return [app, tool, inst, args];
+    const hasNamed = truthy(named);
+    const exact = hasNamed ? mine.find(([i]) => i.id === named)?.[0] : undefined;
+    if (hasNamed && !exact) throw new AppError(await this.notYours(row, m, asText(named), mine), 403);
+    if (app === "files" && tool === "open") {
+      const instance = await this.filesInstance(row, mine, args, exact);
+      return [app, tool, instance, args];
     }
+    if (exact) return [app, tool, exact, args];
     const through = mine.filter(([, w]) => w !== GROUP_WHY && w !== LEAD_WHY).map(([i]) => i); // (its task's)
     if (m.access === GROUP && !head)
       return [app, tool, through.length === 1 ? through[0] : await this.groupS(row, m, mine), args];
@@ -193,6 +196,57 @@ export class Serving {
     if (mine.length === 1) return [app, tool, mine[0][0], args];
     if (mine.length) throw new AppError(this.several(m, mine));
     return [app, tool, await this.p.open(app, gatherer, textOf(row.cwd) || null, {}, String(row.session_id)), args];
+  }
+
+  /** Files shows paths on the machine the agent references. Keep the app's normal access check and pass its
+   * backend a path based on the executor's folder, which can differ from the harness's cwd. */
+  private async filesInstance(
+    row: Row,
+    mine: [Instance, string][],
+    args: Record<string, unknown>,
+    exact?: Instance,
+  ): Promise<Instance> {
+    const group = String(row.gatherer);
+    await this.p.instancesOf(group, null);
+    const executor = heldExecutor(this.p.host(), row, this.p.tasksOf(group));
+    const source = executor?.machine || LOCAL;
+    const base = executor?.folder || textOf(row.cwd) || null;
+    const pinned = textOf(args.machine).trim();
+    delete args.machine;
+    const machine = pinned || exact?.machine || (exact ? LOCAL : source);
+    if (exact && (exact.machine || LOCAL) !== machine) {
+      throw new AppError(`Files: that instance is on a different machine than ${machine}`);
+    }
+
+    const requested = textOf(args.path).trim();
+    if (!requested || requested.includes("\u0000")) throw new AppError("Files: give a file or folder path");
+    if (!requested.startsWith("/")) {
+      if (machine !== source) throw new AppError("Files: give an absolute path on the other machine");
+      if (requested !== "~" && !requested.startsWith("~/")) {
+        if (!base) throw new AppError("Files: no working directory is known; give an absolute path");
+        args.path = `${base.replace(/\/+$/, "")}/${requested}`;
+      }
+    }
+    if (exact) return exact;
+
+    const file = textOf(args.path).trim();
+    const target = file.startsWith("/") ? path.posix.normalize(file) : null;
+    const contains = (folder: string | null) => {
+      if (!target || !folder?.startsWith("/")) return false;
+      const relative = path.posix.relative(folder, target);
+      return relative !== ".." && !relative.startsWith("../");
+    };
+    const candidates = mine.filter(
+      ([i]) => (i.machine || LOCAL) === machine && (machine === LOCAL || contains(i.folder)),
+    );
+    const task = candidates.find(([, why]) => why !== GROUP_WHY && why !== LEAD_WHY);
+    let folder = machine === source ? base : null;
+    if (machine !== LOCAL && !contains(folder)) folder = target ? path.posix.dirname(target) : "~";
+    const existing = task ?? candidates.find(([i]) => i.folder === folder) ?? candidates[0];
+    return (
+      existing?.[0] ??
+      this.p.open("files", group, folder ?? (machine === LOCAL ? null : "~"), {}, String(row.session_id), null, machine)
+    );
   }
 
   /** (1.14) The instance of an app for every agent (access "all"): ONE for the whole Galaxia, the home's own (in no
