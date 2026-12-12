@@ -103,6 +103,7 @@ export function build<N>(
     put?: Put | null;
     strip?: (block: string) => N;
     tabbed?: (block: string) => boolean;
+    visible?: (panel: Shown<N>) => boolean;
     /** the room between two blocks (their cards apart); none given, a line -- a band under blocks of apps alone */
     gap?: number;
   },
@@ -121,10 +122,23 @@ export function build<N>(
   };
   const blockOf = (s: Shown<N>): string => s.key ?? `\u0002${s.item}`;
   const marked = new Set<string>(); // the panels marked minimized (each so only above or below something)
-  for (const s of shown) if (!out.blocks.includes(blockOf(s))) out.blocks.push(blockOf(s));
-  const blocks0 = [...out.blocks];
+  const groups = new Map<string, Shown<N>[]>();
+  for (const s of shown) {
+    const block = blockOf(s);
+    const items = groups.get(block);
+    if (items) items.push(s);
+    else groups.set(block, [s]);
+  }
+  out.screen = arrangeBlocks(
+    opts.screen ?? null,
+    [...groups].map(([key, items]) => ({ key, alone: items.every((s) => s.app) })),
+    opts.put ?? null,
+  );
+  const visible = opts.visible ? shown.filter(opts.visible) : shown;
+  const blocks0 = [...new Set(visible.map(blockOf))];
+  out.blocks = [...blocks0];
   const laid = out.blocks.map((block) => {
-    const items = shown.filter((s) => blockOf(s) === block),
+    const items = groups.get(block)!,
       key = items[0].key;
     let tree = key !== null ? trees[key] || null : null;
     const made = !tree;
@@ -132,8 +146,9 @@ export function build<N>(
     const before = tree;
     for (const it of items) if (!leaves(tree).includes(it.item)) tree = addItem(tree, it, items);
     if (key !== null && tree && (made || tree !== before)) out.added[key] = tree;
-    const v = tree && view(tree, (id) => items.some((i) => i.item === id));
-    return v ? shows(v, block, key, items) : null;
+    const inSight = opts.visible ? items.filter(opts.visible) : items;
+    const v = tree && view(tree, (id) => inSight.some((i) => i.item === id));
+    return v ? shows(v, block, key, inSight) : null;
   });
   // `under`: something of its task above or below it -- a panel there minimized (its leaf marked) only as tall as what
   // it shows then: a kid of a column all of whose panels are, as long as what it shows
@@ -175,12 +190,7 @@ export function build<N>(
   }
   // the blocks as the reader arranged them (blocks.ts), each under a strip of its own while others are shown
   out.blocks = out.blocks.filter((_, i) => !!laid[i]);
-  const own = (b: string): Shown<N>[] => shown.filter((s) => blockOf(s) === b);
-  out.screen = arrangeBlocks(
-    opts.screen ?? null,
-    out.blocks.map((b) => ({ key: b, alone: own(b).every((s) => s.app) })),
-    opts.put ?? null,
-  );
+  const own = (b: string): Shown<N>[] => visible.filter((s) => blockOf(s) === b);
   // (a block of one panel has none: that panel's head moves the block -- unless its task has tabs, which it shows)
   const block = (b: string): Node => {
     const n = laid.find((_, i) => blocks0[i] === b)!;
@@ -244,7 +254,7 @@ export function build<N>(
     if (col && !fit && n.sizes.every((z) => z.fit)) n.sizes = n.sizes.map(() => ({ share: 1, min: BELOW_MIN }));
     n.kids.forEach((k, i) => fitted(k, col ? !!n.sizes[i]?.fit : fit));
   };
-  const v = out.screen && view(out.screen, () => true);
+  const v = out.screen && view(out.screen, (id) => out.blocks.includes(id));
   out.tree = v ? blocks(v) : null;
   if (out.tree) stacked(out.tree, false);
   if (out.tree) fitted(out.tree, false);

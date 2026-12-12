@@ -32,13 +32,14 @@ import {
 import { laying, goneHere } from "./render";
 import * as store from "../../core/store/layout";
 import { topChanged } from "./top";
+import { shownChanged } from "./shown";
 import type { Actor, AppItem, AppManifest, AppPanel, Instance } from "./types";
 import { placeWork, workClosed, workPlacer } from "./work-area";
 import * as H from "./home";
 import * as dom from "../../core/page/dom";
 import * as appHost from "../apps/host";
 import { newPanel } from "./common";
-import { closeApp } from "./lifecycle";
+import { appClosing, closeApp } from "./lifecycle";
 import { closeItem } from "./items";
 
 /** An app's mark, as its menus and boxes show it. */
@@ -52,6 +53,13 @@ export const appMarkNode = (a: AppManifest): HTMLElement =>
 /** An app item's instance, as the apps' host gave the list it. */
 export const instOf = (o: AppItem | null | undefined): Instance | null => (o?.inst as Instance | null) || null;
 const topRowEl = () => document.getElementById("top-row")!;
+/** Hide a closing app's frame while its instance and layout are still intact. */
+export function drawAppClosing(id: string): void {
+  const pending = appClosing(id);
+  for (const p of frames.apps) if (p.instance.id === id) p.node.hidden = p.held || pending;
+  placeWork();
+  shownChanged();
+}
 /** The apps' panels' widths and order (each one's element kept where it was made, in the order made: CSS's `order` puts
  * them in the store's, where the page's stylesheet lays them out), and the work area placed. */
 function topLayout(): void {
@@ -84,7 +92,7 @@ export function addAppPane(app: AppManifest, instance: Instance, size = 1, held 
       closed: () => void instanceClosed(p.g, p.instance.id),
     },
     topRowEl(), // (made at the row's end, and kept there: its place among the others, its `order`)
-    { hidden: held },
+    { hidden: held || appClosing(instance.id) },
   );
   p.node = p.panel.node;
   p.frame = p.panel.frame;
@@ -123,7 +131,7 @@ function holdAppPane(p: AppPanel, held: boolean): void {
   if (!held) p.kept = null;
   if (held) unselectApp(p.instance.id);
   if (again) p.node.classList.add("lay-away"); // (shown again once it is placed: place.ts)
-  p.node.hidden = held;
+  p.node.hidden = held || appClosing(p.instance.id);
   if (again) p.panel.shownAgain(); // (a theme picked meanwhile, in Settings: a hidden frame may not have drawn it)
   topLayout();
   saveAppPanes();

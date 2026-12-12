@@ -1733,11 +1733,11 @@
     },
     "layout.close": {
       "where": "panel",
-      "params": {"group": "string", "item": "string"},
+      "params": {"group": "string", "item": "string", "end_app?": "boolean"},
       "returns": "null",
       "capability": "layout",
       "stream": false,
-      "doc": "an item's panes and panels closed wherever the page shows them, and taken out of the tabs' tasks (an actor or an app closed from the list)"
+      "doc": "an item's panes and panels closed wherever the page shows them, and taken out of the tabs' tasks. With end_app, close the app instance too (requires organize)"
     },
     "layout.panel_menu": {
       "where": "panel",

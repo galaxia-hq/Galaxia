@@ -68,7 +68,7 @@ export function shown(): Shown {
     inSight.push({ ...itemOf(k), focus: k === focused });
   };
   for (const [g, c] of openActors()) add(key(g, c));
-  for (const p of frames.apps) if (!p.held) add(key(p.instance.gatherer || p.g, `app:${p.instance.id}`));
+  for (const p of frames.apps) if (!p.node.hidden) add(key(p.instance.gatherer || p.g, `app:${p.instance.id}`));
   return {
     tabs: l.tabs.map((t: M.Tab) => ({
       id: t.id,

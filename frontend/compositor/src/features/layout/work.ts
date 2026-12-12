@@ -308,6 +308,7 @@ export class Work {
         strip: (b: string) => this.strip(b),
         tabbed: (b: string) => !!this.tasks.tabs(b),
         gap: GAP,
+        visible: (s: Shown) => !s.app || !s.node.hidden,
       };
     const built = build(shown, this.tasks.trees(), this.hooks.old, opts);
     for (const [k, t] of Object.entries(built.added)) this.tasks.set(k, t);
@@ -448,9 +449,9 @@ export class Work {
   }
   /** A panel closed by the reader: out of its task's tab shown (a task of tabs; one of one keeps where it was). */
   closed(node: HTMLElement): void {
-    const of = this.itemOf(node),
-      tabs = of && this.tasks.tabs(of.key);
-    if (!of || !tabs) return;
+    const of = this.itemOf(node) ?? this.hooks.shown().find((s) => s.node === node && s.key !== null);
+    const tabs = of?.key != null ? this.tasks.tabs(of.key) : null;
+    if (of?.key == null || !tabs) return;
     if (!this.tasks.changeTab(of.key, tabs.shown, (t) => remove(t, of.item))) {
       const tree = this.tasks.tree(of.key); // its tab emptied, closed: the next shown
       if (tree) void this.hooks.showItems(of.key, leaves(tree)).then(() => this.place());

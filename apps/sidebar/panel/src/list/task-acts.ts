@@ -97,17 +97,14 @@ const showIt = (gname: string, item: string, ev: Ev) =>
   sys()
     .layout.show(gname, item, { keys: keysOf(ev) })
     .catch((e: unknown) => L.panes.paneNote(`Not shown: ${String((e as Error).message || e)}`));
-// an app closed: closed in the screen tabs first (features/layout/enter.ts's closedInTabs: one in no task, its tab closed
-// if it held nothing else), its instance closed (its agents detached, out of its task), its panel gone
+// Close through the compositor so the panel can return in place if the request fails.
 export async function closeApp(gname: string, o: AppItem): Promise<void> {
-  await L.panes.closedInTabs(L.panes.taskKey(gname, appItem(o.id)), appItem(o.id));
   try {
-    await sys().apps.close(gname, o.id);
+    await sys().layout.close(gname, appItem(o.id), { end_app: true });
   } catch (e) {
     L.panes.paneNote(`Close ${o.app.label}: ${(e as Error).message}`);
     return;
   }
-  L.panes.appClosed(o.id);
   await L.data.loadHome();
   void readApps(gname, true);
   renderAgents();

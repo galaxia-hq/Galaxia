@@ -9,6 +9,7 @@ import * as groupApps from "./group-apps";
 import * as H from "./home";
 import { homeDrawn } from "./home-drawn";
 import * as items from "./items";
+import * as lifecycle from "./lifecycle";
 import { panelMenuAt } from "./moves";
 import * as newTab from "./new-tab";
 import * as paneLinks from "./pane-links";
@@ -67,6 +68,7 @@ export const layout = {
   showItem: late(() => items.showItem),
   showLaunchedActor: late(() => items.showLaunchedActor),
   closeItem: late(() => items.closeItem),
+  endApp: late(() => lifecycle.endApp),
   follow: late(() => items.follow),
   appInfo: late(() => groupApps.appInfo),
   readApps: late(() => groupApps.readApps),

@@ -68,8 +68,14 @@ export const SHELL: Record<string, Answer> = {
     return null;
   },
   /** An item's panes and panels closed wherever the page shows them, and out of the tabs' tasks. */
-  "layout.close": async (_p, a) => {
-    await layout.closeItem(text(a.group), text(a.item));
+  "layout.close": async (p, a) => {
+    const group = text(a.group),
+      item = text(a.item);
+    if (a.end_app === true && item.startsWith("app:")) {
+      const id = item.slice("app:".length);
+      checked(p, "apps.close", { group, id });
+      await layout.endApp(group, id);
+    } else await layout.closeItem(group, item);
     return null;
   },
   /** An item's panel's menu (an app's: where it moves, "Close panel"), opened at a point of the asking panel's frame. */

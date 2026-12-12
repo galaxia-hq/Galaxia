@@ -95,7 +95,11 @@ function Who({ face, text }: { face: Element | null; text: string }) {
 /** A line over the panes for a moment: why nothing opened. */
 export function paneNote(text: string): void {
   const n = dom.el("div", { class: "pane-note", role: "status", text });
-  document.getElementById("panes")!.append(n);
-  if (document.querySelector(".work.placed")) n.style.top = `${frames.here.node.offsetTop + 12}px`; // over the actors' panes
+  const appWork = document.querySelector(".work.apps-only");
+  (appWork ?? document.getElementById("panes")!).append(n);
+  if (appWork) {
+    const tabs = appWork.querySelector(".lay-tabs");
+    n.style.top = `${(tabs?.getBoundingClientRect().height ?? 0) + 12}px`;
+  } else if (document.querySelector(".work.placed")) n.style.top = `${frames.here.node.offsetTop + 12}px`;
   setTimeout(() => n.remove(), 3500);
 }

@@ -1,8 +1,9 @@
 import { closeHow } from "@galaxia/ui/home/status";
 import { galaxia } from "../../core/features/galaxia";
 import { parse as parseKey } from "../../core/model/keys";
-import { instanceClosed } from "./app-panels";
+import { drawAppClosing, instanceClosed } from "./app-panels";
 import { appActor } from "./app-hooks";
+import type { PageHome } from "../../core/page/types";
 import { snap } from "./common";
 import { paneNote } from "./heads";
 import * as H from "./home";
@@ -66,10 +67,35 @@ export async function closeAgent(group: string, channel: string): Promise<void> 
   }
 }
 
+const closingApps = new Map<string, Promise<void>>();
+export const appClosing = (id: string): boolean => closingApps.has(id);
+
+export function endApp(group: string, instance: string): Promise<void> {
+  const pending = closingApps.get(instance);
+  if (pending) return pending;
+  const request = Promise.resolve()
+    .then(() => galaxia.system.apps.close(group, instance))
+    .catch(async (error: unknown) => {
+      // Another window may have closed it, or the server may have closed it before losing the reply.
+      const home = (await galaxia.system.home.read({ topics: ["instances"] }).catch(() => null)) as Pick<
+        PageHome,
+        "instances"
+      > | null;
+      if (!home?.instances || Object.hasOwn(home.instances, instance)) throw error;
+    })
+    .then(() => instanceClosed(group, instance))
+    .finally(() => {
+      closingApps.delete(instance);
+      drawAppClosing(instance);
+    });
+  closingApps.set(instance, request);
+  drawAppClosing(instance);
+  return request;
+}
+
 export async function closeApp(group: string, instance: string): Promise<void> {
   try {
-    await galaxia.system.apps.close(group, instance);
-    await instanceClosed(group, instance);
+    await endApp(group, instance);
   } catch (err) {
     paneNote(`Could not close the app: ${(err as Error).message}`);
   }
@@ -103,12 +129,7 @@ export async function closeTabItems(tasks: string[], shown: boolean): Promise<bo
   }
 
   const stopped = await Promise.allSettled([...actors].map(endAgent));
-  const closed = await Promise.allSettled(
-    [...apps].map(async ([id, group]) => {
-      await galaxia.system.apps.close(group, id);
-      await instanceClosed(group, id);
-    }),
-  );
+  const closed = await Promise.allSettled([...apps].map(([id, group]) => endApp(group, id)));
   if (actors.size) void loadHome().catch(() => {});
   const errors = [...stopped, ...closed].filter((result) => result.status === "rejected");
   if (errors.length)
