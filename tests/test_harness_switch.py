@@ -190,7 +190,8 @@ class HarnessSwitchTest(AgentsBase):
         properties = {"channel": channel}
 
         def store(items):
-            return members.insert("g", [dict(event, properties=properties) for event in CodexAdaptor().to_events(items)])
+            return members.insert("g", [dict(event, properties={**event.get("properties", {}), **properties})
+                                        for event in CodexAdaptor().to_events(items)])
 
         def prefix(thread):
             return [{"type": "additional_tools", "role": "developer", "id": f"{thread}-tools",
@@ -212,6 +213,27 @@ class HarnessSwitchTest(AgentsBase):
                               refs=[Ref(row_id=r) for r in [*old_prefix, *selected, ask]])
                 events = Manager.as_events(conn, ctx, channel=channel)
                 self.assertEqual(CodexAdaptor().to_messages(events, current), current)
+
+            empty = Manager.as_events(conn, Context(), channel=channel)
+            self.assertEqual(CodexAdaptor().to_messages(empty, current), current)
+            # All selected rows can precede the boundary and be filtered out.
+            filtered = Manager.as_events(conn, Context(items=[None] * len(old_prefix),
+                                                       refs=[Ref(row_id=r) for r in old_prefix]), channel=channel)
+            self.assertEqual(CodexAdaptor().to_messages(filtered, current), current)
+
+        # A newer call drops an entire tool and changes the instructions under another id.
+        old_tools, old_rules = current[:2]
+        old_tools["tools"][0]["tools"].append({"name": "obsolete", "type": "custom"})
+        old_tools["id"] = "extra-tools"
+        notice = {"type": "message", "role": "developer", "content": [{"type": "input_text", "text": "Historical notice"}]}
+        extra_tools, *_, historical_notice = store([old_tools, old_rules, question, notice])
+        prior = [extra_tools, fresh_prefix[1], ask, historical_notice]
+        revised = [*prefix("revised"), question, notice]
+        newer = store(revised)
+        with db.kept_group_db("g") as conn:
+            ctx = Context(items=[None] * (len(prior) + 2),
+                          refs=[Ref(row_id=r) for r in [*prior, *newer[:2]]])
+            self.assertEqual(CodexAdaptor().to_messages(Manager.as_events(conn, ctx, channel=channel), revised), revised)
 
     def test_fresh_claude_ids_are_isolated_from_an_earlier_native_session(self):
         messages = [{"role": "user", "content": "Check this."}]

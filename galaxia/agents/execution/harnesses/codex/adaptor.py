@@ -129,7 +129,14 @@ def to_events(items: list, event_types: Dict[str, str] = EVENT_TYPES) -> List[di
     items = HARNESS.items(items)
     parts = HARNESS.read(items)
     keep = rules_transcript.after_compaction(items)[1]
-    return [event(items[i], event_types.get(parts[i].kind, CONTEXT), parts[i]) for i in keep]
+    prefix_len = len(native_preamble(items))
+    events = []
+    for i in keep:
+        e = event(items[i], event_types.get(parts[i].kind, CONTEXT), parts[i])
+        if isinstance(items[i], dict) and items[i].get("role") in ("developer", "system"):
+            e.setdefault("properties", {})["native_preamble"] = "yes" if i < prefix_len else "no"
+        events.append(e)
+    return events
 
 
 AG = "ag"
@@ -150,6 +157,12 @@ def ag_message(text: str) -> dict:
     return {"type": "message", "role": "developer", "content": [{"type": "input_text", "text": text}]}
 
 
+# Native developer message sources in Codex's recorded 0.174 requests.
+SETUP_KINDS = frozenset(("model.base_instructions", "generic.developer_instructions", "host_skills.instructions",
+                         "permissions.instructions", "tools.deferred_namespaces", "multi_agent.role_instructions",
+                         "multi_agent.mode_instructions"))
+
+
 def native_preamble(items: list) -> list:
     """The tool declarations and instructions Codex places before the conversation."""
     prefix = []
@@ -167,8 +180,12 @@ def to_messages(context: list, items: Optional[list] = None) -> list:
     """Render the selected history after this request's native configuration. A harness switch
     can remove the previous session's preamble after the policy has already selected its rows."""
     switched = bool(context and isinstance(context[0], dict) and context[0].get("after_harness_switch"))
+    if switched and len(context) == 1 and "payload" not in context[0] and context[0].get("type") == CONTEXT:
+        return list(items or [])  # an empty selection after a switch: pass the native request through
     prefix = native_preamble(items or []) if switched else []
-    prefix_ids = {item["id"] for item in prefix if item.get("id")}
+    prefix_ids = {item_id(item) for item in prefix}
+    historical_instructions = {item_id(item) for item in (items or [])[len(prefix):]
+                               if isinstance(item, dict) and item.get("role") in ("developer", "system")} if switched else set()
     out = prefix.copy()
     for entry in context:
         if not isinstance(entry, dict):
@@ -180,8 +197,16 @@ def to_messages(context: list, items: Optional[list] = None) -> list:
             out.append(ag_message(str(entry.get("text") or "")))
         elif "payload" in entry:
             payload = entry["payload"]
-            if prefix and isinstance(payload, dict):
-                if payload.get("id") in prefix_ids or (not payload.get("id") and payload in prefix):
+            if switched and isinstance(payload, dict):
+                # Older logs lack the per-event prefix flag. Codex 0.174 also tags
+                # setup messages by source, including ones removed from the current prefix.
+                origin = entry.get("properties", {}).get("native_preamble")
+                metadata = payload.get("internal_chat_message_metadata_passthrough") or {}
+                kinds = metadata.get("content_item_kinds") or []
+                legacy_setup = origin is None and entry.get("id") not in historical_instructions and any(
+                    kind in SETUP_KINDS for kind in kinds)
+                if (payload.get("type") == "additional_tools" or origin == "yes"
+                        or legacy_setup or entry.get("id") in prefix_ids):
                     continue
             out.append(payload)
     return out
@@ -191,6 +216,7 @@ class CodexAdaptor(HarnessAdaptor):
     name = "codex"
     harness = HARNESS
     outputs = OUTPUTS
+    event_properties = (*HarnessAdaptor.event_properties, "native_preamble")
     event_types = EVENT_TYPES
     other = CONTEXT
     accepts = OUTPUTS + (AG,)

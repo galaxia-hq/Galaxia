@@ -175,6 +175,27 @@ class ToMessagesTest(unittest.TestCase):
             else:
                 os.environ["GALAXIA_CODEX_ROLE"] = saved
 
+    def test_switched_codex_renders_only_live_configuration(self):
+        def tools(id, names):
+            return {"type": "additional_tools", "role": "developer", "id": id,
+                    "tools": [{"name": name, "type": "custom"} for name in names]}
+
+        old = [tools("old-tools", ["read", "removed"]), msg("developer", "Old instructions", id="old-rules")]
+        old[1]["internal_chat_message_metadata_passthrough"] = {"content_item_kinds": ["generic.developer_instructions"]}
+        fresh = [tools("new-tools", ["read"]), msg("developer", "New instructions", id="new-rules")]
+        history = [msg("user", "First question"), msg("developer", "<turn_aborted>"),
+                   msg("assistant", "Earlier answer"), msg("user", "Next question")]
+        history[1]["internal_chat_message_metadata_passthrough"] = {"content_item_kinds": ["permissions.instructions"]}
+        selected = codex.to_events(old + history) + codex.to_events(fresh)
+        # Pre-change rows have only the native source tags to identify their old setup.
+        selected[1]["properties"].pop("native_preamble")
+        selected[3]["properties"].pop("native_preamble")  # legacy mid-turn notice still in native history
+        self.assertEqual(back.to_messages(selected, fresh + history), old + history + fresh)
+        selected[0]["after_harness_switch"] = True
+        for current in (fresh, fresh[1:], []):
+            with self.subTest(current=current):
+                self.assertEqual(back.to_messages(selected, current + history), current + history)
+
     def test_the_round_trip_is_the_items(self):
         items = [msg("developer", "rules"), msg("user", "q", id="u1"), {"type": "reasoning", "summary": []}]
         self.assertEqual(back.to_messages(codex.to_events(items)), items)
