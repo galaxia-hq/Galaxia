@@ -356,7 +356,7 @@ def group_agents(group: GroupId, started: List[Listed], given: Given = NOTHING) 
         mine = [s for s in started if s.agent.group == group]
         if conn is not None and {s.agent.id for s in mine} - {a.channel for a in agents}:
             named[group] = home_reads.names_of(conn)
-            starters[group] = home_reads.starts_of(conn, channels)
+            starters[group] = home_reads.starts_of(conn)
     finally:
         if conn is not None:
             conn.close()
