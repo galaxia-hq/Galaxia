@@ -1,5 +1,7 @@
-// Agent tasks remain reachable together in the sidebar, including tasks whose app has no panel.
+// Agent tasks remain reachable together in the sidebar, including tasks whose app has no panel -- each where its agents
+// are filed (an app's own: the App agents folder, DESIGN.md 44.8), not above the tree.
 import { appTaskOf, hasPanel, taskActors, taskApps, taskMembers, tasksOf } from "./tasks";
+import { folderById } from "./tree";
 import type { Gatherer, ListCtx, Status } from "./types";
 
 /** Tasks with agents that need a group row in the Agents list. */
@@ -25,6 +27,25 @@ export function agentTaskEntries(ctx: ListCtx): { g: Gatherer; task: number }[] 
       if (taskActors(ctx, g, t.id).length) out.push({ g, task: t.id });
     }
   return out;
+}
+
+/** The folder an agent task is in: its node's in the list's tree, where every item of it is filed (null: the list's
+ * top, or a folder gone). */
+export function taskFolder(ctx: ListCtx, task: number): number | null {
+  const at = (ctx.home.nodes ?? []).find((n) => n.id === `task:${task}`)?.parent ?? null;
+  const id = at !== null && at.startsWith("folder:") ? Number(at.slice("folder:".length)) : null;
+  return folderById(ctx, id) ? id : null;
+}
+
+/** The agent tasks (agentTaskEntries) by the folder each is in (taskFolder; null: the list's top). */
+export function agentTasksByFolder(ctx: ListCtx): Map<number | null, { g: Gatherer; task: number }[]> {
+  const by = new Map<number | null, { g: Gatherer; task: number }[]>();
+  for (const e of agentTaskEntries(ctx)) {
+    const at = taskFolder(ctx, e.task);
+    if (!by.has(at)) by.set(at, []);
+    by.get(at)!.push(e);
+  }
+  return by;
 }
 
 /** The most pressing of an app's windows' states, said on its line: one waiting on the reader, stopped on an error, with

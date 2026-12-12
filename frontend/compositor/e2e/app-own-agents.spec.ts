@@ -9,7 +9,7 @@ import path from "node:path";
 import { expect, oneProcess, test } from "./test";
 import { GATHERER, open } from "./home";
 import { cardOf } from "./task-home";
-import { side } from "./sidebar";
+import { folderLine, side } from "./sidebar";
 
 oneProcess(); // (a card hovered across frames: e2e/test.ts)
 
@@ -25,7 +25,14 @@ test("an app with agents of its own: made with it, one row, opened together, gon
   expect(opened.ok(), await opened.text()).toBe(true);
   const id = String((await opened.json()).id);
 
-  const row = side(page).locator("#agents .agent.task", { hasText: "Duo" });
+  // (DESIGN.md 44.8) filed in the App agents folder: its row there, beside its agents', once the folder is opened
+  const appAgents = folderLine(page, "App agents");
+  await expect(appAgents).toHaveCount(1);
+  await expect(side(page).locator("#agents .agent.task", { hasText: "Duo" })).toHaveCount(0); // (folded: not shown)
+  await appAgents.locator(".fbtn").click();
+  const row = appAgents
+    .locator("xpath=following-sibling::*[1][contains(@class,'f-kids')]")
+    .locator(".agent.task", { hasText: "Duo" });
   await expect(row).toHaveCount(1);
   await expect(row.locator(".app-face")).toHaveCount(0);
   await expect(row.locator(".t-face")).toHaveCount(2);

@@ -391,6 +391,22 @@ class ActorsCallsTest(AgentsBase):
         self.api.actors_new("go", actor="a1")                                    # (put nowhere: started all the same)
         self.assertEqual(self.coordination.new.call_count, 2)
 
+    def test_an_app_s_own_agent_an_actor_starts_is_left_where_the_platform_files_it(self):
+        """(DESIGN.md 44.8) `actors_new --<app>`: the app's agent filed in App agents as the platform starts it -- not in
+        the asker's folder; a folder named, or a subagent, placed as any."""
+        application = self.coordination.application = unittest.mock.Mock()
+        application.app_agents.return_value = {}
+        application.place.return_value = {"group": "g", "then": 7}
+        self.coordination.new.return_value = {"started": True, "actor": {"id": "n1"}}
+        self.api.actors_new("go", app="browser", actor="a1")
+        application.place.assert_called_once_with("a1", None, None)
+        self.assertEqual(self.coordination.new.call_args.kwargs, {"group": "g", "browser": True})   # (no `placed`)
+        self.api.actors_new("go", app="browser", place="F", actor="a1")
+        self.assertEqual(set(self.coordination.new.call_args.kwargs), {"group", "placed", "browser"})
+        application.place.return_value = {"group": "g", "then": {"folder": 7, "subagent": True}}
+        self.api.actors_new("go", app="browser", subagent=True, actor="a1")
+        self.assertIn("placed", self.coordination.new.call_args.kwargs)
+
     def test_a_new_actor_its_filing_refused_is_started_all_the_same_unfiled(self):
         """Filing it refused before its first message (its folder deleted meanwhile, say): never left unstarted --
         sent its first message, at its group's top, as before the application was asked first; the refusal said."""

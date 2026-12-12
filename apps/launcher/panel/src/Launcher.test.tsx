@@ -387,6 +387,21 @@ describe("a new tab's page", () => {
     expect(fake.made("apps.open")).toEqual([{ app: "files", group: "demo", folder: "/srv/project", machine: "vm1" }]);
   });
 
+  it("(44.8) leaves an app's own agent in App agents unless a folder is picked on this tab for this launch", async () => {
+    homeIs(home());
+    pick = { place: { folder: 7 }, harness: null }; // a place remembered from an earlier start, none picked now
+    tab();
+    await act(async () => {});
+    expect(chip("in")).toBe("fixes"); // (its line says where plain agents start: unchanged)
+    const docWriter = () => act(async () => void fireEvent.click(screen.getByRole("button", { name: "DocWriter" })));
+    await docWriter();
+    expect(fake.made("apps.start")).toEqual([{ app: "docwriter", group: "demo", cwd: "~/demo", harness: "claude" }]);
+    expect(fake.made("tree.move")).toEqual([]); // left where the platform filed it
+    act(() => useLauncher.setState({ place: { folder: 7 } })); // picked under In now
+    await docWriter();
+    expect(fake.made("tree.move")).toEqual([{ to: "folder:7", items: ["s8"], group: "demo" }]);
+  });
+
   it("lets the platform file Browser and pick its directory unless the user set one", async () => {
     homeIs(home());
     tab();

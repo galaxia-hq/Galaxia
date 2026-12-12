@@ -171,8 +171,9 @@ export interface FolderNode {
   kids: Node[] | null;
   /** open, holding nothing: what it says */
   empty: string | null;
-  /** folded: those of its actors open in a pane, its coordinator agent first if it is one of them */
-  peek: ActorRow[];
+  /** folded: its coordinator agent if open in a pane, the tasks in it open or shown (theirs beside), its actors open
+   * in a pane */
+  peek: Row[];
   /** the form for a new actor open under its line */
   adding: boolean;
 }

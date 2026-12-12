@@ -13,7 +13,7 @@ import { startsIn } from "./folder-groups";
 import { crewAt } from "./groups";
 import { boxKey, closedListed, folderKey, type ListView } from "./rows";
 import { closeHow, crewShut, groupOf, isCoordinator, savedAs, statusOf } from "./status";
-import { agentTaskEntries } from "./apps-part";
+import { agentTasksByFolder } from "./apps-part";
 import { taskApps, taskById, taskItems, taskLead, taskMembers, taskName } from "./tasks";
 import {
   actorsWithin,
@@ -28,6 +28,7 @@ import {
   membersOf,
   parentOf,
   shownClosed,
+  within,
   type Member,
   type Tally,
 } from "./tree";
@@ -46,11 +47,25 @@ export function buildRail(ctx: ListCtx, view: ListView, rv: RailView): RailModel
 
 class RailBuilder {
   private busy = { busy: new Set<number>(), kept: new Set<number>() };
+  /** The agent tasks by the folder each is in: their tiles there, as the list has them (apps-part.ts) */
+  private tasksAt: Map<number | null, { g: Gatherer; task: number }[]>;
   constructor(
     private ctx: ListCtx,
     private view: ListView,
     private rv: RailView,
-  ) {}
+  ) {
+    this.tasksAt = agentTasksByFolder(ctx);
+  }
+  private tasksIn(id: number | null): RTask[] {
+    return (this.tasksAt.get(id) ?? []).map(({ g, task }) => this.task(g, taskById(this.ctx, task)!));
+  }
+  /** The tiles of the agent tasks in folder `id` or a folder in it, open or shown: what a folded folder keeps in view. */
+  private tasksShownWithin(id: number): RTask[] {
+    const out: RTask[] = [];
+    for (const at of this.tasksAt.keys())
+      if (at !== null && within(this.ctx, at, id)) out.push(...this.tasksIn(at).filter((t) => t.current || t.open));
+    return out;
+  }
 
   rail(): RailModel {
     const { ctx, rv } = this;
@@ -61,10 +76,7 @@ class RailBuilder {
     const nodes: RNode[] = [];
     if (here && here.hidden !== "hidden") nodes.push(this.here(here));
     else nodes.push(...this.box(null, this.viewOf()));
-    const tasks =
-      here && here.hidden !== "hidden"
-        ? []
-        : agentTaskEntries(ctx).map(({ g, task }) => this.task(g, taskById(ctx, task)!));
+    const tasks = here && here.hidden !== "hidden" ? [] : this.tasksIn(null); // (in a folder: there, `box`)
     const any = ctx.home.gatherers.some((g) => g.agents.length) || nodes.length > 0;
     if (!nodes.length) nodes.push({ kind: "none", key: "none", text: any ? "Nothing open here" : "No actors yet" });
     return { tasks, nodes, foot: any || tasks.length > 0, forget, show: rv.show };
@@ -129,7 +141,10 @@ class RailBuilder {
       if (v.only && !v.kept.has(f.id)) continue; // all in it closed, none in a pane: left out
       const isOpen = this.railOpen(f, v.busy);
       folders.push(this.folder(f, isOpen, v.busy.has(f.id), false, isOpen ? this.folderBox(f, v) : []));
-      if (!isOpen) for (const { g, a } of this.openIn(f.id)) folders.push(this.actor(g, a)); // folded: those in a pane
+      if (!isOpen) {
+        folders.push(...this.tasksShownWithin(f.id)); // folded: the tasks open or shown, the actors in a pane
+        for (const { g, a } of this.openIn(f.id)) folders.push(this.actor(g, a));
+      }
     }
     for (const [name, items] of boxGroups(ctx, id)) {
       if (name === "Saved" || name === "Closed") {
@@ -168,7 +183,9 @@ class RailBuilder {
     }
     // an open coordinator agent over a group or everything filed here: at the box's top, above its folders; at the list's
     // top, its rows above its folders
-    return id === null ? [...lines, ...crews, ...open, ...folders] : [...lines, ...crews, ...folders, ...open];
+    return id === null
+      ? [...lines, ...crews, ...open, ...folders]
+      : [...lines, ...crews, ...folders, ...this.tasksIn(id), ...open];
   }
   /** What an open folder shows: its coordinator agent first (a lead too, step 26), then its box. */
   private folderBox(f: TreeFolder, v: BoxView): RNode[] {
@@ -237,7 +254,7 @@ class RailBuilder {
     } else {
       const t = folderTally(ctx, f.id);
       counts = countsAny(t) ? t : null;
-      kids.push(...this.openIn(f.id).map(({ g, a }) => this.actor(g, a)));
+      kids.push(...this.tasksShownWithin(f.id), ...this.openIn(f.id).map(({ g, a }) => this.actor(g, a)));
     }
     return {
       kind: "here",

@@ -91,7 +91,9 @@ test("an app's own agent and its window, one task, its group's only one of the a
   await expect(task.locator(".app-face")).toHaveCount(0);
   await expect(task.locator(".t-face")).toHaveCount(1);
   await expect(side(page).locator("#agents .agent.app-row")).toHaveCount(0); // not a row of its own
-  await expect(kidsOf(folderLine(page, GATHERER)).locator(".agent", { hasText: CLAUDE })).toHaveCount(1);
+  // (its task's row beside it, in the folder the two are filed in)
+  await expect(kidsOf(folderLine(page, GATHERER)).locator(".agent:not(.task)", { hasText: CLAUDE })).toHaveCount(1);
+  await expect(kidsOf(folderLine(page, GATHERER)).locator(".agent.task", { hasText: CLAUDE })).toHaveCount(1);
   await expect(agent).toHaveAttribute("data-of-app", "true");
   await drag(page, task, side(page).locator("#agents .aside-head")); // at once, nothing asked
   await expect.poll(() => asked.length).toBe(1);

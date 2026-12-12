@@ -14,7 +14,7 @@ import { startsIn } from "./folder-groups";
 import { peerOf } from "./peer";
 import { crewAt, crewNode, crewPlace, totals } from "./groups";
 import { closeHow, crewShut, groupOf, isCoordinator, savedAs, statusOf } from "./status";
-import { agentTaskEntries } from "./apps-part";
+import { agentTasksByFolder } from "./apps-part";
 import {
   actorTitle,
   taskItems,
@@ -39,6 +39,7 @@ import {
   membersOf,
   OPEN,
   shownClosed,
+  within,
   type Member,
 } from "./tree";
 import type { Actor, Gatherer, ListCtx, Task } from "./types";
@@ -93,15 +94,30 @@ function shownAgents(nodes: Node[]): (ActorRow | TaskRow)[] {
 }
 
 class Builder {
+  /** The agent tasks by the folder each is in: drawn there (apps-part.ts) */
+  private tasksAt: Map<number | null, { g: Gatherer; task: number }[]>;
   constructor(
     private ctx: ListCtx,
     private view: ListView,
-  ) {}
+  ) {
+    this.tasksAt = agentTasksByFolder(ctx);
+  }
+  /** The rows of the agent tasks in folder `id` (null: the list's top). */
+  private tasksIn(id: number | null): TaskRow[] {
+    return (this.tasksAt.get(id) ?? []).map(({ g, task }) => this.taskRow(g, taskById(this.ctx, task)!, TASKS_GROUP));
+  }
+  /** The rows of the agent tasks in folder `id` or a folder in it, open or shown: what a folded folder keeps in view. */
+  private tasksShownWithin(id: number): TaskRow[] {
+    const out: TaskRow[] = [];
+    for (const at of this.tasksAt.keys())
+      if (at !== null && within(this.ctx, at, id)) out.push(...this.tasksIn(at).filter((t) => t.current || t.open));
+    return out;
+  }
 
   list(): ListModel {
     const { ctx, view } = this;
     const all = ctx.home.gatherers;
-    const tasks = agentTaskEntries(ctx).map(({ g, task }) => this.taskRow(g, taskById(ctx, task)!, TASKS_GROUP));
+    const tasks = this.tasksIn(null); // (those in a folder: there, boxRows)
     const top = this.boxRows(null);
     const hidden = hiddenFolders(ctx).map((f) => ({ f, title: f.name }));
     return {
@@ -156,7 +172,7 @@ class Builder {
     for (const { g, a } of open) if (isCoordinator(a)) out.push(...this.rowsOf(g, a, CREW_GROUP));
     for (const f of kidFolders(ctx, id))
       if (f.hidden !== "hidden" && !shownClosed(ctx, f)) folders.push(...this.folderRows(f));
-    if (id !== null) out.push(...folders);
+    if (id !== null) out.push(...folders, ...this.tasksIn(id));
     for (const [name, list] of groups) {
       if (name === "Saved" || name === "Closed") out.push(this.foldRow(id, name, list));
       else for (const { g, a } of list) if (!isCoordinator(a)) out.push(...this.rowsOf(g, a, name));
@@ -228,6 +244,7 @@ class Builder {
     } else
       node.peek = [
         ...(crew && crew.kind === "actor" && this.inPane(crew.g, crew.a.channel) ? [crew] : []),
+        ...this.tasksShownWithin(f.id),
         ...this.openIn(f.id).map(({ g, a }) => this.actorRow(g, a, groupOf(ctx, g, a))),
       ];
     return [node];

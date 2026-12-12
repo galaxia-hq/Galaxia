@@ -98,8 +98,16 @@ async function taskOf(c: string): Promise<number | undefined> {
 }
 /** The list's row of actor `c` (the Sidebar's, in its frame): its task's, as the server keeps it (an actor and the
  * Browsers it works with, one task: the platform's task_links.py), else its own. */
+/** (DESIGN.md 44.8) The App agents folder opened in the list, where an app's own agent's task is: its rows shown. */
+async function appAgentsOpen(page: Page): Promise<void> {
+  const caret = sidebar(page)
+    .locator("#agents .folder-line", { has: sidebar(page).locator(".fname", { hasText: /^App agents$/ }) })
+    .locator(".fbtn");
+  if ((await caret.count()) && (await caret.first().getAttribute("aria-expanded")) === "false") await caret.first().click();
+}
 async function rowOf(page: Page, c: string) {
   const t = await taskOf(c);
+  if (t !== undefined) await appAgentsOpen(page);
   const row = sidebar(page).locator(t === undefined ? `#agents .agent[data-key$="${c}"]` : `#agents .agent.task[data-key$="/task:${t}"]`);
   if (t !== undefined) await expect(row.first()).toBeVisible();
   return row;

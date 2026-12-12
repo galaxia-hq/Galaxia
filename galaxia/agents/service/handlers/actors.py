@@ -113,6 +113,8 @@ class ActorsCalls:
                               "the platform runs")
             into = where["group"] if where is not None else group
             then = where.get("then") if where is not None else None
+            if app and not subagent and not place:
+                then = None      # (DESIGN.md 44.8) an app's own agent: filed in App agents as the platform starts it
 
             unfiled: List[str] = []
 

@@ -1,31 +1,88 @@
 import { describe, expect, it } from "vitest";
 import { buildList } from "./model";
+import { buildRail, type RailView } from "./rail-model";
 import { appNoticesOf, noticeOf } from "../core/api/testing";
 import { actor, app, ctxOf, gatherer, viewOf } from "./testing";
 
-describe("app tasks in Agents", () => {
-  it("keeps an app notification off its agent task, agent, and folder", () => {
-    const agent = actor("g", "own", { status: "idle" });
-    const group = gatherer("g", [agent], {
-      apps: { i1: appNoticesOf({ last: 50, notices: [noticeOf({ title: "New message" })] }) },
-    });
-    const model = buildList(
-      ctxOf(
-        {
-          gatherers: [group],
-          tree: { folders: [{ id: 1, parent: null, name: "App agents" }], filed: { own: 1, "app:i1": 1 } },
-          tasks: { tasks: [{ id: 9, name: null }], tasked: { own: 9, "app:i1": 9 } },
-        },
-        { apps: { g: [app("g", "i1")] } },
-      ),
-      viewOf({ foldersOpen: new Set(["1"]) }),
-    );
+const railOf = (over: Partial<RailView> = {}): RailView => ({
+  show: { folders: true, saved: false, closed: false },
+  busyFolded: new Set(),
+  at: null,
+  dragging: false,
+  ...over,
+});
 
-    expect(model.tasks[0]).toMatchObject({ kind: "task", status: ["idle", "Idle"], what: "1 actor" });
+describe("app tasks in Agents", () => {
+  const agent = actor("g", "own", { status: "idle" });
+  const group = gatherer("g", [agent], {
+    apps: { i1: appNoticesOf({ last: 50, notices: [noticeOf({ title: "New message" })] }) },
+  });
+  const filed = ctxOf(
+    {
+      gatherers: [group],
+      tree: { folders: [{ id: 1, parent: null, name: "App agents" }], filed: { own: 1, "app:i1": 1 } },
+      tasks: { tasks: [{ id: 9, name: null }], tasked: { own: 9, "app:i1": 9 } },
+    },
+    { apps: { g: [app("g", "i1")] } },
+  );
+
+  it("keeps an app notification off its agent task, agent, and folder", () => {
+    const model = buildList(filed, viewOf({ foldersOpen: new Set(["1"]) }));
     expect(model.top[0]).toMatchObject({
       kind: "folder",
       tally: { notified: 0, idle: 1 },
-      kids: [{ kind: "actor", status: ["idle", "Idle"] }],
+      kids: [
+        { kind: "task", status: ["idle", "Idle"], what: "1 actor" },
+        { kind: "actor", status: ["idle", "Idle"] },
+      ],
     });
+  });
+
+  it("(44.8) draws an app's task in the folder its agents are filed in -- App agents -- not over the tree", () => {
+    const model = buildList(filed, viewOf({ foldersOpen: new Set(["1"]) }));
+    expect(model.tasks).toEqual([]);
+    expect(model.top).toHaveLength(1);
+    expect((model.top[0] as { kids: { key: string }[] }).kids.map((k) => k.key)).toEqual(["g/task:9", "g/own"]);
+    // folded: in neither place, its folder's line counting its agent
+    const folded = buildList(filed, viewOf());
+    expect(folded.tasks).toEqual([]);
+    expect(folded.top[0]).toMatchObject({ kind: "folder", open: false, kids: null });
+  });
+
+  it("keeps an open or shown task in view under its folder's line while the folder is folded, in the list and the rail", () => {
+    const shown = viewOf({ selectedTask: "g\u0000t9" });
+    const folded = buildList(filed, shown);
+    expect(folded.top[0]).toMatchObject({
+      kind: "folder",
+      open: false,
+      peek: [{ kind: "task", key: "g/task:9", current: true }],
+    });
+    const rail = buildRail(filed, shown, railOf({ busyFolded: new Set(["1"]) }));
+    expect(rail.nodes.map((n) => n.key)).toEqual(["f:1", "t:g/9"]);
+    // not shown: only its folder's line
+    expect(buildRail(filed, viewOf(), railOf({ busyFolded: new Set(["1"]) })).nodes.map((n) => n.key)).toEqual(["f:1"]);
+  });
+
+  it("keeps a task the reader moved to the list's top there, over the tree", () => {
+    const moved = ctxOf(
+      {
+        gatherers: [group],
+        tree: { folders: [{ id: 1, parent: null, name: "App agents" }], filed: {} },
+        tasks: { tasks: [{ id: 9, name: null }], tasked: { own: 9, "app:i1": 9 } },
+      },
+      { apps: { g: [app("g", "i1")] } },
+    );
+    const model = buildList(moved, viewOf({ foldersOpen: new Set(["1"]) }));
+    expect(model.tasks.map((t) => t.key)).toEqual(["g/task:9"]);
+  });
+
+  it("draws the rail's task tile in its folder too, and in the folder drilled into", () => {
+    const rail = buildRail(filed, viewOf(), railOf());
+    expect(rail.tasks).toEqual([]);
+    expect(rail.nodes[0]).toMatchObject({ kind: "folder", key: "f:1" });
+    const kids = (rail.nodes[0] as { kids: { key: string }[] }).kids.map((k) => k.key);
+    expect(kids).toContain("t:g/9");
+    const drilled = buildRail(filed, viewOf(), railOf({ at: { f: 1 } }));
+    expect(JSON.stringify(drilled.nodes)).toContain('"key":"t:g/9"');
   });
 });

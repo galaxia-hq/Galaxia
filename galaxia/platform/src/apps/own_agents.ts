@@ -496,7 +496,7 @@ export interface AppStarting {
 /** A new instance of `app` and a new actor working with it (app_agents.py's `start`, as the page's "+ ⋯" menu and
  * apps.start ask it): the instance opened in `cwd` (relationships/'), on `opening.machine` if one is named, a new agent
  * there (AgentAPI's `start`), recorded as the instance's own and attached to it before its harness starts, so the tool
- * gateway gives it the app's tools at launch
+ * gateway gives it the app's tools at launch, their task filed in the App agents folder (DESIGN.md 44.8)
  * -- named once its group has it (`name`, else the manifest's `[agent] name`) -> {instance, session}. `opening.alone`
  * (step 31, provisional: DESIGN.md): both on their own, outside every group -- the agent an actor on its own run under
  * `gatherer` (AgentAPI's `start`, `alone`), started first, then the instance opened in its group of one
@@ -520,8 +520,7 @@ export async function startWithAgent(
 ): Promise<{ instance: Instance; session: Record<string, unknown> }> {
   const m = o.manifest(app);
   if (!m.agent.offered) throw new AppError(`${m.label} has no agent of its own. Open it and put an actor in its task.`);
-  const useAppDefaults = app === "browser";
-  const workspace = useAppDefaults && !cwd.trim() ? o.agentWorkspace(app) : null;
+  const workspace = app === "browser" && !cwd.trim() ? o.agentWorkspace(app) : null; // (Browser's: no folder asked)
   if (workspace) fs.mkdirSync(workspace, { recursive: true });
   const given = cwd.trim() || workspace || ".";
   const at = path.resolve(given.startsWith("~") ? path.join(os.homedir(), given.slice(1)) : given);
@@ -568,8 +567,8 @@ export async function startWithAgent(
     }
   }
   o.own.put(agent, app, inst.id); // the instance's own agent
-  if (await o.places.link(group, inst.id, agent, false, useAppDefaults))
-    await o.places.attach(group, inst.id, agent, "user"); // one task
+  // one task, filed in App agents (44.8) as any app's own agent is, whatever folder it works in
+  if (await o.places.link(group, inst.id, agent, false, true)) await o.places.attach(group, inst.id, agent, "user");
   if (machinePart) await withExecutor(o.places, group, agent, where); // (its own executor, in that task)
   const folder = path.basename(where.replace(/\/+$/, "")) || where;
   void named(o.agents, group, agent, name || format(m.agent.name, { app: m.label, folder }));

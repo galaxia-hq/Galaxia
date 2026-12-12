@@ -16447,16 +16447,21 @@ The Sidebar and its compact rail show one icon per app. Opening an app adds its 
 instance closes and browser reloads. The icon opens a focused or visible instance when available, then another open
 instance or the usual app launcher. A right-click lists the instances with their names and activity, along with panel
 and instance actions. The icon shows an open dot and a separate badge for the most pressing notification or task status.
-Remove an app from the dock to have its icon disappear when its last instance closes. Tasks with agents are available
-under Agents, alongside the agent tree. Their rows and rail tiles show agent faces and agent status. The dock holds the
-app shortcuts, instance menus, and notification badges.
+Remove an app from the dock to have its icon disappear when its last instance closes. The dock holds the app
+shortcuts, instance menus, and notification badges. Tasks with agents are under Agents, each in the folder its agents
+are filed in -- an app's own in the App agents folder (44.8) unless the reader moved them -- its row (a tile in the
+rail) beside its agents' rows; only a task filed at the list's top is drawn over the tree. Their rows and rail tiles
+show agent faces and agent status.
 
 ##### As built (44.8): the list split into Apps and Agents, and the App agents folder
 
 The sidebar gives apps a flat list and agents a folder tree. An agent appears in the tree and in the hover card for
-its app. The App agents folder is the default for agents an app creates, and for the agent launched with Browser.
-Browser uses its app agent workspace when the user leaves the working directory blank. An agent the user starts
-when opening DocWriter or LaTeX stays where the user started it.
+its app. The App agents folder is the default for every app's own agent: the agents an app creates, and the agent
+started with an app (`startWithAgent`: the Apps "+", the dock, the new-tab launcher, Settings, an agent's
+`actors_new --<app>`). A folder the user or agent names explicitly still wins: a folder picked under "In" on the new-tab page for that
+launch (not one remembered from an earlier start; not Browser's, which goes to App agents whatever is picked), `actors_new --<app> --folder`, a subagent's folder, and any move the reader makes after. Browser uses its app
+agent workspace when the user leaves the working directory blank; DocWriter and LaTeX still ask for the folder their
+agent works in, which says nothing of where the agent is listed.
 
 - **The list** (apps/sidebar/panel/src/list): its **Apps** part first -- every app open, in no folder (apps-part.ts's
   `appEntries`): an app with its own agents as its task's row, drawn as its app (44.4), its hover card listing its
@@ -16484,7 +16489,10 @@ when opening DocWriter or LaTeX stays where the user started it.
   agent an app makes is filed as the app makes it -- its [[agents]] as an instance opens, or one its backend starts
   (agents.start, a job's too: 44.7) -- own_agents.ts's `declared` and `start` linking with `file` (task_links.ts's
   `link`: a task of the two made now is put there; an agent joining its app's task goes where that task is).
-  `startWithAgent` uses the same filing for Browser, including when a directory was chosen explicitly.
+  `startWithAgent` (an app started with an agent of its own, `apps.start` and the agent layer's `start_app_agent`)
+  files the same way for every app, whatever directory was chosen; `actors_new --<app>` files it in the asker's folder
+  only when a folder is named (or as a subagent), and the launcher moves it (Browser's never) to a folder only when one was
+  picked on its page for that launch (actions.ts's `chosenFolder`).
   Kept by node in `app_agents_folder`; made
   at the list's top, named "App agents", first among the top's folders (its `pos` below every other's), as the first
   such agent is filed; a folder of the reader's at the top named so (any case) is taken as it; deleted, a new one made

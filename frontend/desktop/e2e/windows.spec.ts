@@ -104,8 +104,16 @@ async function taskOf(c: string): Promise<number | undefined> {
   return node && node.startsWith("task:") ? Number(node.slice("task:".length)) : undefined;
 }
 /** Actor `c`'s task shown alone in the tab shown: its row ⌥-clicked. */
+/** (DESIGN.md 44.8) The App agents folder opened in the list, where an app's own agent's task is: its rows shown. */
+async function appAgentsOpen(page: Page): Promise<void> {
+  const caret = sidebar(page)
+    .locator("#agents .folder-line", { has: sidebar(page).locator(".fname", { hasText: /^App agents$/ }) })
+    .locator(".fbtn");
+  if ((await caret.count()) && (await caret.first().getAttribute("aria-expanded")) === "false") await caret.first().click();
+}
 async function alone(page: Page, c: string): Promise<void> {
   const t = await taskOf(c);
+  if (t !== undefined) await appAgentsOpen(page);
   const row = sidebar(page).locator(
     t === undefined ? `#agents .agent[data-key$="${c}"]` : `#agents .agent.task[data-key$="/task:${t}"]`,
   );
@@ -339,6 +347,7 @@ test("a Browser's panel in a window of its own takes its page along, and gives i
     });
     await expect(async () => {
       await page.mouse.move(0, 0); // the pointer come from off the list: the card shown afresh
+      await appAgentsOpen(page);
       await sidebar(page).locator(`#agents .agent.task[data-key$="/task:${t}"]`).hover({ timeout: 2000 });
       await sidebarPopupPage(page)
         .locator(`.actor-card.live .c-app-row[data-instance="${key}"] .c-row`)

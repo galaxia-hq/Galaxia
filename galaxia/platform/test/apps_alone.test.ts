@@ -136,7 +136,7 @@ describe("starting an app with an agent of its own", () => {
     assert.equal(start.alone, true, "an actor on its own");
     assert.deepEqual(p.placed, [
       ["open", "scribe", "self:c9", dir], // after the agent: in its group of one, no group of the home's
-      ["link", "self:c9", "1".repeat(16), "c9", false, false],
+      ["link", "self:c9", "1".repeat(16), "c9", false, true], // (their task filed in App agents: 44.8)
       ["attach", "self:c9", "1".repeat(16), "c9"],
     ]);
     assert.deepEqual(p.kept, [["c9", "scribe", "1".repeat(16)]], "the instance's own agent");
@@ -162,6 +162,9 @@ describe("starting an app with an agent of its own", () => {
     await startWithAgent(p.o, "scribe", "g", dir, "claude");
     assert.equal((p.asked.find(([op]) => op === "start")![1].spec as Row).alone, false);
     assert.deepEqual(p.placed[0], ["open", "scribe", "g", dir]);
+    // (44.8) any app's agent started with it: their task filed in App agents, its folder the one given
+    assert.deepEqual(p.placed[1], ["link", "g", "1".repeat(16), "c9", false, true]);
+    assert.equal((p.asked.find(([op]) => op === "start")![1].spec as Row).cwd, dir);
   });
 
   it("files Browser under App agents and uses its workspace unless given a directory", async () => {

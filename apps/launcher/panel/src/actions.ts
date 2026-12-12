@@ -6,9 +6,16 @@
 // opens in this tab instead (apps.open, filed in the folder if it is a new one), or, one that opens with an agent of
 // its own, starts with it (apps.start). Each kept as where the next new tab starts (where.ts). Why one could not be is
 // said on the page, or, the tab showing it by then, over the page (notify.say).
-import { noHarness, opensWithAgent, tooledOf, usesAppAgentDefaults, type Place } from "@galaxia/ui/start-rules";
+import {
+  noHarness,
+  opensWithAgent,
+  placeNow,
+  tooledOf,
+  usesAppAgentDefaults,
+  type Place,
+} from "@galaxia/ui/start-rules";
 import { galaxia } from "./galaxia";
-import { useLauncher, type AppFound } from "./store";
+import { useLauncher, type AppFound, type LauncherState } from "./store";
 import { cwdOf, groupOf, groupOfStart, harnessOf, harnesses, keep, placeKept, placeOf } from "./where";
 import { ALONE } from "@galaxia/ui/home/folder-groups";
 
@@ -112,6 +119,15 @@ async function running(what: string, run: () => Promise<void>): Promise<void> {
   }
 }
 
+/** (DESIGN.md 44.8) The folder an app's own agent started from this tab goes in: the one picked under "In" on its page
+ * for this launch -- not a place remembered from an earlier start, nor the home's latest start, which leave it in the
+ * App agents folder, where the platform files it. Browser's agent stays there whatever is picked; null: none. */
+function chosenFolder(s: LauncherState, app: string): number | null {
+  if (usesAppAgentDefaults(app) || !s.home || s.place === null) return null;
+  const picked = placeNow(s.home, s.place, s.tab.selected?.group || null);
+  return picked ? picked.folder : null;
+}
+
 /** An app opened in the place's group: a new one filed in the folder chosen (one open there already stays put), shown
  * as a click on its row shows it; one that opens with an agent of its own started with it, on the harness chosen (or
  * one that can give it its tools). */
@@ -139,8 +155,8 @@ export function openApp(app: AppFound, location?: { machine: string; folder: str
       };
       const at = got.session.session_id;
       keep({ place: placeKept(s, p) });
-      if (!useAppDefaults && folder !== null)
-        await G.tree.move(`folder:${folder}`, { items: [at], group: g.name }).catch(() => {});
+      const into = chosenFolder(s, app.name);
+      if (into !== null) await G.tree.move(`folder:${into}`, { items: [at], group: g.name }).catch(() => {});
       await G.layout.show(g.name, at, { view: "files" });
       await G.layout.show(g.name, `app:${got.instance.id}`).catch(() => {}); // (its panel above it)
       return;
