@@ -6,10 +6,9 @@ waits for them); what starts each is here (`start_due_work`, `rebuild_for_new_gr
 
 A channel with no build of its own, in a group where another channel has a ready one
 (`tables.joinable`), JOINS at its first user message: a `join` build ranks the other
-channels' tasks against its request and marks their requests as seen, and the read waits
-for it. Its sections are the other channels' requests and related tasks, its own history
+channels' tasks against its request and marks their requests as seen. A first read within budget can use its draft while the join runs. Its sections are the other channels' requests and related tasks, its own history
 all the running task, verbatim -- so a new session starts from what the group's others
-did, and their requests before the mark are an index within its budget, not a message each.
+did once the join is adopted, with their requests before the mark indexed within its budget.
 
 A user message the boundary check finds starts a new task gets its build: the read waits
 for it up to build_wait_seconds. One that takes longer is taken up at the turn's next call
@@ -52,7 +51,7 @@ class Builds(BackgroundJobs, ParallelSessions):
         at a user message, or at any read when the context is `over_limit` max_context_tokens: a build then,
         or the one already running ("build", to wait for). A channel with no build at all (`latest_build`
         None: neither its own nor the no-channel pool's) joins, when another channel has one: a
-        `join` build, whatever the context's size, which the read waits for."""
+        `join` build, whatever the context's size."""
         config, channel_id = self.config, channel_of(read)
         if self.jobs is None:                      # no background work
             return ""

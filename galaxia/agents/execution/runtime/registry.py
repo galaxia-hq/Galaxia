@@ -21,7 +21,7 @@ from typing import Any, Callable, Dict, Iterable, List, Literal, Optional, overl
 
 from galaxia.agents.model import event_types, roles
 from galaxia.utils.terminal import ptys
-from galaxia.agents.model.ports import NO_CONTRIBUTIONS, ContributionsProvider
+from galaxia.agents.model.ports import NO_CONTRIBUTIONS, Contributions, ContributionsProvider
 from galaxia.agents.model.agent import (NOTHING_RUNNING, Agent, RunPhase, Answered, GroupId, HarnessName, Listed,
                                          Running, SentMessage)
 from galaxia.agents.model.ask import Asked, Choice
@@ -136,14 +136,16 @@ class Sessions:
         `instructions`, by what this registry was given: coordination's scopes.py `instructions`); None for an actor."""
         return launch.instructions(s, self.role_instructions)
 
-    def extra_args(self, s: Agent, token: Optional[str] = None, headless: bool = False) -> List[str]:
+    def extra_args(self, s: Agent, token: Optional[str] = None, headless: bool = False,
+                   given: Optional[Contributions] = None) -> List[str]:
         """What the agent `s` is started with besides its harness's own options: what the application gives it
         (`contributions`, asked with the agent as AgentAPI's `session` gives it), as its harness takes it (launch.py's
         `contributed_args`: instructions of its own where its role tells it some -- a coordinator agent made so while it
         ran is told none, and takes the application's as an actor does); its harness's own subagent tool left out
         where the settings say so (`own_subagents`); where its machine tools go kept for its launch (`machine`). `token`:
         its run's (run_tokens.py's `mint`), which its MCP servers' calls and its executor's commands carry."""
-        given = self.contributions.launch(s.session())
+        if given is None:
+            given = self.contributions.launch(s.session())
         self.machines[s.id] = launch.machine_of(given, s, token)
         self.skill_roots.pop(s.id, None)
         skill_root = launch.app_skill_root(given, s, headless)

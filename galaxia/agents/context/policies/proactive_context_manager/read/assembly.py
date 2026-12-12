@@ -87,9 +87,16 @@ class Assembly(Builds, ExternalEvents, Adoption, LeftOut):
             if is_new_user_message or over_limit:
                 latest_build = tables.get_latest_build(conn, channel_id)
                 started_work = self.start_due_work(conn, types, read, rows, latest_build, draft.build, draft.total_tokens, over_limit)
-                # over the limit, or joining, the read waits for its build however long it takes (up to build_timeout)
-                wait_seconds = config.build_timeout if (over_limit and started_work == "build") or started_work == "join" else config.sync_seconds
-                if started_work and wait_seconds > 0 and self.wait_for_build(conn, channel_id, rows[-1].row_id, started_work, wait_seconds, read.stopped):
+                if started_work == "join" and not over_limit:
+                    # The draft already fits. Start the agent now and take up the ranked history
+                    # at a user-message boundary once the worker has finished.
+                    ready = tables.is_waiting(tables.get_own_latest_build(conn, channel_id), last_read)
+                else:
+                    wait_seconds = (config.build_timeout if over_limit and started_work in ("build", "join")
+                                    else config.sync_seconds)
+                    ready = started_work and wait_seconds > 0 and self.wait_for_build(
+                        conn, channel_id, rows[-1].row_id, started_work, wait_seconds, read.stopped)
+                if ready:
                     latest_build = tables.get_latest_build(conn, channel_id)
                     draft = self.draft_context(conn, types, rows, latest_build, last_read, True, read)
             if self.get_provider_count(draft.total_tokens) > config.max_context_tokens:   # still over: the steps that do not fit, left out

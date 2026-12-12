@@ -1,11 +1,11 @@
 """The gatherer guide every context opens with, and a new channel's join: with no build of its
 own, in a gatherer where another channel has one, its first user message starts a `join` build
--- the others' tasks ranked against it, their requests marked as seen -- and the read waits for
-it, so a new session starts from what the gatherer's other sessions did."""
+-- the others' tasks ranked against it, their requests marked as seen -- and a read can adopt the finished join at a user-message boundary."""
 
 import os
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 import _suite_home  # noqa: E402,F401 - the suite's home, never the user's, before anything reads one
@@ -167,6 +167,24 @@ class JoinTest(JoinBase):
         self.assertEqual(self.texts(context)[-1], "new work")                # its own, verbatim
         self.assertEqual(self.jobs.started, [("c2", "build")])
         self.assertEqual(tables.get_own_latest_build(self.m._conn("w"), "c2")["reason"], tables.JOIN)
+
+    def test_first_read_returns_while_the_join_runs_and_adopts_at_the_next_request(self):
+        self.other_session()
+        self.put(PREAMBLE + [user("new work", 100)], channel="c2")
+        with mock.patch.object(self.jobs, "start") as start, mock.patch.object(
+                self.policy, "wait_for_build", side_effect=AssertionError("first read waited for ranking")):
+            opening = self.read("c2")
+        self.assertEqual(self.texts(opening)[-1], "new work")
+        self.assertNotIn(JOINED, self.sections(opening))
+        start.assert_called_once()
+        group, properties, _, build_id = start.call_args.args
+        self.policy.build(group, properties, build_id)
+        self.put([agent("working", 101)], channel="c2")
+        self.assertNotIn(JOINED, self.sections(self.read("c2")))
+        self.put([user("continue", 102)], channel="c2")
+        joined = self.read("c2")
+        self.assertIn(JOINED, self.sections(joined))
+        self.assertEqual(self.texts(joined)[-1], "continue")
 
     def test_it_is_adopted_though_it_replaces_nothing_of_the_channel_s_own(self):
         self.other_session()

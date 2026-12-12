@@ -38,7 +38,7 @@ from galaxia.agents.execution.harnesses import driver as drive
 from galaxia.agents.model.agent import Agent, Answered, GroupId, HarnessName, Listed, RunPhase, SentMessage, \
     UnsentMessage
 from galaxia.agents.model.ask import QUESTION, Asked, Choice
-from galaxia.agents.model.ports import ToolServer
+from galaxia.agents.model.ports import Contributions, ToolServer
 from galaxia.agents.execution.runtime import actions, answers, claims, facts, launch, on_machine, pending, run_tokens, \
     sessions
 from galaxia.core import home
@@ -515,8 +515,9 @@ class Runner:
                     raise SessionError(f"the session is already open in another process: {claims.named(held.pid)}. "
                                        f"Close it there, or go on in that one.")
                 row = self._agent_now()
-                tools = launch.taken_tools(self.registry.contributions.launch(row.session()), row) if prompt else []
-                t = self._start_terminal(row, cols, rows, fullscreen, prompt, typed_later=bool(tools))
+                given = self.registry.contributions.launch(row.session())
+                tools = launch.taken_tools(given, row) if prompt else []
+                t = self._start_terminal(row, cols, rows, fullscreen, prompt, typed_later=bool(tools), given=given)
                 if tools:                            # typed in once its tools are there, not on its command line
                     t.draining, t.first = True, prompt   # (what is sent meanwhile held, typed after it: `_hold_message`)
                     threading.Thread(target=self._first_message, args=(t, prompt, tools), daemon=True).start()
@@ -715,7 +716,8 @@ class Runner:
     # -- its terminal
 
     def _start_terminal(self, s: Agent, cols: int, rows: int, fullscreen: bool = False,
-                        prompt: Optional[str] = None, typed_later: bool = False) -> Terminal:
+                        prompt: Optional[str] = None, typed_later: bool = False,
+                        given: Optional[Contributions] = None) -> Terminal:
         """Its terminal started (the lock held), `cols` x `rows`, with `prompt` its first message: on its command line,
         or, with `typed_later`, typed into it later (`_first_message`, once its tools are listed). Its `terminal` with
         what it was started with already on it: a reader not holding the lock (`type`'s `unsent`) never sees it
@@ -726,7 +728,7 @@ class Runner:
         token = self._token(fresh=True)
         args, env, first, told, untrusted = launch.terminal_command(
             s, resume, fullscreen, prompt, typed_later, self.registry._own,
-            lambda a: self.registry.extra_args(a, token), self.registry.told(s), token, there=bool(s.machine))
+            lambda a: self.registry.extra_args(a, token, given=given), self.registry.told(s), token, there=bool(s.machine))
         log = self._log()
         log.write(f"--- {sessions.timestamp()} terminal{' (full screen)' if fullscreen else ''} {s.harness} "
                   f"{shlex.join(launch.unsaid(args[:len(args) - len(first)], told))}"

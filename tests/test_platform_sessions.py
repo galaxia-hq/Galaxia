@@ -1075,7 +1075,7 @@ class ChatToolsTest(SessionsBase):
         [argv] = self.until(self.argvs)
         self.assertEqual(argv[-2:], ["--session-id", sid])               # not on its command line
         self.assertEqual(json.loads(argv[argv.index("--mcp-config") + 1])["mcpServers"]["fake-tools"]["url"], self.AT)
-        self.assertIn(sid, [row["session_id"] for row in self.given.asked])   # asked with its row
+        self.assertEqual([row["session_id"] for row in self.given.asked], [sid])
         time.sleep(0.6)
         self.assertEqual(self.typed(), "")                               # its box is there, its tools not yet
         self.list_tools()
