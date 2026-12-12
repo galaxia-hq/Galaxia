@@ -55,6 +55,7 @@ export type Deps = {
   now: () => number;
   /** an app's own agents (own_agents): an app's detach of its own refused */
   own: OwnAgents;
+  openThere?(body: Row): Promise<Row | null>;
 };
 
 /** The keys a body must give, each a string not empty: AppError "<keys>: required" else (organize.py's `_need`). */
@@ -73,6 +74,8 @@ export class Answers {
 
   /** {app, gatherer, folder?, args?, channel?, reuse?} (module doc) -> the instance. */
   async open(body: Row): Promise<Row> {
+    const peer = await this.d.openThere?.(body);
+    if (peer) return peer;
     const [name] = need(body, "app");
     const group = textOf(body.gatherer);
     const folder = (body.folder as string) || null;

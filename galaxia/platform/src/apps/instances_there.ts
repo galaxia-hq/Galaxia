@@ -50,7 +50,7 @@ export interface Held {
 export class There {
   /** the newest row of the records read (`seen`, `follow`) */
   followed = 0;
-  private following = false;
+  private following: Promise<void> | null = null;
   private readonly held: Held;
 
   constructor(held: Held) {
@@ -140,10 +140,17 @@ export class There {
    * name, a move, an agent put with one or taken out -- the last written what every page shows. Only while the server
    * has several instances, and some group has been read (until then a read reads them all). */
   async follow(): Promise<void> {
+    if (this.following) await this.following;
+    this.following ??= this.readFollowing().finally(() => {
+      this.following = null;
+    });
+    await this.following;
+  }
+
+  private async readFollowing(): Promise<void> {
     const g = this.galaxias;
     const some = this.held.loadedGroups().find((x) => x !== "");
-    if (!g || !g.several() || some === undefined || this.following) return;
-    this.following = true;
+    if (!g || !g.several() || some === undefined) return;
     try {
       await this.held.apps.flush();
       const events = (await this.held.calls.call("app_events", {
@@ -153,9 +160,9 @@ export class There {
       })) as Followed[];
       this.apply(events, g);
     } catch (err) {
-      process.stderr.write(`platform: the other Galaxia instances' app records not read now: ${(err as Error).message}\n`);
-    } finally {
-      this.following = false;
+      process.stderr.write(
+        `platform: the other Galaxia instances' app records not read now: ${(err as Error).message}\n`,
+      );
     }
   }
 

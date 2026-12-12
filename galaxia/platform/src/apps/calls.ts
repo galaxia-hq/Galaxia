@@ -89,8 +89,35 @@ async function groupChannels(agents: AgentCalls, group: string): Promise<Set<str
   }
 }
 
+export async function startApp(host: Apps, agents: AgentCalls, a: Record<string, unknown>) {
+  const str = String;
+  const got = await startWithAgent(
+    {
+      agents,
+      own: host.ownAgents,
+      places: host.places,
+      manifest: (name) => host.need(name).manifest,
+      agentWorkspace: (name) => host.agentWorkspace(name),
+    },
+    str(a.app),
+    str(a.group),
+    a.cwd ? str(a.cwd) : "",
+    a.harness ? str(a.harness) : "",
+    a.model ? str(a.model) : null,
+    null,
+    { machine: a.machine ? str(a.machine) : null, alone: truthy(a.alone) },
+  );
+  return { instance: instanceDict(got.instance), session: got.session };
+}
+
 /** Each call's answer (module doc), registered with the gate by main.ts. */
-export function answers(host: Apps, panels: Panels, agents: AgentCalls, homeFolder: string): Record<string, Answer> {
+export function answers(
+  host: Apps,
+  panels: Panels,
+  agents: AgentCalls,
+  homeFolder: string,
+  startThere?: (body: Record<string, unknown>) => Promise<Record<string, unknown> | null>,
+): Record<string, Answer> {
   const app = (c: CallContext) => c.who.name;
   const config = async () => (await agents.call("config", {})) as Record<string, unknown>;
   const str = (v: unknown) => String(v);
@@ -207,23 +234,9 @@ export function answers(host: Apps, panels: Panels, agents: AgentCalls, homeFold
       return (await host.backend(m.name)).command(name, given);
     },
     "apps.start": async (_c, a) => {
-      const got = await startWithAgent(
-        {
-          agents,
-          own: host.ownAgents,
-          places: host.places,
-          manifest: (name) => host.need(name).manifest,
-          agentWorkspace: (name) => host.agentWorkspace(name),
-        },
-        str(a.app),
-        str(a.group),
-        a.cwd ? str(a.cwd) : "",
-        a.harness ? str(a.harness) : "",
-        a.model ? str(a.model) : null,
-        null,
-        { machine: a.machine ? str(a.machine) : null, alone: truthy(a.alone) },
-      );
-      return { instance: instanceDict(got.instance), session: got.session };
+      const peer = await startThere?.(a);
+      if (peer) return peer;
+      return startApp(host, agents, a);
     },
     "apps.show": async (_c, a) => {
       // (step 28) a connected app shown: started by its launch first if it must be (connected.ts's `show`)

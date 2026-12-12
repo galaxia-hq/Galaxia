@@ -5,10 +5,22 @@
 // home, or a full client) and where its commands run (any instance this home uses), each by instance.
 import { machinesOffered, type MachineSeen } from "./executors";
 import { instanceLabel, kindOf, windowed, type InstanceKind } from "./instance-names";
+import type { Home as HomeView } from "./types";
 
 export { instanceLabel, instanceName, kindOf, THIS_GALAXIA, windowed, type InstanceKind } from "./instance-names";
 
-type Home = { machines?: readonly MachineSeen[] | null };
+type Home = { machines?: readonly MachineSeen[] | null; launch_instances?: HomeView["launch_instances"] };
+
+export const peerLaunch = (machine: string | undefined): boolean => !!machine?.startsWith("galaxia:");
+
+export function peerLaunches(home: Home): InstanceOffered[] {
+  return (home.launch_instances ?? []).map((peer) => ({
+    name: `galaxia:${peer.id}`,
+    label: peer.machine && peer.machine !== peer.name ? `${peer.name} · ${peer.machine}` : peer.name,
+    trouble: peer.up === true ? "" : peer.up === false ? "not running" : "connecting",
+    kind: "same-server client",
+  }));
+}
 
 /** An instance as a pick offers it: its name (calls' `machine`), how it is said, and what is wrong with reaching it
  * now ("" none). */
@@ -16,7 +28,7 @@ export interface InstanceOffered {
   name: string;
   label: string;
   trouble: string;
-  kind: InstanceKind;
+  kind: InstanceKind | "same-server client";
 }
 
 /** Every instance this home uses, this home first (machinesOffered's, each said by instance): where an agent's
@@ -36,7 +48,9 @@ export function instancesOffered(
 /** Where a new agent, or an app with a panel, may run: this home and its full clients (instancesOffered's), never a
  * backend-only client -- it has no Galaxia of its own to run one in -- nor (34c) a full client with no window, whose
  * agents' tools would have no way to the server. */
-export const runsOnOffered = (home: Home, ago?: (t: number | null | undefined) => string): InstanceOffered[] =>
-  instancesOffered(home, ago).filter(
+export const runsOnOffered = (home: Home, ago?: (t: number | null | undefined) => string): InstanceOffered[] => [
+  ...instancesOffered(home, ago).filter(
     (i) => i.kind !== "backend-only client" && (i.kind !== "full client" || windowed(home, i.name)),
-  );
+  ),
+  ...peerLaunches(home),
+];

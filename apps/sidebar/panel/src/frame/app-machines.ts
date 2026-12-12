@@ -5,7 +5,14 @@
 // agent of its own carries the pick into its start box and on to apps.start, its agent running here, in its folder.
 import { ago } from "@galaxia/ui/format";
 import { LOCAL } from "@galaxia/ui/home/executors";
-import { instanceName, instancesOffered, runsOnOffered, type InstanceOffered } from "@galaxia/ui/home/instances";
+import {
+  instanceName,
+  instancesOffered,
+  peerLaunch,
+  peerLaunches,
+  runsOnOffered,
+  type InstanceOffered,
+} from "@galaxia/ui/home/instances";
 import type { AgentPicks } from "../list/card-wire";
 import { htmlOf } from "../list/menu-popup";
 import type { AppManifest } from "../list/types";
@@ -38,6 +45,7 @@ export function onMachine(opening: AppOpening): { machine?: string } {
 export function folderOn(folder: string | null, opening: AppOpening, app?: AppManifest): string | null {
   const there = elsewhere(opening);
   if (!there) return folder;
+  if (peerLaunch(there)) return folder;
   const client = (state.home?.machines ?? []).some((m) => m.name === there && m.client === true);
   const inFolder = !!app?.panel && (!!app.capabilities?.docs || app.instances === "per-folder");
   if (!client || !inFolder) return null;
@@ -48,7 +56,8 @@ export function folderOn(folder: string | null, opening: AppOpening, app?: AppMa
 /** What a start box's head says of where the app starts: " · on <instance>", or nothing for the home's own. */
 export function onWords(opening: AppOpening): string {
   const there = elsewhere(opening);
-  return there ? ` · on ${instanceName(there)}` : "";
+  const label = state.home && peerLaunches(state.home).find((peer) => peer.name === there)?.label;
+  return there ? ` · on ${label || instanceName(there)}` : "";
 }
 
 /** The instances app `a` may run on (32.4a, DESIGN.md "Step 32"; 34b: by instance): any this home uses for an app with
@@ -57,7 +66,7 @@ export function onWords(opening: AppOpening): string {
  * `panelRefusal`). */
 export function machinesFor(a: AppManifest): InstanceOffered[] {
   if (!state.home) return [];
-  return a.panel ? runsOnOffered(state.home, ago) : instancesOffered(state.home, ago);
+  return a.panel ? runsOnOffered(state.home, ago) : [...instancesOffered(state.home, ago), ...peerLaunches(state.home)];
 }
 
 /** An app's line, where it may run on an instance besides the home's own (machinesFor): the instance it opens on, in

@@ -40,6 +40,7 @@ export interface LauncherState {
   place: Place | null;
   cwd: string | null;
   harness: string | null;
+  machine: string | null;
   /** (step 35) the group picked for this start (its Group chip): a group's name, or "self:" on its own; null: the
    * place's (startGroupOf) */
   group: string | null;
@@ -69,6 +70,7 @@ export const useLauncher = create<LauncherState>(() => ({
   place: null,
   cwd: null,
   harness: null,
+  machine: null,
   group: null,
   suggested: null,
   error: "",
@@ -92,6 +94,7 @@ export function tabTold(t: NewTab): boolean {
     place: null,
     cwd: null,
     harness: null,
+    machine: null,
     group: null,
     suggested: null,
     error: "",

@@ -1,3 +1,4 @@
+import { peerLaunch } from "@galaxia/ui/home/instances";
 // A NEW AGENT'S LINE in a "+" menu: "Agent" -- what starts it, the mark of the harness picked beside it -- and, on the
 // same line, the harness it runs on (the default first: Settings -> General's), showing the one picked to begin with,
 // and a "…" opening its form (StartMore.tsx: its group, (step 34b) the Galaxia instance it runs on and the one its
@@ -31,10 +32,11 @@ export function AgentLine({
   const [more, setMore] = useState(false); // (step 35) its "…" form open
   const [group, setGroup] = useState(picks.group ?? "");
   const [newName, setNewName] = useState("");
+  const peer = peerLaunch(machine);
   const picked = (): AgentPicked => ({
     harness,
     machine,
-    ...(commands !== SAME && commands !== machine ? { commands } : {}),
+    ...(!peer && commands !== SAME && commands !== machine ? { commands } : {}),
     ...(picks.group !== undefined && group !== picks.group
       ? { group, ...(group === NEW_GROUP ? { newGroup: newName.trim() } : {}) }
       : {}),
@@ -94,13 +96,16 @@ export function AgentLine({
       {note ? <span className="at">{note}</span> : null}
       {more ? (
         <StartMore
-          picks={picks}
+          picks={peer ? { ...picks, commands: undefined } : picks}
           group={group}
           setGroup={setGroup}
           newName={newName}
           setNewName={setNewName}
           machine={machine}
-          setMachine={setMachine}
+          setMachine={(next) => {
+            setMachine(next);
+            if (peerLaunch(next)) setCommands(SAME);
+          }}
           commands={commands}
           setCommands={setCommands}
           go={() => go(picked())}

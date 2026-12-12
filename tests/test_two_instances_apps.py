@@ -7,6 +7,7 @@ name given on b, a's; a home's own instance (Settings) opened on a, never held b
 answered meanwhile; a stopped, b lists it not running and its calls and close refused plainly; a back, b's close
 closed by a. Every folder the test's own, never the user's home."""
 
+import contextlib
 import json
 import os
 import shutil
@@ -40,6 +41,10 @@ command = ["python", "backend.py"]
 
 [panel]
 entry = "panel/index.html"
+
+[agent]
+offered = true
+name = "Probe agent"
 
 [[tools]]
 name = "where"
@@ -82,6 +87,8 @@ class AppsOfTwoInstancesTest(unittest.TestCase):
         cls.bed.env["GALAXIA_APPS_PATH"] = installed([src], os.path.join(cls.tmp, "apps-path"))
         try:
             cls.bed.start("a")
+            made = cls.bed.call("a", "tree.make", {"kind": "group", "name": GROUP})
+            assert "value" in made, made
             cls.bed.start("b")
             for name in ("a", "b"):          # (an agent of the group on each: its records read as the home is)
                 st, got = cls.bed.post(name, "/api/sessions", {"gatherer": GROUP, "harness": "claude",
@@ -149,6 +156,33 @@ class AppsOfTwoInstancesTest(unittest.TestCase):
         return Panel(app="probe", instance=SimpleNamespace(id=self.probe, gatherer=GROUP),
                      port=int(origin.rsplit(":", 1)[1]), origin=origin, timeout=30)
 
+    def test_2c_open_app_on_a_from_b(self):
+        peer = until(lambda: next((p for p in self.bed.get("b", "/api/home").get("launch_instances", [])
+                                   if p["name"] == "a" and p["up"]), None))
+        self.assertTrue(peer)
+        work = os.path.join(self.bed.homes["a"], "work")
+        got = self.bed.call("b", "apps.open", {"app": "probe", "group": GROUP,
+                                               "folder": work, "machine": "galaxia:" + peer["id"]})
+        self.assertIn("value", got, got)
+        app = got["value"]
+        self.assertEqual(app["folder"], work)
+        self.assertNotIn("elsewhere", self.listed("a")[app["id"]])
+        self.assertEqual(self.listed("b")[app["id"]]["elsewhere"]["name"], "a")
+        with urllib.request.urlopen(f"{self.origin('b')}/api/w/{GROUP}/{app['id']}/where", timeout=30) as reply:
+            self.assertEqual(json.loads(reply.read())["home"], self.bed.homes["a"])
+
+    def test_2d_start_app_and_its_agent_on_a_from_b(self):
+        peer = next(p for p in self.bed.get("b", "/api/home")["launch_instances"] if p["name"] == "a")
+        work = os.path.join(self.bed.homes["a"], "work")
+        got = self.bed.call("b", "apps.start", {"app": "probe", "group": GROUP, "harness": "claude",
+                                                "cwd": work, "machine": "galaxia:" + peer["id"]})
+        self.assertIn("value", got, got)
+        app, session = got["value"]["instance"], got["value"]["session"]
+        with contextlib.closing(self.bed.db("agents")) as db:
+            self.assertEqual(db.execute("SELECT instance FROM sessions WHERE session_id = ?",
+                                        (session["session_id"],)).fetchone(), (peer["id"],))
+        self.assertEqual(self.listed("b")[app["id"]]["elsewhere"]["name"], "a")
+
     def test_3_a_name_given_on_b_is_as_the_last_written_on_both(self):
         self.bed.call("b", "apps.rename", {"group": GROUP, "id": self.probe, "name": "from b"})
         self.assertTrue(until(lambda: self.listed("a")[self.probe]["name"] == "from b", 15))
@@ -191,6 +225,9 @@ class AppsOfTwoInstancesTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         down = until(lambda: (self.listed("b").get(self.probe) or {}).get("elsewhere", {}).get("up") is False, 30)
         self.assertTrue(down, self.listed("b").get(self.probe))
+        peer = next(p for p in self.bed.get("b", "/api/home")["launch_instances"] if p["name"] == "a")
+        got = self.bed.call("b", "apps.open", {"app": "probe", "group": GROUP, "machine": "galaxia:" + peer["id"]})
+        self.assertIn("not running", got.get("message", ""))
         text, error = self.where("b")
         self.assertTrue(error)
         self.assertIn("runs on the Galaxia instance a", text)

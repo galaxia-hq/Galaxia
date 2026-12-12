@@ -25,7 +25,10 @@ export type Task = Schemas["Task"];
 /** The tasks, and the task each item is in. */
 export type Tasks = Schemas["Tasks"];
 /** The home, as far as a caller has it (home.watch's topics: its groups always). */
-export type Home<G extends Group = Group> = Partial<Omit<Schemas["Home"], "gatherers">> & { gatherers: G[] };
+export type Home<G extends Group = Group> = Partial<Omit<Schemas["Home"], "gatherers">> & {
+  gatherers: G[];
+  launch_instances?: import("./list").ListHome["launch_instances"];
+};
 /** An app as its manifest says (apps.list's), as far as a caller has it. */
 export type AppManifest = Pick<Schemas["AppListed"], "name" | "label"> & Partial<Schemas["AppListed"]>;
 /** An open instance of an app, with its manifest. */

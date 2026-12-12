@@ -115,6 +115,7 @@ export class Relationships implements Offered {
     /** apps/instances.ts's instances, made with the hooks relationships/ answers and its agent calls */
     instances: (hooks: InstanceHooks, agents: Agents) => AppInstances;
     own?: OwnAgents;
+    openThere?(body: Row): Promise<Row | null>;
   }) {
     this.changesBus = o.changes;
     this.now = o.now;
@@ -251,6 +252,7 @@ export class Relationships implements Offered {
       policy: this.policy,
       now: o.now,
       own: this.own,
+      openThere: o.openThere,
     });
     this.serving = new Serving({
       usable: (row, app = null) => this.access.usable(row, app),

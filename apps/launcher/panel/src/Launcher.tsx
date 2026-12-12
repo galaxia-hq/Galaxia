@@ -3,11 +3,10 @@
 // its own), Directory, On (a harness): a chip each, its
 // drop-down or box a click away -- why nothing started; the apps to open here instead, and "Apps…"; a hint. What it
 // does is actions.ts's; where things start, where.ts's.
-import * as Menu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { StrokeIcon } from "@galaxia/ui/Icon";
-import { runsOnOffered } from "@galaxia/ui/home/instances";
+import { peerLaunch, peerLaunches, runsOnOffered } from "@galaxia/ui/home/instances";
 import {
   byLabel,
   everyActor,
@@ -26,6 +25,8 @@ import {
   type Place,
   type StartActor,
 } from "@galaxia/ui/start-rules";
+import { Chip } from "./Chip";
+import { MenuChip, type Item } from "./MenuChip";
 import { FilesPicker } from "./FilesPicker";
 import { galaxia } from "./galaxia";
 import { manageApps, openApp, send, typed } from "./actions";
@@ -150,88 +151,6 @@ function HarnessMark({ h }: { h: string | null }) {
   );
 }
 
-// a chip of the line: what it is, its value, its drop-down or box a click away (none: it is off) -- the trigger of its
-// drop-down or box, which hands it its handlers, its ref and its state (Radix's Slot: `rest`)
-function Chip({
-  pop,
-  label,
-  on,
-  children,
-  ...rest
-}: {
-  pop: string;
-  label: string;
-  title: string;
-  on: boolean;
-  children: ReactNode;
-} & ComponentPropsWithRef<"button">) {
-  return (
-    <button type="button" className="nt-chip" data-pop={pop} disabled={!on} {...rest}>
-      <span className="lbl">{label}</span>
-      {children}
-      {on ? (
-        <span className="caret down" aria-hidden="true">
-          ▾
-        </span>
-      ) : null}
-    </button>
-  );
-}
-
-interface Item {
-  mark: ReactNode;
-  text: string;
-  note?: string;
-  depth?: number;
-  run: () => void;
-}
-/** A chip with its drop-down: the page's (a heading, each choice its mark, its name, a note under it). */
-function MenuChip(props: {
-  pop: string;
-  label: string;
-  title: string;
-  head: string;
-  items: Item[];
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  const on = props.items.length > 0;
-  return (
-    <Menu.Root modal={false} open={open} onOpenChange={setOpen}>
-      <Menu.Trigger asChild disabled={!on}>
-        <Chip pop={props.pop} label={props.label} title={props.title} on={on}>
-          {props.children}
-        </Chip>
-      </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Content
-          className="br-menu row-menu nt-menu"
-          aria-label={props.head}
-          side="bottom"
-          align="start"
-          sideOffset={4}
-          collisionPadding={8}
-          onCloseAutoFocus={(ev) => {
-            ev.preventDefault();
-            focusBox(); // (a choice made: the box, to type on)
-          }}
-        >
-          <div className="hd">{props.head}</div>
-          {props.items.map((it, i) => (
-            <Menu.Item key={`${i}:${it.text}`} asChild onSelect={() => it.run()}>
-              <button type="button" style={it.depth ? { paddingLeft: `${10 + it.depth * 14}px` } : undefined}>
-                {it.mark}
-                <span className="nm">{it.text}</span>
-                {it.note ? <span className="at">{it.note}</span> : null}
-              </button>
-            </Menu.Item>
-          ))}
-        </Menu.Content>
-      </Menu.Portal>
-    </Menu.Root>
-  );
-}
-
 /** In, Directory, On: a chip each. */
 function Line({ s, p }: { s: LauncherState; p: Place | null }) {
   if (s.busy) return <span className="nt-busy">{s.busy}</span>;
@@ -239,10 +158,13 @@ function Line({ s, p }: { s: LauncherState; p: Place | null }) {
     hs = harnesses(s),
     h = harnessOf(s),
     cwd = cwdOf(s, p);
+  const machines = peerLaunches(home);
+  const selected = machines.find((choice) => choice.name === s.machine);
+  const chooseMachine = (machine: string | null) => () => useLauncher.setState({ machine, cwd: machine ? "~" : null });
   const inTitle = `Filed in ${placeName(home, p)}`;
   const at = (q: Place) => (p && q.folder === p.folder ? "chosen" : "");
   const pick = (q: Place) => () => {
-    useLauncher.setState({ place: q, cwd: null, group: null });
+    useLauncher.setState({ place: q, cwd: s.machine ? "~" : null, group: null });
     keep({ place: q });
   };
   const places: Item[] = placesOf(home).map((x) => ({
@@ -254,13 +176,35 @@ function Line({ s, p }: { s: LauncherState; p: Place | null }) {
   }));
   return (
     <>
-      <MenuChip pop="nt:in" label="In" title={inTitle} head="Start in" items={places}>
+      <MenuChip onClose={focusBox} pop="nt:in" label="In" title={inTitle} head="Start in" items={places}>
         <span className="val">{placeName(home, p)}</span>
       </MenuChip>
       <GroupChip s={s} p={p} />
+      {machines.length || s.machine ? (
+        <MenuChip
+          onClose={focusBox}
+          pop="nt:machine"
+          label="Run on"
+          title="Choose where the new agent or app runs"
+          head="Run on"
+          items={[
+            { mark: null, text: "This Galaxia", run: chooseMachine(null) },
+            ...machines.map(({ name, label, trouble }) => ({
+              mark: null,
+              text: label,
+              note: trouble,
+              disabled: !!trouble,
+              run: chooseMachine(name),
+            })),
+          ]}
+        >
+          <span className="val">{selected?.label ?? (s.machine ? "Unavailable" : "This Galaxia")}</span>
+        </MenuChip>
+      ) : null}
       <DirChip s={s} p={p} cwd={cwd} />
       {hs.length ? (
         <MenuChip
+          onClose={focusBox}
           pop="nt:on"
           label="On"
           title={`Harness: ${harnessLabel(home, h)}`}
@@ -294,7 +238,8 @@ function DirChip({ s, p, cwd }: { s: LauncherState; p: Place | null; cwd: string
   const [open, setOpen] = useState(false);
   const home = s.home!;
   const alone = groupOfStart(s, p) === ALONE;
-  const g: { agents: StartActor[] } | null = p ? (alone ? everyActor(home) : groupOf(s, p)) : null;
+  const g: { agents: StartActor[] } | null =
+    p && !peerLaunch(s.machine ?? undefined) ? (alone ? everyActor(home) : groupOf(s, p)) : null;
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild disabled={!p}>
@@ -506,6 +451,7 @@ function GroupChip({ s, p }: { s: LauncherState; p: Place | null }) {
   ];
   return (
     <MenuChip
+      onClose={focusBox}
       pop="nt:group"
       label="Group"
       title={`Starts in ${named(now ?? def)}: it shares context with its actors`}

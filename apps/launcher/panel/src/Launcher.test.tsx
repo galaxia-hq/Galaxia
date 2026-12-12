@@ -99,6 +99,7 @@ beforeEach(() => {
     place: null,
     cwd: null,
     harness: null,
+    machine: null,
     suggested: null,
   });
   useLauncher.setState({ error: "", busy: "" });
@@ -373,6 +374,35 @@ describe("a new tab's page", () => {
     expect(document.querySelector(".nt-err")!.textContent).toBe("Notepad: not here");
     fireEvent.click(screen.getByRole("button", { name: "Apps…" }));
     expect(fake.made("ui.link")).toEqual([{ href: "ag://settings/apps" }]);
+  });
+
+  it("starts agents and apps on the selected same-server client", async () => {
+    const machine = "galaxia:peer";
+    homeIs(
+      home({
+        launch_instances: [
+          { id: "peer", name: "Second Galaxia", machine: "vm", up: true },
+          { id: "down", name: "Offline client", machine: "elsewhere", up: false },
+        ],
+      }),
+    );
+    tab();
+    await act(async () => {});
+    fireEvent.keyDown(document.querySelector('.nt-chip[data-pop="nt:machine"]')!, { key: "Enter" });
+    const offline = screen.getByRole("menuitem", { name: /Offline client/ });
+    expect(offline.hasAttribute("data-disabled")).toBe(true);
+    fireEvent.click(screen.getByRole("menuitem", { name: /Second Galaxia/ }));
+    expect(chip("machine")).toBe("Second Galaxia · vm");
+    expect(chip("dir")).toBe("~");
+
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Notepad" })));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Browser" })));
+    fireEvent.change(box(), { target: { value: "Look at this project" } });
+    await enter();
+
+    expect(fake.made("apps.open")).toEqual([{ app: "notepad", group: "demo", machine, folder: "~" }]);
+    expect(fake.made("apps.start")).toEqual([{ app: "browser", group: "demo", machine, harness: "claude" }]);
+    expect(fake.made("agents.create")).toEqual([{ group: "demo", machine, cwd: "~", harness: "claude" }]);
   });
 
   it("opens Files with the chosen client and its directory", async () => {

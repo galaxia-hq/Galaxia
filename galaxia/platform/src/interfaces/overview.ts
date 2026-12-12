@@ -95,6 +95,7 @@ export interface HomeParts {
   listed(group: string | null): Promise<Row>;
   /** (step 23) machines/: every machine the home reaches, the home first, each reachable or not (none: no machines/) */
   machines?(): MachineSeen[];
+  launchInstances?(): readonly { id: string; name: string; machine: string; up: boolean | null }[];
   /** the one "now", seconds */
   now(): number;
   /** a line on stderr */

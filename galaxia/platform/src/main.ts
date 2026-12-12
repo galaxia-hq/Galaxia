@@ -43,17 +43,19 @@ import { checkedOf } from "@galaxia/protocol";
 import { Agents, executorParts } from "./agents/agents.ts";
 import { Avatars } from "./agents/avatars.ts";
 import { stopCommandsOf } from "./agents/closed_commands.ts";
-import { answers as appAnswers, callbacks as appCallbacks, full } from "./apps/calls.ts";
+import { answers as appAnswers, startApp, callbacks as appCallbacks, full } from "./apps/calls.ts";
 import { addControlRoutes } from "./apps/test_control.ts";
 import { Apps, Connected } from "./apps/apps.ts";
-import { adoptAll } from "./apps/own_agents.ts";
 import { Panels } from "./apps/panels.ts";
 import { Kept, logsRead } from "./apps/notices.ts";
 import { addRoutes as addAppRoutes, appApi, listedApps } from "./apps/routes.ts";
-import { scheduleHostOf, Schedules } from "./apps/schedules.ts";
+import { liveStart } from "./live_start.ts";
+export { STARTED_WITH } from "./live_start.ts";
 import { galaxiasFor } from "./apps/tools_there.ts";
 import { PanelsThere } from "./apps/panels_carried.ts";
 import { homeInstances } from "./apps/instances_there.ts";
+import { PeerLaunch } from "./shared/peer_launch.ts";
+import { start as startAgent } from "./agents/starts.ts";
 import { linksDefault, listedWithOnTask, shownSettings } from "./apps/settings.ts";
 import { Files } from "./files/files.ts";
 import { docsHere } from "./files/there.ts";
@@ -188,7 +190,16 @@ export async function build(o: {
   });
   // (step 43, I5b) the Galaxia instances of the server, and whose each app instance is: what another asks answered
   const galaxias = galaxiasFor(agents, apps, () => void changes.ring(null, "list"), o.say ?? say);
-  const places = new Relationships({
+  const replica = path.join(home.data, "role.json");
+  const launch = new PeerLaunch(
+    galaxias,
+    agents,
+    fs.existsSync(replica) && JSON.parse(fs.readFileSync(replica, "utf8")).role === "copy"
+      ? new Store(path.join(home.data, "agents", "agents.db"), serviceOpener)
+      : null,
+  );
+  const refreshApps = (): Promise<void> | undefined => places.instances.follow?.();
+  const places: Relationships = new Relationships({
     store,
     changes,
     agents,
@@ -198,6 +209,7 @@ export async function build(o: {
     now: () => clock.now(),
     apps, // what runs for an instance, its records, its own agents: apps/'
     instances: (hooks, calls) => new Instances(store, calls, apps as Apps, hooks), // apps/' instances
+    openThere: (body) => launch.ask("apps.open", body, refreshApps),
   });
   gate.instances = places.instanceAnswers.gateInstances(); // the instance a call names: relationships/'s
   places.followMachines(machines, o.say ?? say); // (step 25.3: one removed, its agents' own executors there closed)
@@ -211,7 +223,20 @@ export async function build(o: {
     return m ? { name: app, manifest: checkedOf(m), firstParty: listed.firstParty(m), instanced, serves: null } : null;
   };
   const panels = new Panels(apps);
-  gate.answer("apps", appAnswers(apps, panels, agents, home.folder));
+  gate.answer(
+    "apps",
+    appAnswers(apps, panels, agents, home.folder, (body) => launch.ask("apps.start", body, refreshApps)),
+  );
+  launch.serve(
+    "apps.open",
+    (body) => places.instanceAnswers.open(body),
+    () => apps.flush(),
+  );
+  launch.serve(
+    "apps.start",
+    (body) => startApp(apps, agents, body),
+    () => apps.flush(),
+  );
   agents.answer("application", appCallbacks(apps, agents)); // (start_app_agent: an app's own agent, apps/')
   apps.told = (group) => void changes.ring(group, "list"); // the home read again: an app's notifications, its word
   apps.appsChanged = () => void changes.ring(null, "list");
@@ -295,6 +320,7 @@ export async function build(o: {
       now: () => clock.now(),
       say: o.say ?? say,
       machines: () => machines.list(),
+      launchInstances: () => launch.choices(),
     },
     changes,
   );
@@ -315,12 +341,14 @@ export async function build(o: {
     now: () => clock.now(),
     say: o.say ?? say,
     ...places.readerMarks(), // every actor saved (put_away.ts); the reader's touch of an agent (step 26)
+    launchAgentThere: (body) => launch.ask("agents.create", body),
     ...executorParts(places, installer, machines), // (step 25: its own executor as it starts; 32.3d1: a client's run)
     // (an agent's files as its Chat shows them, read through its executor: agent_files.ts)
     executorFor: (row) => places.executorFor(row),
     callTool: async (inst, tool, args) =>
       (await apps.backend(inst.app, inst)).call(inst, tool, args, { channel: null, gatherer: inst.gatherer }),
   });
+  launch.serve("agents.create", (body) => startAgent(agentsPart.parts, body));
   agentsPart.putAway.shown = () => theHome.shown(); // (an actor a page shows is never put away)
   places.agentClosed = (agent) => {
     docs.needs.runs.forget(agent); // (its run's token retired as it closed: refused at once, not after PROVEN_MS)
@@ -393,55 +421,6 @@ export async function build(o: {
     machinesService,
     jobs,
     galaxias,
-  };
-}
-
-/** The apps' backends started with the platform (server.py's STARTED_WITH: Chat's, the Monitor's), so the first pane
- * after a restart waits for no process to start; each one's failure said, then started on first need. */
-export const STARTED_WITH: readonly [string, string][] = [
-  ["chat", "Chat"],
-  ["monitor", "the Monitor"],
-];
-
-/** What the platform does as it starts (server.py): the log service's feed followed (each commit's group told on the
- * bus: what an app's subscriptions read again: hub.py's LogChanges); and, with live updates, Chat's and the Monitor's
- * backends started, each app's actors from before it was an app attached to it (own_agents.ts's `adoptAll`), the
- * apps' [[schedules]] run as they come due. -> what stops it. */
-function liveStart(parts: Awaited<ReturnType<typeof build>>, say: (line: string) => void, live: boolean): () => void {
-  const unfollow = parts.log.commits((group) => parts.changes.ring(group, "log"), say);
-  if (!live) return unfollow;
-  void (async () => {
-    for (const [name, label] of STARTED_WITH) {
-      try {
-        if (parts.apps.hosted(name)) await parts.apps.backend(name);
-      } catch (err) {
-        say(`platform: ${label}'s backend not started with the platform (${(err as Error).message})`);
-      }
-    }
-    try {
-      await parts.homeView.read(false); // and the home read once now, as the page would read it first: what each view's
-    } catch (err) {
-      // agent's status (agents.now) is read from
-      say(`platform: the home not read as it started (${(err as Error).message})`);
-    }
-  })();
-  void (async () => {
-    try {
-      const rows = (await parts.agents.call("sessions", {})) as Record<string, unknown>[];
-      await adoptAll(rows, parts.apps.ownAgents, (app) => parts.apps.hosted(app) !== null, parts.apps.places);
-    } catch {
-      // (none adopted now: each attached as its app is next opened)
-    }
-  })();
-  const schedules = new Schedules({
-    host: scheduleHostOf(parts.apps),
-    file: parts.home.schedulesFile,
-    clock: () => parts.clock.now(),
-  }).start();
-  return () => {
-    unfollow();
-    schedules.close();
-    parts.galaxias.close();
   };
 }
 

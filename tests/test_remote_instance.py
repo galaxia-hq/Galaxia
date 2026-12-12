@@ -7,6 +7,7 @@ page reaching a's -- through the server's router over the link; what vm's agent 
 agent writes read on vm's copy; the link cut -- vm reads on, its writes refused plainly, a's list saying vm's agent is
 not running -- and back. The stub in every harness's place; every folder the test's own, never the user's."""
 
+import contextlib
 import json
 import os
 import shutil
@@ -66,6 +67,9 @@ class RemoteInstanceTest(unittest.TestCase):
             plain = bed._env                                        # (vm's stub takes TURN seconds a turn)
             bed._env = lambda name: dict(plain(name), **({"GALAXIA_STUB_DELAY": str(TURN)} if name == "vm" else {}))
             bed.start("a")                                          # (the server first: its machines service too)
+            group = bed.call("a", "tree.make", {"kind": "group", "name": "g"})
+            if "value" not in group:
+                raise RuntimeError(f"shared group could not be created: {group}")
             up = homes.upstream_db_socket(vm)
             if not until(lambda: os.path.exists(up), 90):
                 raise RuntimeError(f"the link's far end never listened at {up}: "
@@ -119,6 +123,28 @@ class RemoteInstanceTest(unittest.TestCase):
         owner = {sid: instances.get(i) for sid, i in self.bed.db("agents").execute("SELECT session_id, instance FROM sessions")}
         self.assertEqual(owner[self.made["vm"]], "vm")
         self.assertEqual(owner[self.made["a"]], "a")
+
+    def test_1b_create_on_vm_from_a(self):
+        peer = until(lambda: next((p for p in self.bed.get("a", "/api/home").get("launch_instances", [])
+                                   if p["name"] == "vm" and p["up"]), None))
+        self.assertTrue(peer)
+        machine = "galaxia:" + peer["id"]
+        folder = os.path.join(self.bed.homes["vm"], "work")
+        for harness in ("claude", "codex"):
+            with self.subTest(harness=harness):
+                got = self.bed.call("a", "agents.create", {"group": "g", "machine": machine,
+                                                           "cwd": folder, "harness": harness})
+                self.assertIn("value", got, got)
+                channel = got["value"]["session_id"]
+                prompt = f"Hello from the other client via {harness}"
+                self.assertNotIn("error", self.send("a", channel, prompt))
+                self.assertTrue(until(lambda: self.heard("vm", prompt), 30))
+                with contextlib.closing(self.bed.db("agents")) as db:
+                    self.assertEqual(db.execute("SELECT instance, cwd FROM sessions WHERE session_id = ?",
+                                                (channel,)).fetchone(), (peer["id"], folder))
+        got = self.bed.call("a", "agents.create", {"group": "unavailable", "machine": machine,
+                                                   "cwd": folder, "harness": "claude"})
+        self.assertIn("group shared with this Galaxia", got.get("message", ""))
 
     def test_2_messages_both_ways_through_the_router_over_the_link(self):
         self.assertNotIn("error", self.send("a", self.made["vm"], "from a's page"))

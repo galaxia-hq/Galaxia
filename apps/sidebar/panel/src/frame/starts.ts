@@ -48,6 +48,7 @@ import { ICONS, strokeIcon } from "../page/icons";
 import { state } from "../page/state";
 import { agentItems, choices, crewItems, nextFace, pickedOr } from "./agent-line";
 import { crewLines, inGroupLine, placeKept } from "./start-in-group";
+import { peerLaunch } from "@galaxia/ui/home/instances";
 import { folderOn, machinePicks, onMachine, onWords, type AppOpening } from "./app-machines";
 import { appMarkImg, appNamed, appsFound } from "./apps";
 import { galaxia } from "./features";
@@ -265,8 +266,9 @@ async function openAppTab(gname: string, name: string, folder: string | null, op
 /** A new actor in `g` on `harness` (where it runs and runs its commands: `where`) in its latest directory -- or, with
  * none (or starting there failed), the list's form for it, in sight, asking. */
 async function addSession(g: Gatherer, harness: string, where: StartWhere = {}): Promise<unknown> {
-  const cwd = startCwd(g);
-  if (harness && cwd) {
+  const remote = peerLaunch(where.machine),
+    cwd = remote ? "~" : startCwd(g);
+  if (!remote && harness && cwd) {
     try {
       return await startSession(g.name, cwd, harness, null, false, where);
     } catch (e) {
@@ -298,7 +300,7 @@ function launchApp(
   opening: AppOpening,
 ): void | Promise<void> {
   if (opensWithAgent(app, tooled)) return openPop(key, button, appStartBox(g, tooled, app, opening));
-  return openAppTab(g.name, app.name, cwd, opening);
+  return openAppTab(g.name, app.name, peerLaunch(opening.machine) ? "~" : cwd, opening);
 }
 
 /** What Apps + offers, with a setup box for apps that start with an agent. */
@@ -426,6 +428,10 @@ async function railStart(
   where: StartWhere = {},
 ): Promise<void> {
   const cwd = startCwd(g);
+  if (peerLaunch(where.machine)) {
+    openPop(key, at, railNewBox(g, startable(), harness, "~", "", false, where));
+    return;
+  }
   try {
     await startSession(g.name, cwd, harness, null, false, where);
   } catch (e) {
@@ -464,7 +470,7 @@ export function railNewBox(
         label: "Working directory",
         placeholder: "~/projects/my-project",
         dir,
-        picks: folderPicks(foldersOf(of, homeDir()), dir),
+        picks: peerLaunch(where.machine) ? [] : folderPicks(foldersOf(of, homeDir()), dir),
         picksLabel: alone ? "Where actors work" : "Where its actors work",
         runOn: "Run on",
         hs: harnessButtons(hs),
@@ -483,8 +489,9 @@ export function railNewBox(
 function appStartBox(g: Gatherer, hs: string[], app: AppManifest, opening: AppOpening = {}): { box: StartBox } {
   const alone = !!opening.alone;
   const of = alone ? everyActor(home()!) : (g as unknown as StartGroup);
-  const useAppDefaults = usesAppAgentDefaults(app.name);
-  const cwd = useAppDefaults ? "" : startCwd(of),
+  const useAppDefaults = usesAppAgentDefaults(app.name),
+    remote = peerLaunch(opening.machine),
+    cwd = useAppDefaults ? "" : remote ? "~" : startCwd(of),
     dir = cwd ? tildePath(cwd, homeDir()) : "";
   return {
     box: {

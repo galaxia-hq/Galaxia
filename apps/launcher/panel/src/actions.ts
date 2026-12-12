@@ -63,6 +63,7 @@ export async function send(): Promise<void> {
     started = (await G.agents.create(g.name, {
       cwd,
       harness: h,
+      ...(s.machine ? { machine: s.machine } : {}),
       ...(alone ? { alone: true } : {}),
     })) as {
       session_id: string;
@@ -145,10 +146,13 @@ export function openApp(app: AppFound, location?: { machine: string; folder: str
       const chosen = harnessOf(s);
       const h = chosen && tooled.includes(chosen) ? chosen : tooled[0];
       const useAppDefaults = usesAppAgentDefaults(app.name);
-      const directory = useAppDefaults ? s.cwd?.trim() : cwd;
+      const machine = location?.machine ?? s.machine;
+      const directory =
+        location?.folder ?? (useAppDefaults ? (s.machine && s.cwd === "~" ? undefined : s.cwd?.trim()) : cwd);
       const got = (await G.apps.start(app.name, g.name, {
         ...(directory ? { cwd: directory } : {}),
         harness: h,
+        ...(machine ? { machine } : {}),
       })) as unknown as {
         instance: { id: string };
         session: { session_id: string; gatherer: string };
@@ -162,7 +166,11 @@ export function openApp(app: AppFound, location?: { machine: string; folder: str
       return;
     }
     const fresh = (id: string) => !useLauncher.getState().home?.instances?.[id];
-    const inst = (await G.apps.open(app.name, g.name, location ?? (cwd ? { folder: cwd } : {}))) as unknown as {
+    const inst = (await G.apps.open(
+      app.name,
+      g.name,
+      location ?? { ...(cwd ? { folder: cwd } : {}), ...(s.machine ? { machine: s.machine } : {}) },
+    )) as unknown as {
       id: string;
     };
     const item = `app:${inst.id}`,

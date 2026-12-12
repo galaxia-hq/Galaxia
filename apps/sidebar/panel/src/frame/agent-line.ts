@@ -74,7 +74,8 @@ export const pickedOr = (h: string, picked?: AgentPicked): AgentPicked => ({
 /** Whether a new agent has something to pick on its line: more than one harness, or (34b) an instance besides this
  * home to run, or run its commands, on. */
 export const choices = (hs: string[]): boolean =>
-  hs.length > 1 || (!!state.home && instancesOffered(state.home).length > 1);
+  hs.length > 1 ||
+  (!!state.home && Math.max(instancesOffered(state.home).length, runsOnOffered(state.home).length) > 1);
 
 /** The "+" menu's line for the coordinator agent over `node` (a folder, or the list root with `g` none: the list head's
  * "+"), while the node has none open:

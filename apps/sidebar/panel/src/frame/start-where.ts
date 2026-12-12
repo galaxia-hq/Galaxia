@@ -3,7 +3,9 @@
 // its commands run on (`commands`: this home's, or any client it uses, backend-only ones too) -- turned into
 // agents.create's `machine`, `folder` and `commands_on`, and said in a start box's head.
 import { folderNamedOn, LOCAL } from "@galaxia/ui/home/executors";
-import { instanceName } from "@galaxia/ui/home/instances";
+import { instanceName, peerLaunch, peerLaunches } from "@galaxia/ui/home/instances";
+
+import { state } from "../page/state";
 
 /** Where a new agent runs (`machine`; none: this home) and its commands run (`commands`; none: where it runs). */
 export interface StartWhere {
@@ -26,7 +28,7 @@ export function createArgs(
 ): { machine?: string; folder?: string; commands_on?: string } {
   const { machine, commands } = whereOf(where);
   return {
-    ...(machine ? { machine, folder: folderNamedOn(cwd, machine) } : {}),
+    ...(machine ? { machine, folder: peerLaunch(machine) ? cwd : folderNamedOn(cwd, machine) } : {}),
     ...(commands ? { commands_on: commands } : {}),
   };
 }
@@ -34,7 +36,9 @@ export function createArgs(
 /** What a start box's head says of `where`: " · on mac-client", " · its commands on box", both; "" for this home. */
 export function whereWords(where: StartWhere): string {
   const { machine, commands } = whereOf(where);
+  const label = state.home && peerLaunches(state.home).find((peer) => peer.name === machine)?.label;
   return (
-    (machine ? ` · on ${instanceName(machine)}` : "") + (commands ? ` · its commands on ${instanceName(commands)}` : "")
+    (machine ? ` · on ${label || instanceName(machine)}` : "") +
+    (commands ? ` · its commands on ${instanceName(commands)}` : "")
   );
 }
