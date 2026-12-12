@@ -1,7 +1,5 @@
-/* the list's head, held at its top as it scrolls: its buttons always at hand */
-.aside-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px 6px; margin: -12px 0 0;
-  position: sticky; top: -12px; z-index: 3; background: var(--side); }
-.aside-head h2 { margin: 0 auto 0 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* The Apps header is also the drop target for filing a dragged item at the top level. */
+.aside-head { position: relative; z-index: 3; margin-top: -12px; }
 /* the button starting a coordinator agent over a node while it has none, or opening its closed one: the coordinator agents' icon (a folder's are in its "+" menu; one open is its row, at its node's top) */
 :is(.folder-line, .aside-head) .act.start.crew { position: relative; }
 :is(.folder-line, .aside-head) .act.start.crew .crew-face { width: 18px; height: 18px; display: block; pointer-events: none; }
@@ -276,7 +274,6 @@ button.agent-group.fold-more { text-transform: none; letter-spacing: 0; font-wei
 .agent .a-face .app-face { width: 28px; height: 28px; margin: 0 -4px -4px 0; }
 .rail :is(.r-app, .r-task) .r-pic > .app-face { width: 30px; height: 30px; }
 /* an item's row, something dragged over it to be put in its task */
-.aside-head { position: relative; }
 .agent.drop-on, .rail .r-actor.drop-on { background: color-mix(in srgb, var(--s1) 14%, transparent);
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--s1) 55%, transparent); }
 /* where a row's task is open (features/list/Parts.tsx's tabMark): its screen tab's number, for a screen reader only -- a boxed
@@ -335,18 +332,22 @@ button.list-part:focus-visible { outline: 2px solid var(--axis); outline-offset:
 .list-part[aria-expanded="true"] .caret { transform: rotate(90deg); }
 .list-part .part-n { font-weight: 500; letter-spacing: 0; opacity: .8; }
 #agents-part { margin-top: 6px; border-top: 1px solid var(--grid); }
-/* the head's title, for a screen reader only: its buttons at its right still */
 .aside-head h2.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.aside-head > h2.vh + * { margin-left: auto; }
 .apps-part { padding-bottom: 2px; }
-.app-dock { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 8px 5px; }
+.app-dock { --dock-tile: 44px; --dock-mark: 30px;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 2px 8px 5px; }
 .dock-heading { padding-inline: 6px; }
 .dock-entry { position: relative; }
-.dock-app { position: relative; display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
-  border: 0; border-radius: 7px; background: transparent; color: var(--ink); cursor: pointer; }
-.dock-app:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--wash); }
+.app-dock :is(.dock-app, .dock-add) { position: relative; display: grid; place-items: center; flex: none;
+  width: var(--dock-tile); height: var(--dock-tile); padding: 0; border: 0; border-radius: 7px; background: transparent;
+  color: var(--ink); cursor: pointer; }
+.app-dock :is(.dock-app, .dock-add):is(:hover, :focus-visible, [aria-expanded="true"]):not(:disabled) { background: var(--wash); }
+.app-dock .dock-add { color: var(--muted); }
+.app-dock .dock-add:disabled { opacity: .45; cursor: default; }
+.dock-add.busy svg { animation: term-blink 1s ease-in-out infinite; }
 .dock-app[aria-current="true"] { background: var(--wash); box-shadow: inset 0 0 0 1px var(--grid); }
-.dock-app img { display: block; width: 19px; height: 19px; object-fit: contain; }
+.dock-app img { display: block; width: var(--dock-mark); height: var(--dock-mark); object-fit: contain; }
+.apps-part .dock-app svg { width: 24px; height: 24px; }
 .dock-app[data-open]::after { content: ""; position: absolute; bottom: 2px; width: 4px; height: 4px;
   border-radius: 50%; background: var(--muted); }
 .dock-status { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%;
@@ -359,5 +360,5 @@ button.list-part:focus-visible { outline: 2px solid var(--axis); outline-offset:
 .dock-status.error { background: var(--critical); }
 .dock-rename { position: absolute; left: 0; top: 100%; z-index: 2; width: 145px; }
 .dock-rename input { width: 100%; }
-.rail .app-dock { justify-content: center; padding-inline: 0; border-bottom: 1px solid var(--grid); }
+.rail .app-dock { --dock-tile: 32px; --dock-mark: 19px; padding-inline: 0; border-bottom: 1px solid var(--grid); }
 .rail .dock-rename { position: static; width: 100%; }

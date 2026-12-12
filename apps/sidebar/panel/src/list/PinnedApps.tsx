@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Html } from "../page/PageNode";
 import type { ListHost } from "./host";
 import { PageMenu } from "./Menus";
@@ -44,10 +45,9 @@ export type DockHost = Pick<
   | "nameBlur"
 >;
 
-export function AppDock({ host, rail = false }: { host: DockHost; rail?: boolean }) {
-  if (host.snapshot) return null;
-  const apps = host.dockApps();
-  if (!apps.length) return null;
+export function AppDock({ host, rail = false, children }: { host: DockHost; rail?: boolean; children?: ReactNode }) {
+  const apps = host.snapshot ? [] : host.dockApps();
+  if (!apps.length && !children) return null;
   return (
     <div className="app-dock" role="group" aria-label="App Dock">
       {apps.map(({ card, editing, ...entry }) => {
@@ -112,6 +112,7 @@ export function AppDock({ host, rail = false }: { host: DockHost; rail?: boolean
           </div>
         );
       })}
+      {children}
     </div>
   );
 }

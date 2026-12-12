@@ -6,6 +6,59 @@ import { expect, homeStill, oneProcess, PASS, test } from "./test";
 
 oneProcess();
 
+test("the expanded dock centers larger apps and wraps its add button", async ({ page, request }) => {
+  const opened = await request.post("/api/apps/open", {
+    data: { app: "notepad", gatherer: GATHERER, folder: "/w/pinned-notepad" },
+  });
+  expect(opened.ok()).toBe(true);
+  await open(page);
+
+  const sidebar = side(page);
+  const apps = sidebar.getByRole("group", { name: "Apps", exact: true });
+  const heading = apps.getByRole("heading", { name: "Apps", exact: true });
+  const fold = apps.getByRole("button", { name: "Fold the list" });
+  const hide = page.getByRole("button", { name: "Hide the list", exact: true });
+  for (const control of [fold, hide]) {
+    const label = (await heading.boundingBox())!;
+    const button = (await control.boundingBox())!;
+    expect(Math.abs(label.y + label.height / 2 - (button.y + button.height / 2))).toBeLessThan(1);
+    expect(button.x).toBeGreaterThan(label.x);
+  }
+
+  await apps.getByRole("button", { name: "Pin apps" }).click();
+  await menuItem(page, "Pin Scribe").click();
+  await apps.getByRole("button", { name: "Pin apps" }).click();
+  await menuItem(page, "Pin Shelf").click();
+  const dock = apps.getByRole("group", { name: "App Dock", exact: true });
+  const marks = dock.locator(".dock-app");
+  const add = dock.getByRole("button", { name: "New app" });
+  await expect(marks).toHaveCount(3);
+  await expect(marks.first().locator("img, svg").first()).toHaveCSS("width", /^(24|30)px$/);
+  await expect(marks.first()).toHaveCSS("width", "44px");
+
+  const first = (await marks.first().boundingBox())!;
+  const last = (await marks.last().boundingBox())!;
+  const plus = (await add.boundingBox())!;
+  const strip = (await dock.boundingBox())!;
+  expect(plus.y).toBe(last.y);
+  expect(plus.x).toBeGreaterThan(last.x);
+  expect(Math.abs(first.x - strip.x - (strip.x + strip.width - (plus.x + plus.width)))).toBeLessThan(1);
+
+  await page.evaluate(() => document.documentElement.style.setProperty("--side-w", "200px"));
+  await expect
+    .poll(async () => {
+      const last = (await marks.last().boundingBox())!;
+      const plus = (await add.boundingBox())!;
+      return plus.y - last.y;
+    })
+    .toBeGreaterThan(0);
+  const wrapped = (await add.boundingBox())!;
+  const narrow = (await dock.boundingBox())!;
+  expect(Math.abs(wrapped.x + wrapped.width / 2 - (narrow.x + narrow.width / 2))).toBeLessThan(1);
+  await add.click();
+  await expect(menuItem(page, "Notepad")).toBeVisible();
+});
+
 test("an open app joins the dock, stays after closing and reload, and launches from the folded rail", async ({
   page,
   request,

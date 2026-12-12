@@ -14,22 +14,17 @@ export function AgentList() {
   if (!model || !host) return null;
   return (
     <>
-      <Head host={host} />
+      <div className="apps-part" id="apps-part" role="group" aria-label="Apps">
+        <Head host={host} />
+        <AppDock host={host}>
+          <PlusMenu host={host} menu={() => host.aloneMenu("Apps")} opening={host.aloneOpening} cls="dock-add" />
+        </AppDock>
+      </div>
       {model.wait ? (
         <div className="list-wait" role="status">
           {model.wait}
         </div>
       ) : null}
-      <div className="apps-part" id="apps-part" role="group" aria-label="Apps">
-        <div className="list-section-head">
-          <div className="part-heading part-name dock-heading" role="heading" aria-level={3}>
-            Apps
-          </div>
-          <PinAppsButton host={host} />
-          <PlusMenu host={host} menu={() => host.aloneMenu("Apps")} opening={host.aloneOpening} cls="section-add" />
-        </div>
-        <AppDock host={host} />
-      </div>
       <SectionHead host={host} folded={model.agentsFolded} />
       {model.adding ? <NewForm host={host} at={host.formAt()} /> : null}
       {model.empty && !model.agentsFolded ? <div className="servers">{model.empty}</div> : null}
@@ -40,11 +35,16 @@ export function AgentList() {
   );
 }
 
-/** The list's head, held at its top as it scrolls (Head.tsx); what is dragged dropped on it, at the list's top. */
+/** Dropping on the Apps header files the item at the top of the list. */
 function Head({ host }: { host: ListHost }) {
   return (
-    <div className="aside-head" {...drops(host, null, () => {})}>
-      <HeadParts host={host} />
+    <div className="aside-head list-section-head" {...drops(host, null, () => {})}>
+      <HeadParts host={host}>
+        <div className="part-heading part-name dock-heading" role="heading" aria-level={3}>
+          Apps
+        </div>
+        <PinAppsButton host={host} />
+      </HeadParts>
     </div>
   );
 }
