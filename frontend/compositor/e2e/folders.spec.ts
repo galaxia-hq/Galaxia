@@ -100,9 +100,7 @@ test("keeps actors in folders: made from the Agents heading, filled by dragging,
     await drag(page, row(CLAUDE), line("Paper revisions"));
     const inPaper = kidsOf(page, paper).locator(".agent", { hasText: CLAUDE });
     await expect(inPaper).toBeVisible(); // listed in it
-    // filed, not regrouped: still the test group's, said under its name -- what starts at the top goes in another group
-    await expect(inPaper.locator(".row-group")).toHaveText(GATHERER);
-    await expect(kidsOf(page, demo).locator(".agent", { hasText: CODEX }).locator(".row-group")).toHaveCount(0);
+    await expect(inPaper).toHaveAttribute("data-key", `${GATHERER}/${claudeCh}`);
     await expect(line("Paper revisions").locator(".count")).toHaveText(["1"]); // its one actor idle, a grey dot
     await expect(line("Paper revisions").locator(".count.idle")).toHaveCount(1);
     await expect
@@ -131,7 +129,6 @@ test("keeps actors in folders: made from the Agents heading, filled by dragging,
     await drag(page, row(CLAUDE), line(GATHERER)); // onto the test group's folder: in it again
     await expect(kidsOf(page, paper).locator(".agent")).toHaveCount(0);
     await expect(kidsOf(page, demo).locator(".agent", { hasText: CLAUDE })).toBeVisible();
-    await expect(row(CLAUDE).locator(".row-group")).toHaveCount(0); // where things start in its group: not said
     await expect
       .poll(async () => await filedOf(page, [claudeCh, codexCh]))
       .toEqual({ [claudeCh]: demo, [codexCh]: demo });
@@ -145,11 +142,10 @@ test("keeps actors in folders: made from the Agents heading, filled by dragging,
       .poll(async () => await filedOf(page, [claudeCh, codexCh]))
       .toEqual({ [claudeCh]: demo, [codexCh]: figures });
 
-    // dropped on the list's head: at the list's top, in no folder -- still the test group's, said under its name
+    // dropped on the list's head: at the list's top, in no folder, keeping its group
     await drag(page, row(CODEX), side(page).locator("#agents .aside-head"));
     await expect.poll(async () => await filedOf(page, [claudeCh, codexCh])).toEqual({ [claudeCh]: demo });
     await expect(kidsOf(page, figures).locator(".agent")).toHaveCount(0);
-    await expect(row(CODEX).locator(".row-group")).toHaveText(GATHERER);
     const after = (await homeOf(page)).gatherers.find((g) => g.name === GATHERER)!;
     expect(after.agents.map((a) => a.channel)).toContain(codexCh);
   } finally {
@@ -277,13 +273,15 @@ test("moves several actors at once: Shift+click selects them, the bar under the 
     await page.keyboard.press("Escape");
     await expect(bar).toBeHidden();
     await expect(side(page).locator("#agents .agent.picked")).toHaveCount(0);
-    // moved to the list's top: in no folder, each still the test group's, said under its name
+    // moved to the list's top: in no folder, each keeping its group
     await row(CLAUDE).click({ modifiers: ["Shift"] });
     await row(CODEX).click({ modifiers: ["Shift"] });
     await bar.locator(".pb", { hasText: "Move to…" }).click();
     await menu.getByRole("menuitem", { name: "Top of the list" }).click();
     await expect.poll(async () => await filedOf(page, [claudeCh, codexCh])).toEqual({});
-    await expect(side(page).locator("#agents .agent .row-group")).toHaveText([GATHERER, GATHERER]);
+    const top = side(page).locator("#agents > .agent");
+    await expect(top.filter({ hasText: CLAUDE })).toHaveAttribute("data-key", `${GATHERER}/${claudeCh}`);
+    await expect(top.filter({ hasText: CODEX })).toHaveAttribute("data-key", `${GATHERER}/${codexCh}`);
   } finally {
     await noFolders(page);
   }

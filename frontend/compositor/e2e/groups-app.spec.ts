@@ -87,7 +87,7 @@ test("a merge made in Manage groups is followed by the page: its list read again
     return { merged: { actors: [LAB_CHANNEL], apps: [], joined: {} } };
   });
   await open(page);
-  await expect(labAtTop(page, LAB).locator(".row-group")).toHaveText(LAB);
+  await expect(labAtTop(page, LAB)).toBeVisible();
   await manage(page);
   await mgRow(page, LAB).locator("select.mg-merge").selectOption(GATHERER);
   await expect(question(page).locator("h3")).toHaveText(`Merge ${LAB} into ${GATHERER}?`);
@@ -99,7 +99,7 @@ test("a merge made in Manage groups is followed by the page: its list read again
   ]);
   await expect(page.locator(".pane-note")).toHaveText(`${LAB} is merged into ${GATHERER}`); // (notify.say)
   // the list's home read again (layout.follow): its actor demo's now, where it was
-  await expect(labAtTop(page, GATHERER).locator(".row-group")).toHaveText(GATHERER);
+  await expect(labAtTop(page, GATHERER)).toBeVisible();
   await expect(labAtTop(page, LAB)).toHaveCount(0);
   await expect(mgRow(page, LAB)).toHaveCount(0); // and Manage groups' own: lab gone, its actor demo's
   await expect(mgRow(page, GATHERER).locator(".mg-n")).toHaveText("3 actors");

@@ -111,8 +111,6 @@ export interface ActorRow {
   tab: TabAt | null;
   /** (DESIGN.md 44.4, 44.8) an app's own agent: it goes with its app, so no bookmark (one saved before keeps its own) */
   ofApp: boolean;
-  /** (step 35) its group's title, said faintly beside it where it differs from what starts where it is (saysGroup) */
-  groupSaid?: string;
   /** (step 34c) the Galaxia instance its run is on, where it is not this one (a client's name) */
   onInstance?: string;
   /** (step 43, I3) another Galaxia instance of this server that runs it, and whether that is down (peer.ts) */
@@ -152,8 +150,6 @@ export interface TaskRow {
   /** its key, as the page keys a task */
   task: string;
   tab: TabAt | null;
-  /** (step 35) its group's title, where it differs from what starts where it is */
-  groupSaid?: string;
 }
 export interface AppRow {
   kind: "app";
@@ -172,8 +168,6 @@ export interface AppRow {
   naming: boolean;
   task: string;
   tab: TabAt | null;
-  /** (step 35) its group's title, where it differs from what starts where it is */
-  groupSaid?: string;
   /** (step 34c) the Galaxia instance it is placed on, where it is not this one */
   onInstance?: string;
   /** (step 43, I5b) another Galaxia instance of this server that opened it, and runs it, and whether that is down */
@@ -206,8 +200,6 @@ export interface FolderNode {
   empty: string | null;
   /** folded: those of its actors open in a pane, its coordinator agent first if it is one of them */
   peek: ActorRow[];
-  /** (step 35) its own group setting, where it has one: the group's title ("on its own"), said faintly by its name */
-  setting?: string;
   /** the form for a new actor open under its line */
   adding: boolean;
 }

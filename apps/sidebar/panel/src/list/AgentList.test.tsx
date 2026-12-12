@@ -133,7 +133,7 @@ describe("the list in React", () => {
     expect(aside.querySelectorAll("button button, [role=button]")).toHaveLength(0);
   });
 
-  it("draws a folder's line with its buttons, and a row's group under its name where it differs from its folder's", () => {
+  it("draws folder buttons and omits inline group labels", () => {
     const h1 = actor("h", "h1", { created: 3 });
     const tree = { folders: [{ id: 1, parent: null, name: "F", group: "h" }], filed: { h1: 1, a2: 1 } };
     const aside = draw(
@@ -141,18 +141,17 @@ describe("the list in React", () => {
       hostOf(),
       viewOf({ foldersOpen: new Set(["1"]) }),
     );
-    expect(aside.querySelector(".folder-line .f-group")?.textContent).toBe("Lab");
+    expect(aside.querySelector(".folder-line .fbtn")?.textContent?.trim()).toBe("▶F");
     expect([...aside.querySelectorAll(".folder-line .f-acts > *")].map((n) => n.className)).toEqual([
       "act start new-actor new-more",
       "act row-more",
       "act folder-act close",
     ]);
     const said = (k: string) => aside.querySelector(`[data-key="${k}"] .row-sub`)?.textContent ?? null;
-    expect([said("h/h1"), said("g/a2"), said("g/a1")]).toEqual([null, "g", null]);
-    expect(aside.querySelector('[data-key="g/a2"] .row-group svg, [data-key="g/a2"] .row-group .icon')).not.toBeNull();
+    expect([said("h/h1"), said("g/a2"), said("g/a1")]).toEqual([null, null, null]);
   });
 
-  it("(step 34c) leads a row's muted line with the Galaxia instance it runs on, before its group, or alone", () => {
+  it("(step 34c) shows the Galaxia instance an agent runs on across groups", () => {
     const on = (a: Actor) => ({ ...a, session: { ...a.session!, machine: "mac-client" } }) as Actor;
     const h1 = on(actor("h", "h1", { created: 3 }));
     const gs = home.gatherers.map((g) =>
@@ -168,8 +167,8 @@ describe("the list in React", () => {
     );
     const parts = (k: string) =>
       [...aside.querySelectorAll(`[data-key="${k}"] .row-sub > *`)].map((n) => `${n.className}: ${n.textContent}`);
-    expect(parts("g/a2")).toEqual(["row-on: on mac-client", "row-group: g"]); // (both: the instance first)
-    expect(parts("g/a1")).toEqual(["row-on: on mac-client"]); // (its group its folder's: the instance alone)
+    expect(parts("g/a2")).toEqual(["row-on: on mac-client"]);
+    expect(parts("g/a1")).toEqual(["row-on: on mac-client"]);
     expect(parts("h/h1")).toEqual(["row-on: on mac-client"]);
   });
 

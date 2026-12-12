@@ -292,10 +292,9 @@ test("on the home's one database, a new tab starts an actor on its own, on any h
   await box(page).press("Enter");
   await expect.poll(() => asked.map((x) => x.path)).toEqual(["sessions", "send"]); // filed in no folder
   expect(asked[0].body).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "codex", alone: true });
-  // listed at the list's top, in no folder, saying it is on its own
+  // listed at the list's top, in no folder
   const alone = side(page).locator(`#agents .agent[data-key="self:${STARTED}/${STARTED}"]`);
   await expect(alone).toHaveCount(1);
-  await expect(alone.locator(".row-group")).toHaveText("On its own");
   await expect(side(page).locator(`#agents .f-kids .agent[data-key="self:${STARTED}/${STARTED}"]`)).toHaveCount(0);
 });
 

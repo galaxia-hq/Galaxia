@@ -2,7 +2,7 @@
 // and from the reader's choices and what is shown (ListView) -- (DESIGN.md 44.8) its Apps part, every app open, over
 // one tree from the list's top of its agents (step 35's untie: a folder holds every group's actors, a group has no place
 // in it; an app's own agents filed as any, in the App agents folder as the app makes them): its folders, its actors as rows,
-// each row's status and words -- its group said beside it where it differs from what starts where it is -- its folds
+// each row's status and words, its folds
 // (closed, saved), the hidden folders. The view draws it as it is, in its order; nothing here touches the page.
 import { firstLine } from "@galaxia/ui/format";
 import { appItem, key, taskId } from "@galaxia/ui/home/keys";
@@ -10,7 +10,7 @@ import { askedOf } from "@galaxia/ui/envelope";
 import type { TreeFolder } from "@galaxia/ui/home/list";
 import { LOCAL } from "@galaxia/ui/home/executors";
 import { instanceName } from "@galaxia/ui/home/instances";
-import { groupSaidOf, settingOf, startsIn } from "./folder-groups";
+import { startsIn } from "./folder-groups";
 import { appPeerOf, peerOf } from "./peer";
 import { crewAt, crewNode, crewPlace, totals } from "./groups";
 import { appNotices, appStatusOf, closeHow, crewShut, groupOf, isCoordinator, savedAs, statusOf } from "./status";
@@ -149,11 +149,8 @@ class Builder {
   private appsPart(): AppsPart {
     const { ctx, view } = this;
     const all = appEntries(ctx);
-    // (no group said: the app's card says it -- beside every app not of the start group, it read as noise)
-    const rowOf = (e: AppEntry): Row => ({
-      ...(e.task === null ? this.appRow(e.g, e.o!) : this.taskRow(e.g, taskById(ctx, e.task)!, APPS_GROUP, e.o)),
-      groupSaid: undefined,
-    });
+    const rowOf = (e: AppEntry): Row =>
+      e.task === null ? this.appRow(e.g, e.o!) : this.taskRow(e.g, taskById(ctx, e.task)!, APPS_GROUP, e.o);
     // the same app's together, each by what its row says (a task's its name), then by its key
     const said = (r: Row): string => (r.kind === "task" ? r.name : r.kind === "app" ? r.shownAs : "");
     const pairs = ordered(all, rowOf, said, (r) => r.key);
@@ -265,7 +262,6 @@ class Builder {
       empty: null,
       peek: [],
       adding: !!view.adding && view.adding.folder === f.id,
-      ...settingOf(ctx, `folder:${f.id}`),
     };
     const crew = closed ? null : this.crewRow(`folder:${f.id}`);
     if (open) {
@@ -304,10 +300,6 @@ class Builder {
   crewRow(node: string): Row | null {
     const [cg, a] = crewAt(this.ctx, node);
     return cg && a && !crewShut(this.ctx, cg, a) ? this.rowsOf(cg, a, CREW_GROUP)[0] || null : null;
-  }
-  /** Where an actor is drawn: the folder it is over (a coordinator agent over a folder), else the one it is filed in. */
-  private drawnIn(a: Actor): number | null {
-    return crewFolder(a) ?? folderOf(this.ctx, a);
   }
 
   private naming(gname: string, c: string): boolean {
@@ -356,7 +348,6 @@ class Builder {
       task,
       tab: view.tab(task),
       ofApp,
-      ...groupSaidOf(ctx, g, this.drawnIn(a), coordinator),
       ...onInstanceOf(a.session?.machine),
       ...peerOf(a),
     };
@@ -395,7 +386,6 @@ class Builder {
       coordinator: all.some(isCoordinator),
       task,
       tab: view.tab(task),
-      ...groupSaidOf(ctx, g, null, all.some(isCoordinator)), // (44.8: in the Apps part, in no folder: as at the top)
     };
   }
   appRow(g: Gatherer, o: AppItem): AppRow {
@@ -419,7 +409,6 @@ class Builder {
       naming: this.naming(g.name, item),
       task,
       tab: view.tab(task),
-      ...groupSaidOf(ctx, g, null), // (44.8: in the Apps part, in no folder: as at the top)
       ...onInstanceOf((o.inst as { machine?: string } | null | undefined)?.machine),
       ...appPeerOf(o.inst), // (step 43, I5b: another Galaxia instance of this server runs it)
     };

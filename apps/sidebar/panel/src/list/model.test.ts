@@ -197,7 +197,7 @@ describe("the list", () => {
     ]);
   });
 
-  it("(step 35) draws every group's rows where they are filed, each its group said where it differs from its folder's", () => {
+  it("(step 35) draws every group's rows where they are filed and retains the folder's starting group", () => {
     const d1 = actor("default", "d1", { created: 5 }),
       g1 = actor("g", "g1", { created: 4 }),
       g2 = actor("g", "g2", { created: 3 }),
@@ -213,15 +213,8 @@ describe("the list", () => {
     const list = buildList(ctx, viewOf({ foldersOpen: new Set(["1"]), ...pads }));
     expect(list.top.map(outline)).toEqual(["default/d1", "g/g1", ["folder:1", ["g/g2", "default/d2"]]]);
     const paper = list.top[2] as FolderNode;
-    expect(paper).toMatchObject({ setting: "Lab", g: { name: "g" } }); // its own setting, said by its name; its "+"'s
-    const said = (n: Node) => (n as ActorRow).groupSaid;
-    expect(paper.kids!.map(said)).toEqual([undefined, "default"]); // in Paper (Lab's): default's said
-    expect(list.top.slice(0, 2).map(said)).toEqual([undefined, "Lab"]); // at the top (default's): Lab's said
-    // (44.8) the apps in the Apps part, wherever they are filed, no group said (the app's card says it)
-    expect(flat(list.apps!.rows).map((r) => [r.key, (r as AppRow).groupSaid])).toEqual([
-      ["default/app:a2", undefined],
-      ["g/app:a1", undefined], // (two Notepads: by their keys)
-    ]);
+    expect(paper.g?.name).toBe("g");
+    expect(flat(list.apps!.rows).map((r) => r.key)).toEqual(["default/app:a2", "g/app:a1"]);
     expect(list.top.map((n) => n.key)).not.toContain("g"); // no group box
   });
 
@@ -307,7 +300,6 @@ describe("the list", () => {
     const m = buildList(ctxOf({ start_group: "g", gatherers: [gatherer("g", []), shut, live, top] }), viewOf());
     expect(m.top.map(outline)).toEqual(["self:c/c", "self:b/b", ["1 closed", []]]);
     expect(m.top[0]).toMatchObject({ coordinator: true, label: { text: "Coordinates the list root", cls: "none" } });
-    expect(m.top[1]).toMatchObject({ groupSaid: "On its own" }); // (the top's: the start group's)
     expect(buildList(ctxOf({ gatherers: [] }), viewOf()).empty).toBe("No agents yet.");
   });
 
@@ -424,7 +416,7 @@ describe("the list", () => {
     expect(at(1)).toEqual([false, true]);
   });
 
-  it("(step 35) draws a group's coordinator agent filed in a folder at its top, above its folders; a folder's group said only where its name doesn't say it", () => {
+  it("(step 35) draws a group's coordinator agent filed in a folder at its top, above its folders", () => {
     const crew = actor("g", "crew", { role: "coordinator" }),
       a1 = actor("g", "a1", { created: 5 });
     const ctx = ctxOf({
@@ -444,7 +436,6 @@ describe("the list", () => {
       ["folder:1", ["g/crew", ["folder:2", []], "g/a1"]],
       ["folder:3", []],
     ]);
-    expect(top.map((f) => f.setting)).toEqual([undefined, "Lab"]); // "lab" (its title, any case): said once
   });
 
   it("(step 35) orders folders by their kept place, then by name; at the top under its rows, a new one's name typed first", () => {

@@ -304,7 +304,7 @@ test("a task dragged onto a folder goes in it whole: every actor in it filed the
       hasText: CLAUDE,
     });
     await expect(claude).toHaveCount(1);
-    await expect(claude.locator(".row-group")).toHaveText(GATHERER); // still the test group's, said under its name
+    await expect(claude).toHaveAttribute("data-key", `${GATHERER}/${claudeCh}`);
     await expect(side(page).locator("#apps-part .agent.task", { hasText: "Parser work" })).toHaveCount(1);
   } finally {
     await noFolders(page);

@@ -1,7 +1,5 @@
-// Groups and the list's folders apart (step 35's untie; apps/sidebar/panel/src/list/model.ts's groupSaid; Groups'
-// groups/model/rows.ts and ask.ts): a folder holds every group's actors, each drawn where it is filed, its group said
-// under its name (`.row-group`: the group's title, or "On its own") where it differs from what starts in that folder --
-// and nothing else of groups on a folder or a row: no marks, no switches. Manage groups lists the groups alone, with no
+// Folders hold agents from any group, with each agent shown where it is filed.
+// Manage groups lists the groups alone, with no
 // folders, actors or switches: each one's title and counts, its Rename and "Merge into…", a new group named at its head.
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
@@ -62,9 +60,8 @@ async function home(page: Page, o: { filed?: boolean; titles?: Record<string, st
 
 /** What a folder's line has under it, open: its box. */
 const kidsOf = (line: Locator) => line.locator("xpath=following-sibling::*[1][contains(@class,'f-kids')]");
-const groupSaid = (r: Locator) => r.locator(".row-sub .row-group");
 
-test("a folder holds every group's actors: each drawn where it is filed, its group said under its name where it differs from the folder's, nothing else of groups", async ({
+test("a folder holds every group's actors: each drawn where it is filed, with no inline group labels", async ({
   page,
 }) => {
   await home(page, { filed: true, titles: { [LAB]: LAB_TITLE } });
@@ -76,18 +73,16 @@ test("a folder holds every group's actors: each drawn where it is filed, its gro
     work.locator(".agent", { hasText: text }),
   );
   await expect(lab).toHaveAttribute("data-key", `${LAB}/${LAB_CHANNEL}`); // lab's, in demo's folder's folder
-  await expect(groupSaid(lab)).toHaveText(LAB_TITLE); // by its title
   await expect(alone).toHaveAttribute("data-key", `${ALONE}/${ALONE.slice(5)}`);
-  await expect(groupSaid(alone)).toHaveText("On its own");
-  await expect(claude).toBeVisible(); // demo's own, beside them: Work starts things in demo, its group not said
-  await expect(groupSaid(claude)).toHaveCount(0);
+  await expect(claude).toBeVisible();
   for (const text of [LAB_ACTOR, ALONE_ACTOR])
     await expect(side(page).locator("#agents .agent:not([data-of-app])", { hasText: text })).toHaveCount(1); // not at the top too
-  // nothing else of groups in the list: no marks, no switches on a folder or a row; no group setting on Work's line
+  // nothing else of groups in the list: no labels, marks, or switches on a folder or a row
   await expect(
-    side(page).locator("#agents :is(.g-mark, .alone-mark, .group-btn, .act.own, .act.above, .guest-of)"),
+    side(page).locator(
+      "#agents :is(.g-mark, .alone-mark, .group-btn, .act.own, .act.above, .guest-of, .row-group, .f-group)",
+    ),
   ).toHaveCount(0);
-  await expect(workLine.locator(".f-group")).toHaveCount(0);
   await workLine.hover();
   await expect(workLine.locator(".f-acts button[aria-label*='group of its own']")).toHaveCount(0);
 });

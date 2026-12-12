@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { saysGroup, startGroupOf, topGroup } from "./folder-groups";
+import { startGroupOf, topGroup } from "./folder-groups";
 
 const node = (id: string, parent: string | null, group?: string) => ({
   id,
@@ -35,13 +35,5 @@ describe("a folder's group (step 35): what starts in it gets, nothing more", () 
       "self:",
       "lab",
     ]);
-  });
-
-  it("says an item's group where it differs from what starts where it is filed", () => {
-    expect(saysGroup(home, "g", "folder:1")).toBe(false);
-    expect(saysGroup(home, "g", "folder:3")).toBe(true); // (h's there)
-    expect(saysGroup(home, "default", null)).toBe(false);
-    expect(saysGroup(home, "self:c5", "folder:5")).toBe(false); // on its own where things start on their own
-    expect(saysGroup(home, "self:c5", null)).toBe(true);
   });
 });

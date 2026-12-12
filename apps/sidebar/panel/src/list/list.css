@@ -318,21 +318,12 @@ button.agent-group.fold-more { text-transform: none; letter-spacing: 0; font-wei
 .actor-card .c-notice .nm .nt { color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .actor-card .c-notice:not(.new) .nm, .actor-card .c-notice:not(.new) .status { opacity: .62; }
 .actor-card .c-notice:not(.new) .status.notified i { box-shadow: none; }
-/* (step 35) a row's muted line under its name: its group (the group icon, its title) where it differs from what starts
-   in its folder -- parts " · " apart; a folder's own group setting, faint */
+/* A row's instance information. */
 .row-sub { display: flex; align-items: center; min-width: 0; color: var(--muted); font-size: var(--fs-label);
   font-weight: 400; white-space: nowrap; overflow: hidden; }
 .row-sub > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.row-sub > * + *::before { content: "·"; margin: 0 .35em; } /* (spaced by margins: a space in content is trimmed where
-   the part is a flex box, as the group's is) */
-.row-group { display: inline-flex; align-items: center; gap: 3px; }
-.row-sub > .row-group::before { margin-right: calc(.35em - 3px); } /* (its gap after the dot too: even on both sides) */
-/* (step 34c) its Galaxia instance, first in the line, where it is not this one: kept whole, the group's title cut first */
+.row-sub > * + *::before { content: "·"; margin: 0 .35em; }
 .row-on { flex: none; }
-.row-group svg { flex: none; opacity: .8; }
-.f-group { margin-left: 6px; color: var(--muted); opacity: .75; font-size: var(--fs-label); white-space: nowrap;
-  overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.f-group::before { content: "· "; }
 
 .list-part { display: flex; align-items: center; gap: 6px; width: 100%; margin: 0; padding: 4px 8px 4px 12px; border: 0;
   background: none; font-family: inherit; font-size: var(--fs-label); font-weight: 600; text-transform: uppercase;

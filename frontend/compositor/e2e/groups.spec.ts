@@ -1,10 +1,8 @@
 // Moves in the list between groups' actors (apps/sidebar/panel/src/list/drag.ts and folders.ts; @galaxia/ui/home/drags.ts;
 // the platform's tree.move): the list is one tree from its top, whatever group each actor or app is in (step 35's
 // untie), and its drags only FILE -- no one's group changes by a drop, nothing is asked. An actor dragged into a folder
-// that starts things in another group is filed there at once, keeping its group, said under its name (`.row-group`)
-// where it differs from what starts there; one dragged onto the list's head, filed at the list's top, the same; an actor
-// on its own wherever it is filed, "On its own". A folder dragged onto another, or onto the head, goes whole: what is in
-// it keeps its group, an app's pane as it was. Groups change only in an agent's Chat Details (its Group row,
+// that starts things in another group keeps its group. The same applies at the list's top and to agents on their own.
+// A folder moves whole, with the groups of its contents and any open app panes intact. Groups change only in an agent's Chat Details (its Group row,
 // tree.regroup) and in Manage groups (a folder's setting, tree.set_group; a merge: groups-merge.spec.ts). With a database per gatherer, the list's head has no "+"
 // for an actor on its own; on the home's one database, one on its own closed at the list's top is in the top's closed
 // line.
@@ -31,8 +29,6 @@ type Group = { name: string; agents: Agent[]; [k: string]: unknown };
 const row = (page: Page, text: string) => side(page).locator("#agents .agent:not([data-of-app])", { hasText: text });
 /** What a folder's line has under it, open: its box. */
 const kidsOf = (line: Locator) => line.locator("xpath=following-sibling::*[1][contains(@class,'f-kids')]");
-/** A row's group, said under its name. */
-const groupSaid = (r: Locator) => r.locator(".row-sub .row-group");
 const head = (page: Page) => side(page).locator("#agents .aside-head h2");
 /** The list's calls of the tree (tree.*) taken here, each kept as {call, ...its arguments}: passed on to the platform
  * (PASS), or answered as `answer` makes it. */
@@ -77,7 +73,7 @@ async function withLab(page: Page, state: { filed: string[] }): Promise<ViewsCha
   return tree;
 }
 
-test("an actor dragged into a folder that starts things in another group is filed there at once, keeping its group, said under its name", async ({
+test("an actor dragged into a folder that starts things in another group is filed there at once, keeping its group", async ({
   page,
 }) => {
   const state = { filed: [] as string[] };
@@ -90,9 +86,8 @@ test("an actor dragged into a folder that starts things in another group is file
   await open(page);
   claude = (await row(page, CLAUDE).getAttribute("data-key"))!.slice(GATHERER.length + 1); // `${group}/${channel}`
   const reading = folderLine(page, "Reading");
-  await expect(reading.locator(".f-group")).toHaveText(LAB); // what starts in it goes into lab
+  await expect(reading.locator(".fbtn")).toHaveAccessibleName("Reading");
   await expect(kidsOf(folderLine(page, GATHERER)).locator(".agent", { hasText: CLAUDE })).toBeVisible();
-  await expect(groupSaid(row(page, CLAUDE))).toHaveCount(0); // in demo's folder: its group not said
 
   await drag(page, row(page, CLAUDE), reading); // filed there at once, nothing asked
   await expect
@@ -101,13 +96,12 @@ test("an actor dragged into a folder that starts things in another group is file
   await expect(question(page)).toHaveCount(0);
   const there = kidsOf(reading).locator(".agent", { hasText: CLAUDE }); // (opened, to show where it went)
   await expect(there).toHaveAttribute("data-key", `${GATHERER}/${claude}`); // demo's still
-  await expect(groupSaid(there)).toHaveText(GATHERER); // said under its name: Reading starts things in lab
-  await expect(groupSaid(kidsOf(reading).locator(".agent", { hasText: LAB_ACTOR }))).toHaveCount(0); // lab's own: not
+  await expect(there.locator(".row-sub")).toHaveCount(0);
   await expect(kidsOf(folderLine(page, GATHERER)).locator(".agent", { hasText: CLAUDE })).toHaveCount(0); // not in demo's too
   await expect(row(page, CLAUDE)).toHaveCount(1);
 });
 
-test("an actor dragged onto the list's head is filed at the list's top at once, keeping its group, said under its name", async ({
+test("an actor dragged onto the list's head is filed at the list's top at once, keeping its group", async ({
   page,
 }) => {
   try {
@@ -120,7 +114,6 @@ test("an actor dragged onto the list's head is filed at the list's top at once, 
     await expect(question(page)).toHaveCount(0);
     const top = side(page).locator(`#agents > .agent[data-key="${GATHERER}/${claude}"]`); // at the top: demo's still
     await expect(top).toContainText(CLAUDE);
-    await expect(groupSaid(top)).toHaveText(GATHERER); // the top starts things in the start group, "default"
     await expect(kidsOf(folderLine(page, GATHERER)).locator(".agent", { hasText: CLAUDE })).toHaveCount(0);
     await expect.poll(async () => claude in (await treeOf(page)).filed).toBe(false); // as the server keeps it
   } finally {
@@ -128,7 +121,7 @@ test("an actor dragged onto the list's head is filed at the list's top at once, 
   }
 });
 
-test("a folder dragged onto the list's head goes to the list's top whole: what is in it keeps its group, said under its name there", async ({
+test("a folder dragged onto the list's head goes to the list's top whole: what is in it keeps its group", async ({
   page,
 }) => {
   try {
@@ -141,13 +134,11 @@ test("a folder dragged onto the list's head goes to the list's top whole: what i
     await line.locator(".fbtn").click(); // opened
     const inWork = kidsOf(line).locator(".agent", { hasText: CLAUDE });
     await expect(inWork).toBeVisible();
-    await expect(groupSaid(inWork)).toHaveCount(0);
     await drag(page, line, head(page));
     await expect.poll(() => asked).toEqual([{ call: "tree.move", to: "all", nodes: [`folder:${work}`] }]);
     await expect(question(page)).toHaveCount(0);
     await expect(side(page).locator(`#agents > .folder-line[data-key="folder:${work}"]`)).toBeVisible(); // at the top
     await expect(inWork).toHaveAttribute("data-key", `${GATHERER}/${claude}`); // with it, demo's still
-    await expect(groupSaid(inWork)).toHaveText(GATHERER); // Work starts things in the top's group now
     await expect
       .poll(async () => (await treeOf(page)).folders.find((f) => f.id === work))
       .toMatchObject({ parent: null, name: "Work" });
@@ -180,7 +171,6 @@ test("on the home's one database, an actor on its own dragged onto the list's he
   await open(page);
   const lone = row(page, CLAUDE);
   await expect(lone).toHaveAttribute("data-key", `self:${state.claude}/${state.claude}`);
-  await expect(groupSaid(lone)).toHaveText("On its own"); // in demo's folder, on its own
   await drag(page, lone, head(page)); // filed at the top: nothing asked, no group changed
   await expect
     .poll(() => asked)
@@ -188,7 +178,6 @@ test("on the home's one database, an actor on its own dragged onto the list's he
   await expect(question(page)).toHaveCount(0);
   const top = side(page).locator(`#agents > .agent[data-key="self:${state.claude}/${state.claude}"]`);
   await expect(top).toBeVisible();
-  await expect(groupSaid(top)).toHaveText("On its own");
   await expect(kidsOf(folderLine(page, GATHERER)).locator(".agent", { hasText: CLAUDE })).toHaveCount(0);
 });
 
@@ -249,7 +238,6 @@ test("an actor on its own at the list's top, closed, goes into the top's closed 
   const top = side(page).locator(`#agents > .agent[data-key="self:${state.claude}/${state.claude}"]`);
   const line = side(page).locator("#agents > .fold-line");
   await expect(top).toContainText(CLAUDE);
-  await expect(groupSaid(top)).toHaveText("On its own");
   await expect(line).toHaveCount(0);
   await top.locator(".a-main").click();
   await expect(top.locator(".a-main")).toHaveAttribute("aria-current", "true");
@@ -376,14 +364,15 @@ for (const mode of ["many", "one"])
     await shopping.click(); // its pane open
     const frame = page.locator("#top-row .app-frame"); // (its pane's, above the actors': not an agent pane's, Chat's)
     await expect(frame).toHaveAttribute("src", new RegExp(`gatherer=${GATHERER}&instance=n1`));
-    await expect(groupSaid(shopping)).toHaveCount(0);
-    await expect(groupSaid(kidsOf(work).locator(".agent", { hasText: CLAUDE }))).toHaveCount(0); // in demo's folder
     await drag(page, work, folderLine(page, "Reading")); // at once, nothing asked
     await expect.poll(() => asked).toEqual([{ call: "tree.move", to: `folder:${READING}`, nodes: [`folder:${WORK}`] }]);
     await expect(question(page)).toHaveCount(0);
     await expect(kidsOf(folderLine(page, "Reading")).locator(".folder-line", { hasText: "Work" })).toBeVisible();
     await expect(shopping).toHaveAttribute("data-key", `${GATHERER}/app:n1`); // demo's still
-    await expect(groupSaid(kidsOf(work).locator(".agent", { hasText: CLAUDE }))).toHaveText(GATHERER); // said so there
+    await expect(kidsOf(work).locator(".agent", { hasText: CLAUDE })).toHaveAttribute(
+      "data-key",
+      `${GATHERER}/${state.claude}`,
+    );
     await expect(frame).toHaveCount(1); // the same pane, not opened again for lab: its app is demo's still
     await expect(frame).toHaveAttribute("src", new RegExp(`gatherer=${GATHERER}&instance=n1`));
   });

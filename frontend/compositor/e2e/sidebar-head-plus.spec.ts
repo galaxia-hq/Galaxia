@@ -82,8 +82,7 @@ test("on the home's one database, with no start group among its groups, the Side
   // (kept as where it started: the list's top, on its own -- not what the top gives, the start group)
   await expect.poll(() => held.made("layout.set_start")).toEqual([{ place: { folder: null, group: "self:" } }]);
   routed.again();
-  await expect(lone).toBeVisible(); // at the list's top, saying so
-  await expect(lone.locator(".row-sub .row-group")).toHaveText("On its own");
+  await expect(lone).toBeVisible();
 });
 
 test("the Apps + offers only apps, each on its own: one with no agent opened in a group of one of its own", async ({
@@ -219,7 +218,6 @@ test("with the start group one of the home's groups, the Sidebar's head + is tha
   routed.again();
   const fresh = side(page).locator(`#agents > .agent[data-key="${GATHERER}/${started}"]`); // at the list's top
   await expect(fresh).toBeVisible();
-  await expect(fresh.locator(".row-sub")).toHaveCount(0); // demo's, what the top starts things in: not said
   await expect(folderLine(page, GATHERER)).toBeVisible(); // demo's folder, as it was
   await expect(side(page).locator("#agents .agent:not([data-of-app])", { hasText: CLAUDE })).toHaveCount(1);
 });
