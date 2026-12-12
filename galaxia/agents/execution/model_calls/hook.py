@@ -110,14 +110,17 @@ class ProxyHook(Turns):
 
     def channel_of(self, request, session: str) -> str:
         """The channel the harness's own session `session` is kept in: the one the run's starter chose for it (the
-        URL's /a/<channel>/, `request.actor`) where it is the run's own -- the first session of its own the run calls
-        the model in: the one it opened or resumed -- so a session the platform started on a harness that picks its id
+        URL's /a/<channel>/, `request.actor`) where it is the run's own -- the native ID the launcher named, or the
+        first session of its own the run calls the model in. A session started on a harness that picks its id
         only at its first call (codex's thread, agy's conversation) is kept under the platform's id from that call on,
         and never renamed; any other session (one the run opened later: codex's /new) and a run with no /a/, the
         session's own id."""
         actor = getattr(request, "actor", None)
         if not actor or not session:
             return session
+        native = getattr(request, "native_session", None)
+        if native:
+            return actor if native == session else session
         mains = self.__dict__.setdefault("mains", {})
         own = mains.setdefault((getattr(request, "label", None), getattr(request, "run", None), actor), session)
         return actor if own == session else session

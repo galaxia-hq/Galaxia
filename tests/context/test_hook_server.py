@@ -203,6 +203,29 @@ class HookServerTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((seen.label, seen.run, seen.limit, seen.path), ("demo", "4242", 1000, "/v1/chat"))
         self.assertEqual(self.received[-1][1], "/v1/chat")
 
+    async def test_the_managed_claude_session_is_given_to_the_hook_and_stripped(self):
+        from unittest.mock import patch
+        from urllib.parse import urlsplit
+        from galaxia.agents.execution.harnesses import get
+        from galaxia.agents.execution.harnesses.claude import launcher
+        from galaxia.agents.execution.harnesses.launching import Run
+
+        native = "d117c328-62d5-4aa7-8cda-fdae31b89580"
+        env = {"CLAUDE_CONFIG_DIR": "/tmp/claude home"}
+        run = Run(["--resume", native], ["claude"], env, "demo", self.tmp.name, channel="actor-1", pid=4242)
+        settings = {"port": 4113, "upstream": "https://api.anthropic.com"}
+        with (
+            patch.object(launcher.HookServers, "serving", return_value=("http://127.0.0.1:4113", True)),
+            patch.object(launcher, "harness_limit", return_value=(1000, "test")),
+        ):
+            launched = launcher.launch(get("claude"), run, settings, self.tmp.name)
+        url = urlsplit(launched.env["ANTHROPIC_BASE_URL"]).path
+        await self.client.post(url + "/v1/chat", json={"messages": ["x"]})
+        seen = self.hook.seen[-1]
+        self.assertEqual((seen.label, seen.run, seen.actor, seen.native_session, seen.config, seen.limit, seen.path),
+                         ("demo", "4242", "actor-1", native, "/tmp/claude home", 1000, "/v1/chat"))
+        self.assertEqual(self.received[-1][1], "/v1/chat")
+
     async def test_the_config_folder_is_given_to_the_hook_and_stripped(self):
         from galaxia.agents.execution.model_calls.relays import config_part
         await self.client.post(f"/h/demo/r/4242{config_part('/tmp/codex home')}/l/1000/v1/chat", json={"messages": ["x"]})

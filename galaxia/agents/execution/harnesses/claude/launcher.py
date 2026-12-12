@@ -190,11 +190,14 @@ def upstream_of(settings: Dict[str, Any], env: Dict[str, str]):
 
 
 def base_url(server_url: str, group: Optional[str], path: str, limit: Optional[int] = None,
-             config: Optional[str] = None, run: Optional[str] = None, channel: Optional[str] = None) -> str:
+             config: Optional[str] = None, run: Optional[str] = None, channel: Optional[str] = None,
+             session: Optional[str] = None) -> str:
     """The hook server's URL for Claude Code: its group, its run (the process it runs in: ag execs it), its config
-    folder when one is set (where the hook finds its record of each session), its limit."""
+    folder when one is set (where the hook finds its record of each session), and its limit. A managed run names
+    its actor channel and, where known, its native session ID."""
     return (server_url + (f"/h/{group}" if group else "") + (f"/r/{run}" if run else "")
-            + (f"/a/{channel}" if channel else "") + (config_part(config) if config else "")
+            + (f"/a/{channel}" if channel else "") + (f"/s/{session}" if channel and session else "")
+            + (config_part(config) if config else "")
             + (f"/l/{limit}" if limit else "") + path)
 
 
@@ -487,10 +490,12 @@ def launch(h, run: Run, settings: Dict[str, Any], home: str) -> Launch:
     # its run, the process it runs as (`run.pid`): a call it drops is the hook's to tell an Esc from its process ending
     # (its terminal closed), which keeps the message (the hook's `failed`)
     process = None if run.dry_run or not run.pid else str(run.pid)
-    url = base_url(server_url, run.group, path, limit, folder, process, run.channel)
+    native = session if session and SESSION_ID.fullmatch(session) else None
+    url = base_url(server_url, run.group, path, limit, folder, process, run.channel, native)
     notes.append(f"ANTHROPIC_BASE_URL={url} -> {origin}{path}")
     if settings.get("permission_hook", True) not in (False, "off", "false", 0):
-        hook = base_url(server_url, run.group, HOOK_PATH, None, folder, process if run.channel else None, run.channel)
+        hook = base_url(server_url, run.group, HOOK_PATH, None, folder, process if run.channel else None,
+                        run.channel, native)
         args, refused = with_settings(args, permission_hook_settings(hook))
         notes.append(refused or f"its permission prompts reported to {hook} (the permission_hook setting)")
     notes.append(f"Claude Code's own limit: {limit} tokens, {how}; the context manager keeps under it")

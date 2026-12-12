@@ -122,6 +122,7 @@ class Said(AbstractAccessLogger):
 LABEL_PREFIX = re.compile(r"^/h/([A-Za-z0-9._-]+)(?=/|$)")
 RUN_PREFIX = re.compile(r"^/r/([A-Za-z0-9._-]+)(?=/|$)")
 ACTOR_PREFIX = re.compile(r"^/a/([A-Za-z0-9._-]+)(?=/|$)")
+SESSION_PREFIX = re.compile(r"^/s/([A-Za-z0-9._-]+)(?=/|$)")
 CONFIG_PREFIX = re.compile(r"^/c/([A-Za-z0-9_-]+)(?=/|$)")
 LIMIT_PREFIX = re.compile(r"^/l/([0-9]+)(?=/|$)")
 PART_DONE = (b'"content_block_stop"', b'"response.output_item.done"')   # a part of an answer is complete
@@ -162,6 +163,7 @@ class Request:
     answer_reached: str = "nothing"             # what of the answer had been relayed to the harness, in words
                                                 # (REACHED): "text", a "tool" call (no text), or "nothing" -- nothing
                                                 # at all, or only thinking. A harness hung up on knows as much
+    native_session: Optional[str] = None       # /s/<session>/, when the launcher knows the native session id
 
 
 @dataclass
@@ -234,6 +236,14 @@ def actor_of(path: str):
     after any label and run, is channel `channel` and `/v1/chat` -- as the run's starter chose it. Letters, digits,
     `.`, `_` and `-`."""
     match = ACTOR_PREFIX.match(path)
+    if not match:
+        return None, path
+    return match.group(1), path[match.end():] or "/"
+
+
+def session_of(path: str):
+    """The native session ID the launcher names after /a/, and the remaining path."""
+    match = SESSION_PREFIX.match(path)
     if not match:
         return None, path
     return match.group(1), path[match.end():] or "/"
@@ -396,6 +406,7 @@ def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
         label, path_qs = route_of(request.path_qs)
         run, path_qs = run_of(path_qs)
         actor, path_qs = actor_of(path_qs)
+        native, path_qs = session_of(path_qs) if actor else (None, path_qs)
         config, path_qs = config_of(path_qs)
         limit, path_qs = limit_of(path_qs)
         raw = await request.read()
@@ -408,7 +419,8 @@ def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
         # them (message_markers.py): the request as it would have been had it seen them
         restored = markers.restore(label or "", body) if request.method == "POST" else False
         given = Request(request.method, path_qs.split("?", 1)[0], label, dict(request.headers), body, limit,
-                        upstream=upstream, process=sender(request), run=run, config=config, actor=actor)
+                        upstream=upstream, process=sender(request), run=run, config=config, actor=actor,
+                        native_session=native)
         try:
             new = await hooked(n, hook, given, request)
         except Exception as exc:  # noqa: BLE001 - a failing hook never blocks the call

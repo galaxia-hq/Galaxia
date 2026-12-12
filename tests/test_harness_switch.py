@@ -13,6 +13,7 @@ from galaxia.agents.context.manager import Manager
 from galaxia.agents.execution.harnesses import handoff
 from galaxia.agents.execution.harnesses.claude.adaptor import ClaudeAdaptor, Continuity
 from galaxia.agents.execution.harnesses.claude.hook import ClaudeHook
+from galaxia.agents.execution.harnesses.claude.transcript import REQUEST_CLASS_HEADER, SESSION_HEADER
 from galaxia.agents.execution.harnesses.codex.adaptor import CodexAdaptor
 from galaxia.agents.execution.harnesses.codex.hook import CodexHook
 from galaxia.agents.execution.harnesses.records import reply_end, reply_parts
@@ -40,6 +41,54 @@ class HarnessSwitchTest(AgentsBase):
         self.assertEqual((claude.id, claude.harness, claude.cwd, claude.model), (channel, "claude", self.work, None))
         self.assertNotEqual(sessions.own_id(claude), channel)
         self.assertFalse(sessions.resumes(claude))
+
+    def test_resumed_claude_claims_the_actor_after_a_startup_side_call(self):
+        channel = self.made(harness="codex")
+        self.s.switch_harness(channel, "claude", lambda: True)
+        native = sessions.own_id(self.s._row(channel))
+        self.assertNotEqual(native, channel)
+
+        body = {"model": "test", "tools": [{"name": "Read"}],
+                "messages": [{"role": "user", "content": "Continue."}]}
+
+        async def run(native_hint):
+            hook = ClaudeHook(context=SimpleNamespace(), cwd=self.work, log=lambda *_: None)
+
+            def request(session, headers=None):
+                return Request("POST", "/v1/messages", "g", body=body,
+                               headers={SESSION_HEADER: session, **(headers or {})},
+                               actor=channel, run="123", native_session=native_hint)
+
+            with (
+                mock.patch.object(hook, "called") as called,
+                mock.patch.object(hook, "following") as following,
+                mock.patch.object(hook, "refused", new=mock.AsyncMock(return_value=None)) as refused,
+                mock.patch.object(hook, "continuity", new=mock.AsyncMock(return_value=Continuity())),
+                mock.patch.object(hook, "turn", new=mock.AsyncMock(return_value=(None, {}))) as turn,
+            ):
+                self.assertIsNone(await hook(request("startup-session", {REQUEST_CLASS_HEADER: "auxiliary"})))
+                called.assert_called_once()
+                self.assertEqual(called.call_args.args[:2], ("g", channel))
+                refused.assert_not_awaited()
+                following.assert_not_called()
+
+                if native_hint:
+                    self.assertEqual(hook.where(request("another-session"), "another-session"),
+                                     ("g", "another-session"))
+                await hook(request(native))
+                _, group, followed_channel, call = following.call_args.args
+                self.assertEqual((group, followed_channel, call.session), ("g", channel, native))
+                refused.assert_awaited_once_with(hook.context, "g", channel, None)
+                self.assertEqual(turn.await_args.args[2:4], ("g", channel))
+
+                # A real conversation opened separately inside Claude keeps its own channel.
+                await hook(request("another-session"))
+                self.assertEqual(refused.await_args.args[1:3], ("g", "another-session"))
+                self.assertEqual(turn.await_args.args[2:4], ("g", "another-session"))
+
+        for native_hint in (native, None):
+            with self.subTest(native_hint=native_hint):
+                asyncio.run(run(native_hint))
 
     def test_switch_can_be_retried_after_the_boundary_store_is_unavailable(self):
         channel = self.made()

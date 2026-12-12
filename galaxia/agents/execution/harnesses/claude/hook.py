@@ -513,6 +513,12 @@ class ClaudeHook(ProxyHook):
                 self.reported(request, *self.where(request, session))
             return Answer(200, {})
         call = self.harness.call(request.method, request.path, request.headers, body)
+        actor, native = getattr(request, "actor", None), getattr(request, "native_session", None)
+        if (actor and call is not None and call.kind == CallKind.OTHER
+                and call.session and call.session != native):
+            # A startup request can have its own ID. It must never set the main session on an older route.
+            self.called(request.label or actor, actor, call)
+            return None
         if call is not None and call.session and call.kind in (CallKind.TURN, CallKind.SUBAGENT) and self.permissions:
             agent = next((str(v) for k, v in (request.headers or {}).items() if k.lower() == AGENT_HEADER and v), None)
             self.moved_on(*self.where(request, call.session), agent if call.kind == CallKind.SUBAGENT else None)
