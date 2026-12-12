@@ -53,6 +53,10 @@ whose link is down is said and not updated, one whose supervisor's code changed 
 of it ending) is said and left for `galaxia server update <name> --full` -- the update going on for the rest either way.
 A step there that fails is said in its step; the update goes on.
 
+A MOVED DATA SERVER (`server_rollout`): a standby promoted to be this replica's writer is updated over its
+configured machine connection. The server job survives a restart. The replica waits for the server to finish and
+for its link to reconnect before changing this machine.
+
 THIS MACHINE'S CLIENTS (`clients_plan`; DESIGN.md, "Step 32", 32.2c): each client here running from this checkout whose
 own processes run code of before (galaxia/core/machines/client.py's `stale`, by the same map of parts): its machines
 service and endpoints where their code changed, its window whatever changed, the whole client where its supervisor's
@@ -114,6 +118,7 @@ CLIENTS = "clients"
 INSTANCES = "instances"
 #: (step 45, R4) its instances on other machines: their code brought up before the restart, restarted after it
 REMOTE, REMOTE_CODE = "remote", "remote-code"
+SERVER_UPDATE = "server_update"
 #: an update's own folder where this machine has no home: in the clients' folder (`own_folder`)
 CLIENTS_OWN = ".update"
 NODE_LEAST = (22, 13)
@@ -343,6 +348,7 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
                 _backends_into(out, home, repo, sha, sha, parts)
                 out[REMOTE] = remote_plan(home, repo, sha, parts)
             out["clients"] = clients_plan(repo, sha, parts)
+            _server_plan(out, home, repo, sha, parts)
             return out
         if not _is_ancestor(repo, "HEAD", sha):
             raise UpdateError(f"{repo} has commits of its own that {upstream} hasn't: it can't fast-forward")
@@ -398,6 +404,7 @@ def plan(home: str, repo: Optional[str] = None, to: Optional[str] = None, fetch:
         if git(repo, "status", "--porcelain", "--untracked-files=no"):
             raise UpdateError(f"{repo} has changes of its own to files git tracks: commit them or put them aside "
                               "first")
+        _server_plan(out, home, repo, sha, parts)
         out["can"] = True
         if tests:
             out["check"] = check_plan(repo, out["live"]["commit"], sha)
@@ -447,6 +454,46 @@ def instances_plan(home: str, repo: str) -> List[Dict[str, Any]]:
         out.append({"id": str(r["id"]), "name": str(r.get("name") or os.path.basename(there)), "home": there,
                     "running": checkout is not None, "checkout": checkout, "same": checkout == code})
     return out
+
+
+def _server_plan(out: dict, home: str, repo: str, target: str, parts: Optional[Parts]) -> None:
+    from . import server_rollout
+
+    item, destination = server_rollout.plan(home, repo, target, parts)
+    if item is None:
+        return
+    if item["state"] == "current" and out.get("up_to_date"):
+        previous = progress(home) or {}
+        if ((previous.get("to") or {}).get("commit") == target and previous.get("state") == "failed"
+                and any(s["name"] == SERVER_UPDATE and s["state"] == "failed" for s in previous.get("steps", []))):
+            item["state"] = "reconnect"
+    out[SERVER_UPDATE] = item
+    out["_server_destination"] = destination
+    if item["state"] == "blocked":
+        raise UpdateError(item["why"])
+
+
+def server_due(p: dict) -> bool:
+    return (p.get(SERVER_UPDATE) or {}).get("state") in ("update", "reconnect")
+
+
+def _update_server(run: "Run", p: dict) -> bool:
+    from . import server_rollout
+    from .server import ServerError
+    from galaxia.utils import rpc
+
+    if not p.get("_server_destination"):
+        return True
+    target = p["target"]["commit"]
+    try:
+        server_rollout.apply(p["_server_destination"], run.repo, target, p[SERVER_UPDATE],
+                             lambda detail: run.prog.step(SERVER_UPDATE, "running", detail))
+    except (OSError, subprocess.SubprocessError, rpc.Error, ServerError, server_rollout.RolloutError) as exc:
+        run.prog.step(SERVER_UPDATE, "failed", str(exc))
+        run.prog.end("failed", f"The data server update stopped: {exc}. Retry from Update.")
+        return False
+    run.prog.step(SERVER_UPDATE, "done", f"The data server is ready at {target[:8]}")
+    return True
 
 
 def remote_plan(home: str, repo: str, target: str, parts: Optional[Parts]) -> List[Dict[str, Any]]:
@@ -631,9 +678,12 @@ def steps_of(p: Dict[str, Any], force: bool, apps: List[str]) -> List[Dict[str, 
     full = bool(p.get("full"))
     remote = ", ".join(f"{i['name']} ({i['machine']})" for i in remote_due(p))
     out = []
+    if not p.get("up_to_date") and not force:
+        out.append(("check", "Running the tests these changes can affect"))
+    if p.get("_server_destination") and (server_due(p) or not p.get("up_to_date")):
+        action = "Updating" if p[SERVER_UPDATE]["state"] == "update" else "Checking"
+        out.append((SERVER_UPDATE, f"{action} the data server on {p[SERVER_UPDATE]['machine']}"))
     if not p.get("up_to_date"):
-        if not force:
-            out.append(("check", "Running the tests these changes can affect"))
         if full:
             out.append(("stop", "Stopping everything: every agent ends" + (
                 f" (on {', '.join(i['name'] for i in _instances_here(p))} too)" if _instances_here(p) else "")))
@@ -797,13 +847,13 @@ def work(home: str, repo: str, to: str, log: str, force: bool, apps: List[str]) 
     try:
         known = bool(git(repo, "rev-parse", "-q", "--verify", f"{to}^{{commit}}", check=False))
         p = plan(home, repo, to=to, fetch=not known)       # (the plan shown fetched it: fetched again where it didn't)
-        ready = p.get("can") or p.get("up_to_date")
+        ready = not p.get("why_not") and (p.get("can") or p.get("up_to_date"))
         data = {"state": "running", "said": "", "started": time.time(), "ended": None, "pid": os.getpid(),
                 "log": log, "from": p.get("live"), "to": p.get("target"), "full": bool(p.get("full")),
                 "force": force, "apps": apps, "steps": steps_of(p, force, apps) if ready else [], "step": None}
         prog = Progress(home, data)
-        if p.get("up_to_date") and not apps and not p.get("backends") and not p.get("stops") \
-                and not p.get("clients") and not remote_due(p):
+        if ready and p.get("up_to_date") and not apps and not p.get("backends") and not p.get("stops") \
+                and not p.get("clients") and not remote_due(p) and not server_due(p):
             prog.end("done", "Galaxia is up to date")
             return 0
         if not ready:
@@ -829,9 +879,12 @@ def _work(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool, apps
         rc = _galaxia(run, p, labels, force)
         if rc != 0:
             return rc
-    elif remote_due(p):                  # (R4: this machine up to date, an instance on another behind it)
-        _remote_code(run, p)
-        _remote(run, p)
+    else:
+        if server_due(p) and not _update_server(run, p):
+            return 1
+        if remote_due(p):                # (R4: this machine up to date, an instance on another behind it)
+            _remote_code(run, p)
+            _remote(run, p)
     if p.get("backends") or p.get("stops"):
         rc = _backends(run, p)
         if rc != 0:
@@ -855,7 +908,8 @@ def _work(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool, apps
         prog.end("done", f"Galaxia is updated to {sha[:8]}" if not p.get("up_to_date") else
                  f"Updated {', '.join(apps)}" if apps else backends_said(p, done=True) or (
                      "Brought " + ", ".join(i["name"] for i in remote_due(p)) + " up to " + sha[:8]
-                     if remote_due(p) else "") or clients_said(p),
+                     if remote_due(p) else "") or (f"The data server is updated to {sha[:8]}"
+                                                     if server_due(p) else clients_said(p)),
                  going=going)
         run.say("Done")
         return 0
@@ -982,6 +1036,8 @@ def _galaxia(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool) -
             prog.end("failed", f"{why}: nothing changed")
             return 1
         prog.step("check", "done", "passed")
+    if not _update_server(run, p):
+        return 1
     others = [{**i, "labels": web_labels(i["home"])} for i in _instances_here(p)] if full else []
     if full:
         prog.step("stop", "running")                 # (an instance's server after it: A HOME SPLIT, module doc)
@@ -1126,7 +1182,7 @@ def said(p: Dict[str, Any]) -> str:
     """A plan, for a terminal."""
     if p.get("up_to_date"):
         return "\n".join([f"Galaxia is up to date ({p['live']['short']})."] + _backends_lines(p) + _clients_lines(p)
-                         + _remote_lines(p))
+                         + _server_lines(p) + _remote_lines(p))
     if p.get("why_not") and not p.get("target"):
         return f"Can't update: {p['why_not']}"
     n = len(p["changes"]) + p["more"]
@@ -1143,6 +1199,7 @@ def said(p: Dict[str, Any]) -> str:
         out.append("Restarts:")
         out += [f"  {r['label']}" + (f" (the server's, at {r['server']})" if r.get("server") else "")
                 + f": {r['closes']}" for r in restarted_first(p)]
+    out += _server_lines(p)
     out += _backends_lines(p)
     hooks = hooks_of(p)
     if hooks:
@@ -1164,6 +1221,19 @@ def said(p: Dict[str, Any]) -> str:
     if p.get("why_not"):
         out.append(f"Can't update: {p['why_not']}")
     return "\n".join(out)
+
+
+def _server_lines(p: Dict[str, Any]) -> List[str]:
+    item = p.get(SERVER_UPDATE)
+    if not item:
+        return []
+    if item["state"] == "blocked":
+        return [f"  The data server update is blocked: {item['why']}"]
+    if item["state"] == "current":
+        return [f"  The data server on {item['machine']} is already current"]
+    if item["state"] == "reconnect":
+        return [f"  Check this replica's connection to the data server on {item['machine']}"]
+    return [f"  The data server on {item['machine']} updates first; this replica waits for it to reconnect"]
 
 
 def _backends_lines(p: Dict[str, Any]) -> List[str]:
@@ -1278,9 +1348,9 @@ def _main(argv: Optional[List[str]] = None) -> int:
         show(public(p), said)
         return 0 if not p.get("why_not") else 1
     print(said(p))
-    if p.get("up_to_date"):
+    if p.get("up_to_date") and not server_due(p) and not p.get("why_not"):
         return 0
-    if not p.get("can") or p.get("running"):
+    if p.get("why_not") or not (p.get("can") or p.get("up_to_date")) or p.get("running"):
         return 1
     if apps and p.get("homeless"):
         print(f"No home here ({home}): apps are a home's to update", file=sys.stderr)

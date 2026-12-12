@@ -8,6 +8,7 @@ import {
   page,
   peek,
   RUNNING,
+  serverNeedsUpdate,
   start,
   tick,
   toggle,
@@ -93,12 +94,15 @@ function Planned() {
   const starting = useUpdate((s) => s.starting);
   if (!plan) return <p className="cfg-note">{asking || !error ? "Checking for updates…" : error}</p>;
   const galaxiaToo = plan.can && !plan.up_to_date;
+  const server = serverNeedsUpdate(plan);
+  const serverBlocked = plan.server_update?.state === "blocked";
   const backends = plan.backends.length + plan.stops.length;
   const clients = plan.clients?.length ?? 0;
   const apps = plan.apps.filter((a) => ticked[a.name]).length;
   return (
     <>
       <GalaxiaSaid plan={plan} />
+      <ServerSaid server={plan.server_update} />
       {galaxiaToo ? (
         <Closes plan={plan} />
       ) : backends || clients ? (
@@ -123,7 +127,7 @@ function Planned() {
           type="button"
           id="update-go"
           className={plan.full && galaxiaToo ? "primary danger" : "primary"}
-          disabled={starting || (!galaxiaToo && !apps && !backends && !clients)}
+          disabled={starting || serverBlocked || (!galaxiaToo && !server && !apps && !backends && !clients)}
           onClick={() => void start(false)}
         >
           {starting ? "Starting…" : goSaid(plan, galaxiaToo, apps)}
@@ -137,11 +141,30 @@ function Planned() {
 export function goSaid(plan: Plan, galaxiaToo: boolean, apps: number): string {
   const did: string[] = [];
   if (galaxiaToo) did.push("update Galaxia");
+  else if (plan.server_update?.state === "update") did.push("update the data server");
+  else if (plan.server_update?.state === "reconnect") did.push("check the data server connection");
   else if (plan.backends.length) did.push(`restart ${plural(plan.backends.length, "backend")}`);
   else if (plan.stops.length) did.push(`stop ${plural(plan.stops.length, "backend")}`);
   else if (plan.clients?.length) did.push(`restart ${plural(plan.clients.length, "client")}`);
   if (apps) did.push(galaxiaToo ? plural(apps, "app") : `update ${plural(apps, "app")}`);
   return did.length ? upper(did.join(" and ")) : "Nothing to update";
+}
+
+function ServerSaid({ server }: { server: Plan["server_update"] }) {
+  if (!server || server.state === "current") return null;
+  if (server.state === "blocked") return <p className="cfg-note bad">Data server unavailable. {server.why}</p>;
+  if (server.state === "reconnect")
+    return (
+      <p className="cfg-note">
+        The data server on {server.machine} is updated. Check whether this replica can reconnect.
+      </p>
+    );
+  return (
+    <p className="cfg-note">
+      The data server on <b>{server.machine}</b> updates first. This replica waits for it to reconnect.
+      {server.full ? " The data server briefly goes offline while its supervisor restarts." : null}
+    </p>
+  );
 }
 
 /** "Chat's backend", "Sandboxes' backend". */
@@ -236,7 +259,8 @@ function GalaxiaSaid({ plan }: { plan: Plan }) {
   if (plan.up_to_date)
     return (
       <p className="upd-line">
-        Galaxia is up to date <code>{plan.live?.short}</code>
+        {plan.server_update && plan.server_update.state !== "current" ? "This replica" : "Galaxia"} is up to date{" "}
+        <code>{plan.live?.short}</code>
       </p>
     );
   if (!plan.can && !plan.target) return <p className="cfg-note bad">Galaxia can't update: {plan.why_not}</p>;
@@ -257,7 +281,9 @@ function GalaxiaSaid({ plan }: { plan: Plan }) {
           {plan.more ? <li>… and {plan.more} more</li> : null}
         </ul>
       </details>
-      {!plan.can ? <p className="cfg-note bad">Galaxia can't update: {plan.why_not}</p> : null}
+      {!plan.can && plan.server_update?.state !== "blocked" ? (
+        <p className="cfg-note bad">Galaxia can't update: {plan.why_not}</p>
+      ) : null}
     </>
   );
 }
@@ -398,13 +424,16 @@ function StepSaid({ s }: { s: Step }) {
 /** An update under way, or ended: its steps, what it said, its log. */
 function Following({ p }: { p: Progress }) {
   const galaxia = p.from?.commit !== p.to?.commit;
+  const server = p.steps.some((step) => step.name === "server_update");
   const title =
     p.state === "running"
       ? galaxia
         ? `Updating Galaxia to ${p.to?.short ?? ""}`
-        : p.apps.length
-          ? "Updating apps"
-          : "Restarting backends"
+        : server
+          ? "Updating the data server"
+          : p.apps.length
+            ? "Updating apps"
+            : "Restarting backends"
       : p.state === "done"
         ? "Updated"
         : "The update stopped";

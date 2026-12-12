@@ -149,6 +149,35 @@ describe("Settings' Update, in the logo's menu", () => {
     expect(q("#update-go")!.className).toBe("primary danger");
   });
 
+  it("can update the data server when this replica is already current", async () => {
+    const current = commit("aaaa1111");
+    const fake = fakeGalaxia({
+      answers: {
+        "update.progress": () => null,
+        "update.plan": () =>
+          planOf({
+            can: false,
+            up_to_date: true,
+            live: current,
+            target: current,
+            backends: [],
+            stops: [],
+            apps: [],
+            server_update: { state: "update", machine: "vm", commit: "old", restarts: ["log"], full: false },
+          }),
+        "update.start": () => ({ started: true }),
+      },
+    });
+    draw();
+    act(() => q<HTMLButtonElement>("#update-btn")!.click());
+    await flush();
+    expect(q("#update")!.textContent).toContain("The data server on vm updates first.");
+    expect(q("#update-go")!.textContent).toBe("Update the data server");
+    act(() => q<HTMLButtonElement>("#update-go")!.click());
+    await flush();
+    expect(fake.made("update.start")).toEqual([{ to: current.commit, force: false, apps: [] }]);
+  });
+
   it("says the desktop app is built again and relaunches, where it is: after the backends, a full restart's too", async () => {
     const desktop = { label: "the desktop app", closes: "It relaunches.", why: "frontend/desktop/src/main.ts" };
     let full = false;

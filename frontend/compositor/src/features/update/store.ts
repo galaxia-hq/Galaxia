@@ -110,6 +110,9 @@ export interface Plan {
   files: number;
   restarts: Restart[];
   full: { why: string; closes: string } | null;
+  server_update?:
+    | { state: "blocked"; why: string }
+    | { state: "current" | "update" | "reconnect"; machine: string; commit: string; restarts: string[]; full: boolean };
   /** the desktop app built again, where it is used here and the commits change what it runs: it relaunches (none: an
    * older platform's plan, which says nothing of it) */
   desktop?: { label: string; closes: string; why: string } | null;
@@ -244,10 +247,11 @@ export async function start(force: boolean): Promise<void> {
   const { plan, ticked } = useUpdate.getState();
   if (!plan) return;
   const galaxiaToo = plan.can && !plan.up_to_date;
+  const server = serverNeedsUpdate(plan);
   const to = (galaxiaToo ? plan.target : plan.live)?.commit;
   const apps = plan.apps.filter((a) => ticked[a.name]).map((a) => a.name);
   const backends = plan.backends.length + plan.stops.length;
-  if (!to || (!galaxiaToo && !apps.length && !backends)) return;
+  if (plan.server_update?.state === "blocked" || !to || (!galaxiaToo && !server && !apps.length && !backends)) return;
   useUpdate.setState({ starting: true, error: "" });
   try {
     const got = (await galaxia.system.update.start(to, { force, apps })) as unknown as {
@@ -264,6 +268,10 @@ export async function start(force: boolean): Promise<void> {
   } catch (err) {
     useUpdate.setState({ starting: false, error: `Not started: ${said(err)}` });
   }
+}
+
+export function serverNeedsUpdate(plan: Plan): boolean {
+  return plan.server_update?.state === "update" || plan.server_update?.state === "reconnect";
 }
 
 /** The update followed: its progress read each second -- a read failing while the platform restarts is read again --
