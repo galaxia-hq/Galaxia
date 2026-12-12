@@ -386,6 +386,10 @@ class Manager(ContextManager):
             elif is_ag(item):
                 ag = {"type": AG, "name": item.get("name"), "text": item["text"]}
                 out.append(dict(ag, made_id=ref.made_id) if made_ids else ag)
+        if switch and out:
+            # A read can select a previous session's preamble, removed above. Let the
+            # receiving adaptor restore its live request's setup before the history.
+            out[0]["after_harness_switch"] = True
         return out
 
     def record_real_tokens(self, group: str, read_id: int, tokens: int) -> bool:

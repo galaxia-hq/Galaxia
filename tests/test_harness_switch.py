@@ -185,6 +185,34 @@ class HarnessSwitchTest(AgentsBase):
         self.assertEqual(words[-1], "Which tree?")
         self.assertTrue(all(item["role"] == "user" for item in rendered))
 
+    def test_return_to_codex_uses_the_current_threads_tools_and_instructions(self):
+        channel = self.made(harness="codex")
+        properties = {"channel": channel}
+
+        def store(items):
+            return members.insert("g", [dict(event, properties=properties) for event in CodexAdaptor().to_events(items)])
+
+        def prefix(thread):
+            return [{"type": "additional_tools", "role": "developer", "id": f"{thread}-tools",
+                     "tools": [{"name": "functions", "type": "namespace", "tools": []}]},
+                    {"type": "message", "role": "developer", "id": f"{thread}-rules",
+                     "content": [{"type": "input_text", "text": f"Instructions for {thread}"}]}]
+
+        old_prefix = store(prefix("first"))
+        self.s.switch_harness(channel, "claude", lambda: True)
+        self.s.switch_harness(channel, "codex", lambda: True)
+        question = {"type": "message", "role": "user", "id": "question",
+                    "content": [{"type": "input_text", "text": "Continue"}]}
+        current = [*prefix("second"), question]
+        *fresh_prefix, ask = store(current)
+        with db.kept_group_db("g") as conn:
+            # A build can select the first preamble and zero, some or all of the new one.
+            for selected in ([], fresh_prefix[:1], fresh_prefix):
+                ctx = Context(items=[None] * (len(old_prefix) + len(selected) + 1),
+                              refs=[Ref(row_id=r) for r in [*old_prefix, *selected, ask]])
+                events = Manager.as_events(conn, ctx, channel=channel)
+                self.assertEqual(CodexAdaptor().to_messages(events, current), current)
+
     def test_fresh_claude_ids_are_isolated_from_an_earlier_native_session(self):
         messages = [{"role": "user", "content": "Check this."}]
         first, = ClaudeAdaptor().for_channel(Continuity(seed="first")).to_events(messages)

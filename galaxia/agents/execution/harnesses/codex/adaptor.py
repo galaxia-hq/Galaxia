@@ -150,11 +150,26 @@ def ag_message(text: str) -> dict:
     return {"type": "message", "role": "developer", "content": [{"type": "input_text", "text": text}]}
 
 
+def native_preamble(items: list) -> list:
+    """The tool declarations and instructions Codex places before the conversation."""
+    prefix = []
+    for item in items:
+        if not isinstance(item, dict):
+            break
+        if item.get("type") != "additional_tools" and not (
+                item.get("type", "message") == "message" and item.get("role") in ("developer", "system")):
+            break
+        prefix.append(item)
+    return prefix
+
+
 def to_messages(context: list, items: Optional[list] = None) -> list:
-    """The context as codex's input items: each event's payload as it was
-    sent, each `ag` message as `ag_message` makes it. (`items`, this call's,
-    are not needed: codex's items come back whole.)"""
-    out = []
+    """Render the selected history after this request's native configuration. A harness switch
+    can remove the previous session's preamble after the policy has already selected its rows."""
+    switched = bool(context and isinstance(context[0], dict) and context[0].get("after_harness_switch"))
+    prefix = native_preamble(items or []) if switched else []
+    prefix_ids = {item["id"] for item in prefix if item.get("id")}
+    out = prefix.copy()
     for entry in context:
         if not isinstance(entry, dict):
             continue
@@ -164,7 +179,11 @@ def to_messages(context: list, items: Optional[list] = None) -> list:
         elif entry.get("type") == AG:
             out.append(ag_message(str(entry.get("text") or "")))
         elif "payload" in entry:
-            out.append(entry["payload"])
+            payload = entry["payload"]
+            if prefix and isinstance(payload, dict):
+                if payload.get("id") in prefix_ids or (not payload.get("id") and payload in prefix):
+                    continue
+            out.append(payload)
     return out
 
 
